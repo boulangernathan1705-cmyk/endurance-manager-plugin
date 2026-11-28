@@ -192,6 +192,7 @@ namespace EnduranceManager.SimHub.Benchmark
             int gen0 = GC.CollectionCount(0), gen1 = GC.CollectionCount(1), gen2 = GC.CollectionCount(2);
             long allocated = Allocated();
             var cpu = Process.GetCurrentProcess().TotalProcessorTime;
+            regenSchedule.Reset();
             var wallClock = Stopwatch.StartNew();
             try
             {
@@ -280,10 +281,12 @@ namespace EnduranceManager.SimHub.Benchmark
         }
 
         // The hybrid regen reading for the Stream Deck, as Plugin.ReadGame schedules it (counted, answered by the recording).
+        // 0.3.0: RegenSchedule (pits and pit exit only). Before (4baae1a): every second while driving a hybrid.
+        static readonly RegenSchedule regenSchedule = new RegenSchedule();
         static void RegenTick(GameApi game, Sample s, bool driving, bool hybrid, int tick, ref int reads)
         {
-            if (!driving || !(hybrid || s.MotorState > 0)) return;
-            if (tick % 10 == 3) { reads++; game.ReadDeckRegen(GameApi.RegenKey(s)); }
+            if (!driving) return;
+            if (regenSchedule.Due(hybrid || s.MotorState > 0, s.InPits, s.ET, out bool exit)) { reads++; game.ReadDeckRegen(GameApi.RegenKey(s), exit); }
         }
 
         // ── Synthétique : serveur local du mur et de l'écran ────────────────────────────────────────────────────────

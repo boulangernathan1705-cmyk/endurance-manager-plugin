@@ -52,6 +52,7 @@ namespace EnduranceManager.SimHub.Replay
                 ("Serveur local : clients lents, corps trop gros, autres sites, clé tablette", LocalServer),
                 ("Profils : valeur indisponible, annulation, commandes une par une", ProfileReachRules),
                 ("Fichiers de réglages : écriture atomique, copie de secours, fichier abîmé", SafeFiles),
+                ("Recharge hybride : lue au stand et en sortie des stands, jamais inventée", RegenRules),
             })
             {
                 failures = 0;
@@ -332,6 +333,33 @@ namespace EnduranceManager.SimHub.Replay
                 Is(SafeFile.Save(Path.Combine(blocked, "profils.json"), new Sample_()) != null, "échec d'écriture signalé");
             }
             finally { try { Directory.Delete(home, true); } catch { } }
+        }
+
+        // ── Recharge hybride (GameApi.cs : RegenSchedule, ParseRegenLevel, RegenText) ─────────────────────────────────
+        static void RegenRules()
+        {
+            var schedule = new RegenSchedule();
+            int reads = 0, exits = 0;
+            // 60 s on track, 30 s in the pits, 60 s on track again, at 10 Hz.
+            for (int i = 0; i < 1500; i++)
+            {
+                double et = i / 10.0;
+                bool pits = et >= 60 && et < 90;
+                if (schedule.Due(true, pits, et, out bool exit)) { reads++; if (exit) exits++; }
+            }
+            // 15 reads in the pits (every 2 s) + 10 in the 20 s after the exit, none on track otherwise.
+            Is(reads >= 24 && reads <= 27 && exits >= 9 && exits <= 11, $"lectures au stand et en sortie seulement ({reads}, dont {exits} en sortie)");
+            int notHybrid = 0;
+            var gt3 = new RegenSchedule();
+            for (int i = 0; i < 1500; i++) if (gt3.Due(false, i > 600 && i < 900, i / 10.0, out _)) notHybrid++;
+            Is(notHybrid == 0, "voiture sans hybride : aucune lecture");
+            // The level: 0 = OFF, 1 = 20 kW … 10 = 200 kW; absent or out of range = « — », never 0.
+            Is(GameApi.RegenText(0) == "OFF" && GameApi.RegenText(3) == "60 kW" && GameApi.RegenText(4) == "80 kW" && GameApi.RegenText(10) == "200 kW", "échelle 20 kW par niveau");
+            Is(GameApi.RegenText(null) == "—" && GameApi.RegenText(11) == "—", "absence ≠ zéro");
+            Is(GameApi.ParseRegenLevel(JObject.Parse("{\"carSetup\":{\"garageValues\":{\"VM_REGEN_LEVEL\":{\"value\":3,\"available\":true}}}}")) == 3, "niveau lu");
+            Is(GameApi.ParseRegenLevel(JObject.Parse("{\"carSetup\":{\"garageValues\":{\"VM_REGEN_LEVEL\":{\"value\":3,\"available\":false}}}}")) == null
+                && GameApi.ParseRegenLevel(JObject.Parse("{\"carSetup\":{\"garageValues\":{}}}")) == null
+                && GameApi.ParseRegenLevel(JObject.Parse("{\"carSetup\":{\"garageValues\":{\"VM_REGEN_LEVEL\":{\"value\":2.5}}}}")) == null, "indisponible ou illisible = rien");
         }
 
         static string Temp() { string dir = Path.Combine(Path.GetTempPath(), "em-test-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(dir); return dir; }
