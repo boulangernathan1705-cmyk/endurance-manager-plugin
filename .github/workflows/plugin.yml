@@ -84,6 +84,26 @@ jobs:
       - name: Compiler le plugin (façade SimHub)
         run: dotnet build src/EnduranceManager.SimHub.csproj -c Release -p:UseSimHubFacade=true
 
+      - name: Vérifier le profil Racing embarqué dans le ZIP de test
+        run: |
+          $plugin = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Resolve-Path 'src/bin/Release/EnduranceManager.SimHub.dll').Path))
+          $fmtResource = $plugin.GetManifestResourceStream('fmt/FMTCompanion.dll')
+          if ($null -eq $fmtResource) { throw 'FMT companion absent de la DLL du plugin.' }
+          $fmtBytes = [IO.MemoryStream]::new()
+          $fmtResource.CopyTo($fmtBytes)
+          $fmtResource.Dispose()
+          $fmt = [Reflection.Assembly]::Load($fmtBytes.ToArray())
+          $fmtBytes.Dispose()
+          $profile = $fmt.GetManifestResourceStream('Endurance Manager Racing.streamDeckProfile')
+          if ($null -eq $profile) { throw 'Profil Racing absent de la DLL du plugin.' }
+          try {
+            $actual = (Get-FileHash -InputStream $profile -Algorithm SHA256).Hash
+            $expected = (Get-FileHash -LiteralPath 'streamdeck/Endurance Manager FMT.streamDeckProfile' -Algorithm SHA256).Hash
+            if ($actual -ne $expected) { throw 'Le profil Racing embarqué diffère du profil Stream Deck du dépôt.' }
+          } finally {
+            $profile.Dispose()
+          }
+
       - name: Vérifier l'API SimHub utilisée
         run: dotnet run --project reference/ApiCheck -c Release -- src/bin/Release/EnduranceManager.SimHub.dll
 

@@ -10,7 +10,7 @@ Stream Deck MK.2 (15 touches). Maquette validée par Nathan le 24/11/2026 : http
    double-cliquer `C:\Program Files (x86)\SimHub\_Addons\StreamDeckPlugins\com.wotever.simhubdynamicbutton.streamDeckPlugin`.
 2. Plugin Endurance Manager : activer **Black box sur boutons** (rôles « FMT - … ») et **Réglages voiture en course**
    (rôles « EM - Profil 1/2/3 »).
-3. Double-cliquer `Endurance Manager FMT.streamDeckProfile`.
+3. Dans **Commandes & Black box → Stream Deck**, cliquer sur **Exporter le profil Racing**. Le fichier exporté est `Endurance Manager Racing.streamDeckProfile`.
 
 ## Ce qu'il montre
 

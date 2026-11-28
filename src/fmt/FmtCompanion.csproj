@@ -39,7 +39,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="bin\**;obj\**" />
-    <EmbeddedResource Include="FMT-companion-0.5.streamDeckProfile" LogicalName="FMT-companion-0.5.streamDeckProfile" />
+    <EmbeddedResource Include="..\..\streamdeck\Endurance Manager FMT.streamDeckProfile" LogicalName="Endurance Manager Racing.streamDeckProfile" />
     <EmbeddedResource Include="fonctions-du-profil.txt" LogicalName="fonctions-du-profil.txt" />
   </ItemGroup>
 </Project>

@@ -575,6 +575,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 
 	internal string ExportStreamDeckProfile()
 	{
+		const string profileName = "Endurance Manager Racing.streamDeckProfile";
 		Assembly assembly = typeof(FMTCompanionPlugin).Assembly;
 		using (Stream stream = assembly.GetManifestResourceStream("fonctions-du-profil.txt"))
 		{
@@ -598,8 +599,8 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 		}
 		string text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Personal), "FMT companion");
 		Directory.CreateDirectory(text);
-		string text2 = Path.Combine(text, "FMT-companion-0.5.streamDeckProfile");
-		using (Stream stream2 = assembly.GetManifestResourceStream("FMT-companion-0.5.streamDeckProfile"))
+		string text2 = Path.Combine(text, profileName);
+		using (Stream stream2 = assembly.GetManifestResourceStream(profileName))
 		{
 			if (stream2 == null)
 			{

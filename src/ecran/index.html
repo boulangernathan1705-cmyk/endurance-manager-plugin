@@ -371,7 +371,7 @@ const PAGES = {
     const row = x => {
       const installed = catalogue.find(d => d.key === x.key);
       const status = !installed ? 'Vérification…' : installed.present ? 'Installé' : 'À installer';
-      return `<div class="row"><div class="t"><b>${esc(x.name)}</b><div class="mut small">${esc(x.desc)}</div></div><span class="pill${installed?.present ? ' on' : ''}">${status}</span>${x.page ? '<button type="button" class="btn s" data-go="bb">Commandes</button>' : ''}</div>`;
+      return `<div class="row"><div class="t"><b>${esc(x.name)}</b><div class="mut small">${esc(x.desc)}</div></div><span class="pill${installed?.present ? ' on' : ''}">${status}</span>${x.page ? '<button type="button" class="btn s" data-go="bb" data-commandmode="commands">Configurer les boutons</button>' : ''}</div>`;
     };
     return `<div class="page">${plain('Pour moi · 01', 'Dashs & Overlays', 'Tes affichages Endurance Manager, au même endroit.')}
       <section class="card stack">
@@ -428,14 +428,14 @@ const PAGES = {
     const tabs = `<div class="tabs" role="tablist">${[['commands','Commandes'],['deck','Stream Deck']].map(([k,n]) => `<button type="button" class="tab" role="tab" aria-selected="${mode === k}" data-commandmode="${k}">${n}</button>`).join('')}</div>`;
     const top = `<div class="page">${head('bb', '', 'Le menu des stands, la voiture, les caméras et le poste sur ton volant ou ton Stream Deck.')}
       ${tabs}
-      <div class="btns"><button type="button" class="btn s" data-go="relais">Dash Black box</button><button type="button" class="btn s" data-go="profils">Profils voiture</button></div>
+      <div class="btns"><button type="button" class="btn s" data-go="relais">Voir dans Dashs &amp; Overlays</button><button type="button" class="btn s" data-go="profils">Profils voiture</button></div>
       ${b.pending ? stateCard('Au prochain lancement de SimHub', S.modules.bb ? 'Le module démarre quand SimHub redémarre.' : 'Le module s’arrête quand SimHub redémarre.', 'wait', 'En attente') : ''}
       ${S.modules.bb && !b.running && !b.pending ? stateCard('FMT companion bloqué', esc(b.status), 'bad', 'À corriger') : ''}`;
-    if (mode === 'deck') return top + `<section class="card stack"><h2>Stream Deck · Endurance Manager FMT</h2>
+    if (mode === 'deck') return top + `<section class="card stack"><h2>Stream Deck · Endurance Manager Racing</h2>
       <p class="mut">Le profil fourni utilise les rôles du Control Mapper. Les touches et valeurs dynamiques restent modifiables dans les outils natifs.</p>
       <div class="row"><div class="t"><b>Black box sur boutons</b><div class="mut small">Rôles FMT pour les commandes voiture et stands.</div></div>${sw('bb')}</div>
       <div class="row"><div class="t"><b>Profils voiture</b><div class="mut small">Trois rôles EM - Profil.</div></div>${sw('profils')}</div>
-      <div class="btns"><button type="button" class="btn p" data-bb="bbDeck" ${b.running && g && !g.error ? '' : 'disabled'}>Exporter le profil Stream Deck</button><button type="button" class="btn" data-bb="bbMapper" ${b.running && g && !g.error && g.mapper.ready ? '' : 'disabled'}>Ouvrir Control Mapper</button></div>
+      <div class="btns"><button type="button" class="btn p" data-bb="bbDeck" ${b.running && g && !g.error ? '' : 'disabled'}>Exporter le profil Racing</button><button type="button" class="btn" data-bb="bbMapper" ${b.running && g && !g.error && g.mapper.ready ? '' : 'disabled'}>Ouvrir Control Mapper</button></div>
       <p class="mut small">Installe le plugin SimHub Dynamic Button dans le logiciel Stream Deck, puis importe le profil exporté. Garde une copie de ton profil personnalisé avant de le remplacer.</p>
       <p class="mut small">${b.running ? 'Moteur FMT démarré.' : 'Active le module puis redémarre SimHub pour exporter le profil.'}</p></section></div>`;
     if (!b.running) return top + `<p class="mut small">${esc(b.status)}</p></div>`;
@@ -626,7 +626,7 @@ document.addEventListener('click', async (e) => {
   if (UI.tip) UI.tip = null;
   if (d.later !== undefined) { act({ do: 'later' }, true); return; }
   if (d.see) { if (WIN) act({ do: 'see', page: d.see }, true); else { UI.page = d.see; save('page', d.see); render(); } return; }
-  if (d.go) { UI.page = d.go; save('page', d.go); $('main').scrollTop = 0; render(); return; }
+  if (d.go) { if (d.commandmode) UI.commandMode = d.commandmode; UI.page = d.go; save('page', d.go); $('main').scrollTop = 0; render(); return; }
   if (d.dashfilter) { UI.dashFilter = d.dashfilter; render(); return; }
   if (d.commandmode) { UI.commandMode = d.commandmode; render(); return; }
   if (d.module) { S.modules[d.module] = !S.modules[d.module]; render(); await act({ do: 'module', key: d.module, on: S.modules[d.module] }); return; }
