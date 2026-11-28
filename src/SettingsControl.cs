@@ -263,9 +263,10 @@ namespace EnduranceManager.SimHub
                     + (Report.LastSent is string at ? $" Dernier envoi à {at}." : "")
                     + (plugin.Link == null ? " Pas encore relié au site : les fichiers restent dans Documents\\Endurance Manager\\Retours." : "");
             }
-            companionText.Text = plugin.Settings.CompanionOn == plugin.Companion.Running ? "Moteur de commandes démarré."
-                : plugin.Settings.CompanionOn ? "Activé : le moteur de commandes démarre au prochain lancement de SimHub." + (plugin.Companion.Status.StartsWith("Module") ? "" : "\n" + plugin.Companion.Status)
-                : "Coupé : le moteur de commandes s'arrête au prochain lancement de SimHub.";
+            companionText.Text = plugin.Settings.CompanionOn == plugin.Companion.Running
+                ? (plugin.Companion.Running ? "Moteur de commandes démarré." : "Module désactivé.")
+                : plugin.Settings.CompanionOn ? "Redémarre SimHub pour activer les commandes. Si le problème persiste, consulte le diagnostic."
+                : "Coupé : le moteur de commandes s’arrête au prochain lancement de SimHub.";
             wallText.Text = !plugin.Settings.Wall ? "Module coupé." : "Mur des stands : " + plugin.Wall.Status
                 + (plugin.WallServer?.Error is string error && !plugin.WallServer.Running ? "\nPage du mur impossible à lancer : " + error : "");
             wallAddress.Text = plugin.Settings.Wall && plugin.WallServer?.Running == true
