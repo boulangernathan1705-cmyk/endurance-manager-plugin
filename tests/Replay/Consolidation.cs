@@ -50,6 +50,8 @@ namespace EnduranceManager.SimHub.Replay
                 ("Code de liaison et relais : domaines autorisés seulement", LinkDomains),
                 ("Rapports : liaison d'origine, module coupé, secrets masqués, refus gardés", ReportsIsolated),
                 ("Serveur local : clients lents, corps trop gros, autres sites, clé tablette", LocalServer),
+                ("Profils : valeur indisponible, annulation, commandes une par une", ProfileReachRules),
+                ("Fichiers de réglages : écriture atomique, copie de secours, fichier abîmé", SafeFiles),
             })
             {
                 failures = 0;
@@ -270,6 +272,66 @@ namespace EnduranceManager.SimHub.Replay
                 else Console.WriteLine("      (pas d'adresse réseau ici : tests tablette non faits)");
             }
             finally { server.Stop(); }
+        }
+
+        // ── Profils voiture (ProfileCommand.cs : ProfileReach) ───────────────────────────────────────────────────────
+        static void ProfileReachRules()
+        {
+            string F(double? v) => v?.ToString("0") ?? "—";
+            // Reached: 6 → 3, three « − », each read back before the next (never two at once).
+            double? tc = 6; int sent = 0, inFlight = 0, maxInFlight = 0;
+            string r = ProfileReach.Run("TC", 3, 0.5, () => tc, up => { inFlight++; maxInFlight = Math.Max(maxInFlight, inFlight); sent++; tc += up ? 1 : -1; inFlight--; return null; }, () => true, F, _ => { });
+            Is(r == null && tc == 3 && sent == 3 && maxInFlight == 1, "atteint en trois commandes successives");
+            // The game gives no value: never a success, nothing sent (the 1st audit's defect).
+            sent = 0;
+            r = ProfileReach.Run("TC", 3, 0.5, () => null, up => { sent++; return null; }, () => true, F, _ => { });
+            Is(r == "TC (valeur indisponible)" && sent == 0, "valeur indisponible = pas une réussite : " + r);
+            // The value disappears after a click: stopped.
+            tc = 6; sent = 0;
+            r = ProfileReach.Run("TC", 3, 0.5, () => sent == 0 ? tc : null, up => { sent++; return null; }, () => true, F, _ => { });
+            Is(r != null && sent == 1, "lecture interrompue : " + r);
+            // Another car or session during the clicks: cancelled at once.
+            tc = 8; sent = 0; bool same = true;
+            r = ProfileReach.Run("TC", 2, 0.5, () => tc, up => { sent++; tc--; if (sent == 2) same = false; return null; }, () => same, F, _ => { });
+            Is(r != null && r.Contains("annulé") && sent == 2, "annulé au changement de voiture/séance : " + r);
+            // A click that moves nothing twice: stopped, with the values.
+            tc = 5; sent = 0;
+            r = ProfileReach.Run("TC", 2, 0.5, () => tc, up => { sent++; return null; }, () => true, F, _ => { });
+            Is(r != null && r.Contains("reste à 5 au lieu de 2") && sent == 2, "sans effet : " + r);
+            // An error of the command engine is kept as is.
+            r = ProfileReach.Run("TC", 2, 0.5, () => 5, up => "Control Mapper pas prêt", () => true, F, _ => { });
+            Is(r == "TC (Control Mapper pas prêt)", "erreur du moteur gardée");
+            // TC counted the other way on some cars: « + » lowers, seen once then swapped.
+            tc = 2; sent = 0;
+            r = ProfileReach.Run("TC", 5, 0.5, () => tc, up => { sent++; tc += up ? -1 : 1; return null; }, () => true, F, _ => { });
+            Is(r == null && tc == 5, "sens inversé détecté : " + r);
+        }
+
+        // ── Fichiers de réglages (SafeFile.cs) ───────────────────────────────────────────────────────────────────────
+        sealed class Sample_ { public int N; public List<string> Names = new List<string>(); }
+        static void SafeFiles()
+        {
+            string home = Temp();
+            try
+            {
+                string path = Path.Combine(home, "profils.json");
+                Is(SafeFile.Load<Sample_>(path, out var note) == null && note == null, "pas de fichier : rien, sans erreur");
+                Is(SafeFile.Save(path, new Sample_ { N = 1 }) == null && !File.Exists(path + ".tmp"), "première écriture");
+                Is(SafeFile.Save(path, new Sample_ { N = 2 }) == null && File.Exists(path + ".bak"), "copie de secours gardée");
+                Is(SafeFile.Load<Sample_>(path, out note)?.N == 2 && note == null, "relu");
+                // A cut write (half a file): the backup comes back, the damaged file is kept aside, and it is said.
+                File.WriteAllText(path, "{\"N\": 3, \"Names\": [\"Sec\"");
+                var back = SafeFile.Load<Sample_>(path, out note);
+                Is(back?.N == 1 && note != null && Directory.GetFiles(home, "profils.json.corrompu-*").Length == 1, "fichier abîmé : copie de secours reprise (" + note + ")");
+                // An old file (fields missing) still reads: migration by defaults.
+                File.WriteAllText(path, "{\"N\": 7}");
+                Is(SafeFile.Load<Sample_>(path, out note)?.Names != null, "ancien format relu");
+                // A write that cannot happen (folder is a file): the previous file is untouched and the reason given.
+                string blocked = Path.Combine(home, "bloque");
+                File.WriteAllText(blocked, "x");
+                Is(SafeFile.Save(Path.Combine(blocked, "profils.json"), new Sample_()) != null, "échec d'écriture signalé");
+            }
+            finally { try { Directory.Delete(home, true); } catch { } }
         }
 
         static string Temp() { string dir = Path.Combine(Path.GetTempPath(), "em-test-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(dir); return dir; }
