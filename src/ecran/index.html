@@ -321,11 +321,12 @@ function renderWin() {
 // ── Menu ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 function renderNav() {
   const item = (k, name, dot) => `<button type="button" class="nv" data-go="${k}" aria-label="${esc(name)}" ${UI.page === k ? 'aria-current="page"' : ''}>${svg(k)}<span class="lb">${esc(name)}</span>${dot ? `<span class="dot${S.modules[k] ? ' on' : ''}"></span>` : ''}</button>`;
-  $('nav').innerHTML = item('home', 'Accueil')
+  const markup = item('home', 'Accueil')
     + '<div class="grp">Mon cockpit</div><div class="sep"></div>' + SOLO.map((k) => item(k, MOD[k].name, true)).join('') + item('deck', 'Stream Deck')
     + '<div class="grp">Mon équipe</div><div class="sep"></div>' + item('site', 'Connexion au site') + TEAM.filter(k => k !== 'dev').map((k) => item(k, MOD[k].name, true)).join('')
     + '<div class="grp">Assistance</div><div class="sep"></div>' + item('diagnostic', 'Diagnostic et aide') + item('guide', 'Guide') + item('dev', 'Aide au développement', true) + item('souci', 'Signaler un souci') + item('maj', 'Mises à jour' + (S.update ? ' · nouvelle version' : ''))
     + `<div class="ver">Endurance Manager ${esc(S.build)}</div>`;
+  const nav=$('nav'); if(nav._emHtml !== markup) { const focus=document.activeElement; const key=focus && nav.contains(focus) ? focus.dataset.go : null; nav.innerHTML=markup; nav._emHtml=markup; if(key) { const next=Array.from(nav.querySelectorAll('button')).find(x=>x.dataset.go===key); if(next) next.focus({preventScroll:true}); } }
 }
 
 // ── Pages ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -577,24 +578,25 @@ const PAGES = {
 
 // ── Guide (first start) ──────────────────────────────────────────────────────────────────────────────────────────
 function renderGuide() {
-  if (!UI.guide) { $('overlay').innerHTML = ''; return; }
-  const names = ['Bienvenue', 'Modules', 'Site', 'C’est prêt'], k = UI.step;
+  if (!UI.guide) { if ($('overlay').innerHTML) $('overlay').innerHTML = ''; return; }
+  const names = ['Bienvenue', 'Objectifs', 'Site', 'À configurer'], k = UI.step;
   const gm = (key) => `<div class="gm"><span><b>${({relais:'Afficher mes informations de relais',profils:'Créer mes profils Sec, Inter et Pluie',bb:'Configurer mes commandes volant ou Stream Deck',mur:'Afficher mon mur des stands',memo:'Enregistrer mes tours pour mon équipe',equipe:'Partager ma voiture en direct',dev:'Aider au diagnostic'})[key]}</b> <span class="mut small">· ${esc(MOD[key].line)}</span></span>${sw(key)}</div>`;
   const on = Object.values(S.modules).filter(Boolean).length;
   const body = [
     `<div class="eb">Bienvenue</div><h2 id="g-t" style="font-size:26px;line-height:1.2">Tes outils LMU, dans SimHub</h2><p class="mut">Deux minutes pour choisir ce que tu veux. Tout marche sans le site ; le site ajoute ce qui se partage avec l’équipe.</p>`,
     `<h2 id="g-t" style="font-size:22px">Que veux-tu faire dans ton cockpit ?</h2><div class="cap" style="margin-top:6px">Pour moi</div>${SOLO.map(gm).join('')}<div class="cap" style="margin-top:8px">Avec mon équipe</div>${TEAM.map(gm).join('')}`,
     `<div class="eb">Facultatif</div><h2 id="g-t" style="font-size:22px">Relier le site de l’équipe</h2>`
-      + (S.site.linked ? `<p style="color:var(--ok);font-weight:700">✓ Relié · ${esc(S.site.detail)}</p>` : `<p class="mut">Sur le site : Fiches combo, « Relier SimHub », « Créer mon code ». Reviens ici : le plugin le trouve tout seul, ou clique « Coller mon code ».</p>
+      + (S.site.verified ? `<p style="color:var(--ok);font-weight:700">✓ Connecté · ${esc(S.site.detail)}</p>` : `<p class="mut">Sur le site : Fiches combo, « Relier SimHub », « Créer mon code ». Reviens ici : le plugin le trouve tout seul, ou clique « Coller mon code ».</p>
         <div class="btns"><button type="button" class="btn p" data-act="paste">Coller mon code</button><button type="button" class="btn" data-site="/fiches-combo.html">Ouvrir le site</button></div>`),
     `<div class="eb">Tes choix sont enregistrés</div><h2 id="g-t" style="font-size:26px">${on} module${on > 1 ? 's' : ''} sélectionné${on > 1 ? 's' : ''}</h2><p class="mut">Termine la configuration depuis l’accueil. Un module activé n’est pas forcément prêt.</p>${taskList()}`,
   ][k];
-  $('overlay').innerHTML = `<div class="shade"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="g-t">
+  const markup = `<div class="shade"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="g-t">
     <div class="steps">${names.map((n, i) => `<div class="${i <= k ? 'done' : ''} ${i === k ? 'now' : ''}"><i></i>${i + 1} · ${n}</div>`).join('')}</div>
     <div class="stack" style="gap:8px">${body}</div>
     <div class="foot"><button type="button" class="btn s ghost" data-gclose>Plus tard</button><span style="flex:1"></span>
-      ${k > 0 ? '<button type="button" class="btn" data-gprev>Retour</button>' : ''}<button type="button" class="btn p" data-gnext>${k === 3 ? 'Terminer' : k === 2 && !S.site.linked ? 'Plus tard' : 'Suivant'}</button></div>
+      ${k > 0 ? '<button type="button" class="btn" data-gprev>Retour</button>' : ''}<button type="button" class="btn p" data-gnext>${k === 3 ? 'Terminer' : k === 2 && !S.site.verified ? 'Plus tard' : 'Suivant'}</button></div>
   </div></div>`;
+  const overlay=$('overlay'); if (overlay._emHtml !== markup || !overlay.firstChild) { const focus=document.activeElement; const key=focus && overlay.contains(focus) ? JSON.stringify(focus.dataset) : null; overlay.innerHTML=markup; overlay._emHtml=markup; if(key && key !== '{}') { const next=Array.from(overlay.querySelectorAll('button,input')).find(x=>JSON.stringify(x.dataset)===key); if(next) next.focus({preventScroll:true}); } }
 }
 
 // ── Black box sur boutons: FMT companion's commands, by family (tabs) and group (folds) ─────────────────────────────
@@ -664,16 +666,16 @@ document.addEventListener('click', async (e) => {
   if (d.zerono !== undefined) { UI.zeroArm = false; render(); return; }
   if (d.restore !== undefined) { if (!UI.restoreArm) { UI.restoreArm = true; render(); return; } UI.restoreArm = false; render(); act({ do: 'restore' }); return; }
   if (d.restoreno !== undefined) { UI.restoreArm = false; render(); return; }
-  if (d.memorise) { act({ do: 'memorise', i: +d.memorise }, true); toast('Mémorisation…'); return; }
-  if (d.apply) { act({ do: 'apply', i: +d.apply }, true); return; }
+  if (d.memorise) { const result=await act({ do: 'memorise', i: +d.memorise }, true); if(result.ok) toast('Mémorisation demandée. Vérifie les valeurs du profil.'); return; }
+  if (d.apply) { const result=await act({ do: 'apply', i: +d.apply }, true); if(result.ok) toast('Application demandée. Vérifie les réglages dans LMU.'); return; }
   if (d.pit) { act({ do: 'pit', i: +d.pit, key: d.key, on: t.checked }, true); return; }
   if (d.site) { act({ do: 'site', path: d.site }); return; }
   if (d.record !== undefined) { S.recording = !S.recording; render(); act({ do: 'record', on: S.recording }, true); return; }
   if (d.signal !== undefined) { const a = await act({ do: 'signal', note: UI.note || '' }); if (a.ok) { UI.note = ''; const n = $('note'); if (n) n.value = ''; } return; }
   if (d.guide !== undefined) { UI.guide = true; UI.step = 0; render(); return; }
   if (d.gclose !== undefined) { UI.guide = false; render(); act({ do: 'guideDone' }, true); return; }
-  if (d.gprev !== undefined) { UI.step = Math.max(0, UI.step - 1); render(); return; }
-  if (d.gnext !== undefined) { if (UI.step === 3) { UI.guide = false; UI.page = 'home'; act({ do: 'guideDone' }, true); } else UI.step++; render(); return; }
+  if (d.gprev !== undefined) { UI.step = UI.step === 3 && !TEAM.some(k => S.modules[k]) ? 1 : Math.max(0, UI.step - 1); render(); return; }
+  if (d.gnext !== undefined) { if (UI.step === 3) { UI.guide = false; UI.page = 'home'; act({ do: 'guideDone' }, true); } else UI.step = UI.step === 1 && !TEAM.some(k => S.modules[k]) ? 3 : UI.step + 1; render(); return; }
   if (d.bbcheck) { const r = S.bb.page && S.bb.page.rows.find((x) => x.id === d.bbcheck); if (r) r.on = t.checked; act({ do: 'bbCheck', id: d.bbcheck, on: t.checked }, true); return; }
   if (d.bbtest) { act({ do: 'bbTest', id: d.bbtest }); return; }
   if (d.bbtab) { UI.bbTab = d.bbtab; UI.bbq = ''; render(); return; }
@@ -684,7 +686,7 @@ document.addEventListener('click', async (e) => {
   if (d.act) {
     const map = { wall: { do: 'wall', on: false }, wallFull: { do: 'wall', on: true } };
     act(map[d.act] || { do: d.act });
-    if (d.act === 'copyWall') toast('Adresse copiée.');
+    
   }
 });
 document.addEventListener('change', (e) => {
