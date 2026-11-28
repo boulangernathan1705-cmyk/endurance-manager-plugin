@@ -470,7 +470,7 @@ const stateCard = (title, sub, cls, text, extra) => `<div class="state ${cls}"><
 
 // ── What a version changes (Update.cs, src/changements.json) ─────────────────────────────────────────────────────
 const TAG = { nouveau: 'Nouveau', mieux: 'Mieux', corrige: 'Corrigé' };
-const PLACE = { home: 'Accueil', guide: 'Assistance › Guide', souci: 'Assistance › Signaler un souci', maj: 'Assistance › Mises à jour' };
+const PLACE = { home: 'Accueil', site: 'Mon équipe › Connexion au site', deck: 'Mon cockpit › Stream Deck', diagnostic: 'Assistance › Diagnostic et aide', guide: 'Assistance › Guide', souci: 'Assistance › Signaler un souci', maj: 'Assistance › Mises à jour' };
 const where = (p) => (MOD[p] ? MOD[p].group + ' › ' + MOD[p].name : PLACE[p] || '');
 const changeList = (list, see) => (list || []).map((c) => `<div class="card chg"><div style="flex:1;min-width:0"><div><span class="tag ${esc(c.type)}">${esc(TAG[c.type] || c.type)}</span><b>${esc(c.text)}</b></div>`
   + `${where(c.page) ? `<div class="where">${esc(where(c.page))}</div>` : ''}</div>${see && where(c.page) ? `<button type="button" class="btn s" data-see="${esc(c.page)}">Voir</button>` : ''}</div>`).join('');

@@ -1,0 +1,116 @@
+# Benchmark 0.3.0 : avant / après
+
+Outil permanent : `tests/Benchmark` (rejeu et synthétique), `tests/Benchmark/pc/Mesurer-SimHub.ps1` (PC réel),
+« Mesure avancée » dans Diagnostic (`src/Perf.cs`, plugin dans SimHub réel). Mode d'emploi : `tests/Benchmark/README.md`.
+
+**Ce qui est mesuré ici** : rejeu et synthétique, sans SimHub ni LMU, sur une machine cloud (Ubuntu 24.04, .NET 8,
+Xeon 2,1 GHz, 4 cœurs, 3 répétitions). **Rien ici ne vaut pour le PC de Nathan (5800X3D)** : les familles « SimHub réel »,
+« LMU réel » et « matériel » restent à mesurer (sessions A à D, `docs/tests-manuels-0.3.0.md`). Aucun chiffre n'est
+inventé : les fichiers bruts sont dans `tests/Benchmark/resultats/`.
+
+- Avant : commit `4baae1a` (`avant-4baae1a-cloud-linux.json`)
+- Après : commit `98fd053` (`apres-98fd053-cloud-linux.json`), même commande, même machine
+
+## Rejeu Le Mans · Peugeot 9x8 (39 tours, 85 342 lectures à 10 Hz)
+
+| Mesure | Avant | Après | Lecture |
+| --- | --- | --- | --- |
+| Boucle P50 | 9,3 µs | 9,0 µs | identique (bruit) |
+| Boucle P95 | 486–496 µs | 467–485 µs | identique (bruit) |
+| Boucle P99 | 608–713 µs | 548–615 µs | identique (bruit) |
+| CPU, 1 cœur | 0,064–0,066 % | 0,059–0,063 % | identique (bruit) |
+| Allocations par lecture | 46 719 o | 46 614 o | identique |
+| GC gen0 par séance | 31–33 | 31–32 | identique |
+| **Appels API LMU par heure** | **5 407** | **1 849** | **−66 %** |
+| dont lecture de la recharge | 3 600 | 42 | lue au stand et 20 s après la sortie, plus en piste |
+| Mur équipage, messages / h | 3 600 | 3 600 | inchangé (fréquence gardée) |
+| Mur équipage, octets / h | 2,08 Mo | 2,08 Mo | inchangé |
+
+Paul Ricard · Oreca 07 (pas d'hybride) : identique avant/après (1 806 appels API/h, 0 lecture de recharge).
+
+Modules (moyenne µs, 1re répétition, Le Mans) : mur local 333 → 316, message équipage 127 → 127, Computed 5,8 → 5,7,
+Course.Update 14,3 → 13,3. Le menu des stands passe de 14,7 à 42,7 µs en moyenne sur Le Mans mais valait déjà 42,8 µs
+sur Paul Ricard avant : réponse simulée, sensible au bruit, pas un changement du code.
+
+**Conclusion** : la boucle de lecture ne coûte ni plus ni moins (aucun code ajouté dans le chemin chaud hors
+`Perf.Begin()`, une lecture de booléen quand la mesure est coupée). Le gain réel est côté LMU : 3 558 requêtes HTTP
+locales de moins par heure de course en hybride.
+
+## Synthétique
+
+| Scénario | Avant | Après |
+| --- | --- | --- |
+| Serveur local, `/vue` une par une, P50 | 651 µs | 931 µs (un fil court par requête, coût de création) |
+| `/vue`, 16 en parallèle, P99 | 2,67 s | 0,20 s |
+| 48 clients lents, connexions encore ouvertes après 8 s | 10 | 0 |
+| 48 clients lents, une requête normale de la même adresse | 9,2 s | refusée (limite 6 par adresse) ou 1,7 ms |
+| Corps de 200 Ko | 200 (lu tronqué et traité) | 413 |
+| File d'envoi vide | « vérifié » sans requête | rien de confirmé (`null`), 0 requête |
+| Écriture d'une séance en file, P50 | 120 µs | 78 µs |
+| Journal coupé / allumé, par ligne | 0,08 / 1,15 µs | 0,06 / 1,10 µs |
+| Lecture d'un code de liaison | 0,53 µs | 1,29 µs (domaines vérifiés ; mis en cache dans la boucle) |
+
+## Tableau des indicateurs demandés
+
+« Rejeu » = machine cloud, sans SimHub. « PC » = à mesurer en sessions B et D (`Mesurer-SimHub.ps1` + Mesure avancée).
+
+| Indicateur | Avant | Après | Évolution | Objectif | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| CPU moyen (fil de lecture, rejeu, 1 cœur) | 0,065 % | 0,061 % | bruit | ne pas monter | VALIDÉ (rejeu) · À TESTER SUR SIMHUB |
+| CPU P95 / P99 / max de SimHub | — | — | — | stable 2 h | À TESTER SUR SIMHUB |
+| RAM moyenne / max de SimHub | — | — | — | < +20 Mo/h | À TESTER SUR SIMHUB |
+| Allocations par lecture (rejeu) | 46 719 o | 46 614 o | = | ne pas monter | VALIDÉ (rejeu) |
+| GC gen0 par séance Le Mans (rejeu) | 31–33 | 31–32 | = | ne pas monter | VALIDÉ (rejeu) |
+| Fils / poignées de SimHub | — | — | — | stables | À TESTER SUR SIMHUB |
+| Boucle principale P50 / P99 (rejeu) | 9,3 / 608–713 µs | 9,0 / 548–615 µs | bruit | ne pas monter | VALIDÉ (rejeu) |
+| Fréquence réelle de lecture | 10 Hz | 10 Hz | inchangée | inchangée | VALIDÉ (code) · PC via Mesure avancée |
+| Temps de démarrage du plugin | — | — | — | — | À TESTER SUR SIMHUB |
+| Ouverture des pages de l'écran (`/etat`) | — | Mesure avancée « écran du plugin » | — | < 50 ms | À TESTER SUR SIMHUB |
+| Ouverture des commandes | — | — | — | — | À TESTER SUR SIMHUB |
+| Application d'un profil | — | affichée (« en x s ») | — | — | À TESTER SUR LMU |
+| Appels API LMU / h (hybride) | 5 407 | 1 849 | −66 % | baisser | VALIDÉ (rejeu) |
+| Messages WebSocket / h (équipage) | 3 600 | 3 600 | = | inchangé | VALIDÉ (rejeu) |
+| Volume réseau / h (équipage) | 2,08 Mo | 2,08 Mo | = | inchangé | VALIDÉ (rejeu) |
+| Taille max des files | séances : illimitée par liaison ; rapports : illimitée | rapports : 200 en attente, 30 jours | bornée | bornée | CORRIGÉ (rapports) |
+| Latence du mur | — | — | — | — | À TESTER SUR MATÉRIEL |
+| Croissance mémoire en session longue | — | — | — | aucune continue | À TESTER SUR SIMHUB (session D) |
+| Coût de WebView2 | — | compté par `Mesurer-SimHub.ps1` (processus enfants) | — | — | À TESTER SUR SIMHUB |
+| Coût du diagnostic (journal coupé / allumé) | 0,08 / 1,15 µs par ligne | 0,06 / 1,10 µs | = | négligeable | VALIDÉ (synthétique) |
+| Coût de la Mesure avancée coupée | — | 0 octet alloué sur 100 000 appels | — | nul | VALIDÉ (contrôle `PerfRules`) |
+
+## Mesures à faire sur le PC (non faites ici)
+
+Avec `Mesurer-SimHub.ps1` (CPU et mémoire de SimHub, poignées, fils, WebView2) et la Mesure avancée du plugin
+(temps de chaque partie de la lecture, `/etat` de l'écran) : voir sessions A à D. À comparer : 0.2.2 et 0.3.0, mêmes
+modules, même séance.
+
+## Coût Cloudflare (1 à 250 pilotes)
+
+Tarifs officiels lus le 28/11/2026 (developers.cloudflare.com : Workers, D1, Durable Objects pricing).
+Deux comptes distincts : **site** (`endurance-manager.app`, partagé avec esprit-canin) et **relais** (second compte,
+partage en direct). Plan gratuit : Workers 100 000 requêtes/jour ; D1 5 M lignes lues et 100 000 écrites/jour ;
+Durable Objects 100 000 requêtes/jour et 13 000 Go-s/jour, messages WebSocket entrants comptés 1 pour 20, sortants
+gratuits. Payant (5 $/mois) : Durable Objects 1 M requêtes/mois puis 0,15 $/M, 400 000 Go-s puis 12,50 $/M Go-s.
+
+**Ce que fait un pilote** (code lu dans `src/`) :
+- Site : vérification de la liaison toutes les 30 min tant que SimHub tourne avec un module d'équipe (nouveau en 0.3.0,
+  2 req/h, 3 lignes lues, au plus 1 écrite), vérification de mise à jour 1/h, 1 envoi par séance, 1 laissez-passer par
+  connexion au relais, rapports si « Aide au développement ».
+- Relais : 1 message par seconde en piste, plus 9 rapides par seconde quand un coéquipier regarde ; la salle écrit son
+  état toutes les 30 s ; API WebSocket Hibernation (pas de durée facturée entre deux messages).
+
+**Hypothèse de calcul** (à remplacer par les vrais chiffres du tableau de bord) : SimHub ouvert 4 h/jour, 2 h en piste,
+regardé la moitié du temps, 3 séances/jour.
+
+| Pilotes | Site, requêtes/jour | Relais, messages entrants/jour | Relais, requêtes facturées/jour (÷20) | Plan gratuit |
+| --- | --- | --- | --- | --- |
+| 1 | ≈ 20 | 39 600 | ≈ 2 000 | oui |
+| 10 | ≈ 200 | 396 000 | ≈ 19 800 | oui |
+| 50 | ≈ 1 000 | 1,98 M | ≈ 99 000 | à la limite du relais |
+| 100 | ≈ 2 000 | 3,96 M | ≈ 198 000 | non pour le relais (≈ 5 $/mois + ≈ 0,8 $) |
+| 250 | ≈ 5 000 | 9,9 M | ≈ 495 000 | non pour le relais (≈ 5 $/mois + ≈ 2,1 $ de requêtes) |
+
+Le site reste très loin de ses limites (5 000 requêtes/jour pour 250 pilotes, dont 2 000 pour la vérification de
+liaison). Le poste qui monte est le relais, et seulement quand quelqu'un regarde (les 9 messages rapides). La durée des
+Durable Objects n'est pas chiffrée ici : elle dépend du temps de traitement par message, à lire dans le tableau de bord
+du compte relais. **Aucun test de charge n'a été fait sur la production.**

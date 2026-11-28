@@ -71,3 +71,12 @@ Ce que Nathan a décidé, avec la date. Les idées refusées ne sont pas à repr
 - Organisation validée : Dashs & Overlays, Commandes & Black box (Stream Deck inclus), Profils voiture, Mur des stands, Mémo et partage équipe. Conserver la DA actuelle du site et les fonctionnalités existantes.
 - Dash Studio et Control Mapper restent les référentiels natifs ; pas de moteur d'affichage ni de mapping parallèle. Objectif de gestion directe depuis le plugin uniquement après vérification de la compatibilité avec SimHub réel. Remplace le principe antérieur selon lequel l'association des boutons ne devait se faire que dans Control Mapper, sans autoriser d'écriture non vérifiée.
 - Mur des stands : chantier d'audit indépendant, pas de refonte visuelle dans la réorganisation.
+
+
+## Consolidation 0.3.0 (28/11/2026)
+
+- Recharge (regen) : lue au stand et 20 s après la sortie des stands (Nathan : « la lecture se fait en sortie des
+  stands et plus après en course »), montrée comme dernière valeur connue avec son heure, jamais une valeur inventée.
+- Mise à jour : jamais d'installation automatique sans manifeste signé ; pas de contournement. Sans clé : manuel.
+- Fréquences de télémétrie gardées (10 Hz, mur 1 + 9 messages/s) : aucune réduction sans mesure qui la justifie.
+- Le suivi de configuration ne prétend jamais qu'un matériel marche : ce que le plugin ne voit pas, le pilote le confirme.

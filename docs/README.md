@@ -13,6 +13,10 @@
 | [mur-des-stands.md](mur-des-stands.md) | Le mur des stands : dans SimHub (solo) et sur le site (équipage) |
 | [lien-avec-le-site.md](lien-avec-le-site.md) | Ce que le plugin échange avec le site : code de liaison, routes, formats, mise à jour |
 | [tests-et-ci.md](tests-et-ci.md) | Compiler sans SimHub, façade, ApiCheck, enregistreur, rejeu, photos de l'écran |
-| [publier.md](publier.md) | Sortir une version pour les pilotes |
+| [publier.md](publier.md) | Sortir une version pour les pilotes (et la clé de signature des mises à jour) |
+| [audit-0.3.0.md](audit-0.3.0.md) | Consolidation 0.3.0 : défauts, corrections, verdict |
+| [securite-0.3.0.md](securite-0.3.0.md) | Mises à jour signées, liaison, relais, rapports, serveur local |
+| [benchmark-0.3.0.md](benchmark-0.3.0.md) | Mesures avant/après et coût Cloudflare |
+| [tests-manuels-0.3.0.md](tests-manuels-0.3.0.md) | Sessions d'essai sur le PC (A à D) |
 | [api-lmu.md](api-lmu.md) | Inventaire des données de Le Mans Ultimate (API locale, mémoire partagée) |
 | [fonctionnement.md](fonctionnement.md) | Description technique détaillée, version par version (ancien README du plugin) |

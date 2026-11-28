@@ -24,3 +24,19 @@
 Le zip de la Release s'installe aussi tout seul : son installeur prend la DLL posée à côté de lui.
 
 Chaque version affiche son identité « x.y.z (commit) » dans l'onglet Général.
+
+## Clé de signature des mises à jour (0.3.0, une seule fois)
+
+Sans elle, les plugins 0.3.0 annoncent les versions mais ne les installent pas seuls (installation à la main).
+
+1. Sur le PC de Nathan, PowerShell : `tools\signature\Creer-cle.ps1`. La clé privée part dans le presse-papiers (une
+   sauvegarde chiffrée pour ce compte Windows est faite dans `Documents\Endurance Manager\Signature`) et la clé
+   publique s'écrit dans `cle-publique.txt`.
+2. GitHub › ce dépôt › Settings › Secrets and variables › Actions › New secret `UPDATE_SIGNING_KEY` : coller.
+3. Coller la ligne de `cle-publique.txt` dans `UpdateTrust.Production` (`src/UpdateTrust.cs`), PR, fusion.
+4. Dès lors, chaque Release sur `main` joint `manifeste.json` signé, et la PR du site le range dans
+   `connectors/simhub-plugin/v0/` (le build du site vérifie qu'il annonce bien la DLL).
+
+Clé perdue : `tools\signature\Recuperer-cle.ps1` (même compte Windows). Clé compromise : nouvelle clé, nouvel
+identifiant (`kid`) dans `UpdateTrust.Production`, l'ancien retiré ; les plugins déjà installés suivent à la version
+suivante installée à la main.
