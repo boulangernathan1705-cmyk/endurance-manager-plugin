@@ -72,6 +72,7 @@ namespace EnduranceManager.SimHub
                 modules = new { relais = s.Overlays, profils = s.Profiles, bb = s.CompanionOn, mur = s.Wall, memo = s.Enabled, equipe = s.Share, dev = s.Report },
                 laps = s.StintLaps,
                 dashboards = (query ?? "").Contains("dash=1") ? Dashes.Catalog() : null,
+                deckDiagnostic = (query ?? "").Contains("deckdiag=1") ? plugin.DeckDiagnostic() : null,
                 bb = new { running = plugin.Companion.Running, pending = s.CompanionOn != plugin.Companion.StartAttempted, status = plugin.Companion.Status, page = plugin.Companion.Running && (query ?? "").Contains("bb=1") ? plugin.CompanionPage.State() : null, buttons = Repartir.State(plugin) },
                 mur = new
                 {
