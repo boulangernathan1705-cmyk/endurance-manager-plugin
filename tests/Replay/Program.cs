@@ -1,6 +1,7 @@
 // Point d'entrée des tests de rejeu :
 //   dotnet run -c Release                       tous les tests (séances de fixtures/), résultats dans out/
 //   dotnet run -c Release -- rejouer <f.emrec>   rejoue un enregistrement du plugin, chiffres du dash dans out/
+//   dotnet run -c Release -- controles           les contrôles seuls, sans rejouer les séances (rapide)
 //   dotnet run -c Release -- fabriquer <f.json> <sortie.emrec>   la mémoire de LMU refaite depuis une séance
 using System;
 using System.IO;
@@ -39,6 +40,7 @@ namespace EnduranceManager.SimHub.Replay
                     foreach (var e in run.Errors.Take(20)) Console.WriteLine("  " + e);
                     return run.Errors.Count == 0 ? 0 : 1;
                 }
+                if (args.Length >= 1 && args[0] == "controles") return Checks.RunAll(new System.Collections.Generic.List<string>(), out_) ? 0 : 1;
                 var fixtures = Directory.GetFiles(Path.Combine(here, "fixtures"), "*.json").OrderBy(f => f).ToList();
                 return Checks.RunAll(fixtures, out_) ? 0 : 1;
             }

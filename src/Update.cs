@@ -9,7 +9,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
-using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using Newtonsoft.Json.Linq;
@@ -18,29 +17,37 @@ namespace EnduranceManager.SimHub
 {
     public class Updater
     {
-        readonly HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        readonly HttpClient client;
         readonly string folder;
+        readonly Func<string> channelSetting;
+        readonly IDictionary<string, (string X, string Y)> keys;
         DateTime checkedAt = DateTime.MinValue;
         int busy, installing;
 
         public static readonly Version Current = typeof(Updater).Assembly.GetName().Version;
-        // Without the site module, the public site gives the updates: SimHub alone keeps up to date too.
-        public const string PublicSite = "https://endurance-manager.app";
-        // The 0.x line (new numbering from 0.1.0, 22/11/2026) has its own folder on the site: /downloads/simhub/ still holds
-        // the old 2.x plugin, which a 0.x would otherwise take for a newer version.
-        public const string Channel = "/downloads/simhub/v0/";
+        // The public site, for the links of the screen (never an update source chosen by the link code any more).
+        public const string PublicSite = UpdateTrust.StableSite;
+        public const string Channel = UpdateTrust.Folder;
         public const string DllName = "EnduranceManager.SimHub.dll";
-        static string Origin(LinkCode code) => code?.Origin ?? PublicSite;
         // « 2.6.0 (abc1234) »: the version and the commit it was built from, one build told from another.
         public static string Build
+        {
+            get
+            {
+                string commit = Commit;
+                return Current.ToString(3) + (commit.Length > 0 ? " (" + (commit.Length > 7 ? commit.Substring(0, 7) : commit) + ")" : "");
+            }
+        }
+
+        // The commit the DLL was built from (CI: GITHUB_SHA), "" for a local build.
+        public static string Commit
         {
             get
             {
                 string info = (typeof(Updater).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false) is object[] a && a.Length > 0
                     ? ((System.Reflection.AssemblyInformationalVersionAttribute)a[0]).InformationalVersion : null) ?? "";
                 int plus = info.IndexOf('+');
-                string commit = plus > 0 ? info.Substring(plus + 1) : "";
-                return Current.ToString(3) + (commit.Length > 0 ? " (" + (commit.Length > 7 ? commit.Substring(0, 7) : commit) + ")" : "");
+                return plus > 0 ? info.Substring(plus + 1) : "";
             }
         }
 
@@ -56,23 +63,77 @@ namespace EnduranceManager.SimHub
         // The latest version on the site, when it is newer than this one, and what it changes.
         public Version Available { get; private set; }
         public List<Change> Changes { get; private set; } = new List<Change>();
+        // A newer version exists but cannot be installed from here (no valid signature): to install by hand.
+        public volatile bool ManualOnly;
         // While « Mettre à jour » runs: "telechargement", then "redemarrage". Error: why it stopped (nothing was changed).
         public volatile string Phase;
         public volatile string Error;
         public volatile bool CheckSucceeded;
         public volatile string CheckError;
+        // The channel and site the last check used ("stable" / "beta").
+        public string ChannelName { get; private set; } = "stable";
+        // The previous version kept by the last update, to go back to it (« Revenir à la version précédente »).
+        public string Backup => Path.Combine(folder, "precedente", DllName);
+        // After an update: did the DLL SimHub loaded match the one expected? null when there was no update to check.
+        public static string LastInstall { get; private set; }
 
-        public Updater(string home) { folder = Path.Combine(home, "update"); }
+        // channel: the setting (« stable », « beta » or empty = from the link). transport and keys: for the tests.
+        public Updater(string home, Func<string> channel = null, HttpMessageHandler transport = null, IDictionary<string, (string X, string Y)> keys = null)
+        {
+            folder = Path.Combine(home, "update");
+            channelSetting = channel ?? (() => null);
+            this.keys = keys ?? UpdateTrust.Production;
+            // No redirect is followed: an update comes from the two sites themselves, or not at all.
+            client = new HttpClient(transport ?? new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(60) };
+        }
 
         // The pictures of the screen (tests/Preview): a version as if the site gave it.
         public void Pretend(Version version, List<Change> changes) { Available = version; Changes = changes; }
 
-        // « 1.2.0 » on the site, 1.2.0.0 in the DLL.
-        static Version Full(Version version) => new Version(version.Major, version.Minor, Math.Max(version.Build, 0), Math.Max(version.Revision, 0));
+        static Version Full(Version version) => UpdateTrust.Full(version);
 
         public static List<Change> Read(JToken list) => (list as JArray ?? new JArray()).OfType<JObject>()
             .Select(c => new Change { Type = (string)c["type"] ?? "mieux", Text = (string)c["text"] ?? "", Page = (string)c["page"] })
             .Where(c => c.Text.Length > 0).ToList();
+
+        string Site(LinkCode code) { ChannelName = UpdateTrust.Channel(channelSetting(), code); return UpdateTrust.Site(ChannelName); }
+
+        // One file of the update folder, from an allowed site only, no redirect, at most max bytes.
+        byte[] Fetch(string url, long max)
+        {
+            var uri = new Uri(url);
+            if (!UpdateTrust.Allowed(uri)) throw new UpdateRefused("source de mise à jour non autorisée");
+            using (var response = client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult())
+            {
+                int status = (int)response.StatusCode;
+                if (status >= 300 && status < 400) throw new UpdateRefused("redirection refusée");
+                if (status == 404) throw new FileNotFoundException("absent du site");
+                if (!response.IsSuccessStatusCode) throw new HttpRequestException("erreur " + status);
+                if (response.Content.Headers.ContentLength > max) throw new UpdateRefused("fichier trop gros");
+                using (var stream = response.Content.ReadAsStreamAsync().GetAwaiter().GetResult())
+                using (var memory = new MemoryStream())
+                {
+                    var buffer = new byte[81920];
+                    int n;
+                    while ((n = stream.Read(buffer, 0, buffer.Length)) > 0)
+                    {
+                        memory.Write(buffer, 0, n);
+                        if (memory.Length > max) throw new UpdateRefused("fichier trop gros");
+                    }
+                    return memory.ToArray();
+                }
+            }
+        }
+
+        // The signed manifest of the channel, verified (UpdateTrust.Verify).
+        UpdateTrust.Manifest Manifest(string site, out List<Change> changes)
+        {
+            string envelope = Encoding.UTF8.GetString(Fetch(site + Channel + "manifeste.json", UpdateTrust.MaxManifest)).TrimStart('\uFEFF');
+            var manifest = UpdateTrust.Verify(envelope, ChannelName, keys);
+            var payload = JObject.Parse(Encoding.UTF8.GetString(Convert.FromBase64String((string)JObject.Parse(envelope)["payload"]))) ;
+            changes = Read(payload["changes"]);
+            return manifest;
+        }
 
         // At most once an hour, aside: a slow site never holds up anything. Never throws.
         public void Check(LinkCode code, bool force = false)
@@ -80,26 +141,42 @@ namespace EnduranceManager.SimHub
             if (!force && DateTime.Now - checkedAt < TimeSpan.FromHours(1)) return;
             if (Interlocked.Exchange(ref busy, 1) == 1) return;
             checkedAt = DateTime.Now;
-            ThreadPool.QueueUserWorkItem(_ =>
+            ThreadPool.QueueUserWorkItem(_ => { try { CheckNow(code); } finally { busy = 0; } });
+        }
+
+        // The check itself (also for the tests, on the calling thread).
+        public void CheckNow(LinkCode code)
+        {
+            string site = Site(code);
+            try
             {
                 try
                 {
-                    var info = JObject.Parse(client.GetStringAsync(Origin(code) + Channel + "plugin.json").GetAwaiter().GetResult());
-                    if (!Version.TryParse((string)info["version"], out var latest))
-                        throw new InvalidDataException("la version publiée est illisible");
-                    bool newer = Full(latest) > Full(Current);
-                    Changes = newer ? Read(info["changes"]) : new List<Change>();
-                    Available = newer ? latest : null;
-                    CheckError = null;
-                    CheckSucceeded = true;
+                    var manifest = Manifest(site, out var changes);
+                    bool newer = Full(manifest.Version) > Full(Current);
+                    Changes = newer ? changes : new List<Change>();
+                    Available = newer ? manifest.Version : null;
+                    ManualOnly = false;
                 }
-                catch (Exception e)
+                catch (Exception e) when (e is UpdateRefused || e is FileNotFoundException)
                 {
-                    CheckSucceeded = false;
-                    CheckError = "Vérification impossible : " + Plain(e) + ".";
+                    // No valid signed manifest: the version is still told (plugin.json), to install by hand only.
+                    var info = JObject.Parse(Encoding.UTF8.GetString(Fetch(site + Channel + "plugin.json", UpdateTrust.MaxManifest)).TrimStart('\uFEFF'));
+                    if (!Version.TryParse((string)info["version"], out var latest)) throw new InvalidDataException("la version publiée est illisible");
+                    bool newer = Full(latest) > Full(Current);
+                    Available = newer ? latest : null;
+                    Changes = newer ? Read(info["changes"]) : new List<Change>();
+                    ManualOnly = newer;
+                    if (newer) { CheckError = "Version " + latest.ToString(3) + " à installer à la main : " + (e is FileNotFoundException ? "pas de manifeste signé sur le site" : e.Message) + "."; CheckSucceeded = true; return; }
                 }
-                finally { busy = 0; }
-            });
+                CheckError = null;
+                CheckSucceeded = true;
+            }
+            catch (Exception e)
+            {
+                CheckSucceeded = false;
+                CheckError = "Vérification impossible : " + Plain(e) + ".";
+            }
         }
 
         // The version just installed and its changes, for the window « Tu as la version… » after SimHub came back.
@@ -116,10 +193,27 @@ namespace EnduranceManager.SimHub
             catch { return null; }
         }
 
-        // The DLL put aside by the last update (renamed while SimHub ran): removed at the next start.
-        public static void Tidy()
+        // At SimHub's start, after an update: the DLL loaded is the one expected (same fingerprint)? Then the DLL put
+        // aside (.old) goes. Not the same: it is kept, and the screen says so (« Revenir à la version précédente »).
+        public static void Tidy(string home = null)
         {
-            try { string old = typeof(Updater).Assembly.Location + ".old"; if (File.Exists(old)) File.Delete(old); } catch { }
+            string location = typeof(Updater).Assembly.Location;
+            string old = location + ".old";
+            string expected = home == null ? null : Path.Combine(home, "update", "attendu.json");
+            try
+            {
+                if (expected != null && File.Exists(expected))
+                {
+                    var wanted = JObject.Parse(File.ReadAllText(expected));
+                    bool same = string.Equals((string)wanted["sha256"], UpdateTrust.Sha256File(location), StringComparison.OrdinalIgnoreCase);
+                    LastInstall = same ? "Version " + (string)wanted["version"] + " installée et vérifiée."
+                        : "La DLL chargée n'est pas celle attendue pour la " + (string)wanted["version"] + " : reviens à la version précédente.";
+                    File.Delete(expected);
+                    if (!same) { Report.Log("mise à jour", LastInstall); return; }
+                }
+                if (File.Exists(old)) File.Delete(old);
+            }
+            catch (Exception e) { Report.Error("Mise à jour (vérification au démarrage)", e); }
         }
 
         // « Mettre à jour »: aside, never twice. quit closes SimHub (its settings saved), which then comes back by itself.
@@ -132,31 +226,10 @@ namespace EnduranceManager.SimHub
             {
                 try
                 {
-                    string origin = Origin(code);
-                    var info = JObject.Parse(client.GetStringAsync(origin + Channel + "plugin.json").GetAwaiter().GetResult());
-                    string version = (string)info["version"];
-                    byte[] dll = client.GetByteArrayAsync(origin + Channel + DllName).GetAwaiter().GetResult();
-                    string sha;
-                    using (var hash = SHA256.Create()) sha = string.Concat(hash.ComputeHash(dll).Select(b => b.ToString("X2")));
-                    if (dll.Length != ((long?)info["size"] ?? -1) || !string.Equals(sha, (string)info["sha256"], StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidDataException("le fichier reçu est abîmé, réessaie");
-                    Directory.CreateDirectory(folder);
-                    string fresh = Path.Combine(folder, DllName);
-                    File.WriteAllBytes(fresh, dll);
-                    // Read again after the restart, for the window « Tu as la version… ».
-                    File.WriteAllText(Path.Combine(folder, "changements.json"), new JObject { ["version"] = version, ["changes"] = info["changes"] ?? new JArray() }.ToString(), new UTF8Encoding(false));
-
                     string target = typeof(Updater).Assembly.Location;
-                    if (!Swap(fresh, target)) SwapAsAdmin(fresh, target);
-                    if (new FileInfo(target).Length != dll.Length) throw new IOException("la copie dans le dossier de SimHub n'a pas pu se faire");
-
+                    Prepare(code, target);
                     Phase = "redemarrage";
-                    var simhub = Process.GetCurrentProcess();
-                    Hidden(Script(
-                        $"Wait-Process -Id {simhub.Id} -Timeout 90 -ErrorAction SilentlyContinue",
-                        $"Start-Process -FilePath {Quote(simhub.MainModule.FileName)} -WorkingDirectory {Quote(Path.GetDirectoryName(simhub.MainModule.FileName))}"), admin: false);
-                    Thread.Sleep(600);
-                    quit();
+                    Restart(quit);
                 }
                 catch (Exception e)
                 {
@@ -166,6 +239,87 @@ namespace EnduranceManager.SimHub
                     installing = 0;
                 }
             });
+        }
+
+        // Everything but the restart (also for the tests, with a target file of their own): the signed manifest, the DLL
+        // checked against it, written, checked again on disk, swapped, checked once more in SimHub's folder. Any check
+        // that fails puts the previous DLL back. Returns the version installed.
+        public Version Prepare(LinkCode code, string target)
+        {
+            string site = Site(code);
+            var manifest = Manifest(site, out var changes);
+            // Never an older or the same version: a replayed old manifest cannot take a pilot back.
+            if (Full(manifest.Version) <= Full(Current)) throw new UpdateRefused("version " + manifest.Version.ToString(3) + " pas plus récente que la " + Current.ToString(3));
+            byte[] dll = Fetch(site + Channel + DllName, UpdateTrust.MaxDll);
+            if (dll.Length != manifest.Size || UpdateTrust.Sha256(dll) != manifest.Sha256)
+                throw new InvalidDataException("le fichier reçu ne correspond pas au manifeste signé, réessaie");
+            Directory.CreateDirectory(folder);
+            string fresh = Path.Combine(folder, DllName);
+            File.WriteAllBytes(fresh, dll);
+            if (UpdateTrust.Sha256File(fresh) != manifest.Sha256) throw new IOException("le fichier écrit sur le disque est abîmé (disque plein ?)");
+            // The version running now, kept to go back to it.
+            if (File.Exists(target))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(Backup));
+                File.Copy(target, Backup, true);
+            }
+            File.WriteAllText(Path.Combine(folder, "changements.json"), new JObject { ["version"] = manifest.Version.ToString(3), ["changes"] = JArray.FromObject(changes) }.ToString(), new UTF8Encoding(false));
+            File.WriteAllText(Path.Combine(folder, "attendu.json"), new JObject { ["version"] = manifest.Version.ToString(3), ["sha256"] = manifest.Sha256 }.ToString(), new UTF8Encoding(false));
+            Put(fresh, target, manifest.Sha256);
+            return manifest.Version;
+        }
+
+        // The fresh DLL in place of the target, by a rename (allowed on a loaded DLL), else with Windows' administrator
+        // prompt; then the target read again: not the expected fingerprint, the previous one goes back.
+        void Put(string fresh, string target, string sha)
+        {
+            if (!Swap(fresh, target)) SwapAsAdmin(fresh, target);
+            string now = File.Exists(target) ? UpdateTrust.Sha256File(target) : "";
+            if (now == sha) return;
+            string old = target + ".old";
+            try { if (File.Exists(old)) { if (File.Exists(target)) File.Delete(target); File.Move(old, target); } } catch { }
+            try { File.Delete(Path.Combine(folder, "attendu.json")); } catch { }
+            throw new IOException(now == "" ? "la copie dans le dossier de SimHub n'a pas pu se faire" : "la DLL copiée ne correspond pas, l'ancienne est remise");
+        }
+
+        // « Revenir à la version précédente »: the DLL kept by the last update goes back, checked the same way.
+        public bool CanRollBack => File.Exists(Backup);
+        public void RollBack(Action quit)
+        {
+            if (Interlocked.Exchange(ref installing, 1) == 1) return;
+            Error = null;
+            Phase = "redemarrage";
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    if (!File.Exists(Backup)) throw new FileNotFoundException("aucune version précédente gardée");
+                    string target = typeof(Updater).Assembly.Location;
+                    string sha = UpdateTrust.Sha256File(Backup);
+                    string fresh = Path.Combine(folder, DllName);
+                    File.Copy(Backup, fresh, true);
+                    Put(fresh, target, sha);
+                    Restart(quit);
+                }
+                catch (Exception e)
+                {
+                    Report.Error("Retour à la version précédente", e);
+                    Error = "Retour impossible (" + Plain(e) + "). Rien n'a changé.";
+                    Phase = null;
+                    installing = 0;
+                }
+            });
+        }
+
+        // SimHub closes and a hidden PowerShell starts it again once it is gone.
+        static void Restart(Action quit)
+        {
+            var simhub = Process.GetCurrentProcess();
+            Hidden(Script(
+                $"Wait-Process -Id {simhub.Id} -Timeout 90 -ErrorAction SilentlyContinue",
+                $"Start-Process -FilePath {Quote(simhub.MainModule.FileName)} -WorkingDirectory {Quote(Path.GetDirectoryName(simhub.MainModule.FileName))}"), admin: false);
+            Thread.Sleep(600);
+            quit();
         }
 
         // The DLL SimHub runs is renamed (allowed while loaded) and the new one put in its place. false: no rights.
@@ -215,6 +369,7 @@ namespace EnduranceManager.SimHub
         static string Plain(Exception e)
         {
             var inner = e is AggregateException a ? a.InnerException ?? e : e;
+            if (inner is UpdateRefused) return inner.Message;
             if (inner is HttpRequestException || inner is System.Threading.Tasks.TaskCanceledException) return "le site ne répond pas, vérifie ta connexion";
             return inner.Message.TrimEnd('.');
         }

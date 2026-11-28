@@ -63,7 +63,7 @@ namespace EnduranceManager.SimHub
                 version = Updater.Current.ToString(3),
                 build = Updater.Build,
                 update = plugin.Updater.Available?.ToString(3),
-                upd = new { changes = Lines(plugin.Updater.Changes), phase = plugin.Updater.Phase, error = plugin.Updater.Error, checkedOk = plugin.Updater.CheckSucceeded, checkError = plugin.Updater.CheckError },
+                upd = new { changes = Lines(plugin.Updater.Changes), phase = plugin.Updater.Phase, error = plugin.Updater.Error, checkedOk = plugin.Updater.CheckSucceeded, checkError = plugin.Updater.CheckError, manual = plugin.Updater.ManualOnly, channel = plugin.Updater.ChannelName, rollback = plugin.Updater.CanRollBack, last = Updater.LastInstall },
                 installed = plugin.Updater.Installed() is var done && done != null ? Lines(done.Value.Changes) : null,
                 go = new { n = plugin.GoCount, page = plugin.GoPage },
                 guideDone = s.GuideDone,
@@ -163,6 +163,17 @@ namespace EnduranceManager.SimHub
                     case "paste": { string said = null; OnScreen(() => said = Paste(false)); return new { ok = said == null, message = said ?? "Code enregistré. La connexion au site reste à vérifier." }; }
                     case "site": return OpenSite((string)a["path"] ?? "/");
                     case "update": return Update();
+                    case "rollback":
+                        if (plugin.GameState == "track") return new { ok = false, message = "Termine d'abord ta séance : SimHub va redémarrer." };
+                        plugin.Updater.RollBack(() => OnScreen(() => Application.Current?.Shutdown(), wait: false));
+                        return Ok();
+                    case "channel":
+                        {
+                            string c = (string)a["value"];
+                            plugin.SetModule(x => x.UpdateChannel = c == "beta" ? "beta" : c == "stable" ? "stable" : null);
+                            plugin.Updater.Check(plugin.Link, force: true);
+                            return Ok(c == "beta" ? "Canal bêta : versions de test du site dev." : "Canal stable.");
+                        }
                     case "later": UpdateWindow.Close(); return Ok();
                     case "see": plugin.See((string)a["page"] ?? "home"); return Ok();
                     case "wall": plugin.OpenWall(on); return Ok();
@@ -267,6 +278,7 @@ namespace EnduranceManager.SimHub
         object Update()
         {
             if (plugin.GameState == "track") return new { ok = false, message = "Termine d'abord ta séance : la mise à jour redémarre SimHub." };
+            if (plugin.Updater.ManualOnly) return new { ok = false, message = plugin.Updater.CheckError ?? "Cette version s'installe à la main." };
             plugin.Updater.Install(plugin.Link, () => OnScreen(() => Application.Current?.Shutdown(), wait: false));
             return Ok();
         }

@@ -54,6 +54,8 @@ namespace EnduranceManager.SimHub
         public bool GuideDone { get; set; } = false;
         // The version the pilot was told about (Update.cs): after an update, the window « Tu as la version… » shows once.
         public string SeenVersion { get; set; }
+        // Update channel: "stable", "beta", or empty = stable (beta for a plugin linked to the test site). Update.cs.
+        public string UpdateChannel { get; set; }
         [Newtonsoft.Json.JsonIgnore] public bool CompanionOn => Companion ?? (System.IO.File.Exists(EnduranceManager.SimHub.Companion.Kept) || System.IO.File.Exists(EnduranceManager.SimHub.Companion.Spare));
     }
 
@@ -166,7 +168,7 @@ namespace EnduranceManager.SimHub
             home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EnduranceManager", "Combos");
             Directory.CreateDirectory(home);
             uploader = new Uploader(home);
-            updater = new Updater(home);
+            updater = new Updater(home, () => Settings.UpdateChannel);
             live = new LiveShare(() => Link);
             wall = new Wall();
             // The mur's page and the plugin's screen: always on this PC (the screen), on the network too while the mur
@@ -348,7 +350,7 @@ namespace EnduranceManager.SimHub
             Menu.Shared = Companion.Offer;
             EnduranceManager.SimHub.Report.State("fmt companion", Companion.Status);
             // Updates (Update.cs, UpdateWindow.cs): looked for at the start then every hour, shown in a small window.
-            Updater.Tidy();
+            Updater.Tidy(home);
             updateTimer = new Timer(_ => UpdateTick(), null, 8000, 30000);
         }
 

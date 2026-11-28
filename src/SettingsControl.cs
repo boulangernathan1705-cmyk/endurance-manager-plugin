@@ -208,6 +208,7 @@ namespace EnduranceManager.SimHub
         void StartUpdate()
         {
             if (plugin.GameState == "track") { updateText.Text = "Termine d'abord ta séance : la mise à jour redémarre SimHub."; return; }
+            if (plugin.Updater.ManualOnly) { updateText.Text = plugin.Updater.CheckError ?? "Cette version s'installe à la main."; return; }
             update.IsEnabled = false;
             updateText.Text = "Téléchargement de la nouvelle version…";
             plugin.Updater.Install(plugin.Link, () => Dispatcher.BeginInvoke(new Action(() => Application.Current?.Shutdown())));
