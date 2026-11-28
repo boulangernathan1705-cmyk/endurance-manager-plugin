@@ -45,6 +45,7 @@ jobs:
 
   plugin:
     name: compilation et rejeu
+    needs: streamdeck
     if: github.event.action != 'closed'
     runs-on: windows-latest
     timeout-minutes: 20
@@ -80,6 +81,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.13.0'
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: streamdeck-profile-${{ github.sha }}
+          path: streamdeck
 
       - name: Compiler le plugin (façade SimHub)
         run: dotnet build src/EnduranceManager.SimHub.csproj -c Release -p:UseSimHubFacade=true
@@ -271,7 +277,6 @@ jobs:
 
   streamdeck:
     name: Générer et vérifier le profil Stream Deck
-    needs: plugin
     if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     permissions:
@@ -279,7 +284,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.head_ref || github.ref }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

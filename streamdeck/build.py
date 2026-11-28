@@ -210,13 +210,12 @@ def dynamic(key, off_svg, r="", formula="", on_svg=None, on_when="", size=26, sa
         states = [first]
         conditional_states = ([(on_svg, on_when)] if on_svg and on_when else []) + list(variants)
         for index, (variant_svg, variant_when) in enumerate(conditional_states, 1):
-            on_style = {"Overrides": ["Image", "TextColor", "FontSize", "TextMarginBottom", "LabelVerticalAlignment"], "Image": b64svg(variant_svg), "TextColor": "#FFF4F7FA", "FontSize": size, "TextMarginBottom": 26 if formula else 10, "LabelVerticalAlignment": 2}
-            active = {"actionMode": 0, "labelMode": 3 if formula else 2, "iconMode": 0, "HasActionOverrides": False,
+            # SimHub conditional states inherit the default label in mode 2.
+            on_style = {"Overrides": ["Image"], "Image": b64svg(variant_svg)}
+            active = {"actionMode": 0, "labelMode": 2, "iconMode": 0, "HasActionOverrides": False,
                       "ButtonRenderer": {"IconStyle": on_style},
                       "Uid": sid(key, str(index)), "StateTitle": "Button state", "DisplayStateTitle": "Button state",
                       "IsEnabledExpression": {"Expression": variant_when}, "IsConditional": True}
-            if formula:
-                active["RichLabel"] = [{"Formula": {"Expression": formula}, "Format": 0, "Size": 100.0}]
             states.append(active)
         button = {"StreamDeckButtonSetting": {"FromModel": None, "DesignWidth": 144, "DesignHeight": 144,
                                               "SettingsBuilder": {"Settings": [], "IsEditMode": False, "Prefix": None},
@@ -300,7 +299,7 @@ P = "FMT - Poste - "
 
 def profile_key(n, icon):
     # Title = the profile's name (renamable), « conseillé » under it when the track asks for it; green when active.
-    return live(EM + f"Profils.{n}.Titre", icon, f"Profil {n}", "w", r=f"EM - Profil {n}", state_prop=EM + f"Profils.{n}.Actif", active_when_on=True, size=15)
+    return live(EM + f"Profils.{n}.Titre", icon, f"Profil {n}", "w", r=f"EM - Profil {n}", state_prop=EM + f"Profils.{n}.Actif", active_when_on=True, size=11)
 
 
 def refuel_key():
@@ -534,14 +533,9 @@ def build():
             if action["UUID"] != "com.wotever.simhubdynamicbutton":
                 continue
             states = action["Settings"]["StreamDeckButtonSetting"]["States"]
-            first = states[0]
-            if first.get("RichLabel"):
-                base_style = first["ButtonRenderer"]["IconStyle"]
-                for conditional in states[1:]:
-                    assert conditional.get("RichLabel") == first["RichLabel"], action["Name"]
-                    style = conditional["ButtonRenderer"]["IconStyle"]
-                    assert style["FontSize"] == base_style["FontSize"], action["Name"]
-                    assert style["TextMarginBottom"] == base_style["TextMarginBottom"], action["Name"]
+            for conditional in states[1:]:
+                assert conditional["labelMode"] == 2 and "RichLabel" not in conditional, action["Name"]
+                assert conditional["ButtonRenderer"]["IconStyle"]["Overrides"] == ["Image"], action["Name"]
     manifests[default_page] = {"Controllers": [{"Actions": None, "Type": "Keypad"}], "Icon": "", "Name": ""}
     root = {"Pages": {"Current": pid("Accueil"), "Default": default_page, "Pages": [pid("Accueil")]},
             "Name": "Endurance Manager · Racing", "Version": "3.0", "Device": {"Model": "20GBA9901", "UUID": ""}}
