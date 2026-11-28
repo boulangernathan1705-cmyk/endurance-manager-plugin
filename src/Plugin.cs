@@ -132,8 +132,18 @@ namespace EnduranceManager.SimHub
         public volatile string LastSession;
         // The last reading while driving (boxed: the dashboards read it on SimHub's thread), null otherwise.
         volatile object latest;
+        // Local read-only diagnostic: same sample and garage value as the Stream Deck, no extra game API.
+        internal object DeckDiagnostic()
+        {
+            deckRegenSeen.Seen();
+            Sample? sample = latest is Sample s ? s : (Sample?)null;
+            int? level = sample.HasValue && sample.Value.MotorState > 0 ? Game.DeckRegenLevel(GameApi.RegenKey(sample.Value)) : null;
+            double? raw = sample.HasValue && !double.IsNaN(sample.Value.Regen) && !double.IsInfinity(sample.Value.Regen) ? (double?)sample.Value.Regen : null;
+            int pitRaw = deckPitScoring;
+            return new { pitRaw, pitRequest = Telemetry.PitRequestStateFromScoring(pitRaw), wiper = sample?.Wipers, garageLevel = level, garageText = GameApi.RegenText(level), rawRegen = raw, motorState = sample?.MotorState };
+        }
         // Separate display-only snapshot: a valid scoring sample can precede the driving state.
-        volatile int deckPitRequestState = -1;
+        volatile int deckPitScoring = -1;
         public string Status => !Settings.Enabled ? "En pause" : uploader?.Status ?? "";
         // The game is read while one module at least needs it.
         bool Reading => Settings.Enabled || Settings.Share || Settings.Overlays || Settings.Wall || Settings.Profiles || Settings.CompanionOn;
@@ -148,7 +158,7 @@ namespace EnduranceManager.SimHub
 
         public void Init(PluginManager pluginManager)
         {
-            Settings = this.ReadCommonSettings("GeneralSettings", () => new Settings());
+            Settings = this.ReadCommonSettings("GeneralSettings", () => new Settings { Enabled = false, Share = false });
             // Each action belongs to a module: listed in SimHub only while its module is on (Actions.cs, SimHub 9.13.6+).
             actions = new Actions(this);
             EnduranceManager.SimHub.Report.Version = Updater.Current.ToString(3);
@@ -300,7 +310,9 @@ namespace EnduranceManager.SimHub
             this.AttachDelegate("Ecrans", () => string.Join(", ", new[] { courseSeen.Now ? "chiffres" : null, blackBoxSeen.Now ? "black box" : null, wallSeen.Now ? "mur" : null }.Where(x => x != null)));
             // What LMU Drive reads of the car and the session (Telemetry.cs, plugin 2.5), from the last reading.
             foreach (var (name, get) in Telemetry.Properties) this.AttachDelegate(name, () => latest is Sample s ? get(s) : null);
-            this.AttachDelegate("StreamDeck.PitRequestState", () => deckPitRequestState);
+            this.AttachDelegate("StreamDeck.PitRequestState", () => Telemetry.PitRequestStateFromScoring(deckPitScoring));
+            this.AttachDelegate("StreamDeck.PitScoringRaw", () => deckPitScoring);
+            this.AttachDelegate("StreamDeck.WiperState", () => latest is Sample s && s.Wipers >= 0 && s.Wipers <= 3 ? s.Wipers : -1);
             this.AttachDelegate("StreamDeck.RegenLevelText", () =>
             {
                 deckRegenSeen.Seen();
@@ -548,7 +560,7 @@ namespace EnduranceManager.SimHub
             {
                 if (!Reading)
                 {
-                    deckPitRequestState = -1;
+                    deckPitScoring = -1;
                     Game.ClearDeckRegen();
                     GameState = "paused";
                     penalties.Reset();
@@ -562,7 +574,7 @@ namespace EnduranceManager.SimHub
                 if (memory == null)
                 {
                     // The game is closed: the session is over, send it now.
-                    deckPitRequestState = -1;
+                    deckPitScoring = -1;
                     Game.ClearDeckRegen();
                     GameState = "closed";
                     penalties.Reset();
@@ -602,7 +614,7 @@ namespace EnduranceManager.SimHub
                             recorder.Feed(sample, driving);
                             if (!ReferenceEquals(previousSession, recorder.Current)) sessionDestination = Link;
                             latest = driving ? (object)sample : null;
-                            deckPitRequestState = Telemetry.PitRequestState(ok && sample.Realtime ? (Sample?)sample : null);
+                            deckPitScoring = LmuMemory.DeckPitScoring(buffer);
                             if (ok && Settings.Profiles) Profiles.Seen(sample);
                             // Each car's pit lane and our optimal and predicted lap (Computed.cs), ten times a second, while
                             // the race figures' modules are on or the car is shared with the team (they keep a history:
@@ -703,9 +715,9 @@ namespace EnduranceManager.SimHub
                     }
                 }
                 // An error here must never close SimHub: the reading starts again a few seconds later.
-                catch (Exception e) { deckPitRequestState = -1; EnduranceManager.SimHub.Report.Error("Lecture du jeu", e); Practice.Hide(); Thread.Sleep(5000); }
+                catch (Exception e) { deckPitScoring = -1; EnduranceManager.SimHub.Report.Error("Lecture du jeu", e); Practice.Hide(); Thread.Sleep(5000); }
                 // A minute without driving: the session is over, and the memory is let go so the game can close cleanly.
-                deckPitRequestState = -1;
+                deckPitScoring = -1;
                 recorder.Flush();
                 EnduranceManager.SimHub.Report.Close("fin de séance", Modules());
             }

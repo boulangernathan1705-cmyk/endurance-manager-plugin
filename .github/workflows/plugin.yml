@@ -82,6 +82,9 @@ jobs:
         with:
           node-version: '22.13.0'
 
+      - name: Tester la navigation des commandes
+        run: node tests/command-navigation.mjs
+
       - uses: actions/download-artifact@v4
         with:
           name: streamdeck-profile-${{ github.sha }}
@@ -308,6 +311,7 @@ jobs:
               values = set()
               pit_key_checked = False
               regen_key_checked = False
+              wiper_key_checked = False
               for name in z.namelist():
                   if not name.endswith('manifest.json'):
                       continue
@@ -325,6 +329,16 @@ jobs:
                               assert states[1]['IsEnabledExpression']['Expression'] == '[EnduranceManagerPlugin.StreamDeck.PitRequestState] = 1'
                               assert states[2]['IsEnabledExpression']['Expression'] == '[EnduranceManagerPlugin.StreamDeck.PitRequestState] = 0'
                               pit_key_checked = True
+                          if action.get('Name') == 'wipers':
+                              assert len(states) == 5
+                              assert states[0]['OnPress']['ControlMapperRoleName'] == 'FMT - Voiture - Essuie-glace'
+                              assert all(not s.get('RichLabel') for s in states)
+                              for s, label in zip(states, ['—', 'AUTO', 'OFF', 'LENT', 'RAPIDE']):
+                                  svg = base64.b64decode(s['ButtonRenderer']['IconStyle']['Image']).decode()
+                                  assert '>' + label + '</text>' in svg
+                              for s, code in zip(states[1:], [1, 0, 2, 3]):
+                                  assert s['IsEnabledExpression']['Expression'] == f'[EnduranceManagerPlugin.StreamDeck.WiperState] = {code}'
+                              wiper_key_checked = True
                           if action.get('Name') == 'recharge':
                               assert states[0]['RichLabel'][0]['Formula']['Expression'] == "isnull([EnduranceManagerPlugin.StreamDeck.RegenLevelText], '—')"
                               regen_key_checked = True
@@ -340,7 +354,7 @@ jobs:
                               if state.get('Image'):
                                   assert str(Path(name).parent / state['Image']) in z.namelist()
               assert values == expected, (values, expected)
-              assert pit_key_checked and regen_key_checked
+              assert pit_key_checked and regen_key_checked and wiper_key_checked
           PY
       - uses: actions/upload-artifact@v4
         with:

@@ -15,10 +15,11 @@ namespace EnduranceManager.SimHub
         // LMU scoring: 0 none, 1 requested, 2 entering, 3 stopped, 4 exiting.
         internal static int PitRequestState(Sample? sample)
         {
-            if (!sample.HasValue) return -1;
-            int state = sample.Value.PitStateScoring;
-            return state == 1 ? 1 : state >= 0 && state <= 4 ? 0 : -1;
+            return PitRequestStateFromScoring(sample.HasValue ? sample.Value.PitStateScoring : -1);
         }
+
+        internal static int PitRequestStateFromScoring(int state) =>
+            state == 1 ? 1 : state >= 0 && state <= 4 ? 0 : -1;
 
         static double? R(double value, int digits) => double.IsNaN(value) || double.IsInfinity(value) ? (double?)null : Math.Round(value, digits, MidpointRounding.AwayFromZero);
 
