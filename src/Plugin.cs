@@ -56,6 +56,9 @@ namespace EnduranceManager.SimHub
         public string SeenVersion { get; set; }
         // Update channel: "stable", "beta", or empty = stable (beta for a plugin linked to the test site). Update.cs.
         public string UpdateChannel { get; set; }
+        // The key a tablet needs to open the mur (in its address and QR code). Made at first start; « Nouvelle clé » on the
+        // mur's page makes another one (the tablets must scan again).
+        public string WallKey { get; set; }
         [Newtonsoft.Json.JsonIgnore] public bool CompanionOn => Companion ?? (System.IO.File.Exists(EnduranceManager.SimHub.Companion.Kept) || System.IO.File.Exists(EnduranceManager.SimHub.Companion.Spare));
     }
 
@@ -174,6 +177,7 @@ namespace EnduranceManager.SimHub
             wall = new Wall();
             // The mur's page and the plugin's screen: always on this PC (the screen), on the network too while the mur
             // module is on (WallServer.cs, ScreenApi.cs).
+            if (string.IsNullOrEmpty(Settings.WallKey)) { Settings.WallKey = WallServer.NewKey(); this.SaveCommonSettings("GeneralSettings", Settings); }
             MakeServer();
             wallServer.Start(Settings.Wall);
             foreach (var (name, get) in WallProperties.All) this.AttachDelegate(name, () => { wallSeen.Seen(); return get(wall.View); });
@@ -447,7 +451,7 @@ namespace EnduranceManager.SimHub
                 if (Settings.MurX == x && Settings.MurY == y && Settings.MurW == w && Settings.MurH == h) return;
                 Settings.MurX = x; Settings.MurY = y; Settings.MurW = w; Settings.MurH = h;
                 this.SaveCommonSettings("GeneralSettings", Settings);
-            }, query => screenApi.State(query), body => screenApi.Act(body));
+            }, query => screenApi.State(query), body => screenApi.Act(body)) { Key = Settings.WallKey };
         }
 
         // The profiles' popup on screen now, or null.

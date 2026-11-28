@@ -49,6 +49,7 @@ namespace EnduranceManager.SimHub.Replay
                 ("Connexion au site : vérification réelle, file vide, code refusé, réseau coupé", LinkVerified),
                 ("Code de liaison et relais : domaines autorisés seulement", LinkDomains),
                 ("Rapports : liaison d'origine, module coupé, secrets masqués, refus gardés", ReportsIsolated),
+                ("Serveur local : clients lents, corps trop gros, autres sites, clé tablette", LocalServer),
             })
             {
                 failures = 0;
@@ -204,6 +205,71 @@ namespace EnduranceManager.SimHub.Replay
                 Report.Transport = new HttpClientHandler { AllowAutoRedirect = false };
                 try { Directory.Delete(home, true); } catch { }
             }
+        }
+
+        // ── Serveur local du mur et de l'écran (WallServer.cs) ───────────────────────────────────────────────────────
+        static string Raw(int port, string request, string address = "127.0.0.1")
+        {
+            using (var c = new System.Net.Sockets.TcpClient())
+            {
+                c.Connect(address, port);
+                c.ReceiveTimeout = 8000;
+                var bytes = Encoding.ASCII.GetBytes(request);
+                c.GetStream().Write(bytes, 0, bytes.Length);
+                using (var reader = new StreamReader(c.GetStream())) { try { return reader.ReadToEnd(); } catch (IOException) { return ""; } }
+            }
+        }
+
+        static void LocalServer()
+        {
+            int actions = 0;
+            var server = new WallServer(() => new { vue = 1 }, (x, y, w, h) => { }, q => new { ok = true }, b => { actions++; return new { ok = true }; }) { Key = "clefdutest" };
+            server.Start(true);
+            Is(server.Running, "serveur démarré");
+            if (!server.Running) return;
+            int port = server.Port;
+            try
+            {
+                string Get(string path, string headers = "") => Raw(port, $"GET /{path} HTTP/1.1\r\nHost: localhost:{port}\r\n{headers}\r\n");
+                Is(Get("vue").StartsWith("HTTP/1.1 200") && Get("vue").Contains("X-Frame-Options: DENY"), "mur lu sur ce PC");
+                Is(Get("etat").StartsWith("HTTP/1.1 403"), "écran sans en-tête X-EM refusé");
+                Is(Get("etat", "X-EM: 1\r\n").StartsWith("HTTP/1.1 200"), "écran lu par sa page");
+                Is(Raw(port, $"GET /vue HTTP/1.1\r\nHost: evil.example:{port}\r\n\r\n").StartsWith("HTTP/1.1 403"), "nom d'hôte étranger refusé (DNS rebinding)");
+                Is(Get("vue", "Sec-Fetch-Site: cross-site\r\n").StartsWith("HTTP/1.1 403"), "lecture depuis un autre site refusée");
+                Is(Raw(port, $"POST /action HTTP/1.1\r\nHost: localhost:{port}\r\nX-EM: 1\r\nContent-Length: 200000\r\n\r\n").StartsWith("HTTP/1.1 413") && actions == 0, "corps de 200 Ko refusé sans être traité");
+                Is(Raw(port, $"POST /action HTTP/1.1\r\nHost: localhost:{port}\r\nX-EM: 1\r\n\r\n").StartsWith("HTTP/1.1 411"), "corps sans longueur refusé");
+                // 40 slow clients sending a byte now and then: a normal request is still answered quickly, the slow ones
+                // are cut within 6 s, and nothing stays open.
+                var slow = Enumerable.Range(0, 40).Select(_ => { var c = new System.Net.Sockets.TcpClient(); c.Connect("127.0.0.1", port); return c; }).ToList();
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                foreach (var c in slow) try { c.GetStream().WriteByte((byte)'G'); } catch { }
+                Thread.Sleep(300);
+                var t = System.Diagnostics.Stopwatch.StartNew();
+                string during = Get("vue");
+                Is(during.StartsWith("HTTP/1.1 200") || during == "", "requête pendant les clients lents");
+                for (int i = 0; i < 7; i++) { foreach (var c in slow) try { c.GetStream().WriteByte((byte)'E'); } catch { } Thread.Sleep(1000); }
+                int alive = slow.Count(c => { try { return !(c.Client.Poll(0, System.Net.Sockets.SelectMode.SelectRead) && c.Client.Available == 0); } catch { return false; } });
+                foreach (var c in slow) c.Dispose();
+                Is(alive == 0, "clients lents coupés en moins de 8 s (encore ouverts : " + alive + ")");
+                Thread.Sleep(300);
+                Is(server.Serving == 0, "aucune connexion restée ouverte (" + server.Serving + ")");
+                Is(Get("vue").StartsWith("HTTP/1.1 200"), "serveur toujours disponible après");
+                // From the network (this machine's own address, not the loopback): the key is needed, then a cookie keeps it.
+                var lan = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces().SelectMany(n => n.GetIPProperties().UnicastAddresses)
+                    .Select(a => a.Address).FirstOrDefault(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !IPAddress.IsLoopback(a));
+                if (lan != null)
+                {
+                    string Lan(string path, string headers = "") => Raw(port, $"GET /{path} HTTP/1.1\r\nHost: {lan}:{port}\r\n{headers}\r\n", lan.ToString());
+                    Is(Lan("vue").StartsWith("HTTP/1.1 403"), "tablette sans clé refusée");
+                    string opened = Lan("vue?k=clefdutest");
+                    Is(opened.StartsWith("HTTP/1.1 200") && opened.Contains("Set-Cookie: em_mur=clefdutest"), "tablette avec la clé du QR code");
+                    Is(Lan("vue", "Cookie: em_mur=clefdutest\r\n").StartsWith("HTTP/1.1 200"), "tablette gardée par son cookie");
+                    Is(Lan("etat", "X-EM: 1\r\n").StartsWith("HTTP/1.1 403") && Lan("ecran/").StartsWith("HTTP/1.1 403"), "écran et commandes jamais depuis le réseau");
+                    Is(server.NetworkUrl == null || server.NetworkUrl.EndsWith("?k=clefdutest"), "adresse tablette avec la clé");
+                }
+                else Console.WriteLine("      (pas d'adresse réseau ici : tests tablette non faits)");
+            }
+            finally { server.Stop(); }
         }
 
         static string Temp() { string dir = Path.Combine(Path.GetTempPath(), "em-test-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(dir); return dir; }

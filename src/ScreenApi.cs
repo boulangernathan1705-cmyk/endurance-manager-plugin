@@ -184,6 +184,10 @@ namespace EnduranceManager.SimHub
                     case "later": UpdateWindow.Close(); return Ok();
                     case "see": plugin.See((string)a["page"] ?? "home"); return Ok();
                     case "wall": plugin.OpenWall(on); return Ok();
+                    case "wallKey":
+                        plugin.SetModule(x => x.WallKey = WallServer.NewKey());
+                        if (plugin.WallServer != null) plugin.WallServer.Key = plugin.Settings.WallKey;
+                        return Ok("Nouvelle clé : les tablettes doivent rescanner le QR code.");
                     case "copyWall": { var url = plugin.WallServer?.NetworkUrl; if (url == null) return new { ok = false, message = "Adresse réseau indisponible." }; OnScreen(() => Clipboard.SetText(url)); return Ok("Adresse copiée."); }
                     case "dashStudio": return OpenDashStudio();
                     case "dashFolder":
