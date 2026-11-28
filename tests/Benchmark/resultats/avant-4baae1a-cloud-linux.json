@@ -1,0 +1,1099 @@
+{
+  "environnement": {
+    "etiquette": "avant-4baae1a",
+    "famille": "rejeu et synthétique (sans SimHub, sans LMU)",
+    "commit": "4baae1ad715fd3aa6b69141f13303c41d029b783",
+    "date_utc": "2026-11-28 23:09:11Z",
+    "systeme": "Ubuntu 24.04.5 LTS",
+    "moteur": ".NET 8.0.34",
+    "processeur": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "coeurs": 4,
+    "repetitions": 3,
+    "note": "Temps CPU du fil de rejeu ; aucun résultat n'est valable pour le PC de référence (5800X3D) sans mesure faite sur lui."
+  },
+  "rejeu": [
+    {
+      "seance": "Le Mans · Peugeot 9x8, 39 tours, sec, deux arrêts (énergie seule)",
+      "repetitions": [
+        {
+          "seance": "Le Mans · Peugeot 9x8, 39 tours, sec, deux arrêts (énergie seule)",
+          "lectures": 85342,
+          "duree_simulee_s": 8534.0,
+          "duree_reelle_ms": 5935.0,
+          "cpu_processus_ms": 5920.0,
+          "cpu_un_coeur_pct": 0.0659,
+          "boucle_principale": {
+            "n": 85342,
+            "moyenne_us": 65.93,
+            "p50_us": 9.45,
+            "p95_us": 495.7,
+            "p99_us": 712.77,
+            "max_us": 2949.8
+          },
+          "modules": {
+            "mur local (LiveShare.Local + Wall.Local)": {
+              "n": 8535,
+              "moyenne_us": 332.58,
+              "p50_us": 308.13,
+              "p95_us": 489.65,
+              "p99_us": 573.94,
+              "max_us": 2610.6
+            },
+            "mur équipage : message (LiveShare)": {
+              "n": 8535,
+              "moyenne_us": 126.6,
+              "p50_us": 114.02,
+              "p95_us": 196.92,
+              "p99_us": 243.41,
+              "max_us": 1370.54
+            },
+            "calculs (Computed.Update)": {
+              "n": 85342,
+              "moyenne_us": 5.81,
+              "p50_us": 5.36,
+              "p95_us": 8.96,
+              "p99_us": 15.74,
+              "max_us": 998.74
+            },
+            "propriétés télémétrie": {
+              "n": 8535,
+              "moyenne_us": 19.46,
+              "p50_us": 17.55,
+              "p95_us": 26.6,
+              "p99_us": 53.5,
+              "max_us": 408.07
+            },
+            "propriétés chiffres de course": {
+              "n": 8535,
+              "moyenne_us": 17.04,
+              "p50_us": 15.61,
+              "p95_us": 22.12,
+              "p99_us": 44.41,
+              "max_us": 897.62
+            },
+            "lecture LMU (LmuMemory.Read)": {
+              "n": 85342,
+              "moyenne_us": 1.46,
+              "p50_us": 0.98,
+              "p95_us": 2.85,
+              "p99_us": 4.48,
+              "max_us": 343.21
+            },
+            "chiffres de course (Course.Update)": {
+              "n": 8535,
+              "moyenne_us": 14.34,
+              "p50_us": 13.4,
+              "p95_us": 20.76,
+              "p99_us": 41.45,
+              "max_us": 716.98
+            },
+            "propriétés mur": {
+              "n": 8535,
+              "moyenne_us": 9.58,
+              "p50_us": 8.89,
+              "p95_us": 12.49,
+              "p99_us": 31.17,
+              "max_us": 294.53
+            },
+            "Télémétrie Mémo (Recorder.Feed)": {
+              "n": 85342,
+              "moyenne_us": 0.79,
+              "p50_us": 0.58,
+              "p95_us": 1.17,
+              "p99_us": 2.01,
+              "max_us": 862.6
+            },
+            "API LMU : menu des stands": {
+              "n": 4267,
+              "moyenne_us": 14.68,
+              "p50_us": 12.52,
+              "p95_us": 22.66,
+              "p99_us": 46.23,
+              "max_us": 109.02
+            },
+            "mur : images voiture (LiveShare.Frame)": {
+              "n": 85342,
+              "moyenne_us": 0.65,
+              "p50_us": 0.52,
+              "p95_us": 1.11,
+              "p99_us": 1.63,
+              "max_us": 116.55
+            },
+            "copie mémoire": {
+              "n": 85342,
+              "moyenne_us": 0.4,
+              "p50_us": 0.34,
+              "p95_us": 0.65,
+              "p99_us": 0.83,
+              "max_us": 58.55
+            },
+            "mur local : entrées": {
+              "n": 76807,
+              "moyenne_us": 0.28,
+              "p50_us": 0.21,
+              "p95_us": 0.62,
+              "p99_us": 0.82,
+              "max_us": 79.56
+            },
+            "API LMU : état du jeu (GameApi.Read)": {
+              "n": 8534,
+              "moyenne_us": 0.5,
+              "p50_us": 0.46,
+              "p95_us": 0.76,
+              "p99_us": 0.9,
+              "max_us": 53.55
+            },
+            "API LMU : stand (LmuApi.Read)": {
+              "n": 2,
+              "moyenne_us": 51.62,
+              "p50_us": 45.02,
+              "p95_us": 58.23,
+              "p99_us": 58.23,
+              "max_us": 58.23
+            },
+            "Télémétrie Mémo : fin de séance": {
+              "n": 1,
+              "moyenne_us": 7.31,
+              "p50_us": 7.31,
+              "p95_us": 7.31,
+              "p99_us": 7.31,
+              "max_us": 7.31
+            }
+          },
+          "allocations_par_lecture_octets": 46719.0,
+          "gc": {
+            "gen0": 31,
+            "gen1": 17,
+            "gen2": 2
+          },
+          "api_lmu_par_heure": {
+            "/rest/garage/UIScreen/CarSetupOverview": 3600.0,
+            "/rest/garage/PitMenu/receivePitMenu": 1800.0,
+            "/rest/sessions/GetGameState": 1.0,
+            "/rest/strategy/pitstop-estimate": 1.0,
+            "/rest/garage/getVehicleCondition": 1.0,
+            "/rest/watch/sessionInfo": 1.0,
+            "/rest/garage/summary": 1.0,
+            "/rest/garage/UIScreen/RepairAndRefuel": 1.0,
+            "/rest/garage/UIScreen/TireManagement": 1.0
+          },
+          "recharge_lectures_par_heure": 3600.0,
+          "mur_equipage": {
+            "messages_par_heure": 3600.0,
+            "taille_moyenne_octets": 576,
+            "taille_max_octets": 3264,
+            "octets_par_heure": 2075862.0
+          },
+          "seances_ecrites": 1
+        },
+        {
+          "seance": "Le Mans · Peugeot 9x8, 39 tours, sec, deux arrêts (énergie seule)",
+          "lectures": 85342,
+          "duree_simulee_s": 8534.0,
+          "duree_reelle_ms": 5793.0,
+          "cpu_processus_ms": 5790.0,
+          "cpu_un_coeur_pct": 0.0644,
+          "boucle_principale": {
+            "n": 85342,
+            "moyenne_us": 64.38,
+            "p50_us": 9.32,
+            "p95_us": 491.28,
+            "p99_us": 608.4,
+            "max_us": 35688.6
+          },
+          "modules": {
+            "mur local (LiveShare.Local + Wall.Local)": {
+              "n": 8535,
+              "moyenne_us": 327.15,
+              "p50_us": 306.46,
+              "p95_us": 455.87,
+              "p99_us": 560.54,
+              "max_us": 35489.17
+            },
+            "mur équipage : message (LiveShare)": {
+              "n": 8535,
+              "moyenne_us": 122.47,
+              "p50_us": 112.92,
+              "p95_us": 184.03,
+              "p99_us": 228.16,
+              "max_us": 1694.51
+            },
+            "calculs (Computed.Update)": {
+              "n": 85342,
+              "moyenne_us": 5.68,
+              "p50_us": 5.24,
+              "p95_us": 8.93,
+              "p99_us": 15.95,
+              "max_us": 1464.06
+            },
+            "propriétés télémétrie": {
+              "n": 8535,
+              "moyenne_us": 18.97,
+              "p50_us": 17.47,
+              "p95_us": 25.57,
+              "p99_us": 48.86,
+              "max_us": 112.11
+            },
+            "propriétés chiffres de course": {
+              "n": 8535,
+              "moyenne_us": 16.3,
+              "p50_us": 15.3,
+              "p95_us": 21.52,
+              "p99_us": 42.3,
+              "max_us": 97.32
+            },
+            "lecture LMU (LmuMemory.Read)": {
+              "n": 85342,
+              "moyenne_us": 1.43,
+              "p50_us": 0.97,
+              "p95_us": 2.78,
+              "p99_us": 4.38,
+              "max_us": 793.52
+            },
+            "chiffres de course (Course.Update)": {
+              "n": 8535,
+              "moyenne_us": 13.83,
+              "p50_us": 13.11,
+              "p95_us": 20.91,
+              "p99_us": 39.59,
+              "max_us": 605.94
+            },
+            "propriétés mur": {
+              "n": 8535,
+              "moyenne_us": 9.36,
+              "p50_us": 8.83,
+              "p95_us": 11.98,
+              "p99_us": 22.31,
+              "max_us": 87.86
+            },
+            "Télémétrie Mémo (Recorder.Feed)": {
+              "n": 85342,
+              "moyenne_us": 0.78,
+              "p50_us": 0.58,
+              "p95_us": 1.14,
+              "p99_us": 2.1,
+              "max_us": 631.83
+            },
+            "API LMU : menu des stands": {
+              "n": 4267,
+              "moyenne_us": 14.65,
+              "p50_us": 12.46,
+              "p95_us": 22.72,
+              "p99_us": 45.98,
+              "max_us": 297.96
+            },
+            "mur : images voiture (LiveShare.Frame)": {
+              "n": 85342,
+              "moyenne_us": 0.64,
+              "p50_us": 0.52,
+              "p95_us": 1.08,
+              "p99_us": 1.63,
+              "max_us": 77.58
+            },
+            "copie mémoire": {
+              "n": 85342,
+              "moyenne_us": 0.39,
+              "p50_us": 0.34,
+              "p95_us": 0.65,
+              "p99_us": 0.84,
+              "max_us": 61.15
+            },
+            "mur local : entrées": {
+              "n": 76807,
+              "moyenne_us": 0.28,
+              "p50_us": 0.21,
+              "p95_us": 0.62,
+              "p99_us": 0.82,
+              "max_us": 73.43
+            },
+            "API LMU : état du jeu (GameApi.Read)": {
+              "n": 8534,
+              "moyenne_us": 0.5,
+              "p50_us": 0.44,
+              "p95_us": 0.74,
+              "p99_us": 0.96,
+              "max_us": 67.76
+            },
+            "Télémétrie Mémo : fin de séance": {
+              "n": 1,
+              "moyenne_us": 387.06,
+              "p50_us": 387.06,
+              "p95_us": 387.06,
+              "p99_us": 387.06,
+              "max_us": 387.06
+            },
+            "API LMU : stand (LmuApi.Read)": {
+              "n": 2,
+              "moyenne_us": 45.88,
+              "p50_us": 44.88,
+              "p95_us": 46.87,
+              "p99_us": 46.87,
+              "max_us": 46.87
+            }
+          },
+          "allocations_par_lecture_octets": 46719.0,
+          "gc": {
+            "gen0": 33,
+            "gen1": 19,
+            "gen2": 5
+          },
+          "api_lmu_par_heure": {
+            "/rest/garage/UIScreen/CarSetupOverview": 3600.0,
+            "/rest/garage/PitMenu/receivePitMenu": 1800.0,
+            "/rest/sessions/GetGameState": 1.0,
+            "/rest/strategy/pitstop-estimate": 1.0,
+            "/rest/garage/getVehicleCondition": 1.0,
+            "/rest/watch/sessionInfo": 1.0,
+            "/rest/garage/summary": 1.0,
+            "/rest/garage/UIScreen/RepairAndRefuel": 1.0,
+            "/rest/garage/UIScreen/TireManagement": 1.0
+          },
+          "recharge_lectures_par_heure": 3600.0,
+          "mur_equipage": {
+            "messages_par_heure": 3600.0,
+            "taille_moyenne_octets": 576,
+            "taille_max_octets": 3264,
+            "octets_par_heure": 2075888.0
+          },
+          "seances_ecrites": 1
+        },
+        {
+          "seance": "Le Mans · Peugeot 9x8, 39 tours, sec, deux arrêts (énergie seule)",
+          "lectures": 85342,
+          "duree_simulee_s": 8534.0,
+          "duree_reelle_ms": 5846.0,
+          "cpu_processus_ms": 5830.0,
+          "cpu_un_coeur_pct": 0.065,
+          "boucle_principale": {
+            "n": 85342,
+            "moyenne_us": 64.95,
+            "p50_us": 9.33,
+            "p95_us": 486.32,
+            "p99_us": 636.14,
+            "max_us": 37427.2
+          },
+          "modules": {
+            "mur local (LiveShare.Local + Wall.Local)": {
+              "n": 8535,
+              "moyenne_us": 330.27,
+              "p50_us": 302.78,
+              "p95_us": 488.85,
+              "p99_us": 638.34,
+              "max_us": 37255.96
+            },
+            "mur équipage : message (LiveShare)": {
+              "n": 8535,
+              "moyenne_us": 123.99,
+              "p50_us": 112.04,
+              "p95_us": 191.21,
+              "p99_us": 248.68,
+              "max_us": 1504.47
+            },
+            "calculs (Computed.Update)": {
+              "n": 85342,
+              "moyenne_us": 5.73,
+              "p50_us": 5.24,
+              "p95_us": 9.29,
+              "p99_us": 16.07,
+              "max_us": 529.81
+            },
+            "propriétés télémétrie": {
+              "n": 8535,
+              "moyenne_us": 19.1,
+              "p50_us": 17.35,
+              "p95_us": 25.83,
+              "p99_us": 46.87,
+              "max_us": 2351.22
+            },
+            "propriétés chiffres de course": {
+              "n": 8535,
+              "moyenne_us": 16.47,
+              "p50_us": 15.41,
+              "p95_us": 21.64,
+              "p99_us": 43.34,
+              "max_us": 204.96
+            },
+            "lecture LMU (LmuMemory.Read)": {
+              "n": 85342,
+              "moyenne_us": 1.47,
+              "p50_us": 0.97,
+              "p95_us": 2.87,
+              "p99_us": 5.43,
+              "max_us": 992.86
+            },
+            "chiffres de course (Course.Update)": {
+              "n": 8535,
+              "moyenne_us": 13.61,
+              "p50_us": 12.85,
+              "p95_us": 21.05,
+              "p99_us": 38.8,
+              "max_us": 591.64
+            },
+            "propriétés mur": {
+              "n": 8535,
+              "moyenne_us": 9.43,
+              "p50_us": 8.69,
+              "p95_us": 12.17,
+              "p99_us": 31.15,
+              "max_us": 940.74
+            },
+            "Télémétrie Mémo (Recorder.Feed)": {
+              "n": 85342,
+              "moyenne_us": 0.77,
+              "p50_us": 0.58,
+              "p95_us": 1.14,
+              "p99_us": 2.03,
+              "max_us": 296.4
+            },
+            "API LMU : menu des stands": {
+              "n": 4267,
+              "moyenne_us": 14.65,
+              "p50_us": 12.32,
+              "p95_us": 24.27,
+              "p99_us": 48.09,
+              "max_us": 227.31
+            },
+            "mur : images voiture (LiveShare.Frame)": {
+              "n": 85342,
+              "moyenne_us": 0.66,
+              "p50_us": 0.53,
+              "p95_us": 1.14,
+              "p99_us": 1.71,
+              "max_us": 93.66
+            },
+            "copie mémoire": {
+              "n": 85342,
+              "moyenne_us": 0.4,
+              "p50_us": 0.34,
+              "p95_us": 0.65,
+              "p99_us": 0.83,
+              "max_us": 266.65
+            },
+            "mur local : entrées": {
+              "n": 76807,
+              "moyenne_us": 0.29,
+              "p50_us": 0.22,
+              "p95_us": 0.66,
+              "p99_us": 0.87,
+              "max_us": 157.77
+            },
+            "API LMU : état du jeu (GameApi.Read)": {
+              "n": 8534,
+              "moyenne_us": 0.48,
+              "p50_us": 0.44,
+              "p95_us": 0.69,
+              "p99_us": 0.94,
+              "max_us": 51.33
+            },
+            "API LMU : stand (LmuApi.Read)": {
+              "n": 2,
+              "moyenne_us": 74.38,
+              "p50_us": 52.19,
+              "p95_us": 96.57,
+              "p99_us": 96.57,
+              "max_us": 96.57
+            },
+            "Télémétrie Mémo : fin de séance": {
+              "n": 1,
+              "moyenne_us": 3.79,
+              "p50_us": 3.79,
+              "p95_us": 3.79,
+              "p99_us": 3.79,
+              "max_us": 3.79
+            }
+          },
+          "allocations_par_lecture_octets": 46719.0,
+          "gc": {
+            "gen0": 33,
+            "gen1": 17,
+            "gen2": 5
+          },
+          "api_lmu_par_heure": {
+            "/rest/garage/UIScreen/CarSetupOverview": 3600.0,
+            "/rest/garage/PitMenu/receivePitMenu": 1800.0,
+            "/rest/sessions/GetGameState": 1.0,
+            "/rest/strategy/pitstop-estimate": 1.0,
+            "/rest/garage/getVehicleCondition": 1.0,
+            "/rest/watch/sessionInfo": 1.0,
+            "/rest/garage/summary": 1.0,
+            "/rest/garage/UIScreen/RepairAndRefuel": 1.0,
+            "/rest/garage/UIScreen/TireManagement": 1.0
+          },
+          "recharge_lectures_par_heure": 3600.0,
+          "mur_equipage": {
+            "messages_par_heure": 3600.0,
+            "taille_moyenne_octets": 576,
+            "taille_max_octets": 3264,
+            "octets_par_heure": 2075888.0
+          },
+          "seances_ecrites": 1
+        }
+      ]
+    },
+    {
+      "seance": "Paul Ricard · Oreca 07, 29 tours, pluie, un arrêt (4 pneus pluie)",
+      "repetitions": [
+        {
+          "seance": "Paul Ricard · Oreca 07, 29 tours, pluie, un arrêt (4 pneus pluie)",
+          "lectures": 37392,
+          "duree_simulee_s": 3739.0,
+          "duree_reelle_ms": 2390.0,
+          "cpu_processus_ms": 2380.0,
+          "cpu_un_coeur_pct": 0.0604,
+          "boucle_principale": {
+            "n": 37392,
+            "moyenne_us": 60.37,
+            "p50_us": 7.86,
+            "p95_us": 475.17,
+            "p99_us": 603.02,
+            "max_us": 2267.9
+          },
+          "modules": {
+            "mur local (LiveShare.Local + Wall.Local)": {
+              "n": 3740,
+              "moyenne_us": 316.35,
+              "p50_us": 296.4,
+              "p95_us": 465.6,
+              "p99_us": 527.9,
+              "max_us": 2017.65
+            },
+            "mur équipage : message (LiveShare)": {
+              "n": 3740,
+              "moyenne_us": 120.76,
+              "p50_us": 108.88,
+              "p95_us": 184.68,
+              "p99_us": 228.88,
+              "max_us": 1677.43
+            },
+            "calculs (Computed.Update)": {
+              "n": 37392,
+              "moyenne_us": 4.57,
+              "p50_us": 4.17,
+              "p95_us": 7.45,
+              "p99_us": 13.8,
+              "max_us": 685.92
+            },
+            "API LMU : menu des stands": {
+              "n": 1870,
+              "moyenne_us": 42.77,
+              "p50_us": 39.75,
+              "p95_us": 61.01,
+              "p99_us": 90.56,
+              "max_us": 236.6
+            },
+            "propriétés télémétrie": {
+              "n": 3740,
+              "moyenne_us": 18.95,
+              "p50_us": 17.26,
+              "p95_us": 25.69,
+              "p99_us": 48.38,
+              "max_us": 98.32
+            },
+            "propriétés chiffres de course": {
+              "n": 3740,
+              "moyenne_us": 16.59,
+              "p50_us": 15.05,
+              "p95_us": 21.28,
+              "p99_us": 45.9,
+              "max_us": 1387.0
+            },
+            "lecture LMU (LmuMemory.Read)": {
+              "n": 37392,
+              "moyenne_us": 1.39,
+              "p50_us": 0.96,
+              "p95_us": 2.74,
+              "p99_us": 4.3,
+              "max_us": 80.87
+            },
+            "chiffres de course (Course.Update)": {
+              "n": 3740,
+              "moyenne_us": 12.49,
+              "p50_us": 11.44,
+              "p95_us": 20.23,
+              "p99_us": 37.52,
+              "max_us": 131.66
+            },
+            "propriétés mur": {
+              "n": 3740,
+              "moyenne_us": 9.09,
+              "p50_us": 8.45,
+              "p95_us": 11.88,
+              "p99_us": 32.09,
+              "max_us": 84.78
+            },
+            "Télémétrie Mémo (Recorder.Feed)": {
+              "n": 37392,
+              "moyenne_us": 0.78,
+              "p50_us": 0.58,
+              "p95_us": 1.2,
+              "p99_us": 2.37,
+              "max_us": 138.27
+            },
+            "mur : images voiture (LiveShare.Frame)": {
+              "n": 37392,
+              "moyenne_us": 0.63,
+              "p50_us": 0.51,
+              "p95_us": 1.08,
+              "p99_us": 1.61,
+              "max_us": 77.81
+            },
+            "copie mémoire": {
+              "n": 37392,
+              "moyenne_us": 0.43,
+              "p50_us": 0.34,
+              "p95_us": 0.66,
+              "p99_us": 0.84,
+              "max_us": 1019.85
+            },
+            "mur local : entrées": {
+              "n": 33652,
+              "moyenne_us": 0.27,
+              "p50_us": 0.2,
+              "p95_us": 0.59,
+              "p99_us": 0.8,
+              "max_us": 95.98
+            },
+            "API LMU : état du jeu (GameApi.Read)": {
+              "n": 3739,
+              "moyenne_us": 0.49,
+              "p50_us": 0.44,
+              "p95_us": 0.82,
+              "p99_us": 1.0,
+              "max_us": 47.56
+            },
+            "Télémétrie Mémo : fin de séance": {
+              "n": 1,
+              "moyenne_us": 4.16,
+              "p50_us": 4.16,
+              "p95_us": 4.16,
+              "p99_us": 4.16,
+              "max_us": 4.16
+            }
+          },
+          "allocations_par_lecture_octets": 45746.0,
+          "gc": {
+            "gen0": 13,
+            "gen1": 5,
+            "gen2": 1
+          },
+          "api_lmu_par_heure": {
+            "/rest/garage/PitMenu/receivePitMenu": 1800.0,
+            "/rest/sessions/GetGameState": 2.0,
+            "/rest/strategy/pitstop-estimate": 2.0,
+            "/rest/garage/getVehicleCondition": 1.0,
+            "/rest/watch/sessionInfo": 1.0
+          },
+          "recharge_lectures_par_heure": 0.0,
+          "mur_equipage": {
+            "messages_par_heure": 3601.0,
+            "taille_moyenne_octets": 572,
+            "taille_max_octets": 3103,
+            "octets_par_heure": 2061468.0
+          },
+          "seances_ecrites": 1
+        },
+        {
+          "seance": "Paul Ricard · Oreca 07, 29 tours, pluie, un arrêt (4 pneus pluie)",
+          "lectures": 37392,
+          "duree_simulee_s": 3739.0,
+          "duree_reelle_ms": 2285.0,
+          "cpu_processus_ms": 2290.0,
+          "cpu_un_coeur_pct": 0.0577,
+          "boucle_principale": {
+            "n": 37392,
+            "moyenne_us": 57.69,
+            "p50_us": 7.78,
+            "p95_us": 464.9,
+            "p99_us": 533.81,
+            "max_us": 2639.34
+          },
+          "modules": {
+            "mur local (LiveShare.Local + Wall.Local)": {
+              "n": 3740,
+              "moyenne_us": 302.78,
+              "p50_us": 289.92,
+              "p95_us": 383.83,
+              "p99_us": 512.46,
+              "max_us": 2222.67
+            },
+            "mur équipage : message (LiveShare)": {
+              "n": 3740,
+              "moyenne_us": 114.02,
+              "p50_us": 106.28,
+              "p95_us": 166.24,
+              "p99_us": 199.61,
+              "max_us": 1388.77
+            },
+            "calculs (Computed.Update)": {
+              "n": 37392,
+              "moyenne_us": 4.4,
+              "p50_us": 4.12,
+              "p95_us": 6.94,
+              "p99_us": 12.59,
+              "max_us": 1281.25
+            },
+            "API LMU : menu des stands": {
+              "n": 1870,
+              "moyenne_us": 40.61,
+              "p50_us": 37.88,
+              "p95_us": 58.82,
+              "p99_us": 92.56,
+              "max_us": 141.51
+            },
+            "propriétés télémétrie": {
+              "n": 3740,
+              "moyenne_us": 18.11,
+              "p50_us": 16.92,
+              "p95_us": 23.77,
+              "p99_us": 44.83,
+              "max_us": 735.14
+            },
+            "propriétés chiffres de course": {
+              "n": 3740,
+              "moyenne_us": 15.94,
+              "p50_us": 14.68,
+              "p95_us": 19.24,
+              "p99_us": 41.03,
+              "max_us": 1028.44
+            },
+            "lecture LMU (LmuMemory.Read)": {
+              "n": 37392,
+              "moyenne_us": 1.35,
+              "p50_us": 0.94,
+              "p95_us": 2.6,
+              "p99_us": 3.64,
+              "max_us": 88.32
+            },
+            "chiffres de course (Course.Update)": {
+              "n": 3740,
+              "moyenne_us": 11.75,
+              "p50_us": 11.14,
+              "p95_us": 16.63,
+              "p99_us": 36.97,
+              "max_us": 82.7
+            },
+            "propriétés mur": {
+              "n": 3740,
+              "moyenne_us": 9.09,
+              "p50_us": 8.28,
+              "p95_us": 10.69,
+              "p99_us": 32.66,
+              "max_us": 992.46
+            },
+            "Télémétrie Mémo (Recorder.Feed)": {
+              "n": 37392,
+              "moyenne_us": 0.78,
+              "p50_us": 0.56,
+              "p95_us": 1.09,
+              "p99_us": 2.04,
+              "max_us": 945.25
+            },
+            "mur : images voiture (LiveShare.Frame)": {
+              "n": 37392,
+              "moyenne_us": 0.6,
+              "p50_us": 0.49,
+              "p95_us": 0.96,
+              "p99_us": 1.51,
+              "max_us": 66.89
+            },
+            "copie mémoire": {
+              "n": 37392,
+              "moyenne_us": 0.39,
+              "p50_us": 0.33,
+              "p95_us": 0.63,
+              "p99_us": 0.79,
+              "max_us": 59.78
+            },
+            "mur local : entrées": {
+              "n": 33652,
+              "moyenne_us": 0.29,
+              "p50_us": 0.2,
+              "p95_us": 0.58,
+              "p99_us": 0.75,
+              "max_us": 1109.27
+            },
+            "API LMU : état du jeu (GameApi.Read)": {
+              "n": 3739,
+              "moyenne_us": 0.48,
+              "p50_us": 0.42,
+              "p95_us": 0.66,
+              "p99_us": 0.88,
+              "max_us": 48.54
+            },
+            "Télémétrie Mémo : fin de séance": {
+              "n": 1,
+              "moyenne_us": 3.85,
+              "p50_us": 3.85,
+              "p95_us": 3.85,
+              "p99_us": 3.85,
+              "max_us": 3.85
+            }
+          },
+          "allocations_par_lecture_octets": 45745.0,
+          "gc": {
+            "gen0": 14,
+            "gen1": 8,
+            "gen2": 1
+          },
+          "api_lmu_par_heure": {
+            "/rest/garage/PitMenu/receivePitMenu": 1800.0,
+            "/rest/sessions/GetGameState": 2.0,
+            "/rest/strategy/pitstop-estimate": 2.0,
+            "/rest/garage/getVehicleCondition": 1.0,
+            "/rest/watch/sessionInfo": 1.0
+          },
+          "recharge_lectures_par_heure": 0.0,
+          "mur_equipage": {
+            "messages_par_heure": 3601.0,
+            "taille_moyenne_octets": 572,
+            "taille_max_octets": 3103,
+            "octets_par_heure": 2061468.0
+          },
+          "seances_ecrites": 1
+        },
+        {
+          "seance": "Paul Ricard · Oreca 07, 29 tours, pluie, un arrêt (4 pneus pluie)",
+          "lectures": 37392,
+          "duree_simulee_s": 3739.0,
+          "duree_reelle_ms": 2518.0,
+          "cpu_processus_ms": 2520.0,
+          "cpu_un_coeur_pct": 0.0637,
+          "boucle_principale": {
+            "n": 37392,
+            "moyenne_us": 63.69,
+            "p50_us": 8.03,
+            "p95_us": 478.78,
+            "p99_us": 745.98,
+            "max_us": 2717.94
+          },
+          "modules": {
+            "mur local (LiveShare.Local + Wall.Local)": {
+              "n": 3740,
+              "moyenne_us": 335.59,
+              "p50_us": 300.66,
+              "p95_us": 495.64,
+              "p99_us": 562.63,
+              "max_us": 2063.34
+            },
+            "mur équipage : message (LiveShare)": {
+              "n": 3740,
+              "moyenne_us": 127.1,
+              "p50_us": 110.65,
+              "p95_us": 199.49,
+              "p99_us": 243.69,
+              "max_us": 1051.32
+            },
+            "calculs (Computed.Update)": {
+              "n": 37392,
+              "moyenne_us": 4.96,
+              "p50_us": 4.28,
+              "p95_us": 8.28,
+              "p99_us": 14.9,
+              "max_us": 920.93
+            },
+            "API LMU : menu des stands": {
+              "n": 1870,
+              "moyenne_us": 44.23,
+              "p50_us": 39.61,
+              "p95_us": 63.78,
+              "p99_us": 96.63,
+              "max_us": 149.47
+            },
+            "propriétés télémétrie": {
+              "n": 3740,
+              "moyenne_us": 19.71,
+              "p50_us": 17.12,
+              "p95_us": 25.84,
+              "p99_us": 56.02,
+              "max_us": 488.97
+            },
+            "propriétés chiffres de course": {
+              "n": 3740,
+              "moyenne_us": 16.22,
+              "p50_us": 14.79,
+              "p95_us": 20.68,
+              "p99_us": 42.46,
+              "max_us": 136.57
+            },
+            "lecture LMU (LmuMemory.Read)": {
+              "n": 37392,
+              "moyenne_us": 1.47,
+              "p50_us": 0.99,
+              "p95_us": 2.93,
+              "p99_us": 4.64,
+              "max_us": 86.0
+            },
+            "chiffres de course (Course.Update)": {
+              "n": 3740,
+              "moyenne_us": 13.37,
+              "p50_us": 11.45,
+              "p95_us": 21.18,
+              "p99_us": 38.43,
+              "max_us": 1031.72
+            },
+            "propriétés mur": {
+              "n": 3740,
+              "moyenne_us": 9.33,
+              "p50_us": 8.59,
+              "p95_us": 11.8,
+              "p99_us": 25.4,
+              "max_us": 90.62
+            },
+            "Télémétrie Mémo (Recorder.Feed)": {
+              "n": 37392,
+              "moyenne_us": 0.8,
+              "p50_us": 0.59,
+              "p95_us": 1.23,
+              "p99_us": 2.33,
+              "max_us": 227.68
+            },
+            "mur : images voiture (LiveShare.Frame)": {
+              "n": 37392,
+              "moyenne_us": 0.66,
+              "p50_us": 0.53,
+              "p95_us": 1.18,
+              "p99_us": 1.67,
+              "max_us": 74.26
+            },
+            "copie mémoire": {
+              "n": 37392,
+              "moyenne_us": 0.42,
+              "p50_us": 0.35,
+              "p95_us": 0.68,
+              "p99_us": 0.87,
+              "max_us": 70.2
+            },
+            "mur local : entrées": {
+              "n": 33652,
+              "moyenne_us": 0.28,
+              "p50_us": 0.22,
+              "p95_us": 0.61,
+              "p99_us": 0.83,
+              "max_us": 83.64
+            },
+            "API LMU : état du jeu (GameApi.Read)": {
+              "n": 3739,
+              "moyenne_us": 0.54,
+              "p50_us": 0.44,
+              "p95_us": 0.84,
+              "p99_us": 1.0,
+              "max_us": 67.83
+            },
+            "Télémétrie Mémo : fin de séance": {
+              "n": 1,
+              "moyenne_us": 3.66,
+              "p50_us": 3.66,
+              "p95_us": 3.66,
+              "p99_us": 3.66,
+              "max_us": 3.66
+            }
+          },
+          "allocations_par_lecture_octets": 45745.0,
+          "gc": {
+            "gen0": 13,
+            "gen1": 6,
+            "gen2": 1
+          },
+          "api_lmu_par_heure": {
+            "/rest/garage/PitMenu/receivePitMenu": 1800.0,
+            "/rest/sessions/GetGameState": 2.0,
+            "/rest/strategy/pitstop-estimate": 2.0,
+            "/rest/garage/getVehicleCondition": 1.0,
+            "/rest/watch/sessionInfo": 1.0
+          },
+          "recharge_lectures_par_heure": 0.0,
+          "mur_equipage": {
+            "messages_par_heure": 3601.0,
+            "taille_moyenne_octets": 572,
+            "taille_max_octets": 3103,
+            "octets_par_heure": 2061468.0
+          },
+          "seances_ecrites": 1
+        }
+      ]
+    }
+  ],
+  "synthetique": {
+    "serveur_local": {
+      "vue_sequentielle": {
+        "n": 300,
+        "moyenne_us": 689.78,
+        "p50_us": 650.92,
+        "p95_us": 918.99,
+        "p99_us": 994.52,
+        "max_us": 2802.07
+      },
+      "vue_16_en_parallele": {
+        "n": 200,
+        "moyenne_us": 196319.41,
+        "p50_us": 4514.5,
+        "p95_us": 1664738.13,
+        "p99_us": 2670375.61,
+        "max_us": 2670953.33
+      },
+      "clients_lents": {
+        "connexions": 48,
+        "duree_s": 8,
+        "requete_normale": {
+          "n": 1,
+          "moyenne_us": 9212396.23,
+          "p50_us": 9212396.23,
+          "p95_us": 9212396.23,
+          "p99_us": 9212396.23,
+          "max_us": 9212396.23
+        },
+        "requetes_normales_echouees": 0,
+        "fils_avant": 34,
+        "fils_pendant": 34,
+        "encore_ouvertes_apres_8s": 10
+      },
+      "corps_200ko_reponse": "200"
+    },
+    "file_envoi_site": {
+      "file_vide": {
+        "reached": true,
+        "requetes": 0,
+        "note": "reached=true sans requête = fausse confirmation de connexion"
+      },
+      "ecriture_seance": {
+        "n": 100,
+        "moyenne_us": 244.92,
+        "p50_us": 119.97,
+        "p95_us": 280.26,
+        "p99_us": 418.86,
+        "max_us": 10498.1
+      },
+      "envoi_100_seances_ms": 36.7,
+      "requetes_envoi": 100
+    },
+    "journal_diagnostic": {
+      "coupe": {
+        "n": 100000,
+        "moyenne_us": 0.11,
+        "p50_us": 0.08,
+        "p95_us": 0.15,
+        "p99_us": 0.87,
+        "max_us": 271.15
+      },
+      "allume": {
+        "n": 100000,
+        "moyenne_us": 1.4,
+        "p50_us": 1.15,
+        "p95_us": 2.38,
+        "p99_us": 6.72,
+        "max_us": 156.74
+      },
+      "allocations_par_ligne_octets": 221
+    },
+    "code_de_liaison": {
+      "parse": {
+        "n": 20000,
+        "moyenne_us": 0.78,
+        "p50_us": 0.53,
+        "p95_us": 1.52,
+        "p99_us": 2.12,
+        "max_us": 746.66
+      }
+    }
+  }
+}
