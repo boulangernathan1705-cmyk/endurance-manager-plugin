@@ -36,7 +36,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography();
+            bool allOk = Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & RacingDeckCommands();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);
@@ -56,6 +56,52 @@ namespace EnduranceManager.SimHub.Replay
                 allOk &= report.Failures.Count == 0;
             }
             return allOk;
+        }
+
+        sealed class DeckPitTransport : FmtCompanion.IPitTransport
+        {
+            public FmtCompanion.PitMenu Menu;
+            public int Writes;
+            public Task<FmtCompanion.PitMenu> Read(CancellationToken ct) => Task.FromResult(Menu.Copy());
+            public Task Write(FmtCompanion.PitMenu menu, CancellationToken ct)
+            {
+                Menu = menu.Copy();
+                Interlocked.Increment(ref Writes);
+                return Task.CompletedTask;
+            }
+            public void Dispose() { }
+        }
+
+        static bool RacingDeckCommands()
+        {
+            var rows = new JArray(
+                new JObject { ["name"] = "DRIVER:", ["currentSetting"] = 0, ["settings"] = new JArray("Pilote solo") },
+                new JObject { ["name"] = "VIRTUAL ENERGY:", ["currentSetting"] = 100,
+                    ["settings"] = new JArray(Enumerable.Range(0, 101).Select(n => n + "%")) });
+            var menu = new FmtCompanion.PitMenu(rows.ToString());
+            var commands = FmtCompanion.Commands.Create().ToDictionary(c => c.Name);
+            var before = menu.Copy();
+            commands["Driver.Cycle"].Apply(menu);
+            bool ok = menu.SameSettings(before);
+            commands["Refuel.Previous"].Apply(menu);
+            ok &= menu.Value("VIRTUAL ENERGY:") == "99%";
+            menu.Step("VIRTUAL ENERGY:", -5);
+            ok &= menu.Value("VIRTUAL ENERGY:") == "94%";
+            menu.Step("VIRTUAL ENERGY:", -200);
+            ok &= menu.Value("VIRTUAL ENERGY:") == "0%";
+            var transport = new DeckPitTransport { Menu = before.Copy() };
+            using (var service = new FmtCompanion.PitService(transport))
+            {
+                service.EnableWrites(true);
+                service.Execute(commands["Driver.Cycle"], CancellationToken.None, 1).GetAwaiter().GetResult();
+                ok &= service.State.Connected && service.State.Menu != null && transport.Writes == 0;
+                int checks = 0;
+                service.Execute(commands["Refuel.Previous"], CancellationToken.None, 1,
+                    () => ++checks == 1).GetAwaiter().GetResult();
+                ok &= checks == 2 && transport.Writes == 0 && transport.Menu.Value("VIRTUAL ENERGY:") == "100%";
+            }
+            Console.WriteLine((ok ? "OK    " : "ÉCHEC ") + "Racing : pilote unique sans perte du menu, pas natifs et annulation avant écriture.");
+            return ok;
         }
 
         sealed class SyncTransport : HttpMessageHandler

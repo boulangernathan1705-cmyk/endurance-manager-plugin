@@ -223,7 +223,7 @@ namespace EnduranceManager.SimHub
                     OnScreen(() => { var mapper = Get(P, "Mapper"); if (mapper != null) Call(mapper, "OpenMapper"); });
                     return new { ok = true, message = (string)null };
                 case "bbDeck":
-                    OnScreen(() => answer = new { ok = true, message = "Profil Stream Deck exporté : " + Text(Call(P, "ExportStreamDeckProfile")) });
+                    OnScreen(() => answer = new { ok = true, message = "Fichier exporté (import à confirmer dans Stream Deck) : " + Text(Call(P, "ExportStreamDeckProfile")) });
                     return answer;
                 case "bbBackup":
                     OnScreen(() => { Call(P, "BackupMapping"); answer = new { ok = true, message = "Mapping sauvegardé dans " + Text(Get(P.GetType(), "BackupRoot")) + "." }; });

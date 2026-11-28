@@ -331,7 +331,7 @@ def profile_key(n, icon):
     prefix = EM + f"Profils.{n}."
     label = f"Profil {n}"
     def art(kind, badge=""):
-        return svg_key(None, badge or label, "", "w", kind, live=True)
+        return svg_key(icon, badge or label, "", "w", kind, live=True)
     return dynamic(label, art(""), r=f"EM - Profil {n}", formula=f"[{prefix}DeckNom]", size=11, sample=("Sec", "Inter", "Pluie")[n-1],
                    on_svg=art("active", "Actif / conseillé"), on_when=f"[{prefix}Actif] and [{prefix}Conseille]",
                    variants=[(art("active", "Actif"), f"[{prefix}Actif] and not [{prefix}Conseille]"),
@@ -603,9 +603,9 @@ def build():
 SAMPLE = {EM + "Profils.1.Titre": "Sec", EM + "Profils.2.Titre": "Inter\nconseillé", EM + "Profils.3.Titre": "Pluie", GD + "PitLimiterOn": "0",
           GD + "HeadlightsActive": "1", GD + "WipersActive": "0", FMT + "Pit.Brakes.Short": "Garder", FMT + "Pit.Damage.Short": "Toutes",
           EM + "Voiture.Reglages.TC": "4", EM + "Voiture.Reglages.CoupureTC": "3", EM + "Voiture.Reglages.GlisseTC": "2", EM + "Voiture.Reglages.Regen": "80 kW", EM + "Voiture.Reglages.Migration": "2", EM + "Voiture.Reglages.AntiroulisAV": "P5", EM + "Voiture.Reglages.AntiroulisAR": "P4", EM + "Voiture.Reglages.ABS": "3", EM + "Voiture.Reglages.Carto": "120 kW", EM + "Profils.Actif": "Sec", EM + "Voiture.Reglages.Repartition": "54,2",
-          FMT + "Pit.VE.Percent": "85", FMT + "Pit.Ratio": "0,16", FMT + "Deck.FLPRESS": "131", FMT + "Pit.Driver.Short": "N. Boul.",
-          FMT + "Pit.Tyre.FL.Name": "MED", FMT + "Pit.Tyre.FR.Name": "MED", FMT + "Pit.Tyre.RL.Name": "MED", FMT + "Pit.Tyre.RR.Name": "MED",
-          FMT + "Pit.Tyres.Name": "MED", FMT + "Deck.RWING": "P10", FMT + "Deck.GRILLE": "5", FMT + "Deck.FBRAKEDUCT": "Ouvert", FMT + "Deck.RBRAKEDUCT": "20 %"}
+          FMT + "Pit.VE.Percent": "85", FMT + "Deck.Ratio": "0,84", FMT + "Deck.FLPRESS": "131", FMT + "Pit.Driver.Short": "N. Boul.",
+          FMT + "Pit.Tyre.FL.Name": "GARDER", FMT + "Pit.Tyre.FR.Name": "GARDER", FMT + "Pit.Tyre.RL.Name": "GARDER", FMT + "Pit.Tyre.RR.Name": "GARDER",
+          FMT + "Pit.Tyres.Name": "GARDER", FMT + "Deck.RWING": "P10", FMT + "Deck.GRILLE": "5", FMT + "Deck.FBRAKEDUCT": "Ouvert", FMT + "Deck.RBRAKEDUCT": "20 %"}
 ON = {EM + "Profils.1.Actif", GD + "HeadlightsActive"}
 
 

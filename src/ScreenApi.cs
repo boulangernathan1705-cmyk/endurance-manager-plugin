@@ -194,6 +194,11 @@ namespace EnduranceManager.SimHub
                     case "record": plugin.SetRecording(on); return Ok();
                     case "guideDone": plugin.SetModule(x => x.GuideDone = true); return Ok();
                     case "companion": return Companion();
+                    case "bbDeckFolder":
+                        string deckFolder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Personal), "FMT companion");
+                        System.IO.Directory.CreateDirectory(deckFolder);
+                        Process.Start(new ProcessStartInfo(deckFolder) { UseShellExecute = true });
+                        return Ok("Dossier des profils ouvert.");
                     case "bbCheck": case "bbTest": case "bbPrepare": case "bbUndo": case "bbMapper": case "bbDeck": case "bbBackup": case "bbGarage": case "bbWrites":
                         return plugin.CompanionPage.Act(what, (string)a["id"], on);
                     case "oldScreen": OnScreen(() => plugin.Shell?.ShowModules()); return Ok();

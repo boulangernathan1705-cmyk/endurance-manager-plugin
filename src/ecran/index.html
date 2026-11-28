@@ -435,8 +435,8 @@ const PAGES = {
       <p class="mut">Le profil fourni utilise les rôles du Control Mapper. Les touches et valeurs dynamiques restent modifiables dans les outils natifs.</p>
       <div class="row"><div class="t"><b>Black box sur boutons</b><div class="mut small">Rôles FMT pour les commandes voiture et stands.</div></div>${sw('bb')}</div>
       <div class="row"><div class="t"><b>Profils voiture</b><div class="mut small">Trois rôles EM - Profil.</div></div>${sw('profils')}</div>
-      <div class="btns"><button type="button" class="btn p" data-bb="bbDeck" ${b.running && g && !g.error ? '' : 'disabled'}>Exporter le profil Racing</button><button type="button" class="btn" data-bb="bbMapper" ${b.running && g && !g.error && g.mapper.ready ? '' : 'disabled'}>Ouvrir Control Mapper</button></div>
-      <p class="mut small">Installe le plugin SimHub Dynamic Button dans le logiciel Stream Deck, puis importe le profil exporté. Garde une copie de ton profil personnalisé avant de le remplacer.</p>
+      <div class="btns"><button type="button" class="btn p" data-bb="bbDeck" ${b.running && g && !g.error ? '' : 'disabled'}>Exporter le profil Racing</button><button type="button" class="btn" data-bb="bbDeckFolder">Ouvrir le dossier</button><button type="button" class="btn" data-bb="bbMapper" ${b.running && g && !g.error && g.mapper.ready ? '' : 'disabled'}>Ouvrir Control Mapper</button></div>
+      <p class="mut small">Installe SimHub Dynamic Button (Stream Deck 7.6+, SimHub 9.13.6+), puis importe le fichier. Vérifie son apparition dans la liste des profils. Si les touches affichent SH, vérifie que SimHub fonctionne, puis ouvre Edit in SimHub. Ne mets pas d’icône fixe sur une touche dynamique. Garde une copie de ton profil personnalisé avant de le remplacer.</p>
       <p class="mut small">${b.running ? 'Moteur FMT démarré.' : 'Active le module puis redémarre SimHub pour exporter le profil.'}</p></section></div>`;
     if (!b.running) return top + `<p class="mut small">${esc(b.status)}</p></div>`;
     if (!g) return top + '<div class="card empty">Lecture de FMT companion…</div></div>';
