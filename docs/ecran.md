@@ -38,3 +38,11 @@ crème, petits titres or, fond à motif circuit, 4 bandes sous le bandeau, bouto
 - Commandes & Black box : les commandes, associations lues, tests et préparation LMU restent inchangés ; onglet Stream Deck distinct avec export du profil Racing embarqué, raccourcis vers les profils et le catalogue Dashs & Overlays. Depuis la fiche du dash Black box, « Configurer les boutons » ouvre l’onglet Commandes. Control Mapper demeure la source des associations. Aucun mapping parallèle.
 - Le mur personnel et le partage équipe gardent leur moteur et leurs pages, sans modification du rendu.
 - Suite après validation et inventaire des API réelles de SimHub : lancement/arrêt/écran des dashs, capture/édition de liaison via Control Mapper (y compris Fn, rotary, conflits), sans modifier les mécanismes de commandes validés ; audit spécifique du mur séparément. Garder le secours WPF fonctionnel ; cette étape modifie seulement la page web et les nouveaux accès de gestion des dashs.
+
+
+## Parcours pilote novice (28/11/2026)
+
+- Guide orienté objectifs, récapitulatif des étapes plutôt que promesse de disponibilité. Accueil avec prochaines étapes, pages Connexion au site, Stream Deck et Diagnostic. Les confirmations Stream Deck sont manuelles et limitées à la session ; aucun changement des touches, profils exportés, rôles ou moteurs.
+- État site : code enregistré distinct de connexion confirmée. Nouvelles installations (fabrique de paramètres) : partage et Mémo désactivés ; les paramètres existants sont relus sans migration forcée. Maintenance des associations repliée par défaut, hors parcours normal.
+- Les erreurs d’action restent visibles jusqu’à fermeture ; lecture interrompue signalée, rendu évité si contenu identique. Vérifier en vrai SimHub les transitions, focus, guide et import ; pas d’API native supplémentaire.
+- Restent à réaliser/valider : vérification matérielle des commandes, aperçus réels des dashs, QR du mur, historique des synchronisations, parité de l’ancien écran WPF et tests de migration sur installation réelle.
