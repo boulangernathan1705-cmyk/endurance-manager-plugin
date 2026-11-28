@@ -46,3 +46,7 @@ crème, petits titres or, fond à motif circuit, 4 bandes sous le bandeau, bouto
 - État site : code enregistré distinct de connexion confirmée. Nouvelles installations (fabrique de paramètres) : partage et Mémo désactivés ; les paramètres existants sont relus sans migration forcée. Maintenance des associations repliée par défaut, hors parcours normal.
 - Les erreurs d’action restent visibles jusqu’à fermeture ; lecture interrompue signalée, rendu évité si contenu identique. Vérifier en vrai SimHub les transitions, focus, guide et import ; pas d’API native supplémentaire.
 - Restent à réaliser/valider : vérification matérielle des commandes, aperçus réels des dashs, QR du mur, historique des synchronisations, parité de l’ancien écran WPF et tests de migration sur installation réelle.
+
+### Navigation des commandes (28/11/2026)
+
+Lecture immédiate à la navigation, une seule requête locale en vol, préchargement ponctuel lorsque le moteur est démarré. Cache en mémoire de la session WebView : un état léger ne l’efface pas ; arrêt moteur l’invalide. Les données précédentes restent visibles, mais les actions sont désactivées pendant la vérification ou en cas d’erreur. Les noms FMT des rôles Control Mapper restent inchangés ; le nom du moteur et ses détails sont réservés au diagnostic. Aucun changement au moteur ni au profil Stream Deck. Mesurer le délai réel dans SimHub.
