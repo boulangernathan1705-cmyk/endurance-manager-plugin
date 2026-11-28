@@ -114,6 +114,36 @@ namespace EnduranceManager.SimHub
         static double[] radius = new double[4];
         static string radiusCar;
 
+        // Display-only: scoring can already describe the player's car before physics/realtime is available.
+        // Never select another driver's car or turn an unknown scoring byte into OFF.
+        internal static int DeckPitScoring(byte[] b)
+        {
+            if (b == null || b.Length < Size) return -1;
+            int count = I32(b, ScoringInfo + 104);
+            if (count <= 0 || count > MaxVehicles) return -1;
+            int player = -1;
+            for (int i = 0; i < count; i++)
+            {
+                int at = VehScoring + i * VehSize;
+                if (b[at + 196] != 1) continue;
+                if (player >= 0) return -1; // ambiguous scoring
+                player = at;
+            }
+            if (player >= 0) return b[player + 457];
+            // If scoring has not marked the player yet, accept only an unambiguous
+            // local-player scoring entry matching a valid player telemetry slot.
+            if (b[TelemetryOff + 2] == 0 || b[TelemetryOff + 1] >= MaxVehicles) return -1;
+            int id = I32(b, TelemInfo + b[TelemetryOff + 1] * TelemSize);
+            for (int i = 0; i < count; i++)
+            {
+                int at = VehScoring + i * VehSize;
+                if (I32(b, at) != id || b[at + 197] != 0) continue;
+                if (player >= 0) return -1;
+                player = at;
+            }
+            return player >= 0 ? b[player + 457] : -1;
+        }
+
         // The player's car from a copy of the shared memory; false when nobody drives.
         public static bool Read(byte[] b, out Sample s)
         {

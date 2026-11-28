@@ -195,6 +195,35 @@ namespace EnduranceManager.SimHub.Replay
                 && Telemetry.PitRequestState(new Sample { PitStateScoring = 3 }) == 0
                 && Telemetry.PitRequestState(new Sample { PitStateScoring = 4 }) == 0
                 && Telemetry.PitRequestState(new Sample { PitStateScoring = 255 }) == -1;
+            // A valid scoring entry exists before the physics slot and realtime flag are ready.
+            var pitMemory = new Memory();
+            pitMemory.I32(LmuMemory.ScoringInfo + 104, 2);
+            int other = Memory.Vehicle(0), player = Memory.Vehicle(1);
+            pitMemory.B[other + 457] = 1;
+            pitMemory.B[other + 197] = 2;
+            pitMemory.B[player + 196] = 1;
+            pitMemory.B[player + 457] = 0;
+            ok &= !LmuMemory.Read(pitMemory.B, out _)
+                && LmuMemory.DeckPitScoring(pitMemory.B) == 0
+                && Telemetry.PitRequestStateFromScoring(LmuMemory.DeckPitScoring(pitMemory.B)) == 0;
+            pitMemory.B[player + 457] = 1;
+            ok &= Telemetry.PitRequestStateFromScoring(LmuMemory.DeckPitScoring(pitMemory.B)) == 1;
+            pitMemory.B[player + 457] = 255;
+            ok &= LmuMemory.DeckPitScoring(pitMemory.B) == 255
+                && Telemetry.PitRequestStateFromScoring(LmuMemory.DeckPitScoring(pitMemory.B)) == -1;
+            pitMemory.B[other + 196] = 1;
+            ok &= LmuMemory.DeckPitScoring(pitMemory.B) == -1;
+            pitMemory.B[other + 196] = 0; pitMemory.B[player + 196] = 0;
+            ok &= LmuMemory.DeckPitScoring(pitMemory.B) == -1;
+            pitMemory.B[LmuMemory.TelemetryOff + 2] = 1;
+            pitMemory.I32(LmuMemory.TelemInfo, 17);
+            pitMemory.I32(player, 17);
+            pitMemory.B[player + 457] = 0;
+            ok &= LmuMemory.DeckPitScoring(pitMemory.B) == 0;
+            pitMemory.B[player + 197] = 2;
+            ok &= LmuMemory.DeckPitScoring(pitMemory.B) == -1;
+            pitMemory.I32(LmuMemory.ScoringInfo + 104, LmuMemory.MaxVehicles + 1);
+            ok &= LmuMemory.DeckPitScoring(pitMemory.B) == -1;
             ok &= Telemetry.Cartography(new Sample { MotorMap = 10, MotorMapMax = 10 }) == "200 kW"
                 && Telemetry.Cartography(new Sample { MotorMap = 0, MotorMapMax = 1 }) == "SAFETY CAR"
                 && Telemetry.Cartography(new Sample { MotorMap = 1, MotorMapMax = 1 }) == "COURSE";
