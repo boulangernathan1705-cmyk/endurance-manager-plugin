@@ -12,6 +12,14 @@ namespace EnduranceManager.SimHub
     {
         static readonly string[] Corners = { "AVG", "AVD", "ARG", "ARD" };
 
+        // LMU scoring: 0 none, 1 requested, 2 entering, 3 stopped, 4 exiting.
+        internal static int PitRequestState(Sample? sample)
+        {
+            if (!sample.HasValue) return -1;
+            int state = sample.Value.PitStateScoring;
+            return state == 1 ? 1 : state >= 0 && state <= 4 ? 0 : -1;
+        }
+
         static double? R(double value, int digits) => double.IsNaN(value) || double.IsInfinity(value) ? (double?)null : Math.Round(value, digits, MidpointRounding.AwayFromZero);
 
         // The selected electronics levels (not the intervention flags), for Stream Deck and other displays.
@@ -97,8 +105,8 @@ namespace EnduranceManager.SimHub
                 ("Voiture.Drapeau", s => s.Flag),
                 ("Voiture.SousJaune", s => s.UnderYellow != 0),
                 ("Voiture.EtatStands", s => s.PitStateScoring),
-                ("StreamDeck.PitRequested", s => s.PitStateScoring == 1),
-                ("StreamDeck.PitRequestText", s => s.PitStateScoring == 1 ? "ON" : s.PitStateScoring >= 0 && s.PitStateScoring <= 4 ? "OFF" : "—"),
+                ("StreamDeck.PitRequested", s => PitRequestState(s) == 1),
+                ("StreamDeck.PitRequestText", s => PitRequestState(s) == 1 ? "ON" : PitRequestState(s) == 0 ? "OFF" : "—"),
                 ("StreamDeck.HeadlightsText", s => s.Headlights == 0 ? "OFF/AUTO" : s.Headlights == 1 ? "ON" : "—"),
                 ("StreamDeck.RegenAvailable", s => s.MotorState > 0 ? 1 : 0),
                 ("StreamDeck.Driver", s => s.Driver),

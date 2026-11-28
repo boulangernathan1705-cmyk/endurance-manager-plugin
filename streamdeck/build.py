@@ -340,6 +340,17 @@ def profile_key(n, icon):
                              (art("recommended", "Conseillé"), f"[{prefix}Conseille] and not [{prefix}Actif]")])
 
 
+def pit_request_key():
+    # Render the text and colour in the same SVG. No live-label cache or click is needed.
+    def art(value, kind):
+        svg = svg_key(None, "Demande stand", "", "car", kind)
+        return svg.replace("</svg>", f'<text x="72" y="94" font-family="Arial, Liberation Sans" font-weight="bold" font-size="40" text-anchor="middle" fill="#F4F7FA">{value}</text></svg>')
+    prop = EM + "StreamDeck.PitRequestState"
+    return dynamic("demande-stand", art("—", "disabled"), r=V + "Demande d'arrêt",
+                   on_svg=art("ON", "active"), on_when=f"[{prop}] = 1",
+                   variants=[(art("OFF", ""), f"[{prop}] = 0")])
+
+
 def refuel_key():
     # The pit properties use -1 for a missing row; 0 is a valid selected amount.
     # Existing Refuel.Next/Previous commands already choose the same menu row.
@@ -374,7 +385,7 @@ PAGES = {
     # Positions « colonne,ligne » (5 × 3).
     "Accueil": {
         "0,0": profile_key(1, "sec"), "1,0": profile_key(2, "inter"), "2,0": profile_key(3, "pluie"),
-        "4,0": live("", None, "Demande stand", "car", r=V + "Demande d'arrêt", state_prop=EM + "StreamDeck.PitRequested", active_when_on=True, formula_override=f"isnull([{EM}StreamDeck.PitRequestText], '—')", size=15, sample="ON"),
+        "4,0": pit_request_key(),
         "3,0": live("", None, "Limiteur", "car", r=V + "Limiteur", state_prop=GD + "PitLimiterOn", active_when_on=True, formula_override=f"if(isnull([{GD}PitLimiterOn],-1) = -1, '—', if([{GD}PitLimiterOn], 'ON', 'OFF'))", size=16, sample="OFF"),
         "0,1": folder("Voiture", "chip", "Électronique", "", "car"),
         "1,1": folder("Stand", "stand", "Stands", "", "stand"),

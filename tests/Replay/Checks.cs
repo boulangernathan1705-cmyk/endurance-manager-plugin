@@ -177,6 +177,13 @@ namespace EnduranceManager.SimHub.Replay
             ok &= tracker.View.EstimatedLaps == null && tracker.View.Pending;
             s.ET++; s.OutstandingPenalties = 2; tracker.Observe(s, new Standings.Line { SG = 1, DT = 1 });
             ok &= tracker.View.EstimatedLaps == null;
+            ok &= Telemetry.PitRequestState(null) == -1
+                && Telemetry.PitRequestState(new Sample { PitStateScoring = 0 }) == 0
+                && Telemetry.PitRequestState(new Sample { PitStateScoring = 1 }) == 1
+                && Telemetry.PitRequestState(new Sample { PitStateScoring = 2 }) == 0
+                && Telemetry.PitRequestState(new Sample { PitStateScoring = 3 }) == 0
+                && Telemetry.PitRequestState(new Sample { PitStateScoring = 4 }) == 0
+                && Telemetry.PitRequestState(new Sample { PitStateScoring = 255 }) == -1;
             ok &= Telemetry.Cartography(new Sample { MotorMap = 10, MotorMapMax = 10 }) == "200 kW"
                 && Telemetry.Cartography(new Sample { MotorMap = 0, MotorMapMax = 1 }) == "SAFETY CAR"
                 && Telemetry.Cartography(new Sample { MotorMap = 1, MotorMapMax = 1 }) == "COURSE";
