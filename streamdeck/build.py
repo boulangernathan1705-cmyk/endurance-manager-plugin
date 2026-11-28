@@ -425,7 +425,7 @@ PAGES = {
     "Antiroulis": {
         "0,0": back(), "1,0": plus(V + "Carto moteur suivante", "car"), "2,0": plus(V + "Régénération suivante", "car"),
         "1,1": live(EM + "Voiture.Reglages.Carto", None, "Carto", "car", size=12),
-        "2,1": dynamic("recharge", svg_key(None, "RECHARGE", "", "car", live=True), formula=f"isnull([{EM}Voiture.Reglages.Regen], '—')", size=13, sample="0 kW", on_svg=svg_key(None, "RECHARGE", "", "car", "disabled", live=True), on_when=f"isnull([{EM}StreamDeck.RegenAvailable],0) = 0"),
+        "2,1": dynamic("recharge", svg_key(None, "RECHARGE", "", "car", live=True), formula=f"isnull([{EM}StreamDeck.RegenLevelText], '—')", size=13, sample="60 kW", on_svg=svg_key(None, "RECHARGE", "", "car", "disabled", live=True), on_when=f"isnull([{EM}StreamDeck.RegenAvailable],0) = 0"),
         "0,2": live(EM + "Profils.Actif", None, "Profil actif", "w", size=15),
         "1,2": minus(V + "Carto moteur précédente", "car"), "2,2": minus(V + "Régénération précédente", "car"),
     },
@@ -615,7 +615,7 @@ def build():
 # What the live titles show in the preview (Stream Deck draws them over the key images).
 SAMPLE = {EM + "Profils.1.Titre": "Sec", EM + "Profils.2.Titre": "Inter\nconseillé", EM + "Profils.3.Titre": "Pluie", GD + "PitLimiterOn": "0",
           GD + "HeadlightsActive": "1", GD + "WipersActive": "0", FMT + "Pit.Brakes.Short": "Garder", FMT + "Pit.Damage.Short": "Toutes",
-          EM + "Voiture.Reglages.TC": "4", EM + "Voiture.Reglages.CoupureTC": "3", EM + "Voiture.Reglages.GlisseTC": "2", EM + "Voiture.Reglages.Regen": "80 kW", EM + "Voiture.Reglages.Migration": "2", EM + "Voiture.Reglages.AntiroulisAV": "P5", EM + "Voiture.Reglages.AntiroulisAR": "P4", EM + "Voiture.Reglages.ABS": "3", EM + "Voiture.Reglages.Carto": "120 kW", EM + "Profils.Actif": "Sec", EM + "Voiture.Reglages.Repartition": "54,2",
+          EM + "Voiture.Reglages.TC": "4", EM + "Voiture.Reglages.CoupureTC": "3", EM + "Voiture.Reglages.GlisseTC": "2", EM + "StreamDeck.RegenLevelText": "60 kW", EM + "Voiture.Reglages.Migration": "2", EM + "Voiture.Reglages.AntiroulisAV": "P5", EM + "Voiture.Reglages.AntiroulisAR": "P4", EM + "Voiture.Reglages.ABS": "3", EM + "Voiture.Reglages.Carto": "120 kW", EM + "Profils.Actif": "Sec", EM + "Voiture.Reglages.Repartition": "54,2",
           FMT + "Pit.VE.Percent": "85", FMT + "Deck.Ratio": "0,84", FMT + "Deck.FLPRESS": "131", FMT + "Pit.Driver.Short": "N. Boul.",
           FMT + "Pit.Tyre.FL.Name": "GARDER", FMT + "Pit.Tyre.FR.Name": "GARDER", FMT + "Pit.Tyre.RL.Name": "GARDER", FMT + "Pit.Tyre.RR.Name": "GARDER",
           FMT + "Pit.Tyres.Name": "GARDER", FMT + "Deck.RWING": "P10", FMT + "Deck.GRILLE": "5", FMT + "Deck.FBRAKEDUCT": "Ouvert", FMT + "Deck.RBRAKEDUCT": "20 %"}

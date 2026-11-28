@@ -141,7 +141,7 @@ namespace EnduranceManager.SimHub
         public bool CourseOn => Settings.Overlays || Settings.Wall;
         // The screens open now (Watched.cs): what nobody shows is not worked out. The race figures, the wheel's black
         // box, the mur des stands on this PC.
-        readonly Watched courseSeen = new Watched(), blackBoxSeen = new Watched(), wallSeen = new Watched();
+        readonly Watched courseSeen = new Watched(), blackBoxSeen = new Watched(), wallSeen = new Watched(), deckRegenSeen = new Watched();
         // The race figures are wanted now (a dash reads them, or the black box's pages): set by the reading thread.
         volatile bool courseWanted;
         Actions actions;
@@ -301,6 +301,12 @@ namespace EnduranceManager.SimHub
             // What LMU Drive reads of the car and the session (Telemetry.cs, plugin 2.5), from the last reading.
             foreach (var (name, get) in Telemetry.Properties) this.AttachDelegate(name, () => latest is Sample s ? get(s) : null);
             this.AttachDelegate("StreamDeck.PitRequestState", () => deckPitRequestState);
+            this.AttachDelegate("StreamDeck.RegenLevelText", () =>
+            {
+                deckRegenSeen.Seen();
+                return latest is Sample s && s.MotorState > 0 ? GameApi.RegenText(Game.DeckRegenLevel(GameApi.RegenKey(s))) : "—";
+            });
+            this.AttachDelegate("StreamDeck.RegenLevel", () => latest is Sample s && s.MotorState > 0 ? Game.DeckRegenLevel(GameApi.RegenKey(s)) : null);
             this.AttachDelegate("StreamDeck.Penalty.Type", () => Settings.CompanionOn && GameState == "track" ? penalties.View.Type : "—");
             this.AttachDelegate("StreamDeck.Penalty.Text", () => Settings.CompanionOn && GameState == "track" ? penalties.View.Text : "—");
             this.AttachDelegate("StreamDeck.Penalty.Pending", () => Settings.CompanionOn && GameState == "track" && penalties.View.Pending);
@@ -543,6 +549,7 @@ namespace EnduranceManager.SimHub
                 if (!Reading)
                 {
                     deckPitRequestState = -1;
+                    Game.ClearDeckRegen();
                     GameState = "paused";
                     penalties.Reset();
                     Practice.Hide();
@@ -556,6 +563,7 @@ namespace EnduranceManager.SimHub
                 {
                     // The game is closed: the session is over, send it now.
                     deckPitRequestState = -1;
+                    Game.ClearDeckRegen();
                     GameState = "closed";
                     penalties.Reset();
                     Practice.Hide();
@@ -603,6 +611,15 @@ namespace EnduranceManager.SimHub
                             // The wheel's black box pages (BlackBoxPages.cs), ten times a second while its dash is shown.
                             if (driving && blackBox) try { BlackBoxPages.Update(buffer, sample, Course.View, api.Game); } catch (Exception e) { EnduranceManager.SimHub.Report.Error("BlackBox", e); }
                             GameState = driving ? "track" : "menu";
+                            if (driving && Settings.CompanionOn && sample.MotorState > 0 && deckRegenSeen.Now)
+                            {
+                                if (tick % 10 == 3 && !Game.RegenBusy)
+                                {
+                                    string regenKey = GameApi.RegenKey(sample);
+                                    ThreadPool.QueueUserWorkItem(_ => Game.ReadDeckRegen(regenKey));
+                                }
+                            }
+                            else Game.ClearDeckRegen();
                             if (driving && Settings.CompanionOn)
                             {
                                 var penaltyLine = standings?.Player;

@@ -177,6 +177,17 @@ namespace EnduranceManager.SimHub.Replay
             ok &= tracker.View.EstimatedLaps == null && tracker.View.Pending;
             s.ET++; s.OutstandingPenalties = 2; tracker.Observe(s, new Standings.Line { SG = 1, DT = 1 });
             ok &= tracker.View.EstimatedLaps == null;
+            var regenSetup = JObject.Parse("{\"carSetup\":{\"garageValues\":{\"VM_REGEN_LEVEL\":{\"available\":true,\"value\":3},\"VM_ENGINE_MIXTURE\":{\"value\":8}}}}");
+            ok &= GameApi.ParseRegenLevel(regenSetup) == 3
+                && GameApi.RegenText(3) == "60 kW"
+                && GameApi.RegenText(0) == "OFF"
+                && GameApi.RegenText(10) == "200 kW"
+                && GameApi.RegenText(null) == "—"
+                && GameApi.RegenText(11) == "—"
+                && GameApi.ParseRegenLevel(JObject.Parse("{\"VM_REGEN_LEVEL\":{\"available\":false,\"value\":3}}")) == null
+                && GameApi.ParseRegenLevel(JObject.Parse("{\"VM_REGEN_LEVEL\":{\"value\":3.5}}")) == null
+                && GameApi.ParseRegenLevel(JObject.Parse("{\"VM_REGEN_LEVEL\":{\"value\":200}}")) == null
+                && GameApi.ParseRegenLevel(new JObject()) == null;
             ok &= Telemetry.PitRequestState(null) == -1
                 && Telemetry.PitRequestState(new Sample { PitStateScoring = 0 }) == 0
                 && Telemetry.PitRequestState(new Sample { PitStateScoring = 1 }) == 1

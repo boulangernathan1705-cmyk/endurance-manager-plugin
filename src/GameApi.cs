@@ -26,6 +26,59 @@ namespace EnduranceManager.SimHub
         public volatile JObject Setup;
         string setupKey;
 
+        // Stream Deck only: read the selected regen level separately from the legacy garage snapshot.
+        // The API may still expose the saved setup in motion; this is not a confirmed live telemetry field.
+        sealed class RegenReading
+        {
+            public string Key;
+            public int Level;
+            public DateTime At;
+        }
+        volatile RegenReading deckRegen;
+        int regenBusy;
+        public bool RegenBusy => regenBusy != 0;
+
+        internal static string RegenKey(Sample s) => s.Track + "|" + s.Car + "|" + s.Session + "|" + s.Id;
+
+        internal static int? ParseRegenLevel(JObject response)
+        {
+            var values = response?["carSetup"]?["garageValues"] ?? response?["garageValues"] ?? response;
+            var item = values?["VM_REGEN_LEVEL"] as JObject;
+            if (item == null || (bool?)item["available"] == false) return null;
+            var value = item["value"];
+            if (value == null || (value.Type != JTokenType.Integer && value.Type != JTokenType.Float && value.Type != JTokenType.String)) return null;
+            if (!double.TryParse(value.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double level)
+                || double.IsNaN(level) || double.IsInfinity(level) || level < 0 || level > 10 || level != Math.Truncate(level)) return null;
+            return (int)level;
+        }
+
+        // The 20 kW/step conversion is the requested scale, to be confirmed against the in-game regen MFD.
+        internal static string RegenText(int? level) => level.HasValue && level.Value >= 0 && level.Value <= 10
+            ? level.Value == 0 ? "OFF" : (level.Value * 20).ToString(System.Globalization.CultureInfo.InvariantCulture) + " kW"
+            : "—";
+
+        public int? DeckRegenLevel(string key)
+        {
+            var reading = deckRegen;
+            return reading != null && reading.Key == key && DateTime.UtcNow - reading.At < TimeSpan.FromSeconds(4)
+                ? (int?)reading.Level : null;
+        }
+
+        public void ClearDeckRegen() => deckRegen = null;
+
+        // One independent read at a time, on the pool, never on the game or SimHub callback thread.
+        public void ReadDeckRegen(string key)
+        {
+            if (System.Threading.Interlocked.Exchange(ref regenBusy, 1) == 1) return;
+            try
+            {
+                var level = ParseRegenLevel(Get("rest/garage/UIScreen/CarSetupOverview"));
+                deckRegen = level.HasValue ? new RegenReading { Key = key, Level = level.Value, At = DateTime.UtcNow } : null;
+            }
+            catch { deckRegen = null; }
+            finally { System.Threading.Volatile.Write(ref regenBusy, 0); }
+        }
+
         public bool Busy => busy != 0;
 
         JObject Get(string path)

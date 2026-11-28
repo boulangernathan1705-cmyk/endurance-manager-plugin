@@ -296,7 +296,7 @@ jobs:
           python - <<'PY'
           import base64, json, zipfile
           from pathlib import Path
-          expected = {'TC','CoupureTC','GlisseTC','ABS','Carto','Migration','AntiroulisAV','AntiroulisAR','Repartition','Regen'}
+          expected = {'TC','CoupureTC','GlisseTC','ABS','Carto','Migration','AntiroulisAV','AntiroulisAR','Repartition'}
           with zipfile.ZipFile('streamdeck/Endurance Manager FMT.streamDeckProfile') as z:
               assert z.testzip() is None
               root_path, = (name for name in z.namelist()
@@ -307,6 +307,7 @@ jobs:
                   assert str(Path(root_path).parent / 'Profiles' / page_id.upper() / 'manifest.json') in z.namelist(), page_id
               values = set()
               pit_key_checked = False
+              regen_key_checked = False
               for name in z.namelist():
                   if not name.endswith('manifest.json'):
                       continue
@@ -324,6 +325,9 @@ jobs:
                               assert states[1]['IsEnabledExpression']['Expression'] == '[EnduranceManagerPlugin.StreamDeck.PitRequestState] = 1'
                               assert states[2]['IsEnabledExpression']['Expression'] == '[EnduranceManagerPlugin.StreamDeck.PitRequestState] = 0'
                               pit_key_checked = True
+                          if action.get('Name') == 'recharge':
+                              assert states[0]['RichLabel'][0]['Formula']['Expression'] == "isnull([EnduranceManagerPlugin.StreamDeck.RegenLevelText], '—')"
+                              regen_key_checked = True
                           for state in states:
                               for label in state.get('RichLabel', []):
                                   expr = label.get('Formula', {}).get('Expression', '')
@@ -336,7 +340,7 @@ jobs:
                               if state.get('Image'):
                                   assert str(Path(name).parent / state['Image']) in z.namelist()
               assert values == expected, (values, expected)
-              assert pit_key_checked
+              assert pit_key_checked and regen_key_checked
           PY
       - uses: actions/upload-artifact@v4
         with:
