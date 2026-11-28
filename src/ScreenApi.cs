@@ -165,7 +165,7 @@ namespace EnduranceManager.SimHub
                     case "later": UpdateWindow.Close(); return Ok();
                     case "see": plugin.See((string)a["page"] ?? "home"); return Ok();
                     case "wall": plugin.OpenWall(on); return Ok();
-                    case "copyWall": { var url = plugin.WallServer?.NetworkUrl; if (url != null) OnScreen(() => Clipboard.SetText(url)); return Ok(); }
+                    case "copyWall": { var url = plugin.WallServer?.NetworkUrl; if (url == null) return new { ok = false, message = "Adresse réseau indisponible." }; OnScreen(() => Clipboard.SetText(url)); return Ok("Adresse copiée."); }
                     case "dashStudio": return OpenDashStudio();
                     case "dashFolder":
                         if (!System.IO.Directory.Exists(Dashes.Templates)) return new { ok = false, message = "Dossier Dash Studio introuvable." };
