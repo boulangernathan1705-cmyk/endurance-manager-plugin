@@ -41,3 +41,7 @@ décrites dans `PAGES` de `build.py`.
 Format d'une touche : celui des boutons exportés par SimHub (`.shsdb`), gardé dans les réglages de l'action Stream
 Deck. Lu dans les modèles de SimHub (`SimHub\StreamDeckButtonsTemplates`) et dans une touche faite par Nathan le
 24/11/2026 (appui sur un rôle : `"OnPress": {"ActionMode": 3, "ControlMapperRoleName": "…"}`).
+
+## Finition graphique du 28/11/2026
+
+Boutons +/− simplifiés, valeurs de stands compactes, états de profils séparés, pilote unique grisé avec nom abrégé, demande de stand basée sur l'état de scoring et retour visuel temporaire d'appel de phares. Le cas sans autre pilote devient une commande sans changement au lieu d'une erreur. La correspondance de l'état de scoring, la détection du pilote unique et le rendu physique restent à confirmer en jeu. Aucun changement du contrat site.

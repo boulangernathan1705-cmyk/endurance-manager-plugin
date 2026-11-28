@@ -97,6 +97,8 @@ namespace EnduranceManager.SimHub
                 ("Voiture.Drapeau", s => s.Flag),
                 ("Voiture.SousJaune", s => s.UnderYellow != 0),
                 ("Voiture.EtatStands", s => s.PitStateScoring),
+                ("StreamDeck.PitRequested", s => s.PitStateScoring == 1),
+                ("StreamDeck.Driver", s => s.Driver),
                 ("Voiture.DernierChoc.Temps", s => s.ImpactET > 0 ? R(s.ImpactET, 2) : null),
                 ("Voiture.DernierChoc.Force", s => s.ImpactET > 0 ? R(s.ImpactForce, 0) : null),
                 ("Voiture.LimitesPiste.Pas", s => s.TrackLimitsSteps),

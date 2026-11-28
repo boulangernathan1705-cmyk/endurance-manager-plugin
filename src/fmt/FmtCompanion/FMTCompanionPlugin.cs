@@ -46,6 +46,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 	private bool lastIsPit;
 
 	private int lastCount;
+	private long deckFlashTicks;
 
 	internal volatile string LmuVersion;
 
@@ -235,6 +236,33 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 			1 => "OK", 
 			_ => "—", 
 		});
+		Show("Deck.DriverSolo", () => {
+			var menu = Service.State.Menu;
+			var row = menu?.Rows.SingleOrDefault(r => (string)r["name"] == "DRIVER:");
+			return row?["settings"] is JArray choices && choices.Count(PitMenu.IsAvailableChoice) == 1;
+		});
+		Show("Deck.Driver", () => {
+			string name = ReadValue("DRIVER:");
+			if (name == "Indisponible" || name == "Non proposé" || name == "—" || name == "N/A")
+				name = PluginManager?.GetPropertyValue("EnduranceManagerPlugin.StreamDeck.Driver")?.ToString() ?? "";
+			var parts = name.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+			if (parts.Length == 0) return "—";
+			string last = parts[parts.Length - 1];
+			string shortName = parts.Length > 1 ? parts[0].Substring(0, 1) + ". " + last : last;
+			return shortName.Length > 8 ? shortName.Substring(0, 7) + "…" : shortName;
+		});
+		foreach (string item in new[] { "FL PRESS:", "R WING:", "GRILLE:", "F BRAKE DUCT:", "R BRAKE DUCT:" }) {
+			string row = item;
+			Show("Deck." + row.Replace(":", "").Replace(" ", ""), () => {
+				string value = ReadValue(row);
+				if (value == "Indisponible" || value == "Non proposé" || value == "N/A") return "—";
+				return value.Length > 8 ? value.Substring(0, 7) + "…" : value;
+			});
+		}
+		Show("Deck.Flash", () => {
+			long ms = (DateTime.UtcNow.Ticks - Interlocked.Read(ref deckFlashTicks)) / TimeSpan.TicksPerMillisecond;
+			return ms >= 0 && ms < 1500 && ms % 500 < 250;
+		});
 		Show("Pit.Driver.Short", delegate
 		{
 			string text5 = ReadValue("DRIVER:");
@@ -249,7 +277,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 		Show("Pit.Damage.Short", delegate
 		{
 			string text4 = ReadValue("DAMAGE:").ToUpperInvariant();
-			if (text4 == "INDISPONIBLE" || text4 == "NON PROPOSÉ")
+			if (text4 == "INDISPONIBLE" || text4 == "NON PROPOSÉ" || text4 == "N/A")
 			{
 				return "—";
 			}
@@ -277,6 +305,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 		};
 		Mapper.Pressed = delegate(string label)
 		{
+			if (label == "Voiture - Appel de phares") Interlocked.Exchange(ref deckFlashTicks, DateTime.UtcNow.Ticks);
 			lastLabel = label;
 			lastIsPit = !keyLabels.Contains(label);
 			Interlocked.Increment(ref lastCount);

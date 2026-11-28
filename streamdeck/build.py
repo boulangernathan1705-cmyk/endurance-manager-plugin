@@ -95,6 +95,11 @@ def svg_key(icon=None, label="", value="", fam="w", kind="", live=False, big=Fal
     bg_top, bg_bot, border = "#14273A", "#0C1928", "#435266"
     text, muted = "#F4F7FA", "#C2CFDB"
     parts = []
+    if kind == "disabled":
+        bg_top, bg_bot, border = "#18232D", "#101820", "#39434C"
+        color, text, muted = "#64717E", "#78838E", "#78838E"
+    if kind == "recommended":
+        bg_top, bg_bot, border = "#352C1D", "#211D17", "#DFBD82"
     if kind == "active":
         bg_top, bg_bot, border = ACTIVE[0], ACTIVE[1], "#57DFA2"
         color, text, muted = "#57DFA2", "#F4F7FA", "#C2E5D7"
@@ -125,8 +130,7 @@ def svg_key(icon=None, label="", value="", fam="w", kind="", live=False, big=Fal
     # Layout: icon, label, value (static), or icon + label with the live title below.
     if kind == "pm":
         symbol = "+" if icon == "up" else "−"
-        parts.append(f'<rect x="37" y="43" width="70" height="70" rx="11" fill="#1D2532" stroke="{color}" stroke-width="1.6"/>')
-        parts.append(f'<text x="72" y="96" font-family="Arial, Liberation Sans" font-weight="bold" font-size="58" fill="{color}" text-anchor="middle">{symbol}</text>')
+        parts.append(f'<text x="72" y="96" font-family="Arial, Liberation Sans" font-weight="bold" font-size="72" fill="{color}" text-anchor="middle">{symbol}</text>')
         parts.append(f'<text x="72" y="31" font-family="Arial, Liberation Sans" font-weight="bold" font-size="{min(17, max(11, int(116 / max(1, len(label)) / 0.72)))}" fill="{muted}" text-anchor="middle">{esc(label.upper())}</text>')
     else:
         size = 58 if not (live or value) else (32 if "\n" in value else 40)
@@ -251,7 +255,9 @@ def live(title_prop, icon=None, label="", fam="w", r="", state_prop="", fmt="", 
     off = svg_key(icon, label, "", fam, kind, live=bool(formula))
     on = svg_key(icon, label, "", fam, "active", live=bool(formula)) if active_when_on and state_prop else None
     return dynamic(label + r + (state_prop or title_prop), off, r=r, formula=formula, on_svg=on, on_when=f"[{state_prop}]" if on else "",
-                   size=size, sample=sample)
+                   size=min(size, 11) if fam == "tyre" else min(size, 15), sample=sample,
+                   variants=[(svg_key(icon, label, "", fam, "disabled", live=True),
+                              f"isnull([{title_prop}], '—') = '—'")] if title_prop else [])
 
 
 def folder(target, icon=None, label="", value="", fam="w"):
@@ -299,7 +305,14 @@ P = "FMT - Poste - "
 
 def profile_key(n, icon):
     # Title = the profile's name (renamable), « conseillé » under it when the track asks for it; green when active.
-    return live(EM + f"Profils.{n}.Titre", icon, f"Profil {n}", "w", r=f"EM - Profil {n}", state_prop=EM + f"Profils.{n}.Actif", active_when_on=True, size=11)
+    prefix = EM + f"Profils.{n}."
+    label = f"Profil {n}"
+    def art(kind, badge=""):
+        return svg_key(None, badge or label, "", "w", kind, live=True)
+    return dynamic(label, art(""), r=f"EM - Profil {n}", formula=f"[{prefix}DeckNom]", size=11,
+                   on_svg=art("active", "Actif / conseillé"), on_when=f"[{prefix}Actif] and [{prefix}Conseille]",
+                   variants=[(art("active", "Actif"), f"[{prefix}Actif] and not [{prefix}Conseille]"),
+                             (art("recommended", "Conseillé"), f"[{prefix}Conseille] and not [{prefix}Actif]")])
 
 
 def refuel_key():
@@ -307,8 +320,8 @@ def refuel_key():
     # Existing Refuel.Next/Previous commands already choose the same menu row.
     ve = FMT + "Pit.VE.Percent"
     fuel = FMT + "Pit.Fuel.Litres"
-    formula = f"if(isnull([{ve}],-1) >= 0, format([{ve}], '0') + ' %', if(isnull([{fuel}],-1) >= 0, format([{fuel}], '0.#') + ' L', '—'))"
-    return live("", None, "Ravitaillement", "stand", formula_override=formula, size=18, sample="85 %")
+    formula = f"if(isnull([{ve}],-1) >= 0, format([{ve}], '0') + '%', if(isnull([{fuel}],-1) >= 0, format([{fuel}], '0.#') + ' L', '—'))"
+    return live("", None, "Ravitaillement", "stand", formula_override=formula, size=12, sample="100%")
 
 
 def wiper_key():
@@ -334,7 +347,7 @@ PAGES = {
     # Positions « colonne,ligne » (5 × 3).
     "Accueil": {
         "0,0": profile_key(1, "sec"), "1,0": profile_key(2, "inter"), "2,0": profile_key(3, "pluie"),
-        "4,0": role(V + "Demande d'arrêt", "stop", "Demande", "Arrêt", "car"),
+        "4,0": live("", None, "Demande stand", "car", r=V + "Demande d'arrêt", state_prop=EM + "StreamDeck.PitRequested", active_when_on=True, formula_override=f"if(isnull([{EM}StreamDeck.PitRequested],-1) = -1, '—', if([{EM}StreamDeck.PitRequested], 'ON', 'OFF'))", size=15, sample="ON"),
         "3,0": live("", None, "Limiteur", "car", r=V + "Limiteur", state_prop=GD + "PitLimiterOn", active_when_on=True, formula_override=f"if(isnull([{GD}PitLimiterOn],-1) = -1, '—', if([{GD}PitLimiterOn], 'ON', 'OFF'))", size=16, sample="OFF"),
         "0,1": folder("Voiture", "chip", "Électronique", "", "car"),
         "1,1": folder("Stand", "stand", "Stands", "", "stand"),
@@ -345,7 +358,7 @@ PAGES = {
         "1,2": wiper_key(),
         "2,2": penalty_key(),
         "3,2": live(FMT + "Pit.Damage.Short", "repair", "Réparations", "stand", r=S + "Réparations choix suivant en boucle", size=12),
-        "4,2": role(V + "Appel de phares", "flash", "Appel", "de phares", "car"),
+        "4,2": dynamic("appel-phares", svg_key("flash", "Appel", "de phares", "car"), r=V + "Appel de phares", on_svg=svg_key("flash", "Appel", "de phares", "w", "active"), on_when=f"[{FMT}Deck.Flash]"),
     },
     "Voiture": {
         "0,0": back(), "1,0": plus(V + "TC suivant", "car"), "2,0": plus(V + "Coupure TC suivant", "car"),
@@ -385,29 +398,29 @@ PAGES = {
         "0,1": folder("Pneus", "tyre", "Pneus", "", "tyre"),
         "1,1": refuel_key(),
         "2,1": live(FMT + "Pit.Ratio", "fuel", "Ratio", "stand", size=16, formula_override=f"if(isnull([{FMT}Pit.Ratio],-1) >= 0, format([{FMT}Pit.Ratio], '0.00'), '—')", sample="0,16"),
-        "3,1": live(FMT + "Pit.FLPRESS", "press", "Pressions", "stand", size=16),
+        "3,1": live(FMT + "Deck.FLPRESS", "press", "Pressions", "stand", size=16),
         "4,0": live(FMT + "Pit.Damage.Short", "repair", "Réparations", "stand", r=S + "Réparations choix suivant en boucle", size=12),
         "0,2": folder("Aéro", "aero", "Aéro", "Aileron, écopes", "stand"),
         "1,2": minus(S + "Énergie précédente", "stand"), "2,2": minus(S + "Ratio précédent", "stand"),
         "3,2": minus(S + "Pressions 4 roues précédentes", "stand"),
-        "4,1": live(FMT + "Pit.Driver.Short", "driver", "Pilote", "stand", r=S + "Pilote suivant en boucle", size=12),
+        "4,1": dynamic("pilote", svg_key(None, "Pilote", "", "stand", live=True), r=S + "Pilote suivant en boucle", formula=f"[{FMT}Deck.Driver]", size=10, sample="N. BOUL.", on_svg=svg_key(None, "SOLO", "", "stand", "disabled", live=True), on_when=f"[{FMT}Deck.DriverSolo]"),
     },
     "Pneus": {
         "0,0": back(),
-        "1,0": live(FMT + "Pit.Tyre.FL.Badge", "tyre", "AV gauche", "tyre", size=16, r=S + "Pneu avant gauche gomme suivante en boucle"),
-        "2,0": live(FMT + "Pit.Tyre.FR.Badge", "tyre", "AV droit", "tyre", size=16, r=S + "Pneu avant droit gomme suivante en boucle"),
-        "1,1": live(FMT + "Pit.Tyre.RL.Badge", "tyre", "AR gauche", "tyre", size=16, r=S + "Pneu arrière gauche gomme suivante en boucle"),
-        "2,1": live(FMT + "Pit.Tyre.RR.Badge", "tyre", "AR droit", "tyre", size=16, r=S + "Pneu arrière droit gomme suivante en boucle"),
+        "1,0": live(FMT + "Pit.Tyre.FL.Name", "tyre", "AV gauche", "tyre", size=16, r=S + "Pneu avant gauche gomme suivante en boucle"),
+        "2,0": live(FMT + "Pit.Tyre.FR.Name", "tyre", "AV droit", "tyre", size=16, r=S + "Pneu avant droit gomme suivante en boucle"),
+        "1,1": live(FMT + "Pit.Tyre.RL.Name", "tyre", "AR gauche", "tyre", size=16, r=S + "Pneu arrière gauche gomme suivante en boucle"),
+        "2,1": live(FMT + "Pit.Tyre.RR.Name", "tyre", "AR droit", "tyre", size=16, r=S + "Pneu arrière droit gomme suivante en boucle"),
         "4,0": role(S + "Pneus 4 roues même gomme neuve", "four", "4 roues", "Neufs même\ngomme", "tyre"),
-        "4,1": live(FMT + "Pit.Tyres.Badge", "four", "4 roues", "tyre", size=16, r=S + "Pneus 4 roues gomme suivante en boucle"),
+        "4,1": live(FMT + "Pit.Tyres.Name", "four", "4 roues", "tyre", size=16, r=S + "Pneus 4 roues gomme suivante en boucle"),
         "4,2": role(S + "Pneus 4 roues aucun changement", "none", "4 roues", "Aucun\nchangement", "tyre"),
     },
     "Aéro": {
         "0,0": back(), "1,0": plus(S + "Aileron suivant", "stand"),
-        "1,1": live(FMT + "Pit.RWING", "aero", "Aileron", "stand"), "1,2": minus(S + "Aileron précédent", "stand"),
-        "3,0": live(FMT + "Pit.GRILLE", "aero", "Calandre", "stand", r=S + "Calandre suivante en boucle"),
-        "3,1": live(FMT + "Pit.FBRAKEDUCT", "brake", "Écopes AV", "stand", r=S + "Écopes avant suivantes en boucle"),
-        "3,2": live(FMT + "Pit.RBRAKEDUCT", "brake", "Écopes AR", "stand", r=S + "Écopes arrière suivantes en boucle"),
+        "1,1": live(FMT + "Deck.RWING", "aero", "Aileron", "stand"), "1,2": minus(S + "Aileron précédent", "stand"),
+        "3,0": live(FMT + "Deck.GRILLE", "aero", "Calandre", "stand", r=S + "Calandre suivante en boucle"),
+        "3,1": live(FMT + "Deck.FBRAKEDUCT", "brake", "Écopes AV", "stand", r=S + "Écopes avant suivantes en boucle"),
+        "3,2": live(FMT + "Deck.RBRAKEDUCT", "brake", "Écopes AR", "stand", r=S + "Écopes arrière suivantes en boucle"),
     },
     "Caméra": {
         "0,0": back(), "1,0": role(C + "Conduite", "steer", "Conduite", "", "cam"), "2,0": role(C + "Embarquée", "onboard", "Embarquée", "", "cam"),
@@ -565,9 +578,9 @@ def build():
 SAMPLE = {EM + "Profils.1.Titre": "Sec", EM + "Profils.2.Titre": "Inter\nconseillé", EM + "Profils.3.Titre": "Pluie", GD + "PitLimiterOn": "0",
           GD + "HeadlightsActive": "1", GD + "WipersActive": "0", FMT + "Pit.Brakes.Short": "Garder", FMT + "Pit.Damage.Short": "Toutes",
           EM + "Voiture.Reglages.TC": "4", EM + "Voiture.Reglages.CoupureTC": "3", EM + "Voiture.Reglages.GlisseTC": "2", EM + "Voiture.Reglages.Regen": "80 kW", EM + "Voiture.Reglages.Migration": "2", EM + "Voiture.Reglages.AntiroulisAV": "P5", EM + "Voiture.Reglages.AntiroulisAR": "P4", EM + "Voiture.Reglages.ABS": "3", EM + "Voiture.Reglages.Carto": "120 kW", EM + "Profils.Actif": "Sec", EM + "Voiture.Reglages.Repartition": "54,2",
-          FMT + "Pit.VE.Percent": "85", FMT + "Pit.Ratio": "0,16", FMT + "Pit.FLPRESS": "131", FMT + "Pit.Driver.Short": "N. Boul.",
-          FMT + "Pit.Tyre.FL.Badge": "MED", FMT + "Pit.Tyre.FR.Badge": "MED", FMT + "Pit.Tyre.RL.Badge": "MED", FMT + "Pit.Tyre.RR.Badge": "MED",
-          FMT + "Pit.Tyres.Badge": "MED", FMT + "Pit.RWING": "P10", FMT + "Pit.GRILLE": "5", FMT + "Pit.FBRAKEDUCT": "Ouvert", FMT + "Pit.RBRAKEDUCT": "20 %"}
+          FMT + "Pit.VE.Percent": "85", FMT + "Pit.Ratio": "0,16", FMT + "Deck.FLPRESS": "131", FMT + "Pit.Driver.Short": "N. Boul.",
+          FMT + "Pit.Tyre.FL.Name": "MED", FMT + "Pit.Tyre.FR.Name": "MED", FMT + "Pit.Tyre.RL.Name": "MED", FMT + "Pit.Tyre.RR.Name": "MED",
+          FMT + "Pit.Tyres.Name": "MED", FMT + "Deck.RWING": "P10", FMT + "Deck.GRILLE": "5", FMT + "Deck.FBRAKEDUCT": "Ouvert", FMT + "Deck.RBRAKEDUCT": "20 %"}
 ON = {EM + "Profils.1.Actif", GD + "HeadlightsActive"}
 
 

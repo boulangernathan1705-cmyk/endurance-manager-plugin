@@ -179,6 +179,11 @@ namespace EnduranceManager.SimHub
                 // For the Stream Deck profile (streamdeck/): the key lit when this profile is the car's, and its title with
                 // « conseillé » when the track's wetness asks for it.
                 this.AttachDelegate("Profils." + (slot + 1) + ".Actif", () => Settings.Profiles && Profiles.NameAt(slot) != "" && Profiles.NameAt(slot) == Profiles.Active);
+                this.AttachDelegate("Profils." + (slot + 1) + ".Conseille", () => Settings.Profiles && Profiles.NameAt(slot) != "" && Profiles.NameAt(slot) == Profiles.ForWeather);
+                this.AttachDelegate("Profils." + (slot + 1) + ".DeckNom", () => {
+                    string name = Profiles.NameAt(slot) ?? "";
+                    return name.Length > 8 ? name.Substring(0, 7) + "…" : name.Length == 0 ? "—" : name;
+                });
                 this.AttachDelegate("Profils." + (slot + 1) + ".Titre", () =>
                 {
                     string name = Profiles.NameAt(slot);

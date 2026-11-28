@@ -220,7 +220,10 @@ public static class Commands
 		}));
 		list.Add(new PitCommand("Driver.Cycle", delegate(PitMenu m)
 		{
-			CycleRow(m, "DRIVER:");
+			// A solo race has no second valid choice. This is a no-op, not a failed menu write.
+			JObject row = m.Rows.SingleOrDefault(r => (string)r["name"] == "DRIVER:");
+			if (row?["settings"] is JArray choices && choices.Count(PitMenu.IsAvailableChoice) > 1)
+				CycleRow(m, "DRIVER:");
 		}));
 		list.Add(new PitCommand("Grille.Cycle", delegate(PitMenu m)
 		{
