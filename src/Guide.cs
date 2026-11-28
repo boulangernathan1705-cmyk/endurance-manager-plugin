@@ -219,7 +219,7 @@ namespace EnduranceManager.SimHub
             "Charge une voiture dans LMU : ses profils apparaissent dans l'onglet.");
 
         UIElement Companion() => Info("Black box sur boutons",
-            plugin.Companion.Running ? "C'est FMT companion, déjà lancé dans ce plugin." : "C'est FMT companion : il démarre au prochain lancement de SimHub.",
+            plugin.Companion.Running ? "Le moteur de commandes est déjà démarré dans le plugin." : "Le moteur de commandes démarre au prochain lancement de SimHub.",
             "Dans son onglet, clique « Préparer LMU » : il relie les touches du jeu pour toi.",
             "Ensuite, donne tes boutons du volant ou du Stream Deck à chaque commande.");
 
