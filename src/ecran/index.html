@@ -217,13 +217,13 @@ const wantsCommands = () => !WIN && ['bb','deck','diagnostic'].includes(UI.page)
 function requestRefresh() {
   clearTimeout(pollTimer);
   if (pollBusy) { pollAgain = true; return; }
-  if (!document.hidden) poll(); else pollTimer = setTimeout(poll, 1500);
+  if (!document.hidden) return poll(); else pollTimer = setTimeout(poll, 1500);
 }
 function navigate(page) {
   const wasCommands = wantsCommands();
   UI.page = page; save('page', page); $('main').scrollTop = 0;
   if (!wasCommands && wantsCommands()) UI.bbStale = !!bbCache;
-  last = ''; render(); requestRefresh();
+  last = ''; render(); return requestRefresh();
 }
 const UI = { page: load('page') || 'home', tip: null, guide: false, step: 0, offline: false, lastError: '', deckImported: false, deckTested: false };
 // #profils opens a page, #guide:2 the guide at a step (the pictures made by the CI, tests/Preview).
