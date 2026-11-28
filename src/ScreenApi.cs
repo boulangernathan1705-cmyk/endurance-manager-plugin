@@ -41,6 +41,7 @@ namespace EnduranceManager.SimHub
             (string state, string title, string detail) site;
             if (!plugin.TeamOn) site = ("off", "Pas utilisé", "Aucun module d'équipe allumé." + kept);
             else if (code == null && LinkCode.Foreign(s.Code)) site = ("bad", "Code refusé", "Ce code vient d'un autre site que endurance-manager.app : il n'est jamais utilisé. Crée ton code sur le site de l'équipe.");
+            else if (code == null && s.CodeUnreadable) site = ("bad", "Code à recoller", "Ton code est chiffré pour un autre compte Windows ou un autre PC : recopie-le depuis le site.");
             else if (code == null) site = ("wait", "Pas encore relié", "Copie ton code sur le site (Fiches combo, Relier SimHub) : le plugin le trouve tout seul.");
             else if (check.State == LinkCheck.Refused) site = ("bad", "Code refusé ou retiré", (check.Message ?? "Crée un nouveau code sur le site.") + kept);
             else if (check.State == LinkCheck.Forbidden) site = ("bad", "Accès refusé", (check.Message ?? "Vérifie ton accès au Plugin SimHub sur le site.") + kept);

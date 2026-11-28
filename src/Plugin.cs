@@ -21,7 +21,22 @@ namespace EnduranceManager.SimHub
 {
     public class Settings
     {
+        // The link code (the pilot's permanent key to the site). In memory only: written to SimHub's settings encrypted
+        // for this Windows account (DPAPI, « CodeProtege »), never in clear any more (0.3.0, docs/securite-0.3.0.md).
+        [Newtonsoft.Json.JsonIgnore]
         public string Code { get; set; } = "";
+        // Settings of 0.2.x and before: the code in clear, read once then written encrypted (the clear one goes).
+        [Newtonsoft.Json.JsonProperty("Code", NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        string LegacyCode { get => null; set { if (!string.IsNullOrEmpty(value) && string.IsNullOrEmpty(Code)) Code = value; } }
+        [Newtonsoft.Json.JsonProperty("CodeProtege", NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        string ProtectedCode
+        {
+            get => LocalSecret.Protect(Code);
+            set { var clear = LocalSecret.Unprotect(value); if (clear != null) Code = clear; else if (!string.IsNullOrEmpty(value)) CodeUnreadable = true; }
+        }
+        // The encrypted code could not be read (settings copied from another PC or Windows account): paste it again.
+        [Newtonsoft.Json.JsonIgnore]
+        public bool CodeUnreadable { get; set; }
         // Was the Site module's switch: kept so old settings still read, no longer used (the team modules use the site, Plugin.TeamOn).
         public bool Site { get; set; } = true;
         // Off: nothing is read from the game and nothing is sent; the sessions waiting stay on the disk.
@@ -166,6 +181,8 @@ namespace EnduranceManager.SimHub
         public void Init(PluginManager pluginManager)
         {
             Settings = this.ReadCommonSettings("GeneralSettings", () => new Settings { Enabled = false, Share = false });
+            // Written back at once: a code read in clear from an older version goes encrypted (Settings.Code, DPAPI).
+            this.SaveCommonSettings("GeneralSettings", Settings);
             // Each action belongs to a module: listed in SimHub only while its module is on (Actions.cs, SimHub 9.13.6+).
             actions = new Actions(this);
             EnduranceManager.SimHub.Report.Version = Updater.Current.ToString(3);
