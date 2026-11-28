@@ -132,6 +132,15 @@ namespace EnduranceManager.SimHub
         public volatile string LastSession;
         // The last reading while driving (boxed: the dashboards read it on SimHub's thread), null otherwise.
         volatile object latest;
+        // Local read-only diagnostic: same sample and garage value as the Stream Deck, no extra game API.
+        internal object DeckDiagnostic()
+        {
+            deckRegenSeen.Seen();
+            Sample? sample = latest is Sample s ? s : (Sample?)null;
+            int? level = sample.HasValue && sample.Value.MotorState > 0 ? Game.DeckRegenLevel(GameApi.RegenKey(sample.Value)) : null;
+            double? raw = sample.HasValue && !double.IsNaN(sample.Value.Regen) && !double.IsInfinity(sample.Value.Regen) ? (double?)sample.Value.Regen : null;
+            return new { wiper = sample?.Wipers, garageLevel = level, garageText = GameApi.RegenText(level), rawRegen = raw, motorState = sample?.MotorState };
+        }
         // Separate display-only snapshot: a valid scoring sample can precede the driving state.
         volatile int deckPitRequestState = -1;
         public string Status => !Settings.Enabled ? "En pause" : uploader?.Status ?? "";
@@ -301,6 +310,7 @@ namespace EnduranceManager.SimHub
             // What LMU Drive reads of the car and the session (Telemetry.cs, plugin 2.5), from the last reading.
             foreach (var (name, get) in Telemetry.Properties) this.AttachDelegate(name, () => latest is Sample s ? get(s) : null);
             this.AttachDelegate("StreamDeck.PitRequestState", () => deckPitRequestState);
+            this.AttachDelegate("StreamDeck.WiperState", () => latest is Sample s && s.Wipers >= 0 && s.Wipers <= 3 ? s.Wipers : -1);
             this.AttachDelegate("StreamDeck.RegenLevelText", () =>
             {
                 deckRegenSeen.Seen();
