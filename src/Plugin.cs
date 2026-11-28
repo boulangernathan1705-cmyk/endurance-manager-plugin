@@ -148,7 +148,7 @@ namespace EnduranceManager.SimHub
 
         public void Init(PluginManager pluginManager)
         {
-            Settings = this.ReadCommonSettings("GeneralSettings", () => new Settings());
+            Settings = this.ReadCommonSettings("GeneralSettings", () => new Settings { Enabled = false, Share = false });
             // Each action belongs to a module: listed in SimHub only while its module is on (Actions.cs, SimHub 9.13.6+).
             actions = new Actions(this);
             EnduranceManager.SimHub.Report.Version = Updater.Current.ToString(3);
