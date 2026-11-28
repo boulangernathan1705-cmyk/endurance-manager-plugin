@@ -363,9 +363,17 @@ def refuel_key():
 
 
 def wiper_key():
-    prop = EM + "Voiture.EssuieGlaces"
-    expr = f"if(isnull([{prop}],-1) = 0, 'OFF', if([{prop}] = 1, 'AUTO', if([{prop}] = 2, 'LENT', if([{prop}] = 3, 'RAPIDE', '—'))))"
-    return dynamic("wipers", svg_key(None, "Essuie-glace", "", "car", live=True), r=V + "Essuie-glace", formula=expr, size=14, sample="AUTO", on_svg=svg_key(None, "Essuie-glace", "", "auto", "auto", live=True), on_when=f"[{prop}] = 1", variants=[(svg_key(None, "Essuie-glace", "", "car", "active", live=True), f"[{prop}] = 2"), (svg_key(None, "Essuie-glace", "", "stand", "warning", live=True), f"[{prop}] = 3")])
+    # Same rendering approach as pit request: colour and label switch together,
+    # rather than depending on RichLabel inheritance in conditional states.
+    prop = EM + "StreamDeck.WiperState"
+    def art(value, kind, family="car"):
+        svg = svg_key(None, "Essuie-glace", "", family, kind)
+        return svg.replace("</svg>", f'<text x="72" y="94" font-family="Arial, Liberation Sans" font-weight="bold" font-size="30" text-anchor="middle" fill="#F4F7FA">{value}</text></svg>')
+    return dynamic("wipers", art("—", "disabled"), r=V + "Essuie-glace",
+                   on_svg=art("AUTO", "auto", "auto"), on_when=f"[{prop}] = 1",
+                   variants=[(art("OFF", ""), f"[{prop}] = 0"),
+                             (art("LENT", "active"), f"[{prop}] = 2"),
+                             (art("RAPIDE", "warning", "stand"), f"[{prop}] = 3")])
 
 
 def penalty_key():
