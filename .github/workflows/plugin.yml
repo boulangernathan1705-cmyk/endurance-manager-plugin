@@ -82,6 +82,9 @@ jobs:
         with:
           node-version: '22.13.0'
 
+      - name: Tester la navigation des commandes
+        run: node tests/command-navigation.mjs
+
       - uses: actions/download-artifact@v4
         with:
           name: streamdeck-profile-${{ github.sha }}
