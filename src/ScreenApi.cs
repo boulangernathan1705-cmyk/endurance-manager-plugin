@@ -41,7 +41,7 @@ namespace EnduranceManager.SimHub
             else if (uploader?.Refused is string refused) site = ("bad", "Liaison refusée", refused + kept);
             else if (uploader?.Reached == false) site = ("wait", "Injoignable", "Nouvel essai dans une minute." + kept);
             else if (uploader?.Reached == true) site = ("ok", "Relié", host + (uploader.LastSent is DateTime last ? $" · dernier envoi à {last:HH:mm}" : ""));
-            else site = ("ok", "Relié", host);
+            else site = ("wait", "Code enregistré", host + " · connexion à vérifier.");
 
             (string state, string title, string detail) game;
             switch (plugin.GameState)
@@ -67,7 +67,7 @@ namespace EnduranceManager.SimHub
                 installed = plugin.Updater.Installed() is var done && done != null ? Lines(done.Value.Changes) : null,
                 go = new { n = plugin.GoCount, page = plugin.GoPage },
                 guideDone = s.GuideDone,
-                site = new { site.state, site.title, site.detail, linked = saved != null, origin = code?.Origin },
+                site = new { site.state, site.title, site.detail, linked = saved != null, verified = site.state == "ok", origin = code?.Origin },
                 game = new { game.state, game.title, game.detail },
                 modules = new { relais = s.Overlays, profils = s.Profiles, bb = s.CompanionOn, mur = s.Wall, memo = s.Enabled, equipe = s.Share, dev = s.Report },
                 laps = s.StintLaps,
@@ -159,7 +159,7 @@ namespace EnduranceManager.SimHub
                 {
                     case "module": return Module((string)a["key"], on);
                     case "laps": plugin.SetStintLaps((int?)a["value"] ?? plugin.Settings.StintLaps); return Ok();
-                    case "paste": { string said = null; OnScreen(() => said = Paste(false)); return new { ok = said == null, message = said ?? "Code enregistré. Tes séances partiront dans la minute." }; }
+                    case "paste": { string said = null; OnScreen(() => said = Paste(false)); return new { ok = said == null, message = said ?? "Code enregistré. La connexion au site reste à vérifier." }; }
                     case "site": return OpenSite((string)a["path"] ?? "/");
                     case "update": return Update();
                     case "later": UpdateWindow.Close(); return Ok();
