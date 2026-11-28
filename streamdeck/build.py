@@ -95,7 +95,7 @@ def svg_key(icon=None, label="", value="", fam="w", kind="", live=False, big=Fal
     bg_top, bg_bot, border = "#14273A", "#0C1928", "#435266"
     text, muted = "#F4F7FA", "#C2CFDB"
     parts = []
-    if kind == "disabled":
+    if kind in ("disabled", "pm_disabled"):
         bg_top, bg_bot, border = "#18232D", "#101820", "#39434C"
         color, text, muted = "#64717E", "#78838E", "#78838E"
     if kind == "recommended":
@@ -128,7 +128,7 @@ def svg_key(icon=None, label="", value="", fam="w", kind="", live=False, big=Fal
     if kind != "empty":
         parts.append(f'<rect x="22" y="130" width="100" height="5" rx="2.5" fill="{color}"/>')
     # Layout: icon, label, value (static), or icon + label with the live title below.
-    if kind == "pm":
+    if kind in ("pm", "pm_disabled"):
         symbol = "+" if icon == "up" else "−"
         parts.append(f'<text x="72" y="96" font-family="Arial, Liberation Sans" font-weight="bold" font-size="72" fill="{color}" text-anchor="middle">{symbol}</text>')
         parts.append(f'<text x="72" y="31" font-family="Arial, Liberation Sans" font-weight="bold" font-size="{min(17, max(11, int(116 / max(1, len(label)) / 0.72)))}" fill="{muted}" text-anchor="middle">{esc(label.upper())}</text>')
@@ -137,10 +137,13 @@ def svg_key(icon=None, label="", value="", fam="w", kind="", live=False, big=Fal
         if big and not icon:
             size = 0
         y_icon = 14 if (live or value) else 26
+        if live and icon:
+            size = 19
+            y_icon = 13
         if icon and size:
             k = size / 24
             parts.append(f'<g transform="translate({72 - size / 2} {y_icon}) scale({k})"><path d="{I[icon]}" fill="none" stroke="{color if kind != "back" else "#EEF3F2"}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>')
-        y_label = (y_icon + size + 18) if icon and size else 32
+        y_label = (y_icon + size + 14) if icon and size else 32
         if label:
             parts.append(f'<text x="72" y="{y_label}" font-family="Arial, Liberation Sans, FreeSans" font-weight="bold" font-size="{min(18, max(10, int(122 / max(1, len(label)) / 0.72)))}" fill="{muted}" text-anchor="middle" letter-spacing="{1 if len(label) <= 11 else 0}">{esc(label.upper())}</text>')
         if value and not live:
@@ -247,10 +250,10 @@ def live(title_prop, icon=None, label="", fam="w", r="", state_prop="", fmt="", 
         # On/off (limiteur, phares, essuie-glace) : la touche passe au vert, sans texte.
         title_prop, active_when_on = "", True
     if title_prop:
-        formula = f"format([{title_prop}], '0')" if fmt == ":0" else f"[{title_prop}]"
+        formula = f"format([{title_prop}], '0')" if fmt == ":0" else f"isnull([{title_prop}], '—')"
     formula = formula_override or formula
     # Live values get the centre of the key; icons remain on state-only controls.
-    if formula:
+    if formula and fam != "tyre":
         icon = None
     off = svg_key(icon, label, "", fam, kind, live=bool(formula))
     on = svg_key(icon, label, "", fam, "active", live=bool(formula)) if active_when_on and state_prop else None
@@ -286,12 +289,32 @@ def step_label(r):
     return name.split()[0]
 
 
+def step_button(r, fam, icon):
+    label = step_label(r)
+    props = {"TC": "TC", "COUPURE": "CoupureTC", "GLISSE": "GlisseTC", "ABS": "ABS",
+             "ARB AV": "AntiroulisAV", "ARB AR": "AntiroulisAR", "RÉPARTITION": "Repartition",
+             "MIGRATION": "Migration", "CARTO": "Carto", "RECHARGE": "Regen"}
+    prop = props.get(label) if fam == "car" else None
+    missing = f"isnull([EnduranceManagerPlugin.Voiture.Reglages.{prop}], '—') = '—'" if prop else ""
+    if fam == "stand":
+        if label == "RAVITAIL.":
+            missing = "isnull([FMTCompanionPlugin.Pit.VE.Percent],-1) < 0 and isnull([FMTCompanionPlugin.Pit.Fuel.Litres],-1) < 0"
+        elif label == "PRESSION":
+            missing = "isnull([FMTCompanionPlugin.Deck.FLPRESS], '—') = '—'"
+        elif label == "RATIO":
+            missing = "isnull([FMTCompanionPlugin.Pit.Ratio],-1) < 0"
+        elif label == "AILERON":
+            missing = "isnull([FMTCompanionPlugin.Deck.RWING], '—') = '—'"
+    return dynamic(r + label, svg_key(icon, label, "", fam, "pm"), r=r,
+                   on_svg=svg_key(icon, label, "", fam, "pm_disabled") if missing else None, on_when=missing)
+
+
 def plus(r, fam):
-    return role(r, "up", step_label(r), "", fam, "pm")
+    return step_button(r, fam, "up")
 
 
 def minus(r, fam):
-    return role(r, "down", step_label(r), "", fam, "pm")
+    return step_button(r, fam, "down")
 
 
 EM = "EnduranceManagerPlugin."
@@ -309,7 +332,7 @@ def profile_key(n, icon):
     label = f"Profil {n}"
     def art(kind, badge=""):
         return svg_key(None, badge or label, "", "w", kind, live=True)
-    return dynamic(label, art(""), r=f"EM - Profil {n}", formula=f"[{prefix}DeckNom]", size=11,
+    return dynamic(label, art(""), r=f"EM - Profil {n}", formula=f"[{prefix}DeckNom]", size=11, sample=("Sec", "Inter", "Pluie")[n-1],
                    on_svg=art("active", "Actif / conseillé"), on_when=f"[{prefix}Actif] and [{prefix}Conseille]",
                    variants=[(art("active", "Actif"), f"[{prefix}Actif] and not [{prefix}Conseille]"),
                              (art("recommended", "Conseillé"), f"[{prefix}Conseille] and not [{prefix}Actif]")])
@@ -321,7 +344,9 @@ def refuel_key():
     ve = FMT + "Pit.VE.Percent"
     fuel = FMT + "Pit.Fuel.Litres"
     formula = f"if(isnull([{ve}],-1) >= 0, format([{ve}], '0') + '%', if(isnull([{fuel}],-1) >= 0, format([{fuel}], '0.#') + ' L', '—'))"
-    return live("", None, "Ravitaillement", "stand", formula_override=formula, size=12, sample="100%")
+    return dynamic("ravitaillement", svg_key(None, "RAVITAIL.", "", "stand", live=True), formula=formula,
+                   size=12, sample="100%", on_svg=svg_key(None, "RAVITAIL.", "", "stand", "disabled", live=True),
+                   on_when=f"isnull([{ve}],-1) < 0 and isnull([{fuel}],-1) < 0")
 
 
 def wiper_key():
@@ -397,7 +422,7 @@ PAGES = {
         "4,2": live(FMT + "Pit.Brakes.Short", "brake", "Freins", "stand", r=S + "Freins changer ou garder", state_prop=FMT + "Pit.Brakes.Replace", size=12),
         "0,1": folder("Pneus", "tyre", "Pneus", "", "tyre"),
         "1,1": refuel_key(),
-        "2,1": live(FMT + "Pit.Ratio", "fuel", "Ratio", "stand", size=16, formula_override=f"if(isnull([{FMT}Pit.Ratio],-1) >= 0, format([{FMT}Pit.Ratio], '0.00'), '—')", sample="0,16"),
+        "2,1": live(FMT + "Pit.Ratio", "fuel", "Ratio", "stand", size=16, formula_override=f"[{FMT}Deck.Ratio]", sample="0,16"),
         "3,1": live(FMT + "Deck.FLPRESS", "press", "Pressions", "stand", size=16),
         "4,0": live(FMT + "Pit.Damage.Short", "repair", "Réparations", "stand", r=S + "Réparations choix suivant en boucle", size=12),
         "0,2": folder("Aéro", "aero", "Aéro", "Aileron, écopes", "stand"),
@@ -598,7 +623,7 @@ def preview(p, manifests, path):
             on = meta.get("on") and meta.get("on_when", "").strip("[]") in ON
             image_name = meta["on"] if on else meta.get("off") or a["States"][0]["Image"]
             img = Image.open(io.BytesIO(p.images[image_name])).convert("RGB")
-            prop = re.sub(r"^format\(\[|^\[|\].*$", "", meta.get("formula") or "")
+            prop = re.sub(r"^isnull\(\[|^format\(\[|^\[|\].*$", "", meta.get("formula") or "")
             title = meta.get("sample") or SAMPLE.get(prop, "")
             if title:
                 d = ImageDraw.Draw(img)

@@ -22,6 +22,8 @@ internal sealed class ControlMapperBridge : IDisposable
 	private readonly Settings settings;
 
 	private readonly MapperOutput output;
+	private readonly PitService service;
+	private readonly Dictionary<string, Action> refuelHolds = new Dictionary<string, Action>(StringComparer.Ordinal);
 
 	private readonly Func<FmtFunction, bool> combo;
 
@@ -56,6 +58,7 @@ internal sealed class ControlMapperBridge : IDisposable
 		this.manager = manager;
 		this.settings = settings;
 		this.output = output;
+		this.service = service;
 		this.combo = combo;
 		timer = new DispatcherTimer(DispatcherPriority.Background, Application.Current.Dispatcher)
 		{
@@ -70,6 +73,17 @@ internal sealed class ControlMapperBridge : IDisposable
 			if (f.Kind == FunctionKind.Pit)
 			{
 				PitCommand c3 = dictionary[f.PitCommand];
+				if (c3.Name == "Refuel.Next" || c3.Name == "Refuel.Previous")
+				{
+					int direction = c3.Name == "Refuel.Next" ? 1 : -1;
+					PitCommand Fast(int steps) => new PitCommand(c3.Name + "." + steps, menu => {
+						string row = menu.Rows.Any(r => (string)r["name"] == "VIRTUAL ENERGY:") ? "VIRTUAL ENERGY:" : "FUEL:";
+						menu.Step(row, direction * steps);
+					});
+					var five = Fast(5);
+					var ten = Fast(10);
+					refuelHolds[f.Role] = () => service.BeginRefuelHold(f.Role, c3, five, ten);
+				}
 				handlers[f.Role] = delegate
 				{
 					service.Enqueue(c3);
@@ -227,6 +241,11 @@ internal sealed class ControlMapperBridge : IDisposable
 		{
 			Pressed(value);
 		}
+		if (refuelHolds.TryGetValue(key, out var hold))
+		{
+			hold();
+			return false;
+		}
 		if (handlers.TryGetValue(key, out var value2))
 		{
 			value2();
@@ -236,6 +255,8 @@ internal sealed class ControlMapperBridge : IDisposable
 
 	private bool OnReleased(string input)
 	{
+		if (!disposed && input != null && input.StartsWith("ControlMapperPlugin.", StringComparison.Ordinal))
+			service.EndRefuelHold(input.Substring("ControlMapperPlugin.".Length));
 		if (!disposed && input != null && input.StartsWith("ControlMapperPlugin.", StringComparison.Ordinal) && comboRoles.Contains(input.Substring("ControlMapperPlugin.".Length)) && comboReleased != null)
 		{
 			comboReleased();
@@ -283,6 +304,7 @@ internal sealed class ControlMapperBridge : IDisposable
 	public void Dispose()
 	{
 		disposed = true;
+		foreach (var role in refuelHolds.Keys) service.EndRefuelHold(role);
 		timer.Stop();
 		if (subscribed)
 		{

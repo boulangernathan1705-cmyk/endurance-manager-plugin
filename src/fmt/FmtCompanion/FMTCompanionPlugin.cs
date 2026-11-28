@@ -236,6 +236,10 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 			1 => "OK", 
 			_ => "—", 
 		});
+		Show("Deck.Ratio", () => {
+			double ratio = Number("FUEL RATIO:");
+			return ratio < 0 ? "—" : ratio.ToString("0.00", CultureInfo.GetCultureInfo("fr-FR"));
+		});
 		Show("Deck.DriverSolo", () => {
 			var menu = Service.State.Menu;
 			var row = menu?.Rows.SingleOrDefault(r => (string)r["name"] == "DRIVER:");

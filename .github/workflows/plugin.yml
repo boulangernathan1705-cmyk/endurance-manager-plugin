@@ -318,6 +318,8 @@ jobs:
                                   prefix = '[EnduranceManagerPlugin.Voiture.Reglages.'
                                   if expr.startswith(prefix):
                                       values.add(expr[len(prefix):-1])
+                                  elif expr.startswith('isnull(' + prefix):
+                                      values.add(expr.split(prefix, 1)[1].split(']', 1)[0])
                           for state in action.get('States', []):
                               if state.get('Image'):
                                   assert str(Path(name).parent / state['Image']) in z.namelist()
