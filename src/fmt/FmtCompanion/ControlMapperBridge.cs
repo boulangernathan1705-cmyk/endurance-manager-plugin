@@ -82,7 +82,8 @@ internal sealed class ControlMapperBridge : IDisposable
 					});
 					var five = Fast(5);
 					var ten = Fast(10);
-					refuelHolds[f.Role] = () => service.BeginRefuelHold(f.Role, c3, five, ten);
+					var twentyFive = Fast(25);
+					refuelHolds[f.Role] = () => service.BeginRefuelHold(f.Role, c3, five, ten, twentyFive);
 				}
 				handlers[f.Role] = delegate
 				{

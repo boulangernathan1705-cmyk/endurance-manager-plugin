@@ -115,7 +115,7 @@ def svg_key(icon=None, label="", value="", fam="w", kind="", live=False, big=Fal
         bg_top, bg_bot, border = "#392A24", "#281F1B", "#FFAD55"
         color, text, muted = "#FFAD55", "#F4F7FA", "#F5DDBE"
     if kind == "back":
-        return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="144" height="144" viewBox="0 0 144 144"><rect x="2" y="2" width="140" height="140" rx="12" fill="#0C1928" stroke="#435266" stroke-width="2"/><image x="32" y="7" width="80" height="80" xlink:href="data:image/jpeg;base64,{EM_LOGO}"/><path d="M39 103h18m-18 0 7-7m-7 7 7 7" stroke="#DFBD82" stroke-width="3" fill="none" stroke-linecap="round"/><text x="91" y="109" font-family="Arial, Liberation Sans" font-size="17" font-weight="bold" text-anchor="middle" fill="#DFBD82">RETOUR</text><rect x="22" y="130" width="100" height="5" rx="2.5" fill="#DFBD82"/></svg>')
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144"><rect x="2" y="2" width="140" height="140" rx="12" fill="#0C1928" stroke="#435266" stroke-width="2"/><path d="M68 35 40 62l28 27M40 62h43q21 0 21 21v5" stroke="#DFBD82" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="72" y="112" font-family="Arial, Liberation Sans" font-size="19" font-weight="bold" text-anchor="middle" fill="#DFBD82">RETOUR</text><rect x="22" y="130" width="100" height="5" rx="2.5" fill="#DFBD82"/></svg>'
     if kind == "empty":
         return ('<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144"><rect width="144" height="144" fill="#0A0D0F"/></svg>')
     parts.append(f'<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{bg_top}"/>'
@@ -293,9 +293,11 @@ def step_button(r, fam, icon):
     label = step_label(r)
     props = {"TC": "TC", "COUPURE": "CoupureTC", "GLISSE": "GlisseTC", "ABS": "ABS",
              "ARB AV": "AntiroulisAV", "ARB AR": "AntiroulisAR", "RÉPARTITION": "Repartition",
-             "MIGRATION": "Migration", "CARTO": "Carto", "RECHARGE": "Regen"}
+             "MIGRATION": "Migration", "CARTO": "Carto"}
     prop = props.get(label) if fam == "car" else None
     missing = f"isnull([EnduranceManagerPlugin.Voiture.Reglages.{prop}], '—') = '—'" if prop else ""
+    if fam == "car" and label == "RECHARGE":
+        missing = "isnull([EnduranceManagerPlugin.StreamDeck.RegenAvailable],0) = 0"
     if fam == "stand":
         if label == "RAVITAIL.":
             missing = "isnull([FMTCompanionPlugin.Pit.VE.Percent],-1) < 0 and isnull([FMTCompanionPlugin.Pit.Fuel.Litres],-1) < 0"
@@ -372,14 +374,14 @@ PAGES = {
     # Positions « colonne,ligne » (5 × 3).
     "Accueil": {
         "0,0": profile_key(1, "sec"), "1,0": profile_key(2, "inter"), "2,0": profile_key(3, "pluie"),
-        "4,0": live("", None, "Demande stand", "car", r=V + "Demande d'arrêt", state_prop=EM + "StreamDeck.PitRequested", active_when_on=True, formula_override=f"if(isnull([{EM}StreamDeck.PitRequested],-1) = -1, '—', if([{EM}StreamDeck.PitRequested], 'ON', 'OFF'))", size=15, sample="ON"),
+        "4,0": live("", None, "Demande stand", "car", r=V + "Demande d'arrêt", state_prop=EM + "StreamDeck.PitRequested", active_when_on=True, formula_override=f"isnull([{EM}StreamDeck.PitRequestText], '—')", size=15, sample="ON"),
         "3,0": live("", None, "Limiteur", "car", r=V + "Limiteur", state_prop=GD + "PitLimiterOn", active_when_on=True, formula_override=f"if(isnull([{GD}PitLimiterOn],-1) = -1, '—', if([{GD}PitLimiterOn], 'ON', 'OFF'))", size=16, sample="OFF"),
         "0,1": folder("Voiture", "chip", "Électronique", "", "car"),
         "1,1": folder("Stand", "stand", "Stands", "", "stand"),
         "2,1": folder("Pneus", "tyre", "Pneus", "", "tyre"),
         "3,1": folder("Caméra", "cam", "Caméra", "", "cam"),
         "4,1": folder("Poste", "seat", "Poste", "", "post"),
-        "0,2": live("", None, "Phares", "car", r=V + "Phares", state_prop=GD + "HeadlightsActive", active_when_on=True, formula_override=f"if(isnull([{GD}HeadlightsActive],-1) = -1, '—', if([{GD}HeadlightsActive], 'ON', 'OFF'))", size=16, sample="ON"),
+        "0,2": dynamic("phares", svg_key(None, "Phares", "", "car", live=True), r=V + "Phares", formula=f"isnull([{EM}StreamDeck.HeadlightsText], '—')", size=11, sample="OFF/AUTO", on_svg=svg_key(None, "Phares", "", "car", "active", live=True), on_when=f"[{EM}StreamDeck.HeadlightsText] = 'ON'", variants=[(svg_key(None, "Phares", "", "auto", "auto", live=True), f"[{EM}StreamDeck.HeadlightsText] = 'OFF/AUTO'")]),
         "1,2": wiper_key(),
         "2,2": penalty_key(),
         "3,2": live(FMT + "Pit.Damage.Short", "repair", "Réparations", "stand", r=S + "Réparations choix suivant en boucle", size=12),
@@ -412,7 +414,7 @@ PAGES = {
     "Antiroulis": {
         "0,0": back(), "1,0": plus(V + "Carto moteur suivante", "car"), "2,0": plus(V + "Régénération suivante", "car"),
         "1,1": live(EM + "Voiture.Reglages.Carto", None, "Carto", "car", size=12),
-        "2,1": live(EM + "Voiture.Reglages.Regen", None, "Recharge", "car", size=16),
+        "2,1": dynamic("recharge", svg_key(None, "RECHARGE", "", "car", live=True), formula=f"isnull([{EM}Voiture.Reglages.Regen], '—')", size=13, sample="0 kW", on_svg=svg_key(None, "RECHARGE", "", "car", "disabled", live=True), on_when=f"isnull([{EM}StreamDeck.RegenAvailable],0) = 0"),
         "0,2": live(EM + "Profils.Actif", None, "Profil actif", "w", size=15),
         "1,2": minus(V + "Carto moteur précédente", "car"), "2,2": minus(V + "Régénération précédente", "car"),
     },

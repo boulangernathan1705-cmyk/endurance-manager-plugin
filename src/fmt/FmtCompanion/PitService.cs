@@ -22,6 +22,7 @@ public sealed class PitService : IDisposable
 	{
 		public PitCommand Five;
 		public PitCommand Ten;
+		public PitCommand TwentyFive;
 		public string Role;
 		public int Generation;
 		public DateTime Started = DateTime.UtcNow;
@@ -135,13 +136,13 @@ public sealed class PitService : IDisposable
 	}
 
 	// A release or an invalidated game/command generation cancels future writes. No repeat backlog.
-	public void BeginRefuelHold(string role, PitCommand first, PitCommand five, PitCommand ten)
+	public void BeginRefuelHold(string role, PitCommand first, PitCommand five, PitCommand ten, PitCommand twentyFive)
 	{
 		if (!WritesEnabled || !GameRunning() || ReadOnlyReason != null) return;
 		var current = Volatile.Read(ref refuelHold);
 		if (current != null && current.Role == role && HoldValid(current)) return;
-		var hold = new RefuelHold { Role = role, Five = five, Ten = ten, Generation = Volatile.Read(ref generation) };
-		hold.Next = hold.Started.AddMilliseconds(500);
+		var hold = new RefuelHold { Role = role, Five = five, Ten = ten, TwentyFive = twentyFive, Generation = Volatile.Read(ref generation) };
+		hold.Next = hold.Started.AddMilliseconds(300);
 		Interlocked.Exchange(ref refuelHold, hold);
 		Enqueue(first);
 	}
@@ -151,6 +152,8 @@ public sealed class PitService : IDisposable
 		var hold = Volatile.Read(ref refuelHold);
 		if (hold != null && hold.Role == role) Interlocked.CompareExchange(ref refuelHold, null, hold);
 	}
+
+	public static int RefuelRepeatSteps(TimeSpan elapsed) => elapsed.TotalSeconds >= 2 ? 25 : elapsed.TotalSeconds >= 1 ? 10 : elapsed.TotalSeconds >= 0.3 ? 5 : 1;
 
 	private bool HoldValid(RefuelHold hold) =>
 		hold != null && ReferenceEquals(Volatile.Read(ref refuelHold), hold) && WritesEnabled &&
@@ -194,13 +197,14 @@ public sealed class PitService : IDisposable
 					{
 						if (DateTime.UtcNow < hold.Next)
 						{
-							await signal.WaitAsync(100, cancel.Token).ConfigureAwait(false);
+							await signal.WaitAsync(50, cancel.Token).ConfigureAwait(false);
 							continue;
 						}
-						var command = DateTime.UtcNow - hold.Started >= TimeSpan.FromSeconds(2) ? hold.Ten : hold.Five;
+						var command = RefuelRepeatSteps(DateTime.UtcNow - hold.Started) == 25 ? hold.TwentyFive :
+							RefuelRepeatSteps(DateTime.UtcNow - hold.Started) == 10 ? hold.Ten : hold.Five;
 						LastCommand = command.Name;
 						await Execute(command, cancel.Token, hold.Generation, () => HoldValid(hold)).ConfigureAwait(false);
-						hold.Next = DateTime.UtcNow.AddMilliseconds(500);
+						hold.Next = DateTime.UtcNow.AddMilliseconds(150);
 						continue;
 					}
 					if (!GameRunning())

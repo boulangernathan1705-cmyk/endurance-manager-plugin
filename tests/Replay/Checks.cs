@@ -83,6 +83,15 @@ namespace EnduranceManager.SimHub.Replay
             var before = menu.Copy();
             commands["Driver.Cycle"].Apply(menu);
             bool ok = menu.SameSettings(before);
+            ok &= FmtCompanion.PitService.RefuelRepeatSteps(TimeSpan.FromMilliseconds(299)) == 1
+                && FmtCompanion.PitService.RefuelRepeatSteps(TimeSpan.FromMilliseconds(300)) == 5
+                && FmtCompanion.PitService.RefuelRepeatSteps(TimeSpan.FromSeconds(1)) == 10
+                && FmtCompanion.PitService.RefuelRepeatSteps(TimeSpan.FromSeconds(2)) == 25;
+            var full = before.Copy();
+            full.Step("VIRTUAL ENERGY:", -25);
+            ok &= full.Value("VIRTUAL ENERGY:") == "75%";
+            full.Step("VIRTUAL ENERGY:", 25);
+            ok &= full.Value("VIRTUAL ENERGY:") == "100%";
             commands["Refuel.Previous"].Apply(menu);
             ok &= menu.Value("VIRTUAL ENERGY:") == "99%";
             menu.Step("VIRTUAL ENERGY:", -5);
