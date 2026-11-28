@@ -544,7 +544,7 @@ def build():
                     assert style["TextMarginBottom"] == base_style["TextMarginBottom"], action["Name"]
     manifests[default_page] = {"Controllers": [{"Actions": None, "Type": "Keypad"}], "Icon": "", "Name": ""}
     root = {"Pages": {"Current": pid("Accueil"), "Default": default_page, "Pages": [pid("Accueil")]},
-            "Name": "Endurance Manager · Racing", "Version": "3.1", "Device": {"Model": "20GBA9901", "UUID": ""}}
+            "Name": "Endurance Manager · Racing", "Version": "3.0", "Device": {"Model": "20GBA9901", "UUID": ""}}
     package = {"DeviceModel": "20GBA9901", "OSType": "Windows", "DeviceSettings": None, "OSVersion": "10.0",
                "RequiredPlugins": ["com.wotever.simhubdynamicbutton"], "AppVersion": "7.6.0.22849", "FormatVersion": 1}
     base = f"Profiles/{root_id}.sdProfile/"

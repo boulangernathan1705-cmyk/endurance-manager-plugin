@@ -294,6 +294,12 @@ jobs:
           expected = {'TC','CoupureTC','GlisseTC','ABS','Carto','Migration','AntiroulisAV','AntiroulisAR','Repartition','Regen'}
           with zipfile.ZipFile('streamdeck/Endurance Manager FMT.streamDeckProfile') as z:
               assert z.testzip() is None
+              root_path, = (name for name in z.namelist()
+                            if name.startswith('Profiles/') and name.count('/') == 2 and name.endswith('/manifest.json'))
+              root = json.loads(z.read(root_path))
+              assert root['Version'] == '3.0', root['Version']
+              for page_id in [root['Pages']['Current'], root['Pages']['Default'], *root['Pages']['Pages']]:
+                  assert str(Path(root_path).parent / 'Profiles' / page_id.upper() / 'manifest.json') in z.namelist(), page_id
               values = set()
               for name in z.namelist():
                   if not name.endswith('manifest.json'):
