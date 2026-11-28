@@ -198,7 +198,7 @@ namespace EnduranceManager.SimHub
                 return;
             }
             plugin.SaveCode(code.ToString());
-            Say("Code enregistré. Tes séances partiront dans la minute.", Green);
+            Say("Code enregistré. Vérification auprès du site en cours…", Orange);
             Refresh();
         }
 
@@ -228,13 +228,17 @@ namespace EnduranceManager.SimHub
             int waiting = uploader?.Waiting(code) ?? 0;
             int held = uploader?.Held(code) ?? 0;
             string kept = waiting > 0 ? $" {waiting} séance{(waiting > 1 ? "s" : "")} en attente, rien n'est perdu." : "";
+            // The real state (LinkCheck.cs), never « relié » for a code only saved.
+            var check = plugin.LinkCheck?.For(code) ?? new LinkCheck.Result();
             if (!siteOn) Show(linkDot, Grey, linkTitle, "Aucun module d'équipe activé", linkDetail, "Le plugin marche seul : rien n'est envoyé ni lu sur le site." + kept);
+            else if (code == null && LinkCode.Foreign(plugin.Settings.Code)) Show(linkDot, Red, linkTitle, "Code refusé", linkDetail, "Ce code vient d'un autre site que endurance-manager.app : il n'est jamais utilisé.");
             else if (code == null) Show(linkDot, Orange, linkTitle, "Pas encore relié", linkDetail, "Sur le site : Fiches combo → « Relier SimHub » → « Créer mon code ». Le plugin le trouve tout seul ici.");
+            else if (check.State == LinkCheck.Refused || check.State == LinkCheck.Forbidden) Show(linkDot, Red, linkTitle, check.State == LinkCheck.Refused ? "Code refusé ou retiré" : "Accès refusé", linkDetail, (check.Message ?? "") + kept);
             else if (uploader?.Refused is string refused) Show(linkDot, Red, linkTitle, "Liaison refusée", linkDetail, refused + kept);
-            else if (uploader?.Reached == false) Show(linkDot, Orange, linkTitle, "Site injoignable", linkDetail, "Nouvel essai dans une minute." + kept);
-            else if (uploader?.Reached == true) Show(linkDot, Green, linkTitle, "Relié à " + host, linkDetail,
-                uploader.LastSent is DateTime last ? $"Dernier envoi à {last:HH:mm} · {uploader.SentToday} aujourd'hui" : "À jour, rien à envoyer pour l'instant.");
-            else Show(linkDot, Grey, linkTitle, "Relié à " + host, linkDetail, "Premier envoi dans la minute.");
+            else if (check.State == LinkCheck.Ok) Show(linkDot, Green, linkTitle, "Connecté à " + host, linkDetail,
+                (check.Pilot != null ? check.Pilot + " · " + check.Community + " · " : "") + (uploader?.LastSent is DateTime last ? $"dernier envoi à {last:HH:mm} · {uploader.SentToday} aujourd'hui" : "rien à envoyer pour l'instant."));
+            else if (check.State == LinkCheck.Offline) Show(linkDot, Orange, linkTitle, "Site injoignable pour l'instant", linkDetail, (check.Message ?? "") + ". Nouvel essai automatique." + kept);
+            else Show(linkDot, Grey, linkTitle, "Vérification en cours", linkDetail, host + " : code enregistré, vérification auprès du site.");
 
             var available = plugin.Updater.Available;
             version.Text = "Version " + Updater.Build;

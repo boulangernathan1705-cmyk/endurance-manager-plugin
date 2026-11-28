@@ -164,12 +164,13 @@ namespace EnduranceManager.SimHub
             actions = new Actions(this);
             EnduranceManager.SimHub.Report.Version = Updater.Current.ToString(3);
             EnduranceManager.SimHub.Report.On = Settings.Report;
+            LinkCheck?.Tick(Link);
             EnduranceManager.SimHub.Report.State("modules", Newtonsoft.Json.JsonConvert.SerializeObject(Modules()));
             home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EnduranceManager", "Combos");
             Directory.CreateDirectory(home);
             uploader = new Uploader(home);
             updater = new Updater(home, () => Settings.UpdateChannel);
-            live = new LiveShare(() => Link);
+            Wire();
             wall = new Wall();
             // The mur's page and the plugin's screen: always on this PC (the screen), on the network too while the mur
             // module is on (WallServer.cs, ScreenApi.cs).
@@ -412,10 +413,28 @@ namespace EnduranceManager.SimHub
             Directory.CreateDirectory(home);
             uploader = new Uploader(home);
             updater = new Updater(home);
-            live = new LiveShare(() => Link);
+            Wire();
             wall = new Wall();
             Profiles = new Profiles(home, () => null, () => PluginManager, () => Settings.Profiles);
             MakeServer();
+        }
+
+        // The site's real answers (LinkCheck.cs): the link's state, the reports' and sessions' destination, and the live
+        // sharing given a code only while the site has not refused it.
+        public LinkCheck LinkCheck { get; private set; }
+        void Wire()
+        {
+            LinkCheck = new LinkCheck();
+            uploader.Heard = LinkCheck.Heard;
+            EnduranceManager.SimHub.Report.Heard = LinkCheck.Heard;
+            EnduranceManager.SimHub.Report.Destination = () => Link;
+            EnduranceManager.SimHub.Report.Migrate();
+            live = new LiveShare(() =>
+            {
+                var link = Link;
+                string state = LinkCheck.For(link).State;
+                return state == LinkCheck.Refused || state == LinkCheck.Forbidden ? null : link;
+            });
         }
 
         ScreenApi screenApi;
@@ -467,13 +486,16 @@ namespace EnduranceManager.SimHub
         // A module « Avec mon équipe » is on: the site is used (no switch of its own any more).
         public bool TeamOn => Settings.Enabled || Settings.Share || Settings.Report;
         // The team's site, when a team module is on and a code is saved: everything that talks to the site goes through it.
-        public LinkCode Link => TeamOn ? LinkCode.Parse(Settings.Code) : null;
+        public LinkCode Link => TeamOn ? LinkCode.ParseCached(Settings.Code) : null;
 
         public void SaveCode(string code)
         {
             Settings.Code = code?.Trim() ?? "";
             this.SaveCommonSettings("GeneralSettings", Settings);
             uploader.Reset();
+            // A new code: the old connection closes at once, and the new code is checked with the site, aside.
+            live?.LinkChanged();
+            LinkCheck?.Changed(Link);
         }
 
         // A module's switch on its tab.
@@ -518,6 +540,7 @@ namespace EnduranceManager.SimHub
         {
             Settings.Share = share;
             this.SaveCommonSettings("GeneralSettings", Settings);
+            LinkCheck?.Tick(Link);
         }
 
         void DashButton(string input, string action)
@@ -539,6 +562,7 @@ namespace EnduranceManager.SimHub
         {
             Settings.Enabled = enabled;
             this.SaveCommonSettings("GeneralSettings", Settings);
+            LinkCheck?.Tick(Link);
         }
 
         void ReadGame()
@@ -768,6 +792,8 @@ namespace EnduranceManager.SimHub
             Thread.Sleep(10000);
             while (running)
             {
+                // The link's real state, checked when due (30 min when good, sooner when the site did not answer).
+                if (GameState != "track" || Settings.Share) try { LinkCheck.Tick(Link); } catch { }
                 if (Settings.Enabled && GameState != "track") try { uploader.SendAll(Link, () => Link); } catch { }
                 if (GameState != "track") try { EnduranceManager.SimHub.Report.SendAll(Link); } catch { }
                 // A newer version on the site, looked for once an hour: offered on the plugin's screen.

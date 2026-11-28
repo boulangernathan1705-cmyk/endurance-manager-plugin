@@ -19,10 +19,39 @@ namespace EnduranceManager.SimHub
         static readonly Regex Pattern = new Regex(@"EMCOMBO1 (https://[A-Za-z0-9.-]+(?::\d+)?) ([a-f0-9]{64}) EMCOMBO1");
 
         // The code the site gives on the fiches combo page: the site's address and the pilot's key.
+        // Only a code of the team's site (endurance-manager.app and its subdomains, https, default port) is taken: a code
+        // naming another address would send the pilot's key there (0.3.0, docs/securite-0.3.0.md).
         public static LinkCode Parse(string text)
         {
             var match = Pattern.Match(text ?? "");
-            return match.Success ? new LinkCode { Origin = match.Groups[1].Value, Token = match.Groups[2].Value } : null;
+            if (!match.Success || !TrustedOrigin(match.Groups[1].Value)) return null;
+            return new LinkCode { Origin = match.Groups[1].Value, Token = match.Groups[2].Value };
+        }
+
+        // A code in the right shape, but for a site that is not the team's: said on the screen, never used.
+        public static bool Foreign(string text)
+        {
+            var match = Pattern.Match(text ?? "");
+            return match.Success && !TrustedOrigin(match.Groups[1].Value);
+        }
+
+        public static bool TrustedOrigin(string origin)
+        {
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri)) return false;
+            return uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort && string.IsNullOrEmpty(uri.UserInfo) && uri.AbsolutePath == "/"
+                && (uri.Host == "endurance-manager.app" || uri.Host.EndsWith(".endurance-manager.app", StringComparison.Ordinal));
+        }
+
+        // The same code, kept once parsed (plugin.Link is read many times a second): parsed again only when the text changes.
+        sealed class Parsed { public string Text; public LinkCode Code; }
+        static volatile Parsed cache = new Parsed();
+        public static LinkCode ParseCached(string text)
+        {
+            var known = cache;
+            if (known.Text == text) return known.Code;
+            var parsed = new Parsed { Text = text, Code = Parse(text) };
+            cache = parsed;
+            return parsed.Code;
         }
 
         public string QueueId
@@ -55,8 +84,10 @@ namespace EnduranceManager.SimHub
         public string Status { get; private set; } = "En attente";
         // The key is refused: nothing is sent until a new code is pasted; the sessions wait.
         public string Refused { get; private set; }
-        // For the settings screen: did the last pass reach the site, and what went with it.
+        // For the settings screen: did the last request reach the site (true only after a real answer), what went with it.
         public bool? Reached { get; private set; }
+        // Each answer of the site, for the link's real state (LinkCheck.Heard).
+        public Action<LinkCode, HttpStatusCode, string> Heard;
         public DateTime? LastSent { get; private set; }
         public int SentToday { get; private set; }
         string QueueRoot => Path.Combine(Folder, "queues");
@@ -108,11 +139,13 @@ namespace EnduranceManager.SimHub
             {
                 if (sentDay != DateTime.Today) { sentDay = DateTime.Today; SentToday = 0; }
                 if (!Directory.Exists(queue)) Directory.CreateDirectory(queue);
+                int sentNow = 0;
                 foreach (var path in Directory.GetFiles(queue, "*.json").OrderBy(path => path, StringComparer.Ordinal))
                 {
                     if (!IsCurrent()) return;
                     string refusal = Send(code, path);
-                    if (refusal == null) { File.Delete(path); SentToday++; LastSent = DateTime.Now; continue; }
+                    Reached = true;
+                    if (refusal == null) { File.Delete(path); SentToday++; sentNow++; LastSent = DateTime.Now; continue; }
                     // Refused (4xx): kept aside with its reason, never sent again on its own.
                     string refused = Path.Combine(queue, "refused");
                     Directory.CreateDirectory(refused);
@@ -123,8 +156,8 @@ namespace EnduranceManager.SimHub
                 }
                 if (!IsCurrent()) return;
                 Refused = null;
-                Reached = true;
-                Status = "Relié · " + DateTime.Now.ToString("HH:mm");
+                // Reached only when the site really answered (0.3.0): an empty queue proves nothing about the code.
+                Status = sentNow > 0 ? "Envoyé · " + DateTime.Now.ToString("HH:mm") : "Rien à envoyer";
             }
             catch (LinkRefused error) { if (IsCurrent()) { Refused = error.Message; blockedToken = error.Removed; Reached = false; Status = error.Message; } }
             catch (Exception error) { if (IsCurrent()) { Reached = false; Status = "Envoi différé, nouvel essai dans une minute (" + error.Message + ")"; } }
@@ -146,6 +179,7 @@ namespace EnduranceManager.SimHub
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", code.Token);
                 using (var response = client.SendAsync(request).GetAwaiter().GetResult())
                 {
+                    Heard?.Invoke(code, response.StatusCode, (int)response.StatusCode == 401 || (int)response.StatusCode == 403 ? Reason(response) : null);
                     if (response.StatusCode == HttpStatusCode.Unauthorized)
                         throw new LinkRefused(Reason(response) ?? "Cette liaison a été retirée. Crée un nouveau code sur le site.", true);
                     if (response.StatusCode == HttpStatusCode.Forbidden)

@@ -35,13 +35,19 @@ namespace EnduranceManager.SimHub
             int held = uploader?.Held(code) ?? 0;
             string kept = waiting > 0 ? $" {waiting} séance{(waiting > 1 ? "s" : "")} en attente, rien n'est perdu." : "";
 
+            // The link's real state (LinkCheck.cs): a saved code is never shown as a confirmed connection.
+            var check = plugin.LinkCheck?.For(code) ?? new LinkCheck.Result();
+            string confirmed = check.OkAt is DateTime okAt ? $" Dernière confirmation à {okAt:HH:mm}." : "";
             (string state, string title, string detail) site;
             if (!plugin.TeamOn) site = ("off", "Pas utilisé", "Aucun module d'équipe allumé." + kept);
+            else if (code == null && LinkCode.Foreign(s.Code)) site = ("bad", "Code refusé", "Ce code vient d'un autre site que endurance-manager.app : il n'est jamais utilisé. Crée ton code sur le site de l'équipe.");
             else if (code == null) site = ("wait", "Pas encore relié", "Copie ton code sur le site (Fiches combo, Relier SimHub) : le plugin le trouve tout seul.");
+            else if (check.State == LinkCheck.Refused) site = ("bad", "Code refusé ou retiré", (check.Message ?? "Crée un nouveau code sur le site.") + kept);
+            else if (check.State == LinkCheck.Forbidden) site = ("bad", "Accès refusé", (check.Message ?? "Vérifie ton accès au Plugin SimHub sur le site.") + kept);
             else if (uploader?.Refused is string refused) site = ("bad", "Liaison refusée", refused + kept);
-            else if (uploader?.Reached == false) site = ("wait", "Injoignable", "Nouvel essai dans une minute." + kept);
-            else if (uploader?.Reached == true) site = ("ok", "Relié", host + (uploader.LastSent is DateTime last ? $" · dernier envoi à {last:HH:mm}" : ""));
-            else site = ("wait", "Code enregistré", host + " · connexion à vérifier.");
+            else if (check.State == LinkCheck.Ok) site = ("ok", "Connecté", string.Join(" · ", new[] { check.Pilot, check.Community, host }.Where(x => !string.IsNullOrEmpty(x))) + (uploader?.LastSent is DateTime last ? $" · dernier envoi à {last:HH:mm}" : ""));
+            else if (check.State == LinkCheck.Offline) site = ("wait", "Site injoignable pour l'instant", (check.Message ?? "") + ". Nouvel essai automatique." + confirmed + kept);
+            else site = ("wait", "Vérification en cours", host + " · code enregistré, vérification auprès du site.");
 
             (string state, string title, string detail) game;
             switch (plugin.GameState)
@@ -67,7 +73,7 @@ namespace EnduranceManager.SimHub
                 installed = plugin.Updater.Installed() is var done && done != null ? Lines(done.Value.Changes) : null,
                 go = new { n = plugin.GoCount, page = plugin.GoPage },
                 guideDone = s.GuideDone,
-                site = new { site.state, site.title, site.detail, linked = saved != null, verified = site.state == "ok", origin = code?.Origin },
+                site = new { site.state, site.title, site.detail, linked = saved != null, verified = check.State == LinkCheck.Ok, status = plugin.TeamOn && code != null ? check.State : code == null ? "none" : "off", checkedAt = check.CheckedAt?.ToString("HH:mm"), origin = code?.Origin },
                 game = new { game.state, game.title, game.detail },
                 modules = new { relais = s.Overlays, profils = s.Profiles, bb = s.CompanionOn, mur = s.Wall, memo = s.Enabled, equipe = s.Share, dev = s.Report },
                 laps = s.StintLaps,
@@ -160,7 +166,8 @@ namespace EnduranceManager.SimHub
                 {
                     case "module": return Module((string)a["key"], on);
                     case "laps": plugin.SetStintLaps((int?)a["value"] ?? plugin.Settings.StintLaps); return Ok();
-                    case "paste": { string said = null; OnScreen(() => said = Paste(false)); return new { ok = said == null, message = said ?? "Code enregistré. La connexion au site reste à vérifier." }; }
+                    case "paste": { string said = null; OnScreen(() => said = Paste(false)); return new { ok = said == null, message = said ?? "Code enregistré. Vérification auprès du site en cours…" }; }
+                    case "linkCheck": plugin.LinkCheck?.Changed(plugin.Link); return Ok("Vérification relancée.");
                     case "site": return OpenSite((string)a["path"] ?? "/");
                     case "update": return Update();
                     case "rollback":
@@ -330,6 +337,7 @@ namespace EnduranceManager.SimHub
             string text = "";
             try { text = Clipboard.GetText(); } catch { }
             var code = LinkCode.Parse(text);
+            if (code == null && LinkCode.Foreign(text)) return automatic ? "" : "Ce code vient d'un autre site que endurance-manager.app : refusé, ta clé n'est envoyée nulle part.";
             if (code == null) return automatic ? "" : "Aucun code dans le presse-papiers. Sur le site : Fiches combo, « Relier SimHub », « Créer mon code », puis reclique ici.";
             plugin.SaveCode(code.ToString());
             return null;

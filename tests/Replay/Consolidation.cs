@@ -46,6 +46,9 @@ namespace EnduranceManager.SimHub.Replay
             foreach (var (name, test) in new (string, Action)[]
             {
                 ("Mise à jour : manifeste signé, sources fixes, refus et restauration", UpdateSigned),
+                ("Connexion au site : vérification réelle, file vide, code refusé, réseau coupé", LinkVerified),
+                ("Code de liaison et relais : domaines autorisés seulement", LinkDomains),
+                ("Rapports : liaison d'origine, module coupé, secrets masqués, refus gardés", ReportsIsolated),
             })
             {
                 failures = 0;
@@ -54,6 +57,153 @@ namespace EnduranceManager.SimHub.Replay
                 ok &= failures == 0;
             }
             return ok;
+        }
+
+        // ── Connexion au site (LinkCheck.cs, Sync.cs) ────────────────────────────────────────────────────────────────
+        static void LinkVerified()
+        {
+            string home = Temp();
+            try
+            {
+                var code = new LinkCode { Origin = "https://dev.endurance-manager.app", Token = new string('a', 64) };
+                var other = new LinkCode { Origin = "https://dev.endurance-manager.app", Token = new string('b', 64) };
+                string status = code.Origin + "/api/combos/plugin/status";
+                // An empty queue says nothing about the code: no request, never « reached » (the 2nd audit's defect).
+                var web = new FakeHttp();
+                var uploader = new Uploader(home, web);
+                uploader.SendAll(code, () => code);
+                Is(uploader.Reached != true && web.Seen.Count == 0, "file vide : pas de connexion confirmée");
+                // The check itself: an invalid key is refused, a valid one confirmed with the pilot's names.
+                DateTime now = new DateTime(2026, 11, 28, 20, 0, 0);
+                var check = new LinkCheck(web, () => now);
+                Is(check.For(code).State == LinkCheck.Checking && check.For(null).State == LinkCheck.None, "code enregistré = vérification en cours");
+                web.Add(status, HttpStatusCode.Unauthorized, "{\"error\":\"Cette liaison a été retirée.\"}");
+                check.Verify(code);
+                Is(check.For(code).State == LinkCheck.Refused && check.For(code).Message == "Cette liaison a été retirée.", "code invalide refusé");
+                Is(web.Seen.Last().Auth == "Bearer " + code.Token && web.Seen.Last().Url == status, "vérification avec le code, sur le site du code");
+                web.Add(status, HttpStatusCode.Forbidden, "{\"error\":\"Tu n’as plus accès.\"}");
+                check.Verify(code);
+                Is(check.For(code).State == LinkCheck.Forbidden, "droits insuffisants");
+                web.Add(status, HttpStatusCode.OK, "{\"pilot\":\"Max\",\"community\":\"FMT\"}");
+                check.Verify(code);
+                var ok = check.For(code);
+                Is(ok.State == LinkCheck.Ok && ok.Pilot == "Max" && ok.Community == "FMT" && ok.OkAt == now, "code valide confirmé");
+                // Another code: nothing reused from the previous one.
+                Is(check.For(other).State == LinkCheck.Checking, "autre code : vérification à refaire");
+                // The site down or slow: « offline », not refused; the last confirmation is kept; checked again later.
+                web.Routes.Remove(status);
+                check.Verify(code);
+                Is(check.For(code).State == LinkCheck.Offline && check.For(code).OkAt == now && check.For(code).Pilot == "Max", "réseau coupé = injoignable, pas refusé");
+                web.Add(status, (HttpStatusCode)500, "{}");
+                check.Verify(code);
+                Is(check.For(code).State == LinkCheck.Offline, "erreur 500 = injoignable");
+                web.Add(status, HttpStatusCode.Found, null, "https://evil.example/");
+                check.Verify(code);
+                Is(check.For(code).State == LinkCheck.Offline && !web.Seen.Any(r => r.Url.Contains("evil")), "redirection non suivie");
+                web.Add(status, HttpStatusCode.OK, "pas du json");
+                check.Verify(code);
+                Is(check.For(code).State == LinkCheck.Offline, "réponse illisible = pas confirmé");
+                // Tick: no new request before it is due (the screen's refreshes never cost a request).
+                int before = web.Seen.Count;
+                for (int i = 0; i < 50; i++) check.Tick(code);
+                Thread.Sleep(200);
+                Is(web.Seen.Count == before, "pas de requête à chaque rafraîchissement");
+                // A session sent (only Télémétrie Mémo on, or only the reports) confirms the link too; a 401 refuses it.
+                var heard = new LinkCheck(web, () => now);
+                uploader.Heard = heard.Heard;
+                web.Add(code.Origin + "/api/combos/plugin/session", HttpStatusCode.Created, "{\"created\":true}");
+                uploader.Save(new LiveSession { At = 1790000000000, Track = "Spa", Car = "Ferrari" }, code);
+                uploader.SendAll(code, () => code);
+                Is(heard.For(code).State == LinkCheck.Ok && uploader.Reached == true, "séance reçue = connexion confirmée");
+                web.Add(code.Origin + "/api/combos/plugin/session", HttpStatusCode.Unauthorized, "{}");
+                uploader.Save(new LiveSession { At = 1790000000001, Track = "Spa", Car = "Ferrari" }, code);
+                uploader.SendAll(code, () => code);
+                Is(heard.For(code).State == LinkCheck.Refused && uploader.Waiting(code) == 1, "révocation détectée, séance gardée");
+                // A refused code stays refused (no request) until a new one is pasted.
+                before = web.Seen.Count;
+                heard.Tick(code);
+                Thread.Sleep(200);
+                Is(web.Seen.Count == before, "code refusé : plus de requête");
+                heard.Changed(other);
+                Is(heard.For(other).State == LinkCheck.Checking || heard.For(other).State == LinkCheck.Offline, "nouveau code : revérifié");
+            }
+            finally { try { Directory.Delete(home, true); } catch { } }
+        }
+
+        static void LinkDomains()
+        {
+            string token = new string('c', 64);
+            Is(LinkCode.Parse($"EMCOMBO1 https://endurance-manager.app {token} EMCOMBO1") != null, "site public accepté");
+            Is(LinkCode.Parse($"EMCOMBO1 https://dev.endurance-manager.app {token} EMCOMBO1") != null, "site de test accepté");
+            foreach (var origin in new[] { "https://evil.example", "https://endurance-manager.app.evil.example", "https://evilendurance-manager.app", "https://endurance-manager.app:8443" })
+            {
+                string text = $"EMCOMBO1 {origin} {token} EMCOMBO1";
+                Is(LinkCode.Parse(text) == null && LinkCode.Foreign(text), "refusé : " + origin);
+            }
+            Is(LinkCode.ParseCached($"EMCOMBO1 https://dev.endurance-manager.app {token} EMCOMBO1")?.Token == token && LinkCode.ParseCached("") == null, "cache du code");
+            Is(LiveShare.RelayAllowed("wss://app-endurance-manager-relais.espritcanin02.workers.dev/socket?pass=abc.def"), "relais de l'équipe accepté");
+            foreach (var url in new[] { "ws://app-endurance-manager-relais.espritcanin02.workers.dev/socket?pass=a", "wss://evil.example/socket?pass=a",
+                "wss://app-endurance-manager-relais.espritcanin02.workers.dev.evil.example/socket?pass=a", "wss://app-endurance-manager-relais.espritcanin02.workers.dev/socket?pass=a&token=x",
+                "wss://app-endurance-manager-relais.espritcanin02.workers.dev/autre?pass=a", "wss://app-endurance-manager-relais.espritcanin02.workers.dev:444/socket?pass=a", null })
+                Is(!LiveShare.RelayAllowed(url), "relais refusé : " + url);
+        }
+
+        // ── Rapports de diagnostic (Report.cs) ───────────────────────────────────────────────────────────────────────
+        static void ReportsIsolated()
+        {
+            string home = Temp();
+            bool wasOn = Report.On;
+            var wasDestination = Report.Destination;
+            try
+            {
+                Report.FolderOverride = home;
+                var a = new LinkCode { Origin = "https://dev.endurance-manager.app", Token = new string('a', 64) };
+                var b = new LinkCode { Origin = "https://endurance-manager.app", Token = new string('b', 64) };
+                var web = new FakeHttp();
+                Report.Transport = web;
+                web.Add(a.Origin + "/api/combos/plugin/report", HttpStatusCode.Created, "{}");
+                web.Add(b.Origin + "/api/combos/plugin/report", HttpStatusCode.Created, "{}");
+                // A report from before 0.3.0 (no link): kept aside, never sent.
+                Directory.CreateDirectory(Path.Combine(home, "a envoyer"));
+                File.WriteAllText(Path.Combine(home, "a envoyer", "ancien.json"), "{}");
+                Report.Migrate();
+                Report.On = true;
+                LinkCode current = a;
+                Report.Destination = () => current;
+                Report.Log("test", $"clé {new string('f', 64)} code EMCOMBO1 https://x {new string('a', 64)} EMCOMBO1 relais wss://r/socket?pass=SECRET.sig dossier C:\\Users\\Nathan\\Documents");
+                Report.Signal("rapport pour A", new { });
+                Is(Report.WaitingCount == 1, "rapport rangé avec la liaison A");
+                // The link changes to B: the report written for A never goes to B.
+                current = b;
+                Report.SendAll(b);
+                Is(!web.Seen.Any(), "rien de A n'est envoyé à B (ni l'ancien rapport)");
+                Is(Report.HeldCount == 2, "rapports gardés pour A et sans liaison");
+                // Module off: nothing is sent, even for its own link.
+                current = a;
+                Report.On = false;
+                Report.SendAll(a);
+                Is(!web.Seen.Any(), "module coupé : aucun envoi");
+                Report.On = true;
+                Report.SendAll(a);
+                Is(web.Seen.Count == 1 && web.Seen[0].Url.StartsWith(a.Origin) && Report.WaitingCount == 0, "envoyé à A");
+                // What was sent has no secret: key, code, pass, Windows user.
+                string sent = File.ReadAllText(Directory.GetFiles(Path.Combine(home, "envoyes"), "*.json").Single());
+                Is(!sent.Contains(new string('f', 64)) && !sent.Contains("SECRET") && !sent.Contains("Nathan") && !sent.Contains("EMCOMBO1 https"), "secrets masqués : " + sent.Substring(0, Math.Min(400, sent.Length)));
+                // Refused by the site (413): kept aside with the reason, not deleted.
+                web.Add(a.Origin + "/api/combos/plugin/report", (HttpStatusCode)413, "{\"error\":\"Retour trop lourd.\"}");
+                Report.Signal("trop gros", new { });
+                Report.SendAll(a);
+                Is(Report.RefusedCount == 1 && Report.LastRefusal?.Contains("Retour trop lourd.") == true, "refus gardé avec son motif");
+                // Deleted on request.
+                Report.DeleteAll();
+                Is(Report.RefusedCount == 0 && Report.WaitingCount == 0 && Report.HeldCount == 0 && !Directory.Exists(Path.Combine(home, "envoyes")), "suppression volontaire");
+            }
+            finally
+            {
+                Report.On = wasOn; Report.Destination = wasDestination; Report.FolderOverride = null;
+                Report.Transport = new HttpClientHandler { AllowAutoRedirect = false };
+                try { Directory.Delete(home, true); } catch { }
+            }
         }
 
         static string Temp() { string dir = Path.Combine(Path.GetTempPath(), "em-test-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(dir); return dir; }

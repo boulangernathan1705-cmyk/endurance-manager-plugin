@@ -36,7 +36,7 @@ namespace EnduranceManager.SimHub
         const string Api = "http://localhost:6397/rest/";
 
         readonly Func<LinkCode> code;
-        readonly HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+        readonly HttpClient client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(3) };
         // The track's map is big (250 Ko at Le Mans) and the game is slow to give it while driving: more time, and it is
         // asked again 20 s later when it did not come.
         readonly HttpClient mapClient = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
@@ -598,19 +598,45 @@ namespace EnduranceManager.SimHub
             Close();
         }
 
+        // The link the open connection belongs to (LinkCode.QueueId): another code, the connection and what waits go.
+        string socketLink;
+
+        // The code changed (or was removed) since the connection opened: closed at once, and nothing built for the old
+        // link is sent with the new one. Called by the plugin when the code changes, and before each message.
+        public void LinkChanged()
+        {
+            lock (gate) { pending = null; fastPending = null; frames = new List<object[]>(); }
+            Close();
+            socketLink = null;
+            needFull = needMap = true;
+            backoff = 5;
+            retryAt = DateTime.MinValue;
+            wake.Set();
+        }
+
         bool Open()
         {
+            string current = code()?.QueueId;
+            if (socket != null && socketLink != current) LinkChanged();
             if (socket != null && socket.State == WebSocketState.Open) return true;
             if (DateTime.Now < retryAt) return false;
             var link = code();
             if (link == null) { Status = "Colle ton code de liaison pour partager"; retryAt = DateTime.Now.AddSeconds(30); return false; }
             Close();
             var opened = new ClientWebSocket();
-            opened.Options.SetRequestHeader("Authorization", "Bearer " + link.Token);
             opened.Options.KeepAliveInterval = TimeSpan.FromSeconds(20);
-            var uri = new Uri(RelayUrl(link) ?? Regex.Replace(link.Origin, "^https://", "wss://") + "/api/combos/plugin/live");
+            string relay = RelayUrl(link);
+            Uri uri;
+            if (relay != null) uri = new Uri(relay);
+            else
+            {
+                // No relay: the site itself, the only place the pilot's permanent key is ever sent (LinkCode.TrustedOrigin).
+                uri = new Uri(Regex.Replace(link.Origin, "^https://", "wss://") + "/api/combos/plugin/live");
+                opened.Options.SetRequestHeader("Authorization", "Bearer " + link.Token);
+            }
             if (!opened.ConnectAsync(uri, CancellationToken.None).Wait(10000) || opened.State != WebSocketState.Open) { opened.Dispose(); throw new TimeoutException(); }
             socket = opened;
+            socketLink = link.QueueId;
             // A new connection: everything again, as if watched with the map until the site says otherwise.
             needMap = needFull = watching = mapShown = true;
             ThreadPool.QueueUserWorkItem(_ => Listen(opened));
@@ -626,13 +652,28 @@ namespace EnduranceManager.SimHub
                 using (var request = new HttpRequestMessage(HttpMethod.Get, link.Origin + "/api/combos/plugin/live/pass"))
                 {
                     request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", link.Token);
-                    var response = client.SendAsync(request).GetAwaiter().GetResult();
-                    if (!response.IsSuccessStatusCode) return null;
-                    string url = (string)JObject.Parse(response.Content.ReadAsStringAsync().GetAwaiter().GetResult())["url"];
-                    return url != null && url.StartsWith("wss://") ? url : null;
+                    using (var response = client.SendAsync(request).GetAwaiter().GetResult())
+                    {
+                        if (!response.IsSuccessStatusCode) return null;
+                        string url = (string)JObject.Parse(response.Content.ReadAsStringAsync().GetAwaiter().GetResult())["url"];
+                        return RelayAllowed(url) ? url : null;
+                    }
                 }
             }
             catch { return null; }
+        }
+
+        // The relay's address handed by the site: wss on the team's relay (second Cloudflare account) or a subdomain of
+        // the site, with only a short pass in it (5 min, one community room, shared/relay-pass.mjs). Nothing else is
+        // followed: a site answering any other address would not get the plugin to connect there.
+        public const string RelayHost = "app-endurance-manager-relais.espritcanin02.workers.dev";
+        public static bool RelayAllowed(string url)
+        {
+            if (url == null || url.Length > 4096 || !Uri.TryCreate(url, UriKind.Absolute, out var uri)) return false;
+            if (uri.Scheme != "wss" || !uri.IsDefaultPort || !string.IsNullOrEmpty(uri.UserInfo) || uri.AbsolutePath != "/socket") return false;
+            if (!(uri.Host == RelayHost || uri.Host == "endurance-manager.app" || uri.Host.EndsWith(".endurance-manager.app", StringComparison.Ordinal))) return false;
+            var query = uri.Query.TrimStart('?').Split('&');
+            return query.Length == 1 && query[0].StartsWith("pass=", StringComparison.Ordinal) && query[0].Length > 5;
         }
 
         // The site's messages, until it closes the connection (then it is let go, and opened again at the next snapshot).
