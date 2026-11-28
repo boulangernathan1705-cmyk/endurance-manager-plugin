@@ -53,6 +53,8 @@ namespace EnduranceManager.SimHub.Replay
                 ("Profils : valeur indisponible, annulation, commandes une par une", ProfileReachRules),
                 ("Fichiers de réglages : écriture atomique, copie de secours, fichier abîmé", SafeFiles),
                 ("Recharge hybride : lue au stand et en sortie des stands, jamais inventée", RegenRules),
+                ("Suivi de configuration : confirmations gardées, à refaire si le profil Stream Deck change, versions", SetupRules),
+                ("Mesure avancée : coupée ne mesure rien, histogramme borné, export JSON et CSV", PerfRules),
             })
             {
                 failures = 0;
@@ -360,6 +362,69 @@ namespace EnduranceManager.SimHub.Replay
             Is(GameApi.ParseRegenLevel(JObject.Parse("{\"carSetup\":{\"garageValues\":{\"VM_REGEN_LEVEL\":{\"value\":3,\"available\":false}}}}")) == null
                 && GameApi.ParseRegenLevel(JObject.Parse("{\"carSetup\":{\"garageValues\":{}}}")) == null
                 && GameApi.ParseRegenLevel(JObject.Parse("{\"carSetup\":{\"garageValues\":{\"VM_REGEN_LEVEL\":{\"value\":2.5}}}}")) == null, "indisponible ou illisible = rien");
+        }
+
+        // ── Suivi de configuration (Setup.cs) ──────────────────────────────────────────────────────────────────────
+        static void SetupRules()
+        {
+            var marks = new System.Collections.Generic.Dictionary<string, string>();
+            Is(!SetupMarks.Has(marks, "dash"), "rien de confirmé au départ");
+            marks["dash"] = SetupMarks.Mark(null, new DateTime(2026, 11, 28, 21, 10, 0));
+            marks["deckImported"] = SetupMarks.Mark("aaaaaaaaaaaa");
+            Is(SetupMarks.Date(marks, "dash") == "2026-11-28 21:10", "date gardée");
+            Is(!SetupMarks.Stale(marks, "deckImported", "aaaaaaaaaaaa"), "même profil : toujours bon");
+            Is(SetupMarks.Stale(marks, "deckImported", "bbbbbbbbbbbb"), "profil exporté à nouveau : à refaire");
+            Is(!SetupMarks.Stale(marks, "deckImported", null), "profil absent du disque : on ne suppose rien");
+            Is(!SetupMarks.Stale(marks, "dash", "x"), "une confirmation sans contexte ne vieillit pas");
+            // Old settings without Setup: read as nothing confirmed, never an error.
+            var old = Newtonsoft.Json.JsonConvert.DeserializeObject<Probe>("{\"GuideDone\":true}");
+            Is(old.Setup != null && old.Setup.Count == 0, "anciens réglages : suivi vide");
+            Is(DeckCheck.AtLeast("7.6.1.21", 7, 6) == true && DeckCheck.AtLeast("7.5.9", 7, 6) == false && DeckCheck.AtLeast(null, 7, 6) == null, "Stream Deck 7.6 ou plus, inconnu ≠ trop vieux");
+            Is(DeckCheck.AtLeast("9.13.7", 9, 13, 6) == true && DeckCheck.AtLeast("9.13.2", 9, 13, 6) == false && DeckCheck.AtLeast("10.0", 9, 13, 6) == true, "SimHub 9.13.6 ou plus");
+            string dir = Temp();
+            try
+            {
+                DeckCheck.Documents = dir; DeckCheck.ProgramFiles = dir; DeckCheck.AppData = dir; DeckCheck.Running = () => false;
+                Is(DeckCheck.ProfileFingerprint() == null, "pas exporté : pas d'empreinte");
+                Directory.CreateDirectory(Path.Combine(dir, "FMT companion"));
+                File.WriteAllText(DeckCheck.ExportedFile, "profil 1");
+                string first = DeckCheck.ProfileFingerprint();
+                File.WriteAllText(DeckCheck.ExportedFile, "profil 2");
+                Is(first != null && first.Length == 12 && DeckCheck.ProfileFingerprint() != first, "empreinte du profil exporté");
+                var plugins = Path.Combine(dir, "Elgato", "StreamDeck", "Plugins", DeckCheck.DynamicButton);
+                Directory.CreateDirectory(plugins);
+                File.WriteAllText(Path.Combine(plugins, "manifest.json"), "{\"Version\":\"1.4.2\"}");
+                var state = Newtonsoft.Json.Linq.JObject.FromObject(DeckCheck.State(null));
+                Is((string)state["plugin"] == "1.4.2" && state["app"].Type == Newtonsoft.Json.Linq.JTokenType.Null && state["appOk"].Type == Newtonsoft.Json.Linq.JTokenType.Null, "extension lue, Stream Deck absent = inconnu");
+            }
+            finally { Directory.Delete(dir, true); }
+        }
+
+        sealed class Probe { public bool GuideDone { get; set; } public System.Collections.Generic.Dictionary<string, string> Setup { get; set; } = new System.Collections.Generic.Dictionary<string, string>(); }
+
+        // ── Mesure avancée (Perf.cs) ───────────────────────────────────────────────────────────────────────────────
+        static void PerfRules()
+        {
+            Perf.Stop();
+            long t = Perf.Begin();
+            Is(t == 0, "coupée : aucune horloge lue");
+            Perf.Start();
+            for (int i = 0; i < 1000; i++) { long b = Perf.Begin(); Perf.End("test", b); }
+            var p = new Perf.Part("x");
+            for (int i = 1; i <= 100; i++) p.Add(i * 0.1);   // 0,1 → 10 ms
+            p.Add(500);                                       // beyond the histogram: kept as the maximum
+            var s = p.Summary();
+            Is(s.count == 101 && s.max == 500 && s.p50 >= 4.9 && s.p50 <= 5.5 && s.p99 >= 9.9 && s.p99 <= 10.5, $"centiles ({s.p50} / {s.p99} / {s.max})");
+            string dir = Temp();
+            try
+            {
+                string file = Perf.Export(dir);
+                Is(File.Exists(file) && File.Exists(Path.ChangeExtension(file, ".csv")) && File.ReadAllText(Path.ChangeExtension(file, ".csv")).Contains("test;1000;"), "export JSON et CSV");
+            }
+            finally { Directory.Delete(dir, true); Perf.Stop(); }
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 100000; i++) { long b = Perf.Begin(); Perf.End("test", b); }
+            Is(GC.GetAllocatedBytesForCurrentThread() - before < 4096, "coupée : rien d'alloué");
         }
 
         static string Temp() { string dir = Path.Combine(Path.GetTempPath(), "em-test-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(dir); return dir; }

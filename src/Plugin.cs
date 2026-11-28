@@ -74,6 +74,8 @@ namespace EnduranceManager.SimHub
         // The key a tablet needs to open the mur (in its address and QR code). Made at first start; « Nouvelle clé » on the
         // mur's page makes another one (the tablets must scan again).
         public string WallKey { get; set; }
+        // The pilot's confirmations of what the plugin cannot check by itself (Setup.cs): key → "date|context".
+        public Dictionary<string, string> Setup { get; set; } = new Dictionary<string, string>();
         [Newtonsoft.Json.JsonIgnore] public bool CompanionOn => Companion ?? (System.IO.File.Exists(EnduranceManager.SimHub.Companion.Kept) || System.IO.File.Exists(EnduranceManager.SimHub.Companion.Spare));
     }
 
@@ -654,10 +656,12 @@ namespace EnduranceManager.SimHub
                             bool murLocal = Settings.Wall && wallSeen.Now;
                             if (tick % 10 == 0) linked = Settings.Share && Link != null;
                             bool share = Settings.Share && linked;
+                            long perfTick = Perf.Begin(), perfPart = perfTick;
                             Copy(view, buffer);
                             // The session recorder for the tests (Tape.cs), while its switch is on.
                             Tape.Frame(buffer);
                             bool ok = LmuMemory.Read(buffer, out var sample);
+                            Perf.End("1 mémoire LMU", perfPart);
                             // The game's clock stopped (paused, crashed or closed while on track): not driving. After a
                             // minute the memory is let go and the session written, so nothing is lost on a crash.
                             frozen = ok && sample.Realtime && sample.ET == lastEt ? frozen + 1 : 0;
@@ -672,9 +676,13 @@ namespace EnduranceManager.SimHub
                             // Each car's pit lane and our optimal and predicted lap (Computed.cs), ten times a second, while
                             // the race figures' modules are on or the car is shared with the team (they keep a history:
                             // not stopped with a screen).
+                            perfPart = Perf.Begin();
                             if (driving && (CourseOn || share)) try { Computed.Update(buffer, sample, recorder.Current); } catch (Exception e) { EnduranceManager.SimHub.Report.Error("Computed", e); }
+                            Perf.End("2 calculs (Computed)", perfPart);
                             // The wheel's black box pages (BlackBoxPages.cs), ten times a second while its dash is shown.
+                            perfPart = Perf.Begin();
                             if (driving && blackBox) try { BlackBoxPages.Update(buffer, sample, Course.View, api.Game); } catch (Exception e) { EnduranceManager.SimHub.Report.Error("BlackBox", e); }
+                            if (driving && blackBox) Perf.End("3 black box", perfPart);
                             GameState = driving ? "track" : "menu";
                             // Hybrid regen for the Stream Deck: read in the pits and just after the pit exit only (LMU does not
                             // update it on track), then kept as the last known value for this car and session.
@@ -691,11 +699,14 @@ namespace EnduranceManager.SimHub
                             }
                             else penalties.Reset();
                             // Once a second, the car and the field for the team's mur des stands (with a team code only).
+                            perfPart = Perf.Begin();
                             if (driving && share) live.Frame(sample);
                             if (driving && share && tick % 10 == 0) live.Offer(buffer, sample, recorder, api, Computed);
                             // Between two, nine quick messages a second: our car's frames and the cars on the map.
                             else if (driving && share) live.Fast(buffer);
                             else if (driving && Settings.Share && tick % 10 == 0) live.Unlinked();
+                            if (driving && share) Perf.End(tick % 10 == 0 ? "4 partage équipe (complet)" : "4 partage équipe (rapide)", perfPart);
+                            perfPart = Perf.Begin();
                             // Once a second, the race figures for the dashboards; the pit menu every 2 s, read aside.
                             // Once a second, the mur des stands on this PC (solo, Wall.cs), while it is shown: our own
                             // snapshot, nothing sent.
@@ -705,8 +716,11 @@ namespace EnduranceManager.SimHub
                             else if (!driving && Settings.Wall && tick % 10 == 0) wall.Pause();
                             // The mur's inputs at each reading (10 a second), between the full updates.
                             if (driving && murLocal && tick % 10 != 0) wall.Inputs(sample.Speed, sample.Throttle * 100, sample.BrakePedal * 100, sample.Steer * 100, sample.Gear);
+                            if (driving && murLocal) Perf.End(tick % 10 == 0 ? "5 mur local (complet)" : "5 mur local (entrées)", perfPart);
+                            perfPart = Perf.Begin();
                             // The race figures while a dash reads them (with their module on) or the black box shows.
                             if (driving && course && tick % 10 == 0) try { Course.Update(buffer, sample, recorder.Current, api.Service, Menu, Game, api.Refuel, standings, lovely); } catch (Exception e) { EnduranceManager.SimHub.Report.Error("Course", e); }
+                            if (driving && course && tick % 10 == 0) Perf.End("6 chiffres de course", perfPart);
                             // Every half second while the wheel's screen shows « Arrêt aux stands », every 2 s for the
                             // figures. A change from the wheel is read back at once anyway (BlackBox, BlackBoxDash.cs).
                             if (driving && (standsShown ? tick % 5 == 0 : course && tick % 20 == 5) && !Menu.Busy)
@@ -731,8 +745,10 @@ namespace EnduranceManager.SimHub
                             if (tick % 10 == 0)
                             {
                                 if (EnduranceManager.SimHub.Report.On) Watch(driving, tick);
+                                perfPart = Perf.Begin();
                                 if (driving && Settings.Overlays) try { Practice.Update(sample, recorder.Current, Link, Settings.StintLaps); } catch (Exception e) { EnduranceManager.SimHub.Report.Error("Overlays", e); Practice.Hide(); }
                                 else Practice.Hide();
+                                if (driving && Settings.Overlays) Perf.End("7 overlay relais", perfPart);
                             }
                             misses = driving ? 0 : misses + 1;
                             // The game's API when the car stands in the pits, at most every 30 s, or in the garage and
@@ -752,6 +768,7 @@ namespace EnduranceManager.SimHub
                                 bool setupOnly = api.Service != null;
                                 ThreadPool.QueueUserWorkItem(_ => api.Read(compound, setupOnly));
                             }
+                            Perf.End(driving ? "0 lecture complète (en piste)" : "0 lecture complète (hors piste)", perfTick);
                             // In between, while a page watches the car: two more readings of it for the wall's curves
                             // (thirty a second), nothing else.
                             for (int extra = 0; extra < 2; extra++)

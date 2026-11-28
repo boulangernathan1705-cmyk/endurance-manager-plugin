@@ -43,6 +43,46 @@ jobs:
             if [ "$state" != "OPEN" ]; then gh release delete "$tag" --cleanup-tag --yes && echo "$tag retirée"; fi
           done
 
+  # L'écran du plugin dans un vrai navigateur (tests/ecran-navigateur.mjs) et le benchmark synthétique et de rejeu
+  # (tests/Benchmark) : sur Linux, à côté de la compilation Windows. Les temps des machines partagées de GitHub varient :
+  # le benchmark ici est indicatif (comparer deux mesures de la même machine, docs/benchmark-0.3.0.md).
+  ecran:
+    name: écran dans le navigateur et benchmark
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      DOTNET_NOLOGO: 'true'
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Outils du test navigateur (hors dépôt)
+        run: |
+          mkdir -p "$RUNNER_TEMP/outils" && cd "$RUNNER_TEMP/outils"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1.49.1 jsqr@1.4.0 pngjs@7.0.0
+          npx playwright install --with-deps chromium
+      - name: Tester l'écran du plugin dans le navigateur
+        run: NODE_PATH="$RUNNER_TEMP/outils/node_modules" node tests/ecran-navigateur.mjs --photos "$RUNNER_TEMP/ecran"
+      - name: Benchmark (rejeu et synthétique, indicatif)
+        run: dotnet run --project tests/Benchmark -c Release -- --repetitions 1 --sortie "$RUNNER_TEMP/benchmark" --etiquette "ci-${GITHUB_SHA::7}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ecran-et-benchmark-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/ecran/*.png
+            ${{ runner.temp }}/benchmark/*
+          if-no-files-found: ignore
+
   plugin:
     name: compilation et rejeu
     needs: streamdeck

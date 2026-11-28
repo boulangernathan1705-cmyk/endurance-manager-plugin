@@ -15,6 +15,8 @@ namespace EnduranceManager.SimHub
     {
         readonly EnduranceManagerPlugin plugin;
         DateTime pastedAt;
+        // « Plus tard » in the guide: not shown again until SimHub starts again (never marked done).
+        bool guideLater;
 
         public ScreenApi(EnduranceManagerPlugin plugin) { this.plugin = plugin; }
 
@@ -73,7 +75,19 @@ namespace EnduranceManager.SimHub
                 upd = new { changes = Lines(plugin.Updater.Changes), phase = plugin.Updater.Phase, error = plugin.Updater.Error, checkedOk = plugin.Updater.CheckSucceeded, checkError = plugin.Updater.CheckError, manual = plugin.Updater.ManualOnly, channel = plugin.Updater.ChannelName, rollback = plugin.Updater.CanRollBack, last = Updater.LastInstall },
                 installed = plugin.Updater.Installed() is var done && done != null ? Lines(done.Value.Changes) : null,
                 go = new { n = plugin.GoCount, page = plugin.GoPage },
-                guideDone = s.GuideDone,
+                guideDone = s.GuideDone || guideLater,
+                guideFinished = s.GuideDone,
+                commit = Updater.Commit,
+                setup = SetupMarks.State(s.Setup, deckFingerprint ?? (deckFingerprint = DeckCheck.ProfileFingerprint())),
+                deck = (query ?? "").Contains("deck=1") ? DeckCheck.State(AppDomain.CurrentDomain.BaseDirectory) : null,
+                sync = new
+                {
+                    waiting, held,
+                    lastSent = uploader?.LastSent?.ToString("dd/MM HH:mm"),
+                    lastRefusal = uploader?.LastRefusal,
+                    reports = new { on = s.Report, waiting = Report.WaitingCount, held = Report.HeldCount, refused = Report.RefusedCount, lastRefusal = Report.LastRefusal, lastSent = Report.LastSent },
+                },
+                perf = (query ?? "").Contains("perf=1") || Perf.On ? Perf.State() : null,
                 site = new { site.state, site.title, site.detail, linked = saved != null, verified = check.State == LinkCheck.Ok, status = plugin.TeamOn && code != null ? check.State : code == null ? "none" : "off", checkedAt = check.CheckedAt?.ToString("HH:mm"), origin = code?.Origin },
                 game = new { game.state, game.title, game.detail },
                 modules = new { relais = s.Overlays, profils = s.Profiles, bb = s.CompanionOn, mur = s.Wall, memo = s.Enabled, equipe = s.Share, dev = s.Report },
@@ -85,6 +99,9 @@ namespace EnduranceManager.SimHub
                 {
                     running = server?.Running == true && s.Wall,
                     address = s.Wall && server?.Running == true ? (server.NetworkUrl ?? server.LocalUrl) : null,
+                    local = s.Wall && server?.Running == true ? server.LocalUrl : null,
+                    network = s.Wall && server?.Running == true ? server.NetworkUrl : null,
+                    serving = server?.Serving ?? 0,
                     status = !s.Wall ? "Module coupé." : plugin.Wall.Status + (server?.Error is string error && server.Running != true ? " · Page du mur impossible à lancer : " + error : ""),
                 },
                 memo,
@@ -141,6 +158,12 @@ namespace EnduranceManager.SimHub
                 active,
                 wet = p.Wetness,
                 notes = lines,
+                applying = p.Applying,
+                result = p.LastResult,
+                resultMs = p.LastApplyMs,
+                savedAt = p.SavedAt?.ToString("HH:mm:ss"),
+                saveError = p.SaveError,
+                loadNote = p.LoadNote,
                 slots = list.Select((profile, i) => new
                 {
                     i,
@@ -200,8 +223,8 @@ namespace EnduranceManager.SimHub
                         return Dashes.Catalog().All(d => d.present) ? Ok("Dashs disponibles sur le disque. Rouvre Dash Studio si nécessaire.") : new { ok = false, message = "Certains dashs sont absents. Vérifie le dossier et les droits SimHub." };
                     case "popup": plugin.PlacePopup(); return Ok();
                     case "rename": return Rename(i, (string)a["name"]);
-                    case "cleanup": return Nettoyage.Run(plugin);
-                    case "zero": return Repartir.Zero(plugin);
+                    case "cleanup": Forget("bb"); return Nettoyage.Run(plugin);
+                    case "zero": Forget("bb"); return Repartir.Zero(plugin);
                     case "restore": return Repartir.Restore(plugin);
                     case "track": { string t = (string)a["track"]; viewTrack = string.IsNullOrEmpty(t) ? null : t; return Ok(); }
                     case "memorise": System.Threading.ThreadPool.QueueUserWorkItem(_ => plugin.Profiles.Memorise(i)); return Ok();
@@ -217,6 +240,14 @@ namespace EnduranceManager.SimHub
                     case "folder": System.IO.Directory.CreateDirectory(Report.Folder); Process.Start(new ProcessStartInfo(Report.Folder) { UseShellExecute = true }); return Ok();
                     case "record": plugin.SetRecording(on); return Ok();
                     case "guideDone": plugin.SetModule(x => x.GuideDone = true); return Ok();
+                    case "guideLater": guideLater = true; return Ok();
+                    case "setup": return Mark((string)a["key"], on);
+                    case "diagCopy": { string text = Diagnostic(); OnScreen(() => Clipboard.SetText(text)); return Ok("Diagnostic copié, sans ton code ni ton nom. Colle-le dans ton message."); }
+                    case "perf":
+                        if (on) Perf.Start(); else Perf.Stop();
+                        return Ok(on ? "Mesure lancée. Roule normalement, puis exporte." : "Mesure arrêtée.");
+                    case "perfExport": { string file = Perf.Export(); Process.Start(new ProcessStartInfo(System.IO.Path.GetDirectoryName(file)) { UseShellExecute = true }); return Ok("Mesure exportée : " + System.IO.Path.GetFileName(file)); }
+                    case "reportsDelete": Report.DeleteAll(); return Ok("Rapports en attente supprimés.");
                     case "companion": return Companion();
                     case "bbDeckFolder":
                         string deckFolder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Personal), "FMT companion");
@@ -224,6 +255,7 @@ namespace EnduranceManager.SimHub
                         Process.Start(new ProcessStartInfo(deckFolder) { UseShellExecute = true });
                         return Ok("Dossier des profils ouvert.");
                     case "bbCheck": case "bbTest": case "bbPrepare": case "bbUndo": case "bbMapper": case "bbDeck": case "bbBackup": case "bbGarage": case "bbWrites":
+                        if (what == "bbDeck") deckFingerprint = null;
                         return plugin.CompanionPage.Act(what, (string)a["id"], on);
                     case "oldScreen": OnScreen(() => plugin.Shell?.ShowModules()); return Ok();
                     default: return new { ok = false, message = "Inconnu : " + what };
@@ -260,6 +292,53 @@ namespace EnduranceManager.SimHub
         }
 
         static object Ok(string message = null) => new { ok = true, message };
+
+        // The Stream Deck profile's fingerprint, read again only after an export (a file hash, not at each reading).
+        string deckFingerprint;
+
+        object Mark(string key, bool on)
+        {
+            if (!SetupMarks.Keys.Contains(key)) return new { ok = false, message = "Étape inconnue." };
+            string context = null;
+            if (key == "deckImported" || key == "deckTested") context = deckFingerprint = DeckCheck.ProfileFingerprint();
+            plugin.SetModule(x =>
+            {
+                x.Setup = x.Setup ?? new Dictionary<string, string>();
+                if (on) x.Setup[key] = SetupMarks.Mark(context); else x.Setup.Remove(key);
+                // No Stream Deck: its steps go too.
+                if (key == "deck" && !on) { x.Setup.Remove("deckImported"); x.Setup.Remove("deckTested"); }
+            });
+            return Ok();
+        }
+
+        void Forget(string key) { if (SetupMarks.Has(plugin.Settings.Setup, key)) plugin.SetModule(x => x.Setup.Remove(key)); }
+
+        // « Copier mon diagnostic »: what helps to find a problem, without the code, the names or the folders (Report.Clean).
+        string Diagnostic()
+        {
+            var s = plugin.Settings;
+            var code = plugin.Link;
+            var check = plugin.LinkCheck?.For(code) ?? new LinkCheck.Result();
+            var p = plugin.Profiles;
+            var lines = new List<string>
+            {
+                "Endurance Manager " + Updater.Build + (Updater.Commit is string c && c != "" ? " (" + c + ")" : "") + " · canal " + plugin.Updater.ChannelName,
+                "Windows " + Environment.OSVersion.Version + " · " + Environment.ProcessorCount + " cœurs · SimHub " + (System.Diagnostics.FileVersionInfo.GetVersionInfo(Process.GetCurrentProcess().MainModule.FileName).ProductVersion ?? "?"),
+                "Modules : " + string.Join(", ", new[] { ("relais", s.Overlays), ("profils", s.Profiles), ("commandes", s.CompanionOn), ("mur", s.Wall), ("mémo", s.Enabled), ("partage", s.Share), ("dév", s.Report) }.Where(x => x.Item2).Select(x => x.Item1)),
+                "LMU : " + plugin.GameState,
+                "Site : " + (code == null ? (LinkCode.Foreign(s.Code) ? "code d'un autre site (refusé)" : s.CodeUnreadable ? "code illisible (autre compte Windows)" : "pas relié") : check.State + " · " + new Uri(code.Origin).Host + (check.CheckedAt is DateTime at ? " · vérifié à " + at.ToString("HH:mm") : "") + (check.Message != null ? " · " + check.Message : "")),
+                "Séances : " + (plugin.Uploader?.Waiting(code) ?? 0) + " en attente, " + (plugin.Uploader?.Held(code) ?? 0) + " gardées · " + (plugin.Uploader?.Status ?? ""),
+                "Rapports : " + Report.WaitingCount + " en attente, " + Report.HeldCount + " gardés, " + Report.RefusedCount + " refusés",
+                "Partage direct : " + (s.Share ? plugin.Live?.Status : "coupé"),
+                "Mur local : " + (plugin.WallServer?.Running == true ? "démarré, " + plugin.WallServer.Serving + " connexion(s)" : "arrêté" + (plugin.WallServer?.Error is string e ? " · " + e : "")),
+                "Commandes (FMT) : " + (plugin.Companion.Running ? "démarré" : "arrêté") + " · " + plugin.Companion.Status,
+                "Profils : " + (p == null ? "—" : (p.LastResult ?? "aucune application") + (p.SaveError != null ? " · sauvegarde : " + p.SaveError : "") + (p.LoadNote != null ? " · " + p.LoadNote : "")),
+                "Recharge : " + (plugin.Game.DeckRegen is GameApi.RegenReading r ? "niveau " + r.Level + (r.AtPitExit ? " lu en sortie des stands à " : " lu au stand à ") + r.At.ToString("HH:mm:ss") : "pas encore lue"),
+                "Mise à jour : " + (plugin.Updater.Available?.ToString(3) ?? "aucune") + (plugin.Updater.CheckError != null ? " · " + plugin.Updater.CheckError : "") + (plugin.Updater.ManualOnly ? " · installation manuelle" : ""),
+            };
+            if (Perf.StartedAt != null) lines.Add("Mesure avancée : " + Newtonsoft.Json.JsonConvert.SerializeObject(Perf.State()));
+            return Report.Clean(string.Join("\r\n", lines));
+        }
 
         object Module(string key, bool on)
         {

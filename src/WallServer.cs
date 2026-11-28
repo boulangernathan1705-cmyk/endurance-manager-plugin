@@ -182,7 +182,8 @@ namespace EnduranceManager.SimHub
                     {
                         if (!screen || state == null) { Send(stream, 403, "text/plain", Encoding.UTF8.GetBytes("Interdit")); return; }
                         object answer;
-                        if (path == "etat") answer = state(query);
+                        long perfAsk = Perf.Begin();
+                        if (path == "etat") { answer = state(query); Perf.End("8 écran du plugin (/etat)", perfAsk); }
                         else
                         {
                             if (parts[0] != "POST") { Send(stream, 405, "text/plain", Encoding.UTF8.GetBytes("POST")); return; }
