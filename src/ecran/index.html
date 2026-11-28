@@ -284,8 +284,7 @@ async function poll() {
         UI.bbStale = !!bbCache; UI.bbError = next.bb.page?.error || 'Les informations des commandes sont indisponibles.';
       }
     }
-    if (next.bb?.running && bbCache && !next.bb.page?.error) next.bb.page = bbCache;
-    if (next.bb?.running && bbCache && next.bb.page?.error) next.bb.page = bbCache;
+    if (next.bb?.running && bbCache) next.bb.page = bbCache;
     // A lightweight response never overwrites the command cache. If navigation changed
     // while the request was in flight, queue exactly one fresh read for the new page.
     if (wantsCommands() && !askBB && next.bb?.running) { UI.bbStale = !!bbCache; pollAgain = true; }
@@ -699,7 +698,7 @@ document.addEventListener('click', async (e) => {
   if (d.tip) { UI.tip = UI.tip === d.tip ? null : d.tip; render(); return; }
   if (UI.tip) UI.tip = null;
   if (d.later !== undefined) { act({ do: 'later' }, true); return; }
-  if (d.see) { if (WIN) act({ do: 'see', page: d.see }, true); else navigate(d.see) return; }
+  if (d.see) { if (WIN) act({ do: 'see', page: d.see }, true); else navigate(d.see); return; }
   if (d.dismisserror !== undefined) { $('persistentError').hidden = true; return; }
   if (d.deckconfirm) { if (d.deckconfirm === 'imported') UI.deckImported = t.checked; else UI.deckTested = t.checked; return; }
   if (d.refresh !== undefined) { requestRefresh(); return; }
