@@ -19,9 +19,9 @@ Chantier expérimental séparé de la stabilisation 0.3.0. Branche issue de la P
 
 - `RotaryInputs.cs` lit uniquement les propriétés existantes `InputStatus.JoystickPlugin.*` via `PluginManager.GetPropertyValue` (signature déjà présente dans reference/simhub-api.txt). Les propriétés joystick sont notamment documentées par les utilisateurs de SimHub : https://github.com/SHWotever/SimHub/issues/2302 et https://github.com/bibimax-org/simhub-encoder. Ne pas recopier de code externe.
 - Au plus 20 échantillons/s ; zéro lecture des entrées si aucun rotary configuré. Toutes les entrées d'un rotary doivent être renseignées et lisibles ; exactement une active. Manquant, invalide ou ambigu : inconnu. Aucun appel API LMU, aucune écriture Control Mapper. À valider : disponibilité et fraîcheur des propriétés à l'arrêt du jeu et après débranchement (SimHub peut conserver des valeurs ; ne pas promettre de détecter une déconnexion si la source ne l'indique pas).
-- Page Rotary Manager : 0 à 4 sélecteurs, 2 à 12 positions, noms libres, modes, durée et widget optionnel ; saisie manuelle du chemin de propriété pour cette étape technique. Configuration dans GeneralSettings, sans requête externe. Les chemins dupliqués sont refusés. L'état actif est visible dans le diagnostic de la page. Les propriétés `Rotary.1.Name/Label/Position/Widget/Known/Visible` (jusqu'à 4) sont exposées à SimHub ; Visible est une intention d'affichage, pas une fenêtre existante.
+- Page Rotary Manager : 0 à 4 sélecteurs, 2 à 12 positions, noms libres, modes, durée et widget optionnel ; saisie manuelle du chemin de propriété ou apprentissage assisté expérimental. Configuration dans GeneralSettings, sans requête externe. Les chemins dupliqués sont refusés. L'état actif est visible dans le diagnostic de la page. Les propriétés `Rotary.1.Name/Label/Position/Widget/Known/Visible` (jusqu'à 4) sont exposées à SimHub ; Visible est une intention d'affichage, pas une fenêtre existante.
 - Tests Replay : aucune lecture désactivé, échantillon initial, cadence, ambiguïté, propriété manquante, config invalide. Pas de validation réelle des entrées GT Neo.
-- À faire : apprentissage automatique, vérification d'identité et de présence matérielle, fenêtres sans focus et leur placement, regroupement, tests matériels et benchmark. Ne pas supposer que les événements InputPressed suffisent pour connaître la position initiale. Les changements UI/Plugin ont été reportés sur la PR 30 sans remplacer les mécanismes de sécurité/ergonomie de la 0.3.0.
+- À faire : vérification d'identité et de présence matérielle, fenêtres sans focus et leur placement, regroupement, tests matériels et benchmark. Ne pas supposer que les événements InputPressed suffisent pour connaître la position initiale. Les changements UI/Plugin ont été reportés sur la PR 30 sans remplacer les mécanismes de sécurité/ergonomie de la 0.3.0.
 
 ## Gestion des affichages (validé)
 
@@ -38,3 +38,10 @@ Référence ergonomique : NeoSuperDash 1.6.1.3. Conserver les jauges inspirées 
 ## Validation
 
 CI Replay/ApiCheck, puis essais Windows avec SimHub et LMU : plusieurs écrans, USB, focus, DPIs, reconnection, coût CPU/GPU/frametimes (120 et 240 Hz), aucune modification des commandes ou du contrat site. Aucun résultat matériel n'est revendiqué avant essai.
+
+### Troisième tranche : apprentissage et réutilisation
+
+- Lecteur commun `JoystickInput.cs` : normalise seulement les noms d'entrées physiques, lit des valeurs booléennes/0/1 et retourne inconnu autrement. Réutilisable pour diagnostics de boutons, Fn et futurs assistants ; ne remplace pas FMT, les profils ni la télémétrie.
+- Capture explicitement déclenchée, durée 15 s, écoute passive de `InputPressed` via la même signature que BlackBoxRoles. Le nom reçu doit correspondre à une propriété joystick et sa valeur doit être observée active avant confirmation manuelle. Aucune association écrite automatiquement ; pas de sortie virtuelle. Saisie manuelle en secours. Format des événements physiques à vérifier sur SimHub réel.
+- Propriétés dynamiques : SimHub peut renvoyer null avant le premier appui (https://github.com/SHWotever/SimHub/issues/637, https://github.com/SHWotever/SimHub/issues/2302). Premier tour complet du sélecteur éventuellement nécessaire. Déconnexion et état initial non garantis par cette API ; un état vieux de plus de 500 ms sans DataUpdate est invalidé.
+- Mesure avancée : point `Rotary · lecture des entrées SimHub` ; tests de capture et navigateur ajoutés. Le plein écran et les fenêtres restent des travaux distincts.
