@@ -674,7 +674,8 @@ function displayPage(){
     const state=t.error?esc(t.error):t.running?'Actif':t.wanted?'En attente / masqué':t.available?'Arrêté':'Module désactivé';
     return '<section class="card stack"><div class="row" style="padding:0;border:0"><div class="t"><h2>'+esc(labels[t.id]||t.id)+'</h2><span class="mut small">'+state+'</span></div><span class="pill'+(t.running?' on':'')+'">'+(t.running?'Actif':'')+'</span></div>'+
       '<label class="mut small">Écran<select class="field" data-display-field="Monitor" data-tool="'+t.id+'" '+(busy||conflict?'disabled':'')+'>'+options(a)+'</select></label>'+
-      (t.id==='wall'?'<span class="mut small">Plein écran sans bordure · clics traversants</span>':'<label class="mut small">Emplacement<select class="field" data-display-field="Corner" data-tool="'+t.id+'" '+(busy||conflict?'disabled':'')+'>'+[['topLeft','Haut gauche'],['topRight','Haut droite'],['bottomLeft','Bas gauche'],['bottomRight','Bas droite']].map(([v,n])=>'<option value="'+v+'" '+(a.Corner===v?'selected':'')+'>'+n+'</option>').join('')+'</select></label>')+
+      (t.id==='wall'?'<span class="mut small">Plein écran sans bordure · clics traversants</span>':'<label class="mut small">Emplacement<select class="field" data-display-field="Corner" data-tool="'+t.id+'" '+(busy||conflict?'disabled':'')+'>'+[['topLeft','Haut gauche'],['topRight','Haut droite'],['bottomLeft','Bas gauche'],['bottomRight','Bas droite'],['free','Placement libre']].map(([v,n])=>'<option value="'+v+'" '+(a.Corner===v?'selected':'')+'>'+n+'</option>').join('')+'</select></label>')+
+      (t.id==='wall'?'':displayPlacement(a,busy||conflict))+
       '<label><input type="checkbox" data-display-field="Auto" data-tool="'+t.id+'" '+(a.Auto?'checked ':'')+(busy||!a.Monitor||conflict?'disabled':'')+'> Au démarrage de SimHub</label>'+
       '<div class="btns"><button type="button" class="btn p s" data-display-launch="'+t.id+'" '+(busy||UI.displayDraft||!t.available||!saved?.Monitor||t.wanted?'disabled':'')+'>Lancer</button><button type="button" class="btn s" data-display-close="'+t.id+'" '+(busy||!t.wanted&&!t.running?'disabled':'')+'>Fermer</button></div></section>';
   }).join('');
@@ -683,6 +684,12 @@ function displayPage(){
     '<section class="card stack"><div class="btns"><button type="button" class="btn p" data-display-launch="all" '+(busy||UI.displayDraft||!d.tools.some(t=>t.available&&d.config.some(a=>a.Tool===t.id&&a.Monitor))?'disabled':'')+'>Lancer mon cockpit</button><button type="button" class="btn" data-display-close="all" '+(busy?'disabled':'')+'>Tout fermer</button></div><span class="mut small">Enregistre les affectations avant de lancer.</span></section>'+
     '<div class="grid duo">'+rows+'</div><section class="card stack"><div class="btns"><button class="btn p" type="button" data-display-save '+(busy||!UI.displayDraft?'disabled':'')+'>Enregistrer</button><button type="button" class="btn" data-display-cancel '+(busy||!UI.displayDraft?'disabled':'')+'>Annuler</button></div><p class="mut small">Race Dash, Black box et overlays : pas encore disponibles dans le moteur natif. Les anciens affichages restent dans Dash Studio.</p><button class="btn" data-go="relais">Dashs &amp; Overlays</button><button class="btn" data-go="mur">Ancien mur / tablette</button></section></div>';
 }
+function displayPlacement(a,disabled){
+  const range=(field,label,min,max,value)=>'<label class="mut small">'+label+' · '+value+' %<input style="width:100%;accent-color:var(--accent)" type="range" min="'+min+'" max="'+max+'" step="1" value="'+value+'" data-display-field="'+field+'" data-tool="'+a.Tool+'" '+(disabled?'disabled':'')+'></label>';
+  return (a.Corner==='free'?range('X','Horizontal',0,100,a.X??100)+range('Y','Vertical',0,100,a.Y??0):'')+
+    range('Scale','Taille',50,200,a.Scale??100)+
+    '<button type="button" class="btn s" data-display-preview="'+a.Tool+'" '+(disabled||!a.Monitor||S.game.state==='ok'?'disabled':'')+'>Voir sur l’écran · 5 s</button>';
+}
 function displayEdit(t){
   if(!t.dataset.displayField)return false;
   if(!S.displays||UI.displaySaving)return true;
@@ -690,7 +697,7 @@ function displayEdit(t){
   const id=t.dataset.tool;
   let a=UI.displayDraft.find(x=>x.Tool===id);
   if(!a){a={Tool:id,Monitor:'',Auto:false,Corner:'topRight'};UI.displayDraft.push(a);}
-  a[t.dataset.displayField]=t.type==='checkbox'?t.checked:t.value;
+  a[t.dataset.displayField]=t.type==='checkbox'?t.checked:t.type==='range'?+t.value:t.value;
   if(!a.Monitor)a.Auto=false;
   return true;
 }
@@ -1079,6 +1086,7 @@ document.addEventListener('click', async (e) => {
   if(d.rotCancel !== undefined){UI.rotDraft=null;UI.rotLearn=null;act({do:'rotaryCancel'},true);render();return;}
   if(d.displaySave!==undefined){if(UI.displaySaving||UI.offline||!UI.displayDraft)return; UI.displaySaving=true;const config=UI.displayDraft;render();const a=await act({do:'displaySave',config});UI.displaySaving=false;if(a.ok){if(S.displays)S.displays.config=config;UI.displayDraft=null;}render();return;}
   if(d.displayCancel!==undefined){UI.displayDraft=null;render();return;}
+  if(d.displayPreview!==undefined){const assignment=(UI.displayDraft||S.displays?.config||[]).find(a=>a.Tool===d.displayPreview);if(assignment)act({do:'displayPreview',assignment});return;}
   if(d.displayIdentify!==undefined){act({do:'displayIdentify'});return;}
   if(d.displayLaunch!==undefined){act({do:'displayLaunch',tool:d.displayLaunch});return;}
   if(d.displayClose!==undefined){act({do:'displayClose',tool:d.displayClose});return;}
