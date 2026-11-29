@@ -18,6 +18,8 @@ namespace EnduranceManager.SimHub
         readonly string folder;
         int busy;
         string trackAsked, carAsked;
+        DateTime carChecked;
+        DateTime overrideStamp;
 
         public volatile JObject Track, Car;
         sealed class RaceCarProfile { public string Key; public JObject Data; }
@@ -50,13 +52,16 @@ namespace EnduranceManager.SimHub
                     if (Track == null) trackAsked = null;
                 }
                 string asked = (carId ?? "") + "|" + RaceKey(model, cls);
-                if ((carId != null || model != null) && asked != carAsked)
+                string overrides = Path.Combine(folder,"race-dash-rpm-overrides.json");
+                DateTime stamp = System.IO.File.Exists(overrides) ? System.IO.File.GetLastWriteTimeUtc(overrides) : DateTime.MinValue;
+                if ((carId != null || model != null) && (asked != carAsked || stamp != overrideStamp || DateTime.UtcNow-carChecked>TimeSpan.FromDays(1)))
                 {
                     carAsked = asked;
-                    Car = null; raceCar = null;
-                    var data = FindCar(carId, model, cls);
+                    if (raceCar?.Key != RaceKey(model,cls)) { Car = null; raceCar = null; }
+                    carChecked=DateTime.UtcNow; overrideStamp=stamp;
+                    var data = LocalOverride(overrides, model, cls) ?? FindCar(carId, model, cls);
                     Car = data;
-                    if (data == null) carAsked = null;
+                    if (data == null) { carAsked = null; raceCar=null; }
                     else raceCar = new RaceCarProfile { Key = RaceKey(model, cls), Data = data };
                 }
             }
@@ -64,6 +69,19 @@ namespace EnduranceManager.SimHub
             finally { busy = 0; }
         }
 
+        // Optional complete user-supplied profile, scoped to the exact LMU model and class.
+        JObject LocalOverride(string path,string model,string cls)
+        {
+            try
+            {
+                if (!System.IO.File.Exists(path) || string.IsNullOrWhiteSpace(model)) return null;
+                var data=JObject.Parse(System.IO.File.ReadAllText(path))[RaceKey(model,cls)] as JObject;
+                if (data==null || !(data["ledRpm"] is JArray) || !(data["ledColor"] is JArray)) return null;
+                data=(JObject)data.DeepClone(); data["emLocalOverride"]=true; data["carId"]=model;
+                return data;
+            }
+            catch { return null; }
+        }
         // Exact model or SimHub ID, never the first entry of an ambiguous livery name.
         JObject FindCar(string id, string model, string cls)
         {
@@ -90,7 +108,7 @@ namespace EnduranceManager.SimHub
             profiles = profiles.Where(Match).ToArray();
             if (profiles.Length == 1) return profiles[0];
             if (profiles.Length > 1 && profiles[0]["ledRpm"] != null &&
-                profiles.All(x => JToken.DeepEquals(x["ledRpm"], profiles[0]["ledRpm"]))) return profiles[0];
+                profiles.All(x => JToken.DeepEquals(x["ledRpm"], profiles[0]["ledRpm"]) && JToken.DeepEquals(x["ledColor"], profiles[0]["ledColor"]) && JToken.DeepEquals(x["redlineBlinkInterval"],profiles[0]["redlineBlinkInterval"]) && JToken.DeepEquals(x["ledNumber"],profiles[0]["ledNumber"]))) return profiles[0];
             return null;
         }
 

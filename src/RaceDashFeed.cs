@@ -67,6 +67,18 @@ namespace EnduranceManager.SimHub
             if (cls == "GT3" || cls == "GTE") return 750;
             return null;
         }
+        // Lovely v2: index 0 = redline; subsequent values are physical LED positions.
+        // Zero denotes a disabled LED. Colours are ARGB (or CSS names/RGB).
+        internal static string LedColour(JToken token)
+        {
+            string c = token?.Type == JTokenType.String ? ((string)token).Trim() : "";
+            if (c.StartsWith("#") && c.Length == 9 && uint.TryParse(c.Substring(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint argb))
+                return (argb >> 24) == 0 ? "transparent" : "#" + c.Substring(3);
+            if (c.StartsWith("#") && c.Length == 7 && uint.TryParse(c.Substring(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _)) return c;
+            if (c.Length > 0 && c.Length <= 24 && c.All(char.IsLetter)) return c;
+            return null;
+        }
+        static double? RpmValue(JToken x) => x != null && double.TryParse(x.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? Range(v,0,25000) : null;
         static string Widget(string id)
         {
             switch ((id ?? "").ToLowerInvariant())
@@ -146,11 +158,24 @@ namespace EnduranceManager.SimHub
             double? rpm = Range(s.EngineRpm,0,25000);
             var gears = (profile?["ledRpm"] as JArray)?.FirstOrDefault() as JObject;
             string gearKey = s.Gear < 0 ? "R" : s.Gear == 0 ? "N" : s.Gear.ToString(CultureInfo.InvariantCulture);
-            var thresholds = (gears?[gearKey] as JArray)?.Select(x => double.TryParse(x.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? Range(v,500,25000) : null).ToArray();
-            double? redline = thresholds != null && thresholds.Length > 1 ? thresholds[0] : null;
-            var ledRpm = redline.HasValue ? thresholds.Skip(1).Where(x=>x.HasValue && x.Value <= redline.Value).Select(x=>x.Value).OrderBy(x=>x).ToArray() : new double[0];
-            // Some physical LED layouts are mirrored (BMW, ADESS). Preserve the measured thresholds, sort for our linear bar.
-            if (thresholds == null || ledRpm.Length < 2 || ledRpm.Length != thresholds.Length-1) { redline=null; ledRpm=new double[0]; }
+            var thresholds = (gears?[gearKey] as JArray)?.Select(RpmValue).ToArray();
+            double? redline = thresholds != null && thresholds.Length > 1 && thresholds[0]>=500 ? thresholds[0] : null;
+            var ledRpm = redline.HasValue ? thresholds.Skip(1).ToArray() : new double?[0];
+            int? declared = (int?)profile?["ledNumber"];
+            if (ledRpm.Length < 2 || ledRpm.Length > 128 || (declared.HasValue && declared != ledRpm.Length) ||
+                ledRpm.Any(x=>!x.HasValue || (x.Value!=0 && (x.Value<500 || x.Value>redline.Value))) || !ledRpm.Any(x=>x>0))
+            { redline=null; ledRpm=new double?[0]; }
+            var palette = profile?["ledColor"] as JArray;
+            var ledColors = Enumerable.Range(0,ledRpm.Length).Select(i=>palette!=null&&i+1<palette.Count?LedColour(palette[i+1]):null).ToArray();
+            string redlineColor = palette!=null&&palette.Count>0?LedColour(palette[0]):null;
+            int blinkMs = (int?)profile?["redlineBlinkInterval"] ?? 0;
+            if (blinkMs<0 || blinkMs>2000) blinkMs=0;
+            // Optional second stage explicitly calibrated in a local EM override, never inferred from the rev limiter.
+            double? redline2 = RpmValue(profile?["emRedline2"]?[gearKey]);
+            if (!redline.HasValue || !redline2.HasValue || redline2<=redline) redline2=null;
+            string redline2Color=LedColour(profile?["emRedline2Color"]) ?? redlineColor;
+            int blink2Ms=(int?)profile?["emRedline2BlinkMs"] ?? blinkMs;
+            if (blink2Ms<0 || blink2Ms>2000) blink2Ms=blinkMs;
             double? engineMax=Range(s.EngineMaxRpm,1000,25000);
             int topGear = s.MaxGears>0 && s.MaxGears<=12 ? s.MaxGears : gears == null ? 0 : gears.Properties().Select(x=>int.TryParse(x.Name,out int g)?g:0).DefaultIfEmpty(0).Max();
             int? sector = s.Sector == 1 ? 1 : s.Sector == 2 ? 2 : s.Sector == 0 ? 3 : (int?)null;
@@ -191,14 +216,14 @@ namespace EnduranceManager.SimHub
             double? tlPoints=s.LimitsPerPoint>0?Num((double)s.TrackLimitsSteps/s.LimitsPerPoint):null;
             double? tlPenalty=s.LimitsPerPenalty>0 && s.LimitsPerPoint>0 ? Num((double)s.LimitsPerPenalty/s.LimitsPerPoint):null;
             frame=new Frame { At=DateTime.UtcNow,Data=new {
-                nodata=false,sessionKey=key,car=new {id=s.Car??"",cls,hybrid,ve=showVe,max,capabilities=caps,brakeMax=BrakeReference(cls),brakeSource=BrakeReference(cls).HasValue?"NeoSuperDash class reference":"unavailable",profile=(string)profile?["carId"],rpmSource=redline.HasValue?"Lovely":engineMax.HasValue?"LMU max":"unavailable"},
+                nodata=false,sessionKey=key,car=new {id=s.Car??"",cls,hybrid,ve=showVe,max,capabilities=caps,brakeMax=BrakeReference(cls),brakeSource=BrakeReference(cls).HasValue?"NeoSuperDash class reference":"unavailable",profile=(string)profile?["carId"],rpmSource=redline.HasValue?((bool?)profile?["emLocalOverride"]==true?"Local":"Lovely"):engineMax.HasValue?"LMU max":"unavailable"},
                 sess=new {type,lap=(int)s.LapsDone+1,left=Range(s.SessionLeft,0,864000),clock,track=Num(s.TrackTemp),air=Num(s.AirTemp),wet,
                     tl=new {steps=tlPoints,per=tlPenalty},night=false,driver=s.Driver??"",setup,position=cv?.PosOverall,classPosition=cv?.PosInClass},
                 rots,rotHl=(int?)null,hyb,elec,tyres=new {cmp=new[]{s.FrontCompound??"",string.IsNullOrEmpty(s.RearCompound)?s.FrontCompound??"":s.RearCompound},opt=(double?)null,sets=cv?.NewTyres,w=wheels},
                 times=new {best,last,abs=classBest,cur_s=sector,secs=sectorDeltas,lastInv=lastInvalid,inv=s.Invalid},
                 stint,energy=new {ve=hasVe?Range(s.Energy,0,100):null,veAvg,veN,fuel=Range(s.Fuel,0,1000),fuelMax=Positive(s.FuelCapacity),fuelAvg,fuelN},
                 flags=new {blue=s.Flag==6,yellow=s.UnderYellow!=0,globalYellow=s.GamePhase==6,stopped=s.GamePhase==7,pen=s.OutstandingPenalties>0?"PÉNALITÉ":null,pitReq=Telemetry.PitRequestStateFromScoring(s.PitStateScoring)==1},
-                pit,fast=new {spd=Range(s.Speed,0,500),gear=s.Gear,rpm,maxRpm=redline,engineMax,ledRpm,topGear,delta,cur=Positive(s.IntoLap),est,tcOn=s.TcOn,absOn=s.AbsOn},lapSummary
+                pit,fast=new {spd=Range(s.Speed,0,500),gear=s.Gear,rpm,maxRpm=redline,engineMax,ledRpm,ledColors,redlineColor,blinkMs,redline2,redline2Color,blink2Ms,topGear,delta,cur=Positive(s.IntoLap),est,tcOn=s.TcOn,absOn=s.AbsOn},lapSummary
             }};
         }
     }

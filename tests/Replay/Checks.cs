@@ -65,10 +65,10 @@ namespace EnduranceManager.SimHub.Replay
                 Gear=1, EngineRpm=7000, EngineMaxRpm=8000, MaxGears=7, MotorState=2, MotorMapMax=5, MotorMap=5,
                 RearBrakeBias=.46, Energy=60, Fuel=45, FuelCapacity=80, TrackLimitsSteps=3, LimitsPerPoint=2, LimitsPerPenalty=10,
                 Wheels=Enumerable.Range(0,4).Select(i=>new Wheel { Pressure=165, Temp=85, InnerIn=85, InnerMid=85, InnerOut=85, Wear=.9, Brake=500 }).ToArray() };
-            var profile=JObject.Parse("{\"carId\":\"BMW M Hybrid V8\",\"ledRpm\":[{\"1\":[7635,6600,6800,7428,6800,6600],\"2\":[7500,6100,6500,7200]}]}");
+            var profile=JObject.Parse("{\"carId\":\"BMW M Hybrid V8\",\"ledColor\":[\"#FF0000FF\",\"#FF00FF00\",\"#00000000\",\"#FFFF0000\",\"#FFFFFF00\",\"#FF00FF00\"],\"redlineBlinkInterval\":100,\"emRedline2\":{\"1\":7800},\"ledRpm\":[{\"1\":[7635,6600,0,7428,6800,6600],\"2\":[7500,6100,6500,7200]}]}");
             JObject Read(JObject p) { dash.Publish(s,null,null,null,null,null,true,p); return JObject.FromObject(dash.Read()); }
             var a=Read(profile);
-            bool ok=(double?)a["fast"]["maxRpm"]==7635 && (double?)a["fast"]["ledRpm"][4]==7428 &&
+            bool ok=(double?)a["fast"]["maxRpm"]==7635 && (double?)a["fast"]["ledRpm"][2]==7428 && (double?)a["fast"]["ledRpm"][1]==0 && (double?)a["fast"]["ledRpm"][4]==6600 && (string)a["fast"]["ledColors"][1]=="transparent" && (string)a["fast"]["redlineColor"]=="#0000FF" && (int?)a["fast"]["blinkMs"]==100 && (double?)a["fast"]["redline2"]==7800 &&
                 (double?)a["elec"]["bb"]>53.9 && (double?)a["tyres"]["w"][0]["pressure"]==165 &&
                 (double?)a["sess"]["tl"]["steps"]==1.5 && (double?)a["sess"]["tl"]["per"]==5 &&
                 (string)a["car"]["rpmSource"]=="Lovely" && (double?)a["car"]["brakeMax"]==850 && RaceDashFeed.BrakeReference("GT3")==750 && RaceDashFeed.BrakeReference("GTE")==750 && RaceDashFeed.BrakeReference("LMP2")==850 && RaceDashFeed.BrakeReference("LMP3")==null;
