@@ -119,7 +119,9 @@ namespace EnduranceManager.SimHub
             var service = Get(p, "Service");
             var preparer = Get(p, "Preparer");
             bool bridge = output != null && (bool)Get(output, "Bridge");
-            var deck = new HashSet<string>(((IEnumerable)SafeCall(p, "StreamDeckRoles") ?? new string[0]).Cast<object>().Select(Text));
+            // The Stream Deck roles only serve the list: FMT companion reads them by scanning every Stream Deck profile on disk
+            // (every 15 s, on SimHub's thread), measured at ~90 ms on Nathan's PC (Mesure avancée B, 29/11/2026, 9c p95).
+            var deck = full ? new HashSet<string>(((IEnumerable)SafeCall(p, "StreamDeckRoles") ?? new string[0]).Cast<object>().Select(Text)) : null;
             object controls; string error;
             lock (gate) { controls = directInput; error = lmuError; }
             var stateMethod = Kind("Preparer").GetMethod("State", Any);

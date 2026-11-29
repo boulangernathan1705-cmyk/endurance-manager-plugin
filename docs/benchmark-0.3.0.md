@@ -204,3 +204,21 @@ Le site reste très loin de ses limites (5 000 requêtes/jour pour 250 pilotes, 
 liaison). Le poste qui monte est le relais, et seulement quand quelqu'un regarde (les 9 messages rapides). La durée des
 Durable Objects n'est pas chiffrée ici : elle dépend du temps de traitement par message, à lire dans le tableau de bord
 du compte relais. **Aucun test de charge n'a été fait sur la production.**
+
+## Mesure B du 29/11/2026 (PC de Nathan, bêta 0.4.0 3c4b020, page Diagnostic affichée, 16 min)
+
+Démontré par la mesure :
+- Boucle télémétrique : 9,79 Hz, aucun retard ni arrêt, 0,14 ms par lecture. Rien à faire.
+- Le plugin mesure 31,8 ms par seconde (2,7 % du CPU de SimHub) ; l'écran `/etat` en fait 96 %.
+- `9c` (FMT sur le fil de SimHub) : médiane 0,3 ms mais P95 89 ms, environ une requête sur dix. Cause, lue dans le
+  code : `StreamDeckRoles()` de FMT companion relit tous les profils Stream Deck sur le disque toutes les 15 s, alors
+  que la page n'en a besoin que pour la liste des commandes. Corrigé : lu seulement avec la liste.
+
+Probable, à démontrer :
+- `8a` a un plancher de ~35 ms (même LMU fermé, scénario A) que les parties `8d`–`8o` n'expliquent pas (12 ms).
+  Piste : l'adresse réseau du mur (`NetworkUrl`, toutes les cartes réseau de Windows), demandée deux fois par
+  lecture. Mesurée maintenant à part (`8p`, une seule fois par lecture) avec l'assemblage de la réponse (`8q`).
+
+À mesurer : F (sans plugin) pour savoir d'où viennent les 7,4 % de SimHub et les 1 740 GC par minute ; C et D pour
+la part de l'écran affiché. La mémoire privée de SimHub monte de 200 Mo les 2 premières minutes puis reste stable :
+le chiffre « par heure » (calculé du début à la fin) l'exagère.
