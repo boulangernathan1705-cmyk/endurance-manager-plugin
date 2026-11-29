@@ -248,7 +248,13 @@ namespace EnduranceManager.SimHub
             wallServer.Start(Settings.Wall);
             var displayDispatcher = System.Windows.Application.Current?.Dispatcher;
             try {
-                Settings.Displays = DisplayManager.Validate(Settings.Displays);
+                // Retire uniquement l'affectation de l'ancien Race Dash lors du retour à la version cockpit.
+                var previousDisplays = Settings.Displays;
+                bool retiredRaceDash = previousDisplays?.Any(a => a?.Tool == "raceDash") == true;
+                Settings.Displays = DisplayManager.Validate(retiredRaceDash
+                    ? previousDisplays.Where(a => a?.Tool != "raceDash").ToArray()
+                    : previousDisplays);
+                if (retiredRaceDash) this.SaveCommonSettings("GeneralSettings", Settings);
                 if (displayDispatcher != null) Displays = new DisplayManager(this, displayDispatcher);
             } catch (Exception e) { Settings.Displays = new DisplayAssignment[0]; EnduranceManager.SimHub.Report.Error("Configuration écrans", e); }
             foreach (var (name, get) in WallProperties.All) this.AttachDelegate(name, () => { wallSeen.Seen(); return get(wall.View); });
