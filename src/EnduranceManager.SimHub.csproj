@@ -38,6 +38,7 @@
     <Reference Include="System.Net.Http" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
     <!-- DPAPI (ProtectedData): the link code is kept encrypted for the Windows account in SimHub's settings. -->
     <Reference Include="System.Security" />
   </ItemGroup>
