@@ -196,6 +196,10 @@ namespace EnduranceManager.SimHub
             Directory.CreateDirectory(home);
             uploader = new Uploader(home);
             updater = new Updater(home, () => Settings.UpdateChannel);
+            // The queues, read every 30 s while the Mesure avancée runs (Perf.cs).
+            Perf.Watch("séances en attente d'envoi", () => uploader?.Waiting(Link) ?? 0);
+            Perf.Watch("rapports en attente d'envoi", () => EnduranceManager.SimHub.Report.WaitingCount);
+            Perf.Watch("écran et mur : connexions ouvertes", () => wallServer?.Serving ?? 0);
             Wire();
             wall = new Wall();
             // The mur's page and the plugin's screen: always on this PC (the screen), on the network too while the mur
@@ -659,6 +663,7 @@ namespace EnduranceManager.SimHub
                             if (tick % 10 == 0) linked = Settings.Share && Link != null;
                             bool share = Settings.Share && linked;
                             long perfTick = Perf.Begin(), perfPart = perfTick;
+                            if (perfTick != 0) Perf.NameThread("lecture du jeu");
                             Copy(view, buffer);
                             // The session recorder for the tests (Tape.cs), while its switch is on.
                             Tape.Frame(buffer);
@@ -770,7 +775,7 @@ namespace EnduranceManager.SimHub
                                 bool setupOnly = api.Service != null;
                                 ThreadPool.QueueUserWorkItem(_ => api.Read(compound, setupOnly));
                             }
-                            Perf.End(driving ? "0 lecture complète (en piste)" : "0 lecture complète (hors piste)", perfTick);
+                            Perf.Loop(driving, perfTick);
                             // In between, while a page watches the car: two more readings of it for the wall's curves
                             // (thirty a second), nothing else.
                             for (int extra = 0; extra < 2; extra++)

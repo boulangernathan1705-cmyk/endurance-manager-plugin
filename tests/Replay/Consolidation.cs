@@ -54,7 +54,7 @@ namespace EnduranceManager.SimHub.Replay
                 ("Fichiers de réglages : écriture atomique, copie de secours, fichier abîmé", SafeFiles),
                 ("Recharge hybride : lue au stand et en sortie des stands, jamais inventée", RegenRules),
                 ("Suivi de configuration : confirmations gardées, à refaire si le profil Stream Deck change, versions", SetupRules),
-                ("Mesure avancée : coupée ne mesure rien, histogramme borné, export JSON et CSV", PerfRules),
+                ("Mesure avancée : coupée ne mesure rien, précise, figée à l'arrêt, compteurs, export", PerfRules),
             })
             {
                 failures = 0;
@@ -410,21 +410,55 @@ namespace EnduranceManager.SimHub.Replay
             Is(t == 0, "coupée : aucune horloge lue");
             Perf.Start();
             for (int i = 0; i < 1000; i++) { long b = Perf.Begin(); Perf.End("test", b); }
+            // Precision below 0.25 ms and beyond 100 ms (29/11/2026: the first PC measure only said « 0,25 » and « > 100 »).
+            var small = new Perf.Part("petit");
+            for (int i = 0; i < 1000; i++) small.Add(0.010 + i * 0.00001);   // 0,010 → 0,020 ms
+            var ss = small.Summary();
+            Is(Math.Abs(ss.p50 - 0.015) < 0.0006 && Math.Abs(ss.p99 - 0.0199) < 0.0008 && ss.min == 0.01, $"précision sous 0,25 ms ({ss.min} / {ss.p50} / {ss.p99})");
+            var big = new Perf.Part("grand");
+            for (int i = 0; i < 1000; i++) big.Add(100 + i * 0.1);           // 100 → 200 ms
+            big.Add(90000);                                                  // beyond the histogram: the exact maximum
+            var bs = big.Summary();
+            Is(Math.Abs(bs.p50 - 150) < 4 && Math.Abs(bs.p95 - 195) < 5 && bs.max == 90000, $"précision au-delà de 100 ms ({bs.p50} / {bs.p95} / {bs.max})");
             var p = new Perf.Part("x");
-            for (int i = 1; i <= 100; i++) p.Add(i * 0.1);   // 0,1 → 10 ms
-            p.Add(500);                                       // beyond the histogram: kept as the maximum
+            for (int i = 1; i <= 100; i++) p.Add(i * 0.1);
             var s = p.Summary();
-            Is(s.count == 101 && s.max == 500 && s.p50 >= 4.9 && s.p50 <= 5.5 && s.p99 >= 9.9 && s.p99 <= 10.5, $"centiles ({s.p50} / {s.p99} / {s.max})");
+            Is(s.count == 100 && s.p50 >= 4.8 && s.p50 <= 5.2 && s.p99 >= 9.7 && s.p99 <= 10.2, $"centiles ({s.p50} / {s.p99})");
+            Is(Perf.Buckets < 600, $"histogramme borné ({Perf.Buckets} classes par partie)");
+            // Counters: LMU's API by path (without the query), the site by kind.
+            for (int i = 0; i < 3; i++) Perf.Api("http://localhost:6397/rest/garage/UIScreen/RepairAndRefuel?x=" + i);
+            Perf.Site("vérification de liaison");
+            Perf.Count("Partage · octets envoyés", 1200);
+            long queue = 7;
+            Perf.Watch("file de test", () => queue);
+            // The real reading frequency: gaps between readings on track.
+            for (int i = 0; i < 20; i++) { long b = Perf.Begin(); Perf.Loop(true, b); System.Threading.Thread.Sleep(10); }
+            Perf.Stop();
+            var frozen = Newtonsoft.Json.Linq.JObject.FromObject(Perf.State());
+            Func<string, long> counter = name => (long?)frozen["counters"].FirstOrDefault(c => (string)c["name"] == name)?["total"] ?? -1;
+            Is(counter("API LMU · garage/UIScreen/RepairAndRefuel") == 3 && counter("API LMU : toutes les requêtes") == 3, "compteur API LMU par chemin");
+            Is(counter("Site · vérification de liaison") == 1 && counter("Site : toutes les requêtes") == 1 && counter("Partage · octets envoyés") == 1200, "compteurs site et partage");
+            double hz = (double)frozen["reading"]["hz"];
+            Is(hz > 30 && hz < 110, $"fréquence réelle de lecture ({hz} par seconde pour une lecture toutes les 10 ms)");
+            Is(frozen["parts"].Any(x => (string)x["name"] == "0 intervalle entre deux lectures (en piste)" && (long)x["count"] == 19), "intervalles entre lectures");
+            Is(frozen["simhub"]["gen1"] != null && frozen["simhub"]["gen2"] != null && (double)frozen["memory"]["privateFirst"] > 0 && (double)frozen["memory"]["privateMax"] >= (double)frozen["memory"]["privateFirst"], "GC 0/1/2 et mémoire");
+            Is(frozen["queues"].Any(q => (string)q["name"] == "file de test" && (long)q["max"] == 7), "taille des files");
+            // Stop freezes everything: duration, CPU, memory, GC, parts and counters stay as they were.
+            string before = frozen.ToString();
+            System.Threading.Thread.Sleep(1200);
+            long late = Perf.Begin(); Perf.End("test", late); Perf.Count("Partage · octets envoyés", 5); new byte[1 << 20].GetHashCode(); GC.Collect();
+            Is(Newtonsoft.Json.Linq.JObject.FromObject(Perf.State()).ToString() == before && (bool)frozen["on"] == false && (string)frozen["stoppedAt"] != null, "arrêt : tout est figé");
             string dir = Temp();
             try
             {
                 string file = Perf.Export(dir);
-                Is(File.Exists(file) && File.Exists(Path.ChangeExtension(file, ".csv")) && File.ReadAllText(Path.ChangeExtension(file, ".csv")).Contains("test;1000;"), "export JSON et CSV");
+                string csv = File.ReadAllText(Path.ChangeExtension(file, ".csv"));
+                Is(File.Exists(file) && csv.Contains("test;1000;") && csv.Contains("compteur;total;par_heure") && csv.Contains("API LMU : toutes les requêtes;3;"), "export JSON et CSV");
             }
-            finally { Directory.Delete(dir, true); Perf.Stop(); }
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 100000; i++) { long b = Perf.Begin(); Perf.End("test", b); }
-            Is(GC.GetAllocatedBytesForCurrentThread() - before < 4096, "coupée : rien d'alloué");
+            finally { Directory.Delete(dir, true); }
+            long allocated = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 100000; i++) { long b = Perf.Begin(); Perf.End("test", b); Perf.Loop(true, b); Perf.Count("x"); Perf.Api("http://localhost:6397/rest/a"); Perf.Site("b"); }
+            Is(GC.GetAllocatedBytesForCurrentThread() - allocated < 4096, "coupée : rien d'alloué");
         }
 
         static string Temp() { string dir = Path.Combine(Path.GetTempPath(), "em-test-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(dir); return dir; }

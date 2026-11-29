@@ -550,9 +550,18 @@ function perfCard() {
   return `<details class="card stack" data-perfopen${UI.perfOpen ? ' open' : ''}><summary style="margin:0">Mesure avancée des performances</summary>
     <p class="mut small">Mesure le temps de chaque partie du plugin pendant que tu roules (essais ou course, 15 min ou plus). Coupée, elle ne coûte rien. Export JSON et CSV dans Documents › Endurance Manager › Benchmark.</p>
     <div class="btns">${f && f.on ? '<button class="btn s" data-perf="0">Arrêter</button>' : '<button class="btn p s" data-perf="1">Lancer la mesure</button>'}${f && f.parts && f.parts.length ? '<button class="btn s" data-act="perfExport">Exporter</button>' : ''}</div>
-    ${f && f.startedAt ? `<p class="small mut">Depuis ${esc(f.startedAt)} (${Math.round(f.seconds / 60)} min) · SimHub ${n(f.simhubCpu)} % CPU · ${n(f.simhubMemoryMb)} Mo · ${f.gen0} GC</p>` : ''}
-    ${f && f.parts && f.parts.length ? `<table class="perf"><thead><tr><th>Partie</th><th>Nb</th><th>Moy. ms</th><th>P95</th><th>P99</th><th>Max</th></tr></thead><tbody>${f.parts.map((x) => `<tr><td>${esc(x.name.replace(/^\d /, ''))}</td><td>${x.count}</td><td>${n(x.avg)}</td><td>${n(x.p95)}</td><td>${n(x.p99)}</td><td>${n(x.max)}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${f && f.startedAt ? perfSummary(f, n) : ''}
+    ${f && f.parts && f.parts.length ? `<table class="perf"><thead><tr><th>Partie</th><th>Nb</th><th>Moy. ms</th><th>P95</th><th>P99</th><th>Max</th></tr></thead><tbody>${f.parts.map((x) => `<tr><td>${esc(x.name.replace(/^\d+[a-z]? /, ''))}</td><td>${x.count}</td><td>${n(x.avg)}</td><td>${n(x.p95)}</td><td>${n(x.p99)}</td><td>${n(x.max)}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${f && f.counters && f.counters.length ? `<table class="perf"><thead><tr><th>Compteur</th><th>Total</th><th>Par heure</th></tr></thead><tbody>${f.counters.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.total}</td><td>${x.perHour}</td></tr>`).join('')}${(f.queues || []).map((x) => `<tr><td>${esc(x.name)} (file)</td><td>${x.last}</td><td>max ${x.max}</td></tr>`).join('')}</tbody></table>` : ''}
   </details>`;
+}
+// The figures of the whole measure: SimHub as a whole, then what the plugin measured of itself.
+function perfSummary(f, n) {
+  const h = f.simhub || {}, p = f.plugin || {}, m = f.memory || {}, r = f.reading || {};
+  const threads = (p.threads || []).map((t) => `${esc(t.name)} ${n(t.cpuOneCore)} % d’un cœur`).join(' · ');
+  return `<p class="small mut">${f.on ? 'Depuis' : 'Mesure arrêtée · du'} ${esc(f.startedAt)}${f.stoppedAt ? ' au ' + esc(f.stoppedAt.slice(11)) : ''} (${Math.round(f.seconds / 60)} min)</p>
+    <p class="small"><b>SimHub entier</b> : ${n(h.cpuAllCores)} % du CPU (${n(h.cpuOneCore)} % d’un cœur) · mémoire ${n(m.privateFirst)} → ${n(m.privateLast)} Mo (moy. ${n(m.privateAvg)}, max ${n(m.privateMax)}, ${n(m.privatePerHour)} Mo/h) · GC ${h.gen0} / ${h.gen1} / ${h.gen2}</p>
+    <p class="small"><b>Plugin mesuré</b> : ${n(p.measuredMsPerSecond)} ms par seconde (${n(p.shareOfSimhub)} % du temps CPU de SimHub)${threads ? ' · ' + threads : ''} · lecture en piste ${n(r.hz)} par seconde sur ${Math.round((r.drivingSeconds || 0) / 60)} min</p>`;
 }
 function health(label, status, detail) { return `<div class="row"><div class="t"><b>${esc(label)}</b><div class="mut small">${esc(detail)}</div></div><span class="pill">${esc(status)}</span></div>`; }
 function deckPage() {
