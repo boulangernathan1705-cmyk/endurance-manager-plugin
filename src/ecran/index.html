@@ -191,6 +191,7 @@ const ICON = {
   guide: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
   souci: '<path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/>',
   maj: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  rotary: '<circle cx="12" cy="12" r="9"/><path d="M12 12l4-5M12 1v2M21 12h2M12 21v2M1 12h2"/>',
 };
 const svg = (k) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
@@ -244,7 +245,7 @@ function mesBoutons(b) {
 async function poll() {
   if (!document.hidden) {
     try {
-      const r = await fetch('/etat' + (UI.page === 'bb' && !WIN ? '?bb=1' : ''), { headers: { 'X-EM': '1' }, cache: 'no-store' });
+      const r = await fetch('/etat' + (!WIN && UI.page === 'bb' ? '?bb=1' : !WIN && UI.page === 'rotary' ? '?rotary=1' : ''), { headers: { 'X-EM': '1' }, cache: 'no-store' });
       if (r.ok) {
         const text = await r.text();
         if (text !== last) {
@@ -315,13 +316,51 @@ function renderNav() {
   const item = (k, name, dot) => `<button type="button" class="nv" data-go="${k}" aria-label="${esc(name)}" ${UI.page === k ? 'aria-current="page"' : ''}>${svg(k)}<span class="lb">${esc(name)}</span>${dot ? `<span class="dot${S.modules[k] ? ' on' : ''}"></span>` : ''}</button>`;
   $('nav').innerHTML = item('home', 'Accueil')
     + '<div class="grp">Pour moi</div><div class="sep"></div>' + SOLO.map((k) => item(k, MOD[k].name, true)).join('')
+    + item('rotary', 'Rotary Manager')
     + '<div class="grp">Avec mon équipe</div><div class="sep"></div>' + TEAM.map((k) => item(k, MOD[k].name, true)).join('')
     + '<div class="grp">Assistance</div><div class="sep"></div>' + item('guide', 'Guide') + item('souci', 'Signaler un souci') + item('maj', 'Mises à jour' + (S.update ? ' · nouvelle version' : ''))
     + `<div class="ver">Endurance Manager ${esc(S.build)}</div>`;
 }
 
 // ── Pages ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+function rotaryPage(){
+  if (!S.rotary) return `<div class="page">${plain('Centre cockpit','Rotary Manager','Chargement…')}</div>`;
+  const cfg = UI.rotDraft || S.rotary.config || [];
+  const choice = (v, current, label) => `<option value="${v}"${+v===+current?' selected':''}>${esc(label)}</option>`;
+  const field = (i,p,key,value,label,max) => `<label class="mut small">${esc(label)}<input class="field" maxlength="${max}" data-rot-field="${key}" data-r="${i}" data-p="${p}" value="${esc(value)}"></label>`;
+  return `<div class="page">${plain('Centre cockpit','Rotary Manager','Affiche le nom de la fonction active, sans modifier tes commandes.') }
+    <section class="card stack"><label>Nombre de rotaries <select class="field" data-rot-count>${Array.from({length:5},(_,i)=>choice(i,cfg.length,i)).join('')}</select></label>
+    <p class="mut small">Première version : relève les propriétés InputStatus.JoystickPlugin.* dans SimHub (Propriétés disponibles). La capture automatique et les fenêtres ne sont pas encore intégrées.</p></section>
+    ${cfg.map((c,i)=>{
+      const st=S.rotary.states?.[i]; const ps=c.Positions||[];
+      return `<section class="card stack"><h2>Rotary ${i+1}</h2>
+      <p class="note">${st?.Known ? 'Actif : '+esc(st.Label) : 'Position inconnue'}${UI.rotDraft?' · configuration enregistrée':''}</p>
+      ${field(i,-1,'Name',c.Name,'Nom du sélecteur',80)}
+      <div class="grid duo"><label>Nombre de positions<select class="field" data-rot-size="${i}">${Array.from({length:11},(_,j)=>choice(j+2,ps.length,j+2)).join('')}</select></label>
+      <label>Mode d'affichage<select class="field" data-rot-field="Mode" data-r="${i}" data-p="-1">${['Permanent','Temporaire','Dashboard uniquement'].map((m,j)=>choice(j,c.Mode,m)).join('')}</select></label></div>
+      ${+c.Mode===1?`<label>Durée<select class="field" data-rot-field="Seconds" data-r="${i}" data-p="-1">${Array.from({length:10},(_,j)=>choice(j+1,c.Seconds,(j+1)+' s')).join('')}</select></label>`:''}
+      ${ps.map((p,j)=>`<div class="stack" style="border-top:1px solid var(--line2);padding-top:10px;gap:6px"><b>Position ${j+1}</b>${field(i,j,'Label',p.Label,'Nom affiché',80)}${field(i,j,'Input',p.Input,'Propriété SimHub (entrée maintenue)',250)}${field(i,j,'Widget',p.Widget,'Identifiant du widget (facultatif)',80)}</div>`).join('')}
+      </section>`;
+    }).join('')}
+    <section class="card"><div class="btns"><button type="button" class="btn p" data-rot-save ${UI.rotSaving?'disabled':''}>Enregistrer</button><button type="button" class="btn" data-rot-cancel ${UI.rotSaving?'disabled':''}>Annuler</button></div></section></div>`;
+}
+function rotaryDraft(){
+  if(!UI.rotDraft)UI.rotDraft=JSON.parse(JSON.stringify(S.rotary?.config||[]));
+  return UI.rotDraft;
+}
+function rotaryEdit(t){
+  if(t.dataset.rotField===undefined || UI.rotSaving)return false;
+  const c=rotaryDraft()[+t.dataset.r], p=+t.dataset.p, key=t.dataset.rotField;
+  if(!c)return true;
+  const target=p<0?c:c.Positions[p];
+  if(target)target[key]=['Mode','Seconds'].includes(key)?+t.value:t.value;
+  return true;
+}
+function newRotaryPosition(j){return {Label:'Position '+(j+1),Input:'',Widget:''};}
+
 const PAGES = {
+  rotary: rotaryPage,
   home() {
     const p = S.profiles || {}, site = S.site, game = S.game;
     const shareRow = (key, badge, label, tipText) => `<div class="row"><div class="t"><div class="tipw"><b>${MOD[key].name}</b><span class="pill${badge === 'Équipe' ? ' team' : ''}">${badge}</span>${tip('share-' + key, label, tipText)}</div>
@@ -596,6 +635,16 @@ document.addEventListener('click', async (e) => {
   if (d.later !== undefined) { act({ do: 'later' }, true); return; }
   if (d.see) { if (WIN) act({ do: 'see', page: d.see }, true); else { UI.page = d.see; save('page', d.see); render(); } return; }
   if (d.go) { UI.page = d.go; save('page', d.go); $('main').scrollTop = 0; render(); return; }
+  if (d.rotSave !== undefined) {
+    if(UI.rotSaving)return;
+    UI.rotSaving=true;
+    const config=rotaryDraft(); render();
+    const answer=await act({do:'rotarySave',config});
+    UI.rotSaving=false;
+    if(answer.ok){S.rotary.config=JSON.parse(JSON.stringify(config));UI.rotDraft=null;}
+    render(); return;
+  }
+  if(d.rotCancel !== undefined){UI.rotDraft=null;render();return;}
   if (d.module) { S.modules[d.module] = !S.modules[d.module]; render(); await act({ do: 'module', key: d.module, on: S.modules[d.module] }); return; }
   if (d.laps) { S.laps = Math.max(1, Math.min(60, S.laps + +d.laps)); render(); act({ do: 'laps', value: S.laps }, true); return; }
   if (d.cleanup !== undefined) { if (!UI.cleanArm) { UI.cleanArm = true; render(); return; } UI.cleanArm = false; render(); act({ do: 'cleanup' }); return; }
@@ -629,6 +678,9 @@ document.addEventListener('click', async (e) => {
 });
 document.addEventListener('change', (e) => {
   const t = e.target;
+  if(t.dataset.rotCount!==undefined){const a=rotaryDraft(),n=+t.value;while(a.length<n)a.push({Name:'Rotary '+(a.length+1),Mode:0,Seconds:2,Positions:Array.from({length:12},(_,j)=>newRotaryPosition(j))});a.length=n;t.blur();render();return;}
+  if(t.dataset.rotSize!==undefined){const ps=rotaryDraft()[+t.dataset.rotSize].Positions,n=+t.value;while(ps.length<n)ps.push(newRotaryPosition(ps.length));ps.length=n;t.blur();render();return;}
+  if(rotaryEdit(t)){if(t.tagName==='SELECT'){t.blur();render();}return;}
   if (t.dataset && t.dataset.rename !== undefined) act({ do: 'rename', i: +t.dataset.rename, name: t.value }, true);
   if (t.dataset && t.dataset.ptrack !== undefined) { act({ do: 'track', track: t.value }, true); t.blur(); }
 });
@@ -639,6 +691,7 @@ document.addEventListener('keydown', (e) => {
 // Left the field: the next reading redraws (never at once, the click that left it must reach its button).
 document.addEventListener('focusout', () => { last = ''; });
 document.addEventListener('input', (e) => {
+  if(rotaryEdit(e.target))return;
   if (e.target.id === 'note') UI.note = e.target.value;
   if (e.target.id === 'bbq') { UI.bbq = e.target.value; const l = $('bblist'); if (l && S.bb.page && S.bb.page.rows) l.innerHTML = bbList(S.bb.page.rows); }
 });
