@@ -225,7 +225,7 @@ try {
   for (const width of [1280, 860]) {
     await page.setViewportSize({ width, height: 820 });
     await page.goto(at('diagnostic'));
-    await page.waitForSelector('[data-perfopen]');
+    await page.waitForSelector('[data-perfopen]', {state:'attached'});
     await page.evaluate(() => document.querySelectorAll('[data-diag-advanced], [data-perfopen], [data-perfopen] details').forEach((d) => { d.open = true; }));
     await page.waitForTimeout(200);
     const perf = await page.evaluate(() => { const m = document.querySelector('main'); const t = document.querySelector('[data-perfopen]').textContent; return { wide: m.scrollWidth - m.clientWidth, t }; });
@@ -255,7 +255,7 @@ try {
   // A stopped measure: export CSV / JSON, copy, reset after confirmation.
   current = state({ perf: Object.assign({}, state().perf, { on: false, stoppedAt: '2026-11-28 21:21:00' }) });
   await page.goto(at('diagnostic'));
-  await page.waitForSelector('[data-perfopen]');
+  await page.waitForSelector('[data-perfopen]', {state:'attached'});
   await page.evaluate(() => { document.querySelector('[data-diag-advanced]').open = true; document.querySelector('[data-perfopen]').open = true; });
   actions.length = 0;
   await page.click('[data-perfexport="csv"]'); await page.click('[data-perfexport="json"]');
