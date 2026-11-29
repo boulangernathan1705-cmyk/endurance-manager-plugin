@@ -11,10 +11,12 @@
 // le code du plugin ne change pas entre le jeu et les tests.
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Net.Http;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace EnduranceManager.SimHub
 {
@@ -49,9 +51,17 @@ namespace EnduranceManager.SimHub
         // recording in the tests (null there when the recording has none: the caller's catch handles it as offline).
         public static string Get(HttpClient client, string url)
         {
-            Perf.Api(url);
             if (Answer != null) return Answer(url) ?? throw new HttpRequestException("Pas de réponse enregistrée pour " + url);
-            string body = client.GetStringAsync(url).GetAwaiter().GetResult();
+            // Mesure avancée: time, size, failure or time-out of each request to LMU (nothing read when it is off).
+            long begin = Perf.Begin();
+            string body;
+            try { body = client.GetStringAsync(url).GetAwaiter().GetResult(); }
+            catch (Exception e)
+            {
+                if (begin != 0) Perf.Lmu(url, (Stopwatch.GetTimestamp() - begin) * 1000.0 / Stopwatch.Frequency, 0, false, e is TaskCanceledException || e is OperationCanceledException);
+                throw;
+            }
+            if (begin != 0) Perf.Lmu(url, (Stopwatch.GetTimestamp() - begin) * 1000.0 / Stopwatch.Frequency, Encoding.UTF8.GetByteCount(body), true, false);
             if (Recording) Write(Http, Encoding.UTF8.GetBytes(url + "\n" + body));
             return body;
         }

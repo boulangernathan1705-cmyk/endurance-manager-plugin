@@ -200,6 +200,23 @@ namespace EnduranceManager.SimHub
             Perf.Watch("séances en attente d'envoi", () => uploader?.Waiting(Link) ?? 0);
             Perf.Watch("rapports en attente d'envoi", () => EnduranceManager.SimHub.Report.WaitingCount);
             Perf.Watch("écran et mur : connexions ouvertes", () => wallServer?.Serving ?? 0);
+            // The time spent in each state, read every second while it runs.
+            Perf.Track("jeu", () => GameState == "track" ? "en piste" : GameState == "menu" ? "menus ou garage" : GameState == "paused" ? "lecture coupée (aucun module)" : "LMU fermé");
+            Perf.Track("fenêtre SimHub", () => { WatchWindow(); return windowState; });
+            Perf.Track("écran du plugin", () => screenState);
+            Perf.Track("partage", () => !Settings.Share ? "coupé" : live?.Connected != true ? "pas connecté" : live.Watching ? "connecté, regardé" : "connecté, personne ne regarde");
+            Perf.Context(() =>
+            {
+                var at = latest is Sample now ? now : (Sample?)null;
+                return new Dictionary<string, string>
+                {
+                    ["version"] = Updater.Build,
+                    ["voiture"] = at?.Car,
+                    ["circuit"] = at?.Track,
+                    ["séance"] = at.HasValue ? SessionName(at.Value.Session) : null,
+                    ["modules"] = Newtonsoft.Json.JsonConvert.SerializeObject(Modules()),
+                };
+            });
             Wire();
             wall = new Wall();
             // The mur's page and the plugin's screen: always on this PC (the screen), on the network too while the mur
@@ -544,6 +561,31 @@ namespace EnduranceManager.SimHub
         }
 
         // Which modules are on, for the test reports.
+        // LMU's session number as a name, for the Mesure avancée only.
+        static string SessionName(int n) => n == 0 ? "journée de test" : n <= 4 ? "essais " + n : n <= 8 ? "qualifications " + (n - 4) : n == 9 ? "warm-up" : n <= 13 ? "course " + (n - 9) : "séance " + n;
+
+        // SimHub's window and the plugin's screen, read on SimHub's thread (BeginInvoke: the measure never waits for it)
+        // every second while the Mesure avancée runs; the value read the previous second is the one counted.
+        volatile string windowState = "?", screenState = "?";
+        int windowAsked;
+        void WatchWindow()
+        {
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (dispatcher == null || Interlocked.Exchange(ref windowAsked, 1) == 1) return;
+            dispatcher.BeginInvoke(new Action(() =>
+            {
+                try
+                {
+                    var main = System.Windows.Application.Current?.MainWindow;
+                    windowState = main == null ? "?" : main.WindowState == System.Windows.WindowState.Minimized ? "réduite" : main.IsActive ? "au premier plan" : "ouverte, pas au premier plan";
+                    var page = Shell?.Page;
+                    screenState = Shell == null || !Shell.IsVisible ? "pas affiché (autre page de SimHub)" : page is System.Windows.FrameworkElement shown && shown.GetType().Name.Contains("WebView") ? "page web affichée" : "écran WPF affiché";
+                }
+                catch { }
+                finally { windowAsked = 0; }
+            }), System.Windows.Threading.DispatcherPriority.Background);
+        }
+
         public object Modules() => new
         {
             equipe = TeamOn, lie = Link != null, fiches = Settings.Enabled, partage = Settings.Share, mur = Settings.Wall, overlays = Settings.Overlays,
@@ -775,7 +817,7 @@ namespace EnduranceManager.SimHub
                                 bool setupOnly = api.Service != null;
                                 ThreadPool.QueueUserWorkItem(_ => api.Read(compound, setupOnly));
                             }
-                            Perf.Loop(driving, perfTick);
+                            Perf.Loop(driving, perfTick, driving && Settings.Share && live.Watching);
                             // In between, while a page watches the car: two more readings of it for the wall's curves
                             // (thirty a second), nothing else.
                             for (int extra = 0; extra < 2; extra++)
@@ -784,6 +826,7 @@ namespace EnduranceManager.SimHub
                                 if (!driving || !Settings.Share || !live.Watching) continue;
                                 Copy(view, buffer);
                                 if (LmuMemory.Read(buffer, out var between) && between.Realtime) live.Frame(between);
+                                Perf.Extra();
                             }
                             Thread.Sleep(34);
                         }

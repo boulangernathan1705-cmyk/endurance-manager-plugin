@@ -36,7 +36,7 @@ namespace EnduranceManager.SimHub
 
         public LinkCheck(HttpMessageHandler transport = null, Func<DateTime> clock = null)
         {
-            client = new HttpClient(transport ?? new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(10) };
+            client = new HttpClient(new Perf.SiteHandler(transport)) { Timeout = TimeSpan.FromSeconds(10) };
             this.clock = clock ?? (() => DateTime.Now);
         }
 
@@ -85,7 +85,6 @@ namespace EnduranceManager.SimHub
                 using (var request = new HttpRequestMessage(HttpMethod.Get, code.Origin + "/api/combos/plugin/status"))
                 {
                     request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", code.Token);
-                    Perf.Site("vérification de liaison");
                     using (var response = client.SendAsync(request).GetAwaiter().GetResult())
                     {
                         int s = (int)response.StatusCode;

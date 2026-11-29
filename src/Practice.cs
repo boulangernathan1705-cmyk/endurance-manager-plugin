@@ -54,7 +54,7 @@ namespace EnduranceManager.SimHub
         const int StintMin = 3;
         static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
 
-        readonly HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        readonly HttpClient client = new HttpClient(new Perf.SiteHandler(new HttpClientHandler())) { Timeout = TimeSpan.FromSeconds(15) };
         // The team's sheet for the combo being driven: per condition, every pilot.
         volatile Dictionary<string, List<Mate>> team;
         string teamFor, wanted;
@@ -108,7 +108,6 @@ namespace EnduranceManager.SimHub
                     string url = $"{code.Origin}/api/combos/plugin/sheet?track={Uri.EscapeDataString(track)}&car={Uri.EscapeDataString(car)}";
                     var request = new HttpRequestMessage(HttpMethod.Get, url);
                     request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", code.Token);
-                    Perf.Site("fiche de l'équipe");
                     using (var response = client.SendAsync(request).GetAwaiter().GetResult())
                     {
                         if (!response.IsSuccessStatusCode) { fetchAt = DateTime.Now.AddSeconds(30); return; }

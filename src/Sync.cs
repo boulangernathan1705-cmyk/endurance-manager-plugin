@@ -106,9 +106,8 @@ namespace EnduranceManager.SimHub
         public Uploader(string home, HttpMessageHandler transport = null)
         {
             this.home = home;
-            client = transport == null
-                ? new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
-                : new HttpClient(transport);
+            // Perf.SiteHandler only counts for the Mesure avancée (no redirect followed, as before).
+            client = new HttpClient(new Perf.SiteHandler(transport));
             client.Timeout = TimeSpan.FromSeconds(60);
             Directory.CreateDirectory(QueueRoot);
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
@@ -177,7 +176,6 @@ namespace EnduranceManager.SimHub
                 request.Content = new ByteArrayContent(File.ReadAllBytes(path));
                 request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", code.Token);
-                Perf.Site("envoi de séance");
                 using (var response = client.SendAsync(request).GetAwaiter().GetResult())
                 {
                     Heard?.Invoke(code, response.StatusCode, (int)response.StatusCode == 401 || (int)response.StatusCode == 403 ? Reason(response) : null);

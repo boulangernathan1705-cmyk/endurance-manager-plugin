@@ -84,7 +84,7 @@ namespace EnduranceManager.SimHub
             channelSetting = channel ?? (() => null);
             this.keys = keys ?? UpdateTrust.Production;
             // No redirect is followed: an update comes from the two sites themselves, or not at all.
-            client = new HttpClient(transport ?? new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(60) };
+            client = new HttpClient(new Perf.SiteHandler(transport)) { Timeout = TimeSpan.FromSeconds(60) };
         }
 
         // The pictures of the screen (tests/Preview): a version as if the site gave it.
@@ -103,7 +103,6 @@ namespace EnduranceManager.SimHub
         {
             var uri = new Uri(url);
             if (!UpdateTrust.Allowed(uri)) throw new UpdateRefused("source de mise à jour non autorisée");
-            Perf.Site("mise à jour");
             using (var response = client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult())
             {
                 int status = (int)response.StatusCode;

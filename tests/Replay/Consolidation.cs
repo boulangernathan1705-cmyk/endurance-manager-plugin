@@ -54,7 +54,8 @@ namespace EnduranceManager.SimHub.Replay
                 ("Fichiers de réglages : écriture atomique, copie de secours, fichier abîmé", SafeFiles),
                 ("Recharge hybride : lue au stand et en sortie des stands, jamais inventée", RegenRules),
                 ("Suivi de configuration : confirmations gardées, à refaire si le profil Stream Deck change, versions", SetupRules),
-                ("Mesure avancée : coupée ne mesure rien, précise, figée à l'arrêt, compteurs, export", PerfRules),
+                ("Mesure avancée : coupée ne coûte rien, précise, figée à l'arrêt, concurrence, compteurs, export", PerfRules),
+                ("Partage : files bornées aux images récentes, rien de l'ancien code après un changement", LiveQueues),
             })
             {
                 failures = 0;
@@ -405,60 +406,144 @@ namespace EnduranceManager.SimHub.Replay
         // ── Mesure avancée (Perf.cs) ───────────────────────────────────────────────────────────────────────────────
         static void PerfRules()
         {
-            Perf.Stop();
-            long t = Perf.Begin();
-            Is(t == 0, "coupée : aucune horloge lue");
-            Perf.Start();
-            for (int i = 0; i < 1000; i++) { long b = Perf.Begin(); Perf.End("test", b); }
-            // Precision below 0.25 ms and beyond 100 ms (29/11/2026: the first PC measure only said « 0,25 » and « > 100 »).
-            var small = new Perf.Part("petit");
-            for (int i = 0; i < 1000; i++) small.Add(0.010 + i * 0.00001);   // 0,010 → 0,020 ms
-            var ss = small.Summary();
-            Is(Math.Abs(ss.p50 - 0.015) < 0.0006 && Math.Abs(ss.p99 - 0.0199) < 0.0008 && ss.min == 0.01, $"précision sous 0,25 ms ({ss.min} / {ss.p50} / {ss.p99})");
-            var big = new Perf.Part("grand");
-            for (int i = 0; i < 1000; i++) big.Add(100 + i * 0.1);           // 100 → 200 ms
-            big.Add(90000);                                                  // beyond the histogram: the exact maximum
-            var bs = big.Summary();
-            Is(Math.Abs(bs.p50 - 150) < 4 && Math.Abs(bs.p95 - 195) < 5 && bs.max == 90000, $"précision au-delà de 100 ms ({bs.p50} / {bs.p95} / {bs.max})");
-            var p = new Perf.Part("x");
-            for (int i = 1; i <= 100; i++) p.Add(i * 0.1);
-            var s = p.Summary();
-            Is(s.count == 100 && s.p50 >= 4.8 && s.p50 <= 5.2 && s.p99 >= 9.7 && s.p99 <= 10.2, $"centiles ({s.p50} / {s.p99})");
+            Perf.Reset();
+            Is(Perf.Begin() == 0 && Perf.State() == null, "coupée : aucune horloge lue, aucune mesure");
+            // Precision: a few microseconds, 0,1–10 ms, 10–1000 ms, and the exceptional (29/11/2026: the first PC measure
+            // said « 0,25 » for a 0,039 ms maximum and « > 100 » beyond).
+            foreach (var (lo, hi) in new[] { (0.002, 0.004), (0.010, 0.020), (0.1, 10.0), (10.0, 1000.0) })
+            {
+                var part = new Perf.Part("plage");
+                for (int i = 0; i < 1000; i++) part.Add(lo + (hi - lo) * i / 999.0);
+                var st = part.Summary();
+                double Truth(double q) => lo + (hi - lo) * (Math.Ceiling(q * 1000) - 1) / 999.0;
+                bool close(double got, double q) => Math.Abs(got - Truth(q)) <= Truth(q) * 0.03 + 0.000001;
+                Is(close(st.p50, 0.5) && close(st.p90, 0.9) && close(st.p95, 0.95) && close(st.p99, 0.99) && st.min == Math.Round(lo, 6) && st.max <= hi && st.p99 <= st.max && st.p50 >= st.min,
+                    $"précision {lo}–{hi} ms : P50 {st.p50} P90 {st.p90} P95 {st.p95} P99 {st.p99} (min {st.min}, max {st.max})");
+            }
+            var quick = new Perf.Part("rapide");
+            for (int i = 0; i < 100; i++) quick.Add(0.001 + i * 0.00038);   // up to 0,039 ms, the case of the first measure
+            var qs = quick.Summary();
+            Is(qs.p99 <= qs.max && qs.max < 0.04 && qs.p99 > 0.03, $"P99 jamais au-dessus du maximum ({qs.p99} / {qs.max})");
+            var huge = new Perf.Part("exceptionnel");
+            huge.Add(5); huge.Add(90000);
+            Is(huge.Summary().max == 90000 && huge.Summary().p99 == 90000, "valeur au-delà de 60 s : maximum exact");
             Is(Perf.Buckets < 600, $"histogramme borné ({Perf.Buckets} classes par partie)");
-            // Counters: LMU's API by path (without the query), the site by kind.
-            for (int i = 0; i < 3; i++) Perf.Api("http://localhost:6397/rest/garage/UIScreen/RepairAndRefuel?x=" + i);
-            Perf.Site("vérification de liaison");
-            Perf.Count("Partage · octets envoyés", 1200);
+
+            // A measure: counters, LMU's API, the site (through the handler), the reading frequency.
+            Perf.Start("test");
+            for (int i = 0; i < 1000; i++) { long b = Perf.Begin(); Perf.End("test", b); }
+            Perf.Lmu("http://localhost:6397/rest/garage/UIScreen/RepairAndRefuel?x=1", 2.5, 1000, true, false);
+            Perf.Lmu("http://localhost:6397/rest/garage/UIScreen/RepairAndRefuel", 3000, 0, false, true);
+            Perf.Lmu("http://localhost:6397/rest/watch/sessionInfo", 1, 0, false, false);
+            var web = new FakeHttp();
+            web.Add("https://endurance-manager.app/api/combos/plugin/status", HttpStatusCode.OK, "{\"pilot\":\"Max\"}");
+            web.Add("https://endurance-manager.app/api/combos/plugin/session", HttpStatusCode.Forbidden, "non");
+            using (var client = new HttpClient(new Perf.SiteHandler(web)))
+            {
+                client.GetAsync("https://endurance-manager.app/api/combos/plugin/status").GetAwaiter().GetResult().Dispose();
+                client.PostAsync("https://endurance-manager.app/api/combos/plugin/session", new StringContent("12345")).GetAwaiter().GetResult().Dispose();
+                try { client.GetAsync("https://endurance-manager.app/api/combos/plugin/report").GetAwaiter().GetResult(); } catch { }
+                try { client.GetAsync("http://localhost:6397/rest/x").GetAwaiter().GetResult(); } catch { }
+            }
+            Perf.Count("Partage · octets utiles envoyés", 1200);
+            Perf.Max("Partage · plus gros message complet (octets)", 300); Perf.Max("Partage · plus gros message complet (octets)", 4200); Perf.Max("Partage · plus gros message complet (octets)", 10);
             long queue = 7;
             Perf.Watch("file de test", () => queue);
-            // The real reading frequency: gaps between readings on track.
-            for (int i = 0; i < 20; i++) { long b = Perf.Begin(); Perf.Loop(true, b); System.Threading.Thread.Sleep(10); }
+            string state = "en piste";
+            Perf.Track("état de test", () => state);
+            for (int i = 0; i < 20; i++) { long b = Perf.Begin(); Perf.Loop(true, b, watched: i >= 10); if (i >= 10) { Thread.Sleep(3); Perf.Extra(); } Thread.Sleep(10); }
+            Thread.Sleep(1100);
+            state = "menus";
+            Thread.Sleep(1100);
             Perf.Stop();
-            var frozen = Newtonsoft.Json.Linq.JObject.FromObject(Perf.State());
+            var frozen = JObject.FromObject(Perf.State());
             Func<string, long> counter = name => (long?)frozen["counters"].FirstOrDefault(c => (string)c["name"] == name)?["total"] ?? -1;
-            Is(counter("API LMU · garage/UIScreen/RepairAndRefuel") == 3 && counter("API LMU : toutes les requêtes") == 3, "compteur API LMU par chemin");
-            Is(counter("Site · vérification de liaison") == 1 && counter("Site : toutes les requêtes") == 1 && counter("Partage · octets envoyés") == 1200, "compteurs site et partage");
-            double hz = (double)frozen["reading"]["hz"];
-            Is(hz > 30 && hz < 110, $"fréquence réelle de lecture ({hz} par seconde pour une lecture toutes les 10 ms)");
-            Is(frozen["parts"].Any(x => (string)x["name"] == "0 intervalle entre deux lectures (en piste)" && (long)x["count"] == 19), "intervalles entre lectures");
-            Is(frozen["simhub"]["gen1"] != null && frozen["simhub"]["gen2"] != null && (double)frozen["memory"]["privateFirst"] > 0 && (double)frozen["memory"]["privateMax"] >= (double)frozen["memory"]["privateFirst"], "GC 0/1/2 et mémoire");
+            Is(counter("API LMU : requêtes") == 3 && counter("API LMU · garage/UIScreen/RepairAndRefuel") == 2 && counter("API LMU : délais dépassés") == 1 && counter("API LMU : échecs") == 1 && counter("API LMU : octets reçus") == 1000, "API LMU : par chemin, délais, échecs, octets");
+            Is(counter("Site : requêtes") == 3 && counter("Site · vérification de liaison") == 1 && counter("Site · séance Mémo envoyée") == 1 && counter("Site : erreurs") == 2 && counter("Site : octets envoyés") == 5, $"site : sortes, erreurs, octets envoyés ({counter("Site : requêtes")}, {counter("Site : erreurs")})");
+            Is(frozen["maxima"].Any(m => (string)m["name"] == "Partage · plus gros message complet (octets)" && (long)m["max"] == 4200), "partage : plus gros message");
+            double hz = (double)frozen["reading"]["mainHz"];
+            Is(hz > 20 && hz < 110 && (long)frozen["reading"]["mainStalls"] == 0, $"fréquence réelle des lectures principales ({hz} Hz)");
+            Is((double)frozen["reading"]["watchedHz"] > (double)frozen["reading"]["mainHz"], $"mur regardé : lectures rapides comptées ({frozen["reading"]["watchedHz"]} Hz)");
+            var times = frozen["states"]["état de test"];
+            Is(times != null && (double?)times["en piste"] >= 1 && (double?)times["menus"] >= 0, $"temps par état ({times})");
+            Is(frozen["simhub"]["gc"]["gen1"] != null && frozen["simhub"]["privateMb"]["first"] != null && frozen["simhub"]["threads"]["max"] != null && frozen["simhub"]["handles"] != null && frozen["simhub"]["cpuSamples"]["p99"] != null, "CPU, mémoire, fils, poignées, GC 0/1/2");
             Is(frozen["queues"].Any(q => (string)q["name"] == "file de test" && (long)q["max"] == 7), "taille des files");
-            // Stop freezes everything: duration, CPU, memory, GC, parts and counters stay as they were.
+            Is((double)frozen["cost"]["nsPerMeasure"] > 0 && frozen["cost"]["msPerSecond"] != null, "coût de la mesure");
+            Is((string)frozen["scenario"] == "test" && frozen["context"] != null, "scénario et contexte");
+
+            // Stop freezes everything: an export now and one later say the same, even if the process keeps running.
             string before = frozen.ToString();
-            System.Threading.Thread.Sleep(1200);
-            long late = Perf.Begin(); Perf.End("test", late); Perf.Count("Partage · octets envoyés", 5); new byte[1 << 20].GetHashCode(); GC.Collect();
-            Is(Newtonsoft.Json.Linq.JObject.FromObject(Perf.State()).ToString() == before && (bool)frozen["on"] == false && (string)frozen["stoppedAt"] != null, "arrêt : tout est figé");
+            Thread.Sleep(1200);
+            long late = Perf.Begin(); Perf.End("test", late); Perf.Count("Partage · octets utiles envoyés", 5); Perf.Loop(true, 1);
+            var garbage = new List<byte[]>(); for (int i = 0; i < 50; i++) garbage.Add(new byte[100000]);
+            GC.Collect(0);
+            Is(JObject.FromObject(Perf.State()).ToString() == before && (bool)frozen["on"] == false && (string)frozen["stoppedAt"] != null, "arrêt : tout est figé (durée, CPU, mémoire, GC, compteurs)");
             string dir = Temp();
             try
             {
-                string file = Perf.Export(dir);
-                string csv = File.ReadAllText(Path.ChangeExtension(file, ".csv"));
-                Is(File.Exists(file) && csv.Contains("test;1000;") && csv.Contains("compteur;total;par_heure") && csv.Contains("API LMU : toutes les requêtes;3;"), "export JSON et CSV");
+                string json1 = Perf.Export(dir, "json");
+                Thread.Sleep(1100);
+                string csv = Perf.Export(dir, "csv");
+                var exported = JObject.Parse(File.ReadAllText(json1));
+                string csvText = File.ReadAllText(csv);
+                Is(exported["state"]["seconds"].ToString() == frozen["seconds"].ToString() && exported["state"]["minutes"] != null, "export JSON : le même instantané, avec la tendance");
+                Is(csvText == Perf.Csv(exported).Replace("\r\n", Environment.NewLine) || csvText.Contains("durée_s;" + frozen["seconds"]), "export CSV : mêmes chiffres que le JSON");
+                Is(csvText.Contains("test;1000;") && csvText.Contains("compteur;total;par_heure") && csvText.Contains("API LMU : requêtes;3;") && csvText.Contains("p90_ms"), "CSV : parties (P90), compteurs, mesures");
             }
             finally { Directory.Delete(dir, true); }
+
+            // Start, Stop, State and Export at the same time, from several threads: no exception, never half a snapshot.
+            int errors = 0;
+            string dir2 = Temp();
+            try
+            {
+                var workers = Enumerable.Range(0, 6).Select(w => new Thread(() =>
+                {
+                    for (int i = 0; i < 40; i++)
+                        try
+                        {
+                            switch ((w + i) % 6)
+                            {
+                                case 0: Perf.Start("concurrence"); break;
+                                case 1: Perf.Stop(); break;
+                                case 2: { var st = Perf.State(); if (st != null) JObject.FromObject(st); break; }
+                                case 3: try { Perf.Export(dir2); } catch (InvalidOperationException) { } break;
+                                case 4: { long b = Perf.Begin(); Perf.End("x", b); Perf.Count("y"); Perf.Loop(true, b); break; }
+                                case 5: Perf.Reset(); break;
+                            }
+                        }
+                        catch { Interlocked.Increment(ref errors); }
+                })).ToList();
+                workers.ForEach(t => t.Start());
+                workers.ForEach(t => t.Join());
+            }
+            finally { Perf.Reset(); Directory.Delete(dir2, true); }
+            Is(errors == 0, $"Start/Stop/State/Export/Reset en même temps : {errors} erreur(s)");
+
+            // Off: nothing is allocated, nothing runs.
             long allocated = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 100000; i++) { long b = Perf.Begin(); Perf.End("test", b); Perf.Loop(true, b); Perf.Count("x"); Perf.Api("http://localhost:6397/rest/a"); Perf.Site("b"); }
+            for (int i = 0; i < 100000; i++) { long b = Perf.Begin(); Perf.End("test", b); Perf.Loop(true, b); Perf.Extra(); Perf.Count("x"); Perf.Max("x", i); Perf.Lmu("http://localhost:6397/rest/a", 1, 1, true, false); }
             Is(GC.GetAllocatedBytesForCurrentThread() - allocated < 4096, "coupée : rien d'alloué");
+            Is(Perf.State() == null, "coupée : aucune mesure ne se crée seule");
+        }
+
+        // The car's frames waiting to go stay bounded, the most recent kept (LiveShare.Recent), whatever the sender does.
+        static void LiveQueues()
+        {
+            var many = Enumerable.Range(0, 500).Select(i => new object[] { i }).ToList();
+            var kept = LiveShare.Recent(many);
+            Is(kept.Count == LiveShare.MaxFrames && (int)kept[0][0] == 500 - LiveShare.MaxFrames && (int)kept.Last()[0] == 499, "images en attente : 60 au plus, les plus récentes");
+            var live = new LiveShare(() => null);
+            var sample = new Sample { LapDist = 1, Speed = 10 };
+            for (int i = 0; i < 1000; i++) live.Frame(sample);
+            var buffer = new byte[LmuMemory.Size];
+            for (int i = 0; i < 200; i++) { live.Fast(buffer); for (int k = 0; k < 3; k++) live.Frame(sample); }
+            var pending = typeof(LiveShare).GetField("fastPending", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(live) as Dictionary<string, object>;
+            int frames = pending != null && pending.TryGetValue("tm", out var tm) ? ((List<object[]>)tm).Count : 0;
+            Is(frames <= LiveShare.MaxFrames, $"message rapide jamais envoyé : {frames} images gardées au plus (sans limite avant)");
+            live.LinkChanged();
+            pending = typeof(LiveShare).GetField("fastPending", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(live) as Dictionary<string, object>;
+            Is(pending == null, "changement de code : rien de l'ancien code ne reste en file");
         }
 
         static string Temp() { string dir = Path.Combine(Path.GetTempPath(), "em-test-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(dir); return dir; }

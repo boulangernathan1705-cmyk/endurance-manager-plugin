@@ -23,14 +23,14 @@ namespace EnduranceManager.SimHub
         static List<object[]> lines = new List<object[]>();
         static readonly Dictionary<string, string> states = new Dictionary<string, string>();
         static readonly Dictionary<string, int> errors = new Dictionary<string, int>();
-        static HttpClient client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(30) };
+        static HttpClient client = new HttpClient(new Perf.SiteHandler(null)) { Timeout = TimeSpan.FromSeconds(30) };
         static DateTime opened = DateTime.Now;
 
         // Tests set their own folder.
         public static string FolderOverride;
         public static string Folder => FolderOverride ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Endurance Manager", "Retours");
         // The client the reports go through (tests: a pretend site).
-        public static HttpMessageHandler Transport { set => client = new HttpClient(value) { Timeout = TimeSpan.FromSeconds(30) }; }
+        public static HttpMessageHandler Transport { set => client = new HttpClient(new Perf.SiteHandler(value)) { Timeout = TimeSpan.FromSeconds(30) }; }
         static string Waiting => Path.Combine(Folder, "a envoyer");
         static string Sent => Path.Combine(Folder, "envoyes");
         public static string LastSent { get; private set; }
@@ -216,7 +216,6 @@ namespace EnduranceManager.SimHub
                     var request = new HttpRequestMessage(HttpMethod.Post, code.Origin + "/api/combos/plugin/report")
                     { Content = new StringContent(File.ReadAllText(file), Encoding.UTF8, "application/json") };
                     request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", code.Token);
-                    Perf.Site("rapport");
                     using (request)
                     using (var response = client.SendAsync(request).GetAwaiter().GetResult())
                     {
