@@ -260,6 +260,11 @@ namespace EnduranceManager.SimHub
                         var usbReport = UsbDisplayProbe.Collect();
                         OnScreen(() => Clipboard.SetText(usbReport));
                         return Ok("Inventaire USB copié. Tu peux le transmettre pour vérifier les interfaces SimHub.");
+                    case "displayPreview":
+                        if (plugin.Displays == null) return new { ok = false, message = "Gestionnaire Windows indisponible." };
+                        if (plugin.GameState == "track") return new { ok = false, message = "Place les fenêtres hors piste." };
+                        if (!(a["assignment"] is JObject placement)) return new { ok = false, message = "Placement invalide." };
+                        plugin.Displays.Preview(placement.ToObject<DisplayAssignment>()); return Ok("Aperçu pendant 5 secondes.");
                     case "displayIdentify":
                         if (plugin.Displays == null) return new { ok = false, message = "Gestionnaire Windows indisponible." };
                         plugin.Displays.Identify(); return Ok();
