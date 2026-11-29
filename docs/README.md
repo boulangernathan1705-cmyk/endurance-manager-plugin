@@ -14,6 +14,7 @@
 | [lien-avec-le-site.md](lien-avec-le-site.md) | Ce que le plugin échange avec le site : code de liaison, routes, formats, mise à jour |
 | [tests-et-ci.md](tests-et-ci.md) | Compiler sans SimHub, façade, ApiCheck, enregistreur, rejeu, photos de l'écran |
 | [publier.md](publier.md) | Sortir une version pour les pilotes (et la clé de signature des mises à jour) |
+| [cockpit-0.4.0.md](cockpit-0.4.0.md) | Nouveau cockpit : rotaries, écrans, USB et Race Dash |
 | [audit-0.3.0.md](audit-0.3.0.md) | Consolidation 0.3.0 : défauts, corrections, verdict |
 | [securite-0.3.0.md](securite-0.3.0.md) | Mises à jour signées, liaison, relais, rapports, serveur local |
 | [benchmark-0.3.0.md](benchmark-0.3.0.md) | Mesures avant/après et coût Cloudflare |
