@@ -5,6 +5,11 @@
       "type": "nouveau",
       "text": "Version de développement : Rotary Manager expérimental, jusqu’à quatre sélecteurs et apprentissage des positions. Fenêtres et essais matériels encore à faire.",
       "page": "home"
+    },
+    {
+      "type": "nouveau",
+      "text": "Gestionnaire d’écrans expérimental : mur natif plein écran, fenêtres rotary séparées ou groupées et lancement du cockpit.",
+      "page": "home"
     }
   ]
 }
