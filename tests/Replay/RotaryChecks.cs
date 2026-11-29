@@ -53,6 +53,37 @@ namespace EnduranceManager.SimHub.Replay
             m.Configure(4, null);
             Is(m.View(4, now) == null, "désactivation individuelle");
             try { m.Configure(5, null); Is(false, "cinquième refusé"); } catch (ArgumentOutOfRangeException) { }
+            // Adapter: no reads when disabled, complete snapshot needed, invalid config preserves old mapping.
+            var inputs = new RotaryInputs();
+            int reads = 0;
+            Func<string, object> read = p => { reads++; return p.EndsWith("B01") ? (object)true : 0; };
+            long stamp = System.Diagnostics.Stopwatch.GetTimestamp();
+            long step = System.Diagnostics.Stopwatch.Frequency;
+            inputs.Tick(read, now, stamp);
+            Is(reads == 0, "aucune lecture désactivé");
+            var cfg = new RotaryConfig { Name = "Test", Positions = new[] {
+                new RotaryPositionConfig { Label = "TC", Input = RotaryInputs.Prefix + "GT_Neo_B01", Widget = "electronics.tc" },
+                new RotaryPositionConfig { Label = "Radio", Input = RotaryInputs.Prefix + "GT_Neo_B02" } } };
+            inputs.Configure(new[] {cfg});
+            inputs.Tick(read, now, stamp);
+            Is(reads == 2 && inputs.View(1, now).Label == "TC", "instantané initial");
+            inputs.Tick(read, now, stamp);
+            Is(reads == 2, "cadence bornée");
+            inputs.Tick(p => p.EndsWith("B02") ? (object)"1" : false, now, stamp + step);
+            Is(inputs.View(1, now).Label == "Radio", "position réelle suivante");
+            inputs.Tick(p => p.EndsWith("B02") ? (object)true : null, now, stamp + 2 * step);
+            Is(!inputs.View(1, now).Known, "propriété manquante");
+            inputs.Tick(p => true, now, stamp + 3 * step);
+            Is(!inputs.View(1, now).Known, "deux entrées actives");
+            inputs.Tick(p => 2, now, stamp + 4 * step);
+            Is(!inputs.View(1, now).Known, "valeur non booléenne");
+            try { inputs.Configure(new[] {cfg,cfg}); Is(false, "doublon refusé"); } catch (ArgumentException) { }
+            inputs.Tick(read, now, stamp + 5 * step);
+            Is(inputs.View(1, now).Label == "TC" && inputs.View(2, now) == null, "config invalide ne change rien");
+            inputs.Configure(null);
+            int previousReads = reads;
+            inputs.Tick(read, now, stamp + 6 * step);
+            Is(reads == previousReads && inputs.View(1, now) == null, "désactivation");
             Console.WriteLine(errors == 0 ? "OK    Rotary : quatre sélecteurs, noms, fenêtres et états inconnus" : "ÉCHEC Rotary : " + errors);
             return errors == 0;
         }
