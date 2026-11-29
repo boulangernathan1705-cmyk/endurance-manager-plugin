@@ -99,11 +99,46 @@ namespace EnduranceManager.SimHub
         public void Close(string tool)
         {
             dispatcher.Invoke(() => {
+                if(tool!="all" && !Tools.Contains(tool))throw new ArgumentException("Affichage inconnu.");
+                if(tool=="all")ClearIds();
                 foreach (var key in wanted.Concat(windows.Keys).Distinct().Where(k=>tool=="all" || k==tool).ToArray()) {
                     wanted.Remove(key); CloseWindow(key); errors.Remove(key);
                 }
                 Refresh();
             });
+        }
+
+        // Show a sample label without enabling a rotary or touching live input mappings.
+        public void Preview(DisplayAssignment input)
+        {
+            dispatcher.Invoke(() => {
+                if (stopped) return;
+                var a=Validate(new[]{input})[0];
+                if(a.Tool=="wall")throw new ArgumentException("Aperçu réservé aux rotaries.");
+                Scan();
+                var s=screens.FirstOrDefault(m=>m.DeviceName==a.Monitor);
+                if(s==null)throw new InvalidOperationException("Écran absent.");
+                ClearIds();
+                int rows=a.Tool=="rotary"?Math.Max(1,plugin.Settings.Rotaries?.Count(c=>c.Mode!=RotaryDisplayMode.DashOnly)??0):1;
+                var panel=new StackPanel { Width=320 };
+                for(int i=0;i<rows;i++) {
+                    var row=new StackPanel { Margin=new Thickness(12,7,12,7) };
+                    row.Children.Add(new TextBlock { Text="APERÇU · ROTARY "+(i+1),FontSize=11,Foreground=Brushes.LightGray });
+                    row.Children.Add(new TextBlock { Text="Fonction sélectionnée",FontSize=22,FontWeight=FontWeights.Bold,Foreground=Brushes.White });
+                    panel.Children.Add(new Border { BorderBrush=Theme.Accent,BorderThickness=new Thickness(3,0,0,0),Child=row });
+                }
+                var w=new NativeWindow("Endurance Manager · Aperçu",panel);
+                identifiers.Add(w);
+                try { w.ShowAt(s,a.Corner,false,rows,false,a.X,a.Y,a.Scale); }
+                catch { ClearIds(); throw; }
+                StartIdentifierTimer(5);
+            });
+        }
+
+        void StartIdentifierTimer(int seconds)
+        {
+            identifyTimer=new DispatcherTimer(DispatcherPriority.Background,dispatcher) { Interval=TimeSpan.FromSeconds(seconds) };
+            identifyTimer.Tick+=(o,e)=>ClearIds(); identifyTimer.Start();
         }
 
         public void Identify()
@@ -116,8 +151,7 @@ namespace EnduranceManager.SimHub
                     var w=new NativeWindow("Endurance Manager · écran", new TextBlock { Text=(i+1).ToString(), FontSize=64, FontWeight=FontWeights.Bold, Foreground=Brushes.White, HorizontalAlignment=HorizontalAlignment.Center, VerticalAlignment=VerticalAlignment.Center });
                     identifiers.Add(w); w.ShowAt(s, "topLeft", false, 1, true);
                 }
-                identifyTimer=new DispatcherTimer(DispatcherPriority.Background,dispatcher) { Interval=TimeSpan.FromSeconds(3) };
-                identifyTimer.Tick+=(o,e)=>ClearIds(); identifyTimer.Start();
+                StartIdentifierTimer(3);
             });
         }
 
@@ -156,9 +190,13 @@ namespace EnduranceManager.SimHub
                     try {
                         if (key=="wall") {
                             if (!windows.TryGetValue(key,out var w)) {
-                                var view=WebScreen.Make(plugin.WallServer.LocalUrl, ()=>dispatcher.BeginInvoke(new Action(()=>Failed(key,"WebView2 indisponible · utilise l’ancien mur"))));
+                                NativeWindow created=null;
+                                var view=WebScreen.Make(plugin.WallServer.LocalUrl, ()=>dispatcher.BeginInvoke(new Action(()=> {
+                                    if(created!=null && windows.TryGetValue(key,out var current) && ReferenceEquals(current,created))
+                                        Failed(key,"WebView2 indisponible · utilise l’ancien mur");
+                                })));
                                 if (view==null) { Failed(key,"WebView2 indisponible · utilise l’ancien mur"); continue; }
-                                w=new NativeWindow("Endurance Manager · Mur",view);
+                                w=created=new NativeWindow("Endurance Manager · Mur",view);
                                 windows[key]=w;
                             }
                             w.ShowAt(screen,a.Corner,true,1);
@@ -172,7 +210,7 @@ namespace EnduranceManager.SimHub
                                 windows[key]=w;
                             }
                             w.SetRows(rows);
-                            w.ShowAt(screen,a.Corner,false,rows.Length);
+                            w.ShowAt(screen,a.Corner,false,rows.Length,false,a.X,a.Y,a.Scale);
                         }
                     } catch(Exception e) { Report.Error("Affichage "+key,e); Failed(key,e.Message); }
                 }
@@ -221,10 +259,10 @@ namespace EnduranceManager.SimHub
                     panel.Children.Add(new Border { BorderBrush=Theme.Accent,BorderThickness=new Thickness(3,0,0,0),Margin=new Thickness(0,2,0,2),Child=card });
                 }
             }
-            public void ShowAt(Screen s,string corner,bool full,int rows,bool identify=false)
+            public void ShowAt(Screen s,string corner,bool full,int rows,bool identify=false,int offsetX=100,int offsetY=0,int scale=100)
             {
                 var b=s.Bounds;
-                var (x,y,w,h)=DisplayPlan.Place(b.X,b.Y,b.Width,b.Height,corner,full,rows,identify);
+                var (x,y,w,h)=DisplayPlan.Place(b.X,b.Y,b.Width,b.Height,corner,full,rows,identify,offsetX,offsetY,scale);
                 var place=x+":"+y+":"+w+":"+h;
                 bool wasVisible=IsVisible;
                 if(!wasVisible) {
