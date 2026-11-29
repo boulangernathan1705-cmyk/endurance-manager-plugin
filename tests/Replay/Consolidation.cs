@@ -493,7 +493,7 @@ namespace EnduranceManager.SimHub.Replay
             finally { Directory.Delete(dir, true); }
 
             // Start, Stop, State and Export at the same time, from several threads: no exception, never half a snapshot.
-            int errors = 0;
+            int errors = 0; string first = null;
             string dir2 = Temp();
             try
             {
@@ -512,13 +512,13 @@ namespace EnduranceManager.SimHub.Replay
                                 case 5: Perf.Reset(); break;
                             }
                         }
-                        catch { Interlocked.Increment(ref errors); }
+                        catch (Exception e) { if (Interlocked.Increment(ref errors) == 1) first = e.GetType().Name + " " + e.Message; }
                 })).ToList();
                 workers.ForEach(t => t.Start());
                 workers.ForEach(t => t.Join());
             }
             finally { Perf.Reset(); Directory.Delete(dir2, true); }
-            Is(errors == 0, $"Start/Stop/State/Export/Reset en même temps : {errors} erreur(s)");
+            Is(errors == 0, $"Start/Stop/State/Export/Reset en même temps : {errors} erreur(s) {first}");
 
             // Off: nothing is allocated, nothing runs.
             long allocated = GC.GetAllocatedBytesForCurrentThread();

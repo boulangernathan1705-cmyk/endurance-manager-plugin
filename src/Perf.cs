@@ -695,6 +695,7 @@ namespace EnduranceManager.SimHub
 
         // ── Export ──────────────────────────────────────────────────────────────────────────────────────────────────
         // JSON and CSV from one snapshot (taken once, under the lock). format: "json", "csv" or both (null).
+        static readonly object exportGate = new object();
         public static string Export(string folder = null, string format = null)
         {
             object state;
@@ -705,10 +706,17 @@ namespace EnduranceManager.SimHub
             var snapshot = JObject.FromObject(new { version = Updater.Build, machine = Environment.ProcessorCount + " cœurs", state });
             string stamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
             string name = "mesure-plugin-" + stamp + (snapshot["state"]?["scenario"]?.Type == JTokenType.String ? "-" + Safe((string)snapshot["state"]["scenario"]) : "");
-            string json = Path.Combine(folder, name + ".json"), csv = Path.ChangeExtension(json, ".csv");
-            if (format != "csv") File.WriteAllText(json, snapshot.ToString(Formatting.Indented));
-            if (format != "json") File.WriteAllText(csv, Csv(snapshot), new UTF8Encoding(true));
-            return format == "csv" ? csv : json;
+            // Two exports in the same second never write the same file (Windows refuses a file another export is
+            // writing): one export writes at a time, and a name already taken gets -2, -3…
+            lock (exportGate)
+            {
+                string json = Path.Combine(folder, name + ".json");
+                for (int n = 2; File.Exists(json) || File.Exists(Path.ChangeExtension(json, ".csv")); n++) json = Path.Combine(folder, name + "-" + n + ".json");
+                string csv = Path.ChangeExtension(json, ".csv");
+                if (format != "csv") File.WriteAllText(json, snapshot.ToString(Formatting.Indented));
+                if (format != "json") File.WriteAllText(csv, Csv(snapshot), new UTF8Encoding(true));
+                return format == "csv" ? csv : json;
+            }
         }
 
         public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Endurance Manager", "Benchmark");
