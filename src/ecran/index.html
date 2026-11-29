@@ -637,25 +637,31 @@ ${k.deck ? '' : `<section class="card" style="display:flex;align-items:center;ga
 <section class="card stack"><h2>Besoin d’aide ?</h2><details><summary>Mes touches affichent SH</summary><p class="mut">Vérifie que SimHub tourne et que Dynamic Button est installé. Ouvre Edit in SimHub. N’ajoute pas d’icône fixe : elle masque le rendu dynamique.</p></details><details><summary>Mon profil n’apparaît pas</summary><p class="mut">Ouvre le dossier exporté, importe le fichier .streamDeckProfile dans Stream Deck, puis vérifie la liste des profils.</p></details><details><summary>Mes touches ne réagissent pas</summary><p class="mut">Vérifie le moteur de commandes, le Control Mapper et la préparation LMU sur la page Commandes volant.</p></details><details><summary>Une touche affiche « — »</summary><p class="mut">LMU ne donne pas cette valeur pour cette voiture ou à ce moment (moteur coupé, voiture sans hybride). Le plugin n’invente jamais une valeur : « — » n’est pas 0.</p></details><details><summary>La recharge (regen) ne change pas en piste</summary><p class="mut">LMU met la recharge à jour au stand et en sortie des stands seulement. La touche montre la dernière valeur lue, avec son moment dans Diagnostic et aide.</p></details></section></div>`;
 }
 function rotaryPage(){
-  if (!S.rotary) return `<div class="page">${plain('Centre cockpit','Rotary Manager','Chargement…')}</div>`;
-  const cfg = UI.rotDraft || S.rotary.config || [];
-  const choice = (v, current, label) => `<option value="${v}"${+v===+current?' selected':''}>${esc(label)}</option>`;
-  const field = (i,p,key,value,label,max) => `<label class="mut small">${esc(label)}<input class="field" maxlength="${max}" data-rot-field="${key}" data-r="${i}" data-p="${p}" value="${esc(value)}"></label>`;
-  return `<div class="page">${plain('Centre cockpit','Rotary Manager','Affiche le nom de la fonction active, sans modifier tes commandes.') }
-    <section class="card stack"><label>Nombre de rotaries <select class="field" data-rot-count>${Array.from({length:5},(_,i)=>choice(i,cfg.length,i)).join('')}</select></label>
-    <p class="mut small">Première version : relève les propriétés InputStatus.JoystickPlugin.* dans SimHub (Propriétés disponibles). Utilise « Apprendre » pour détecter une position, ou renseigne son entrée manuellement. Les fenêtres ne sont pas encore intégrées.</p></section>
-    ${cfg.map((c,i)=>{
-      const st=UI.offline?null:S.rotary.states?.[i]; const ps=c.Positions||[];
-      return `<section class="card stack"><h2>Rotary ${i+1}</h2>
-      <p class="note">${st?.Known ? 'Actif : '+esc(st.Label) : 'Position inconnue'}${UI.rotDraft?' · état avant modification':''}</p>
-      ${field(i,-1,'Name',c.Name,'Nom du sélecteur',80)}
-      <div class="grid duo"><label>Nombre de positions<select class="field" data-rot-size="${i}">${Array.from({length:11},(_,j)=>choice(j+2,ps.length,j+2)).join('')}</select></label>
-      <label>Mode d'affichage<select class="field" data-rot-field="Mode" data-r="${i}" data-p="-1">${['Permanent','Temporaire','Dashboard uniquement'].map((m,j)=>choice(j,c.Mode,m)).join('')}</select></label></div>
-      ${+c.Mode===1?`<label>Durée<select class="field" data-rot-field="Seconds" data-r="${i}" data-p="-1">${Array.from({length:10},(_,j)=>choice(j+1,c.Seconds,(j+1)+' s')).join('')}</select></label>`:''}
-      ${ps.map((p,j)=>`<div class="stack" style="border-top:1px solid var(--line2);padding-top:10px;gap:6px"><b>Position ${j+1}</b>${field(i,j,'Label',p.Label,'Nom affiché',80)}${field(i,j,'Input',p.Input,'Propriété SimHub (entrée maintenue)',250)}${rotaryLearnButtons(i,j)}${field(i,j,'Widget',p.Widget,'Identifiant du widget (facultatif)',80)}</div>`).join('')}
-      </section>`;
-    }).join('')}
-    <section class="card"><div class="btns"><button type="button" class="btn p" data-rot-save ${(UI.rotSaving||UI.offline)?'disabled':''}>Enregistrer</button><button type="button" class="btn" data-rot-cancel ${UI.rotSaving?'disabled':''}>Annuler</button></div></section></div>`;
+  if(!S.rotary)return '<div class="page">'+plain('Commandes','Rotaries','Chargement…')+'</div>';
+  const cfg=UI.rotDraft||S.rotary.config||[], busy=UI.rotSaving||UI.offline;
+  const choice=(v,current,label)=>`<option value="${v}"${+v===+current?' selected':''}>${esc(label)}</option>`;
+  const field=(i,p,key,value,label,max)=>`<label class="mut small">${esc(label)}<input class="field" maxlength="${max}" data-rot-field="${key}" data-r="${i}" data-p="${p}" value="${esc(value??'')}" ${busy?'disabled':''}></label>`;
+  const sel=Number.isInteger(UI.rotSelected)&&UI.rotSelected<cfg.length?UI.rotSelected:-1;
+  const current=cfg[sel], ps=current?.Positions||[], pos=Math.min(UI.rotPosition||0,Math.max(0,ps.length-1)), p=ps[pos];
+  const rows=cfg.map((c,i)=>{
+    const st=UI.offline?null:S.rotary.states?.[i], n=(c.Positions||[]).filter(p=>p.Input).length;
+    return `<button class="tile" type="button" data-rot-open="${i}" aria-expanded="${sel===i}"><span class="top"><b>${esc(c.Name||'Rotary '+(i+1))}</b><span class="pill${n===c.Positions.length?' on':''}">${n}/${c.Positions.length}</span></span><span class="mut small">${st?.Known?'Actif : '+esc(st.Label):'Position non confirmée'}${UI.rotDraft?' · état enregistré':''}</span></button>`;
+  }).join('');
+  return `<div class="page">${plain('Commandes','Mes rotaries','Affiche le nom de la fonction sélectionnée, sans modifier tes boutons.')}
+    <section class="card stack"><div class="row"><div class="t"><b>Sélecteurs utilisés</b><div class="mut small">Configure jusqu’à quatre rotaries.</div></div><select class="field" style="width:auto" aria-label="Nombre de rotaries" data-rot-count ${busy?'disabled':''}>${Array.from({length:5},(_,i)=>choice(i,cfg.length,i)).join('')}</select></div>
+    <div class="grid two">${rows}</div>${cfg.length<4?`<div><button type="button" class="btn ${!cfg.length?'p':''}" data-rot-add ${busy?'disabled':''}>Ajouter un rotary</button></div>`:''}</section>
+    ${current?`<section class="card stack"><h2>${esc(current.Name||'Rotary '+(sel+1))}</h2>
+    ${field(sel,-1,'Name',current.Name,'Nom du sélecteur',80)}
+    <div class="grid duo"><label>Nombre de positions<select class="field" data-rot-size="${sel}" ${busy?'disabled':''}>${Array.from({length:11},(_,j)=>choice(j+2,ps.length,j+2)).join('')}</select></label>
+    <label>Affichage<select class="field" data-rot-field="Mode" data-r="${sel}" data-p="-1" ${busy?'disabled':''}>${['Permanent','Temporaire','Dashboard uniquement'].map((m,j)=>choice(j,current.Mode,m)).join('')}</select></label></div>
+    ${+current.Mode===1?`<label>Durée<select class="field" data-rot-field="Seconds" data-r="${sel}" data-p="-1" ${busy?'disabled':''}>${Array.from({length:10},(_,j)=>choice(j+1,current.Seconds,(j+1)+' s')).join('')}</select></label>`:''}
+    <div class="grid two">${ps.map((v,j)=>`<button type="button" class="btn s" style="justify-content:flex-start;min-width:0;text-align:left;white-space:normal;overflow-wrap:anywhere;${j===pos?'border-color:var(--accent)':''}" data-rot-position="${j}"><span class="mut">${String(j+1).padStart(2,'0')}</span> <span style="flex:1">${esc(v.Label||'Position '+(j+1))}</span><span style="color:${v.Input?'var(--ok)':'var(--muted)'}">${v.Input?'✓':'—'}</span></button>`).join('')}</div>
+    ${p?`<section class="card stack"><div class="cap">Position ${pos+1} sur ${ps.length}</div>${field(sel,pos,'Label',p.Label,'Nom affiché',80)}
+    ${rotaryLearnButtons(sel,pos)}
+    <div class="btns"><button type="button" class="btn s" data-rot-position="${pos-1}" ${pos===0?'disabled':''}>Précédente</button><button type="button" class="btn s" data-rot-position="${pos+1}" ${pos===ps.length-1?'disabled':''}>Suivante</button></div>
+    <details data-rot-advanced ${UI.rotAdvanced?'open':''}><summary>Réglages avancés de cette position</summary><div class="stack">${field(sel,pos,'Input',p.Input,'Propriété SimHub (saisie manuelle)',250)}${field(sel,pos,'Widget',p.Widget,'Identifiant du widget (facultatif)',80)}</div></details></section>`:''}</section>`:''}
+    ${UI.rotDraft?`<section class="card"><div class="btns"><button type="button" class="btn p" data-rot-save ${busy?'disabled':''}>Enregistrer</button><button type="button" class="btn" data-rot-cancel ${UI.rotSaving?'disabled':''}>Annuler</button></div></section>`:''}
+    <div><button type="button" class="btn s" data-go="displays">Placer mes afficheurs</button></div></div>`;
 }
 
 function rotaryLearnButtons(i,j){
@@ -664,7 +670,7 @@ function rotaryLearnButtons(i,j){
   if(!mine)return '<button type="button" class="btn s" data-rot-learn="'+i+':'+j+'" '+(!S.rotary?.captureAvailable||UI.offline||UI.rotSaving?'disabled':'')+'>Apprendre</button>';
   const matching=c && c.ticket===target.ticket;
   const ready=matching && !!c.property;
-  return '<div class="btns">'+(ready?'<button type="button" class="btn p s" data-rot-use>Utiliser cette entrée</button><span class="mut small">'+esc(c.property)+'</span>':matching&&!c.armed?'<span class="mut small">Délai dépassé, réessaie.</span>':'<span class="mut small">Tourne le rotary sur cette position et laisse-le en place.</span>')+
+  return '<div class="btns">'+(ready?'<button type="button" class="btn p s" data-rot-use>Utiliser cette entrée</button><span class="mut small">Entrée détectée</span>':matching&&!c.armed?'<span class="mut small">Délai dépassé, réessaie.</span>':'<span class="mut small">Tourne le rotary sur cette position et laisse-le en place.</span>')+
     '<button type="button" class="btn s" data-rot-stop>Annuler</button></div>';
 }
 
@@ -1079,6 +1085,14 @@ document.addEventListener('click', async (e) => {
   if (d.go) { if (UI.guide) { UI.guide = false; act({ do: UI.step === 3 ? 'guideDone' : 'guideLater' }, true); } if (d.commandmode) UI.commandMode = 'commands'; navigate(d.go); return; }
   if (d.dashfilter) { UI.dashFilter = d.dashfilter; render(); return; }
   if (d.commandmode) { UI.commandMode = 'commands'; if (d.commandmode === 'deck') navigate('deck'); else render(); return; }
+  if(d.rotOpen!==undefined||d.rotPosition!==undefined||d.rotAdd!==undefined){
+    if(UI.rotSaving)return;
+    if(UI.rotLearn){UI.rotLearn=null;act({do:'rotaryCancel'},true);}
+    if(d.rotAdd!==undefined){const a=rotaryDraft();if(a.length<4){a.push({Name:'Rotary '+(a.length+1),Mode:0,Seconds:2,Positions:Array.from({length:12},(_,j)=>newRotaryPosition(j))});UI.rotSelected=a.length-1;UI.rotPosition=0;}}
+    else if(d.rotOpen!==undefined){UI.rotSelected=UI.rotSelected===+d.rotOpen?-1:+d.rotOpen;UI.rotPosition=0;}
+    else {UI.rotPosition=Math.max(0,+d.rotPosition);}
+    UI.rotAdvanced=false;render();return;
+  }
   if(d.rotLearn!==undefined){
     if(UI.offline||UI.rotSaving||!S.rotary?.captureAvailable)return;
     const [i,j]=d.rotLearn.split(':').map(Number);
@@ -1107,7 +1121,7 @@ document.addEventListener('click', async (e) => {
     if(answer.ok){if(S.rotary)S.rotary.config=JSON.parse(JSON.stringify(config));UI.rotDraft=null;}
     render(); return;
   }
-  if(d.rotCancel !== undefined){UI.rotDraft=null;UI.rotLearn=null;act({do:'rotaryCancel'},true);render();return;}
+  if(d.rotCancel !== undefined){UI.rotDraft=null;UI.rotLearn=null;UI.rotSelected=-1;UI.rotPosition=0;act({do:'rotaryCancel'},true);render();return;}
   if(d.displaySave!==undefined){if(UI.displaySaving||UI.offline||!UI.displayDraft)return; UI.displaySaving=true;const config=UI.displayDraft;render();const a=await act({do:'displaySave',config});UI.displaySaving=false;if(a.ok){if(S.displays)S.displays.config=config;UI.displayDraft=null;}render();return;}
   if(d.displayCancel!==undefined){UI.displayDraft=null;render();return;}
   if(d.displayPreview!==undefined){const assignment=(UI.displayDraft||S.displays?.config||[]).find(a=>a.Tool===d.displayPreview);if(assignment)act({do:'displayPreview',assignment});return;}
@@ -1149,8 +1163,8 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('change', (e) => {
   const t = e.target;
   if(displayEdit(t)){t.blur();render();return;}
-  if(t.dataset.rotCount!==undefined){if(UI.rotLearn){UI.rotLearn=null;act({do:'rotaryCancel'},true);}const a=rotaryDraft(),n=+t.value;while(a.length<n)a.push({Name:'Rotary '+(a.length+1),Mode:0,Seconds:2,Positions:Array.from({length:12},(_,j)=>newRotaryPosition(j))});a.length=n;t.blur();render();return;}
-  if(t.dataset.rotSize!==undefined){if(UI.rotLearn){UI.rotLearn=null;act({do:'rotaryCancel'},true);}const ps=rotaryDraft()[+t.dataset.rotSize].Positions,n=+t.value;while(ps.length<n)ps.push(newRotaryPosition(ps.length));ps.length=n;t.blur();render();return;}
+  if(t.dataset.rotCount!==undefined){if(UI.rotLearn){UI.rotLearn=null;act({do:'rotaryCancel'},true);}const a=rotaryDraft(),n=+t.value;while(a.length<n)a.push({Name:'Rotary '+(a.length+1),Mode:0,Seconds:2,Positions:Array.from({length:12},(_,j)=>newRotaryPosition(j))});a.length=n;UI.rotSelected=n?Math.min(Math.max(0,UI.rotSelected??0),n-1):-1;UI.rotPosition=0;t.blur();render();return;}
+  if(t.dataset.rotSize!==undefined){if(UI.rotLearn){UI.rotLearn=null;act({do:'rotaryCancel'},true);}const ps=rotaryDraft()[+t.dataset.rotSize].Positions,n=+t.value;while(ps.length<n)ps.push(newRotaryPosition(ps.length));ps.length=n;UI.rotPosition=Math.min(UI.rotPosition||0,n-1);t.blur();render();return;}
   if(rotaryEdit(t)){if(t.tagName==='SELECT'){t.blur();render();}return;}
   if (t.dataset && t.dataset.rename !== undefined) act({ do: 'rename', i: +t.dataset.rename, name: t.value }, true);
   if (t.dataset && t.dataset.ptrack !== undefined) { act({ do: 'track', track: t.value }, true); t.blur(); }
@@ -1166,6 +1180,7 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'note') UI.note = e.target.value;
   if (e.target.id === 'bbq') { UI.bbq = e.target.value; const l = $('bblist'); if (l && S.bb.page && S.bb.page.rows) l.innerHTML = bbList(S.bb.page.rows); }
 });
+document.addEventListener('toggle', (e) => { if (e.target.dataset && e.target.dataset.rotAdvanced !== undefined) UI.rotAdvanced=e.target.open; }, true);
 document.addEventListener('toggle', (e) => { if (e.target.dataset && e.target.dataset.bbmore !== undefined) UI.bbMore = e.target.open; }, true);
 document.addEventListener('toggle', (e) => { if (e.target.dataset && e.target.dataset.perfopen !== undefined) UI.perfOpen = e.target.open; }, true);
 // « Prochain arrêt » stays open across the screen's refreshes (each poll rebuilds the page).
