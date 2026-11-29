@@ -80,3 +80,8 @@ Ce que Nathan a décidé, avec la date. Les idées refusées ne sont pas à repr
 - Mise à jour : jamais d'installation automatique sans manifeste signé ; pas de contournement. Sans clé : manuel.
 - Fréquences de télémétrie gardées (10 Hz, mur 1 + 9 messages/s) : aucune réduction sans mesure qui la justifie.
 - Le suivi de configuration ne prétend jamais qu'un matériel marche : ce que le plugin ne voit pas, le pilote le confirme.
+
+## Simplicité cockpit (29/11/2026)
+
+- Validé : cinq rubriques principales (Accueil, Affichages, Commandes, Mon équipe, Paramètres), une seule interface avec réglages avancés repliés plutôt que deux modes. Les fonctions inutilisées ne doivent pas encombrer l'écran. Une fonction garde un emplacement logique ; l'accueil sert à lancer et à signaler les étapes restantes. Cette navigation remplace celle du 27/11 sans supprimer les fonctionnalités.
+- Les écrans natifs Windows, les rotaries et les anciens affichages SimHub sont regroupés par usage, mais le moteur USB dédié et Dash Studio restent distincts tant que leur intégration n'est pas validée. Le Race Dash reste un chantier séparé.
