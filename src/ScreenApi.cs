@@ -268,9 +268,18 @@ namespace EnduranceManager.SimHub
                     case "setup": return Mark((string)a["key"], on);
                     case "diagCopy": { string text = Diagnostic(); OnScreen(() => Clipboard.SetText(text)); return Ok("Diagnostic copié, sans ton code ni ton nom. Colle-le dans ton message."); }
                     case "perf":
-                        if (on) Perf.Start(); else Perf.Stop();
-                        return Ok(on ? "Mesure lancée. Roule normalement, puis exporte." : "Mesure arrêtée.");
-                    case "perfExport": { string file = Perf.Export(); Process.Start(new ProcessStartInfo(System.IO.Path.GetDirectoryName(file)) { UseShellExecute = true }); return Ok("Mesure exportée : " + System.IO.Path.GetFileName(file)); }
+                        if (on) Perf.Start((string)a["scenario"]); else Perf.Stop();
+                        return Ok(on ? "Mesure lancée. Roule normalement, puis arrête et exporte." : "Mesure arrêtée : les chiffres sont figés.");
+                    case "perfReset": Perf.Reset(); return Ok("Mesure effacée.");
+                    case "perfExport":
+                        {
+                            if (Perf.StartedAt == null) return new { ok = false, message = "Aucune mesure à exporter." };
+                            string format = (string)a["format"];
+                            string file = Perf.Export(null, format == "json" || format == "csv" ? format : null);
+                            return Ok("Mesure exportée : " + System.IO.Path.GetFileName(file) + (format == null ? " (+ .csv)" : ""));
+                        }
+                    case "perfCopy": { string text = Perf.SummaryText(); OnScreen(() => Clipboard.SetText(text)); return Ok("Résumé copié."); }
+                    case "perfFolder": System.IO.Directory.CreateDirectory(Perf.Folder); Process.Start(new ProcessStartInfo(Perf.Folder) { UseShellExecute = true }); return Ok();
                     case "reportsDelete": Report.DeleteAll(); return Ok("Rapports en attente supprimés.");
                     case "companion": return Companion();
                     case "bbDeckFolder":

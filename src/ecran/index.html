@@ -382,7 +382,7 @@ async function poll() {
   const prefetch = !WIN && !bbPrefetched && !!S?.bb?.running;
   const askBB = wantsCommands() || prefetch;
   const askDash = !WIN && requestedPage === 'relais';
-  const query = [askBB ? 'bb=1' : '', askBB && requestedPage === 'bb' ? 'rows=1' : '', askDash ? 'dash=1' : '', !WIN && requestedPage === 'diagnostic' ? 'deckdiag=1&perf=1' : '', !WIN && requestedPage === 'deck' ? 'deck=1' : ''].filter(Boolean).join('&');
+  const query = [askBB ? 'bb=1' : '', askBB && requestedPage === 'bb' ? 'rows=1' : '', askDash ? 'dash=1' : '', !WIN && requestedPage === 'diagnostic' ? 'deckdiag=1&perf=1' : '', !WIN && requestedPage === 'deck' ? 'deck=1' : '', !WIN ? uiQuery() : ''].filter(Boolean).join('&');
   const seq = actSeq;
   try {
     const next = await fetchJson('/etat' + (query ? '?' + query : ''), { headers: { 'X-EM': '1' } }, POLL_MS);
@@ -430,7 +430,7 @@ async function poll() {
 // checks the result first (an action may have been done even without an answer).
 const LONG = ['bbPrepare', 'bbUndo', 'cleanup', 'zero', 'restore', 'update', 'rollback', 'signal', 'diagCopy', 'perfExport'];
 async function act(body, quiet) {
-  const key = [body.do, body.i, body.id, body.key].filter((x) => x !== undefined).join(':');
+  const key = [body.do, body.i, body.id, body.key, body.format].filter((x) => x !== undefined).join(':');
   if (acting.has(key)) return { ok: false, busy: true };
   acting.add(key); actSeq++;
   try {
@@ -546,22 +546,50 @@ function syncCard() {
 }
 // Mesure avancée (Perf.cs): the plugin's own timings on this PC, while the pilot drives. Off by default.
 function perfCard() {
-  const f = S.perf, n = (x) => String(x).replace('.', ',');
+  const f = S.perf, n = (x) => x == null ? '—' : String(x).replace('.', ',');
+  const has = f && f.startedAt;
+  const buttons = f && f.on
+    ? '<button class="btn p s" data-perf="0">Arrêter</button><button class="btn s" data-perfdo="perfCopy">Copier le résumé</button>'
+    : `<input class="field" id="perfScenario" maxlength="60" placeholder="Scénario (facultatif), ex. B écran secondaire" style="flex:1;min-width:0"><button class="btn p s" data-perf="1">Lancer la mesure</button>`;
+  const after = has && !f.on ? `<div class="btns"><button class="btn s" data-perfexport="csv">Exporter CSV</button><button class="btn s" data-perfexport="json">Exporter JSON</button><button class="btn s" data-perfdo="perfCopy">Copier le résumé</button><button class="btn s" data-perfdo="perfFolder">Ouvrir le dossier</button>${armed('perfReset', 'Réinitialiser', 'Confirmer : effacer la mesure')}</div>` : '';
   return `<details class="card stack" data-perfopen${UI.perfOpen ? ' open' : ''}><summary style="margin:0">Mesure avancée des performances</summary>
-    <p class="mut small">Mesure le temps de chaque partie du plugin pendant que tu roules (essais ou course, 15 min ou plus). Coupée, elle ne coûte rien. Export JSON et CSV dans Documents › Endurance Manager › Benchmark.</p>
-    <div class="btns">${f && f.on ? '<button class="btn s" data-perf="0">Arrêter</button>' : '<button class="btn p s" data-perf="1">Lancer la mesure</button>'}${f && f.parts && f.parts.length ? '<button class="btn s" data-act="perfExport">Exporter</button>' : ''}</div>
-    ${f && f.startedAt ? perfSummary(f, n) : ''}
-    ${f && f.parts && f.parts.length ? `<table class="perf"><thead><tr><th>Partie</th><th>Nb</th><th>Moy. ms</th><th>P95</th><th>P99</th><th>Max</th></tr></thead><tbody>${f.parts.map((x) => `<tr><td>${esc(x.name.replace(/^\d+[a-z]? /, ''))}</td><td>${x.count}</td><td>${n(x.avg)}</td><td>${n(x.p95)}</td><td>${n(x.p99)}</td><td>${n(x.max)}</td></tr>`).join('')}</tbody></table>` : ''}
-    ${f && f.counters && f.counters.length ? `<table class="perf"><thead><tr><th>Compteur</th><th>Total</th><th>Par heure</th></tr></thead><tbody>${f.counters.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.total}</td><td>${x.perHour}</td></tr>`).join('')}${(f.queues || []).map((x) => `<tr><td>${esc(x.name)} (file)</td><td>${x.last}</td><td>max ${x.max}</td></tr>`).join('')}</tbody></table>` : ''}
+    <p class="mut small">Coupée par défaut, elle ne coûte rien. « Arrêter » fige les chiffres ; l’export va dans Documents › Endurance Manager › Benchmark.</p>
+    <div class="btns">${buttons}</div>${after}
+    ${has ? perfSections(f, n) : ''}
   </details>`;
 }
-// The figures of the whole measure: SimHub as a whole, then what the plugin measured of itself.
-function perfSummary(f, n) {
-  const h = f.simhub || {}, p = f.plugin || {}, m = f.memory || {}, r = f.reading || {};
-  const threads = (p.threads || []).map((t) => `${esc(t.name)} ${n(t.cpuOneCore)} % d’un cœur`).join(' · ');
-  return `<p class="small mut">${f.on ? 'Depuis' : 'Mesure arrêtée · du'} ${esc(f.startedAt)}${f.stoppedAt ? ' au ' + esc(f.stoppedAt.slice(11)) : ''} (${Math.round(f.seconds / 60)} min)</p>
-    <p class="small"><b>SimHub entier</b> : ${n(h.cpuAllCores)} % du CPU (${n(h.cpuOneCore)} % d’un cœur) · mémoire ${n(m.privateFirst)} → ${n(m.privateLast)} Mo (moy. ${n(m.privateAvg)}, max ${n(m.privateMax)}, ${n(m.privatePerHour)} Mo/h) · GC ${h.gen0} / ${h.gen1} / ${h.gen2}</p>
-    <p class="small"><b>Plugin mesuré</b> : ${n(p.measuredMsPerSecond)} ms par seconde (${n(p.shareOfSimhub)} % du temps CPU de SimHub)${threads ? ' · ' + threads : ''} · lecture en piste ${n(r.hz)} par seconde sur ${Math.round((r.drivingSeconds || 0) / 60)} min</p>`;
+// The measure in six parts (Résumé open, the rest folded): SimHub as a whole, WebView2 and what the plugin measured of
+// itself are never mixed.
+function perfSections(f, n) {
+  const h = f.simhub || {}, w = f.webview || {}, p = f.plugin || {}, r = f.reading || {}, c = f.cost || {};
+  const agg = (a, unit) => a ? `${n(a.first)} → ${n(a.last)} ${unit} (min ${n(a.min)}, moy. ${n(a.avg)}, max ${n(a.max)})` : '—';
+  const row = (label, value) => `<tr><td>${esc(label)}</td><td>${value}</td></tr>`;
+  const table = (rows) => `<table class="perf"><tbody>${rows.join('')}</tbody></table>`;
+  const parts = (test) => { const list = (f.parts || []).filter((x) => test(x.name)); return list.length ? `<table class="perf"><thead><tr><th>Partie</th><th>Nb</th><th>Moy.</th><th>P50</th><th>P95</th><th>P99</th><th>Max</th></tr></thead><tbody>${list.map((x) => `<tr><td>${esc(x.name.replace(/^\d+[a-z]? /, ''))}</td><td>${x.count}</td><td>${n(x.avg)}</td><td>${n(x.p50)}</td><td>${n(x.p95)}</td><td>${n(x.p99)}</td><td>${n(x.max)}</td></tr>`).join('')}</tbody></table><p class="mut small">En ms, temps écoulé (attentes comprises), pas du CPU. Centiles à ±2 %.</p>` : '<p class="mut small">Rien de mesuré ici pendant la mesure.</p>'; };
+  const counters = (test) => { const list = (f.counters || []).filter((x) => test(x.name)).map((x) => row(x.name, `${x.total} · ${x.perHour}/h`)).concat((f.maxima || []).filter((x) => test(x.name)).map((x) => row(x.name, String(x.max)))); return list.length ? table(list) : '<p class="mut small">Aucun.</p>'; };
+  const states = (key) => { const s = (f.states || {})[key]; return s ? Object.keys(s).map((k) => `${esc(k)} ${Math.round(s[k] / 60 * 10) / 10} min`).join(' · ') : '—'; };
+  const fold = (title, body, open) => `<details class="stack"${open ? ' open' : ''}><summary><b>${title}</b></summary>${body}</details>`;
+  const ctx = f.context || {};
+  return fold('1. Résumé', `<p class="small mut">${f.scenario ? 'Scénario « ' + esc(f.scenario) + ' » · ' : ''}${f.on ? 'En cours depuis' : 'Arrêtée · du'} ${esc(f.startedAt)}${f.stoppedAt ? ' au ' + esc(f.stoppedAt.slice(11)) : ''} (${Math.round(f.seconds / 60)} min)${ctx.voiture ? ' · ' + esc(ctx.voiture) : ''}${ctx.circuit ? ' · ' + esc(ctx.circuit) : ''}${ctx['séance'] ? ' · ' + esc(ctx['séance']) : ''}</p>`
+      + table([row('SimHub entier', `${n(h.cpuAllCores)} % du CPU (P95 ${n((h.cpuSamples || {}).p95)}, max ${n((h.cpuSamples || {}).max)}) · ${n((h.privateMb || {}).last)} Mo`),
+        row('WebView2 de SimHub', `${n((w.cpuAllCores || {}).avg)} % du CPU · ${n((w.privateMb || {}).max)} Mo max`),
+        row('Plugin, temps mesuré', `${n(p.measuredMsPerSecond)} ms par seconde`),
+        row('Lecture en piste', `${n(r.mainHz)} par seconde sur ${Math.round((r.activeSeconds || 0) / 60)} min`),
+        row('Coût de la mesure', `${n(c.msPerSecond)} ms par seconde`)]), true)
+    + fold('2. CPU et mémoire', table([row('CPU SimHub (tous les cœurs)', `moy. ${n(h.cpuAllCores)} % · P95 ${n((h.cpuSamples || {}).p95)} · P99 ${n((h.cpuSamples || {}).p99)} · max ${n((h.cpuSamples || {}).max)} · ${n(h.cpuSeconds)} s de CPU`),
+        row('Mémoire privée', agg(h.privateMb, 'Mo') + ` · ${n(h.privatePerHour)} Mo/h`), row('Working set', agg(h.workingSetMb, 'Mo')), row('Mémoire .NET', agg(h.managedMb, 'Mo')),
+        row('Fils', agg(h.threads, '')), row('Poignées', agg(h.handles, '')),
+        row('GC 0 / 1 / 2', `${(h.gc || {}).gen0} / ${(h.gc || {}).gen1} / ${(h.gc || {}).gen2} · ${n((h.gc || {}).perMinute)} gen0/min`),
+        row('WebView2', `${n((w.processes || {}).max)} processus · CPU ${n((w.cpuAllCores || {}).avg)} % (max ${n((w.cpuAllCores || {}).max)}) · ${agg(w.privateMb, 'Mo')}`),
+        row('Fil de lecture du plugin (CPU propre)', (p.threads || []).map((t) => `${n(t.cpuOneCore)} % d’un cœur`).join(' · ') || '—')])
+      + '<p class="mut small">SimHub entier compte tous ses plugins, dashs et écrans. Seul le fil de lecture est une consommation propre du plugin.</p>')
+    + fold('3. Télémétrie', table([row('Temps', states('jeu')), row('Lecture principale', `${n(r.mainHz)} Hz sur ${Math.round(r.activeSeconds || 0)} s en piste · ${r.mainLate} retards > 200 ms · ${r.mainStalls} arrêts > 1 s`),
+        row('Mur regardé (30 Hz attendus)', `${n(r.watchedHz)} Hz sur ${Math.round(r.watchedSeconds || 0)} s · ${r.watchedLate} retards > 100 ms`)]) + parts((x) => /^[0-7] /.test(x)) + counters((x) => x.startsWith('Lecture')))
+    + fold('4. Interface', table([row('Fenêtre SimHub', states('fenêtre SimHub')), row('Écran du plugin', states('écran du plugin'))]) + parts((x) => /^(8|9|10|11)[a-z]? /.test(x)) + counters((x) => x.startsWith('Écran') || x.startsWith('Mur')))
+    + fold('5. Réseau', table([row('Partage', states('partage'))]) + counters((x) => x.startsWith('API LMU') || x.startsWith('Site') || x.startsWith('Partage')) + parts((x) => /^1[34] /.test(x))
+      + '<p class="mut small">Octets utiles : le contenu des messages, sans l’en-tête WebSocket ni le chiffrement.</p>')
+    + fold('6. Stabilité', table([row('Mémoire', `${n(h.privatePerHour)} Mo/h`), row('Fils et poignées', `${n((h.threads || {}).first)} → ${n((h.threads || {}).last)} · ${n((h.handles || {}).first)} → ${n((h.handles || {}).last)}`)].concat((f.queues || []).map((q) => row(q.name, `${q.last} (max ${q.max})`))))
+      + `<p class="mut small">Coût de la mesure : ${c.measures} mesures à ${n(c.nsPerMeasure)} ns + échantillonnage = ${n(c.totalMs)} ms en tout.</p>`);
 }
 function health(label, status, detail) { return `<div class="row"><div class="t"><b>${esc(label)}</b><div class="mut small">${esc(detail)}</div></div><span class="pill">${esc(status)}</span></div>`; }
 function deckPage() {
@@ -886,14 +914,27 @@ function bbList(rows) {
 }
 
 // ── Render ───────────────────────────────────────────────────────────────────────────────────────────────────────
+// Mesure avancée only (S.perf.on): how long the page takes to redraw, sent with the next reading (ui=), nothing else.
+const UIM = { r: [], f: [], b: 0 };
+const fix = (ms) => Math.round(ms * 100) / 100;
 function render() {
   if (!S) return;
+  const t0 = performance.now();
+  try { renderNow(); } finally { if (S && S.perf && S.perf.on && UIM.r.length < 20) UIM.r.push(fix(performance.now() - t0)); }
+}
+function uiQuery() {
+  if (!(S && S.perf && S.perf.on)) return '';
+  const ui = `r:${UIM.r.join(';')},f:${UIM.f.join(';')},b:${UIM.b},h:${document.hidden ? 1 : 0}`;
+  UIM.r = []; UIM.f = []; UIM.b = 0;
+  return 'p=' + encodeURIComponent(UI.page || '') + '&ui=' + encodeURIComponent(ui);
+}
+function renderNow() {
   if (WIN) { $('main').innerHTML = renderWin(); return; }
   if (!PAGES[UI.page]) UI.page = 'home';
   renderNav();
   // Never redrawn under the pilot's typing.
   const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && document.activeElement.type !== 'checkbox';
-  if (!typing) { const main=$('main'); const output=(UI.offline ? '<p class="note" role="alert">Le plugin ne répond plus : les informations affichées peuvent être anciennes.</p>' : '') + PAGES[UI.page](); if (main._emHtml !== output) { const focus=document.activeElement; const key=focus && main.contains(focus) ? JSON.stringify(focus.dataset) : null; main.innerHTML=output; main._emHtml=output; if (key && key !== '{}') { const next=Array.from(main.querySelectorAll('button,input,select')).find(x=>JSON.stringify(x.dataset)===key); if(next) next.focus({preventScroll:true}); } } }
+  if (!typing) { const main=$('main'); const output=(UI.offline ? '<p class="note" role="alert">Le plugin ne répond plus : les informations affichées peuvent être anciennes.</p>' : '') + PAGES[UI.page](); if (main._emHtml !== output) { const focus=document.activeElement; const key=focus && main.contains(focus) ? JSON.stringify(focus.dataset) : null; main.innerHTML=output; main._emHtml=output; if (S.perf && S.perf.on) { UIM.b++; const t1 = performance.now(); requestAnimationFrame(() => { if (UIM.f.length < 20) UIM.f.push(fix(performance.now() - t1)); }); } if (key && key !== '{}') { const next=Array.from(main.querySelectorAll('button,input,select')).find(x=>JSON.stringify(x.dataset)===key); if(next) next.focus({preventScroll:true}); } } }
   renderGuide();
 }
 
@@ -912,7 +953,9 @@ document.addEventListener('click', async (e) => {
   if (d.arm) { UI.arm = UI.arm === d.arm ? null : d.arm; render(); return; }
   if (d.confirmact) { UI.arm = null; render(); act({ do: d.confirmact }); return; }
   if (d.channel) { act({ do: 'channel', value: d.channel }); return; }
-  if (d.perf) { act({ do: 'perf', on: d.perf === '1' }); return; }
+  if (d.perf) { act({ do: 'perf', on: d.perf === '1', scenario: d.perf === '1' ? ($('perfScenario') || {}).value || '' : undefined }); return; }
+  if (d.perfdo) { act({ do: d.perfdo }); return; }
+  if (d.perfexport) { act({ do: 'perfExport', format: d.perfexport }); return; }
   if (d.refresh !== undefined) { requestRefresh(); return; }
   if (d.go) { if (UI.guide) { UI.guide = false; act({ do: UI.step === 3 ? 'guideDone' : 'guideLater' }, true); } if (d.commandmode) UI.commandMode = 'commands'; navigate(d.go); return; }
   if (d.dashfilter) { UI.dashFilter = d.dashfilter; render(); return; }

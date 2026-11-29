@@ -165,6 +165,7 @@ namespace EnduranceManager.SimHub
                 {
                     client.ReceiveTimeout = HeadMs; client.SendTimeout = 3000;
                     var stream = client.GetStream();
+                    long perfHead = Perf.Begin();
                     var head = ReadHead(stream, HeadMs);
                     if (head == null) return;
                     var parts = head.Count > 0 ? head[0].Split(' ') : new string[0];
@@ -185,7 +186,12 @@ namespace EnduranceManager.SimHub
                         // Mesure avancée: the whole request by kind of page, then building, JSON and sending apart.
                         long perfAsk = Perf.Begin();
                         string kind = path == "etat" && perfAsk != 0 ? Perf.ScreenKind(query) : null;
-                        if (path == "etat") { answer = state(query); Perf.End("8a écran · construire l'état · " + kind, perfAsk); }
+                        if (path == "etat")
+                        {
+                            if (kind != null) { Perf.End("8r écran · réception de la requête (connexion locale)", perfHead); Perf.Count("Écran · /etat · " + kind); Perf.Ui(query); }
+                            answer = state(query);
+                            Perf.End("8a écran · construire l'état · " + kind, perfAsk);
+                        }
                         else
                         {
                             if (parts[0] != "POST") { Send(stream, 405, "text/plain", Encoding.UTF8.GetBytes("POST")); return; }

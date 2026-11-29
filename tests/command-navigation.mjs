@@ -11,7 +11,7 @@ return (async () => {
   const WIN = false, UI = { page:'home', seenGuide:true }, document = {hidden:false};
   const calls = [], timers = [], replies = [];
   let renders = 0;
-  const save = () => {}, $ = () => ({scrollTop:0}), render = () => {renders++;}, toast = () => {};
+  const save = () => {}, $ = () => ({scrollTop:0}), render = () => {renders++;}, toast = () => {}, uiQuery = () => '';
   const setTimeout = (fn, delay) => {timers.push(delay);return timers.length;}, clearTimeout = () => {};
   const fetch = async url => {calls.push(url);const next = replies.shift(); if(next instanceof Error) throw next; if(typeof next==='function') return next(); return {ok:true,json:async()=>JSON.parse(JSON.stringify(next))};};
   ${source}

@@ -125,6 +125,7 @@ namespace EnduranceManager.SimHub
             var stateMethod = Kind("Preparer").GetMethod("State", Any);
             Func<int, string> roleOf = i => Text(Call(output, "OutputRole", i));
 
+            long perfRows = Perf.Begin();
             var rows = full ? new List<object>() : Volatile.Read(ref lastRows);
             if (full)
             foreach (var f in Functions())
@@ -163,7 +164,8 @@ namespace EnduranceManager.SimHub
                 });
             }
 
-            if (full) Volatile.Write(ref lastRows, rows);
+            if (full) { Volatile.Write(ref lastRows, rows); Perf.End("9d commandes FMT · liste : commandes et boutons du Control Mapper", perfRows); }
+            long perfRest = Perf.Begin();
             var serviceState = Get(service, "State");
             bool connected = serviceState != null && (bool)Get(serviceState, "Connected");
             bool menu = serviceState != null && Get(serviceState, "Menu") != null;
@@ -172,7 +174,7 @@ namespace EnduranceManager.SimHub
             var checks = ((IEnumerable)SafeCall(p, "SelfCheck") ?? new object[0]).Cast<object>().Select(c => new { ok = (bool)Get(c, "Ok"), text = Text(Get(c, "Text")) }).ToList();
             List<string> lines;
             lock (gate) lines = log.ToList();
-            return new
+            var built = new
             {
                 lmu = new
                 {
@@ -193,6 +195,8 @@ namespace EnduranceManager.SimHub
                 test = lastTest,
                 version = Text(Get(p, "Version")),
             };
+            Perf.End("9e commandes FMT · état LMU, Control Mapper et vérifications", perfRest);
+            return built;
         }
 
         static object SafeCall(object o, string name) { try { return Call(o, name); } catch { return null; } }

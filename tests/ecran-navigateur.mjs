@@ -33,17 +33,26 @@ const state = (over = {}) => Object.assign({
   setup: { dash: { at: '2026-11-28 21:10', stale: false }, deck: { at: '2026-11-28 21:12', stale: false }, deckImported: { at: '2026-11-28 21:15', stale: true } },
   deck: { app: '7.6.1', appOk: true, running: true, plugin: '1.4.2', simhub: '9.13.7', simhubOk: true, installer: true, exported: '28/11 21:14', fingerprint: 'aaaaaaaaaaaa' },
   sync: { waiting: 2, held: 1, lastSent: '28/11 20:58', lastRefusal: null, reports: { on: true, waiting: 3, held: 0, refused: 1, lastRefusal: '(403) module coupé', lastSent: '20:40' } },
-  perf: { on: true, startedAt: '2026-11-28 21:00:00', stoppedAt: null, seconds: 1260, cores: 16,
-    simhub: { cpuAllCores: 5.78, cpuOneCore: 92.5, gen0: 17937, gen1: 412, gen2: 9 },
-    plugin: { measuredMsPerSecond: 1.42, measuredOneCore: 0.14, shareOfSimhub: 1.5, threads: [{ name: 'lecture du jeu', cpuOneCore: 0.21 }] },
-    memory: { privateFirst: 580.2, privateAvg: 584.9, privateMax: 590.4, privateLast: 585.6, privatePerHour: 15.4, managedFirst: 120.1, managedMax: 160.3, managedLast: 131.2, minutes: [[0, 580.2, 120.1], [1, 582, 125]] },
-    reading: { drivingSeconds: 840, hz: 9.98 },
-    counters: [{ name: 'API LMU : toutes les requêtes', total: 431, perHour: 1849 }, { name: 'API LMU · garage/UIScreen/RepairAndRefuel', total: 10, perHour: 42 }, { name: 'Partage · octets envoyés', total: 485000, perHour: 2080000 }],
+  perf: { on: true, scenario: 'B écran secondaire', startedAt: '2026-11-28 21:00:00', stoppedAt: null, seconds: 1260, cores: 16,
+    context: { version: '0.3.0 (abc1234)', voiture: 'Porsche 963', circuit: 'Le Mans', 'séance': 'essais 1' },
+    simhub: { cpuAllCores: 5.78, cpuOneCore: 92.5, cpuSeconds: 1165.3, cpuSamples: { count: 252, avg: 5.8, p95: 8.1, p99: 11.2, max: 14.9 },
+      privateMb: { first: 580.2, last: 585.6, min: 579.9, avg: 584.9, max: 590.4 }, workingSetMb: { first: 700, last: 712, min: 699, avg: 705, max: 720 }, managedMb: { first: 120.1, last: 131.2, min: 110, avg: 125, max: 160.3 },
+      threads: { first: 88, last: 90, min: 86, avg: 89, max: 93 }, handles: { first: 3100, last: 3120, min: 3090, avg: 3110, max: 3150 }, privatePerHour: 15.4,
+      gc: { gen0: 17937, gen1: 412, gen2: 9, total: 18358, perMinute: 854.1, gen2PerHour: 25.7 } },
+    webview: { processes: { first: 6, last: 6, min: 6, avg: 6, max: 7 }, cpuAllCores: { first: 0.4, last: 0.5, min: 0.2, avg: 0.6, max: 2.1 }, privateMb: { first: 210, last: 214, min: 205, avg: 212, max: 230 } },
+    plugin: { measuredMsPerSecond: 1.42, shareOfSimhubCpu: 1.5, threads: [{ name: 'lecture du jeu', cpuOneCore: 0.21 }] },
+    reading: { states: { 'en piste': 840, 'menus ou garage': 420 }, activeSeconds: 838, mainHz: 9.98, mainLate: 3, mainStalls: 0, watchedSeconds: 300, watchedHz: 29.6, watchedLate: 12 },
+    states: { jeu: { 'en piste': 840, 'menus ou garage': 420 }, 'fenêtre SimHub': { 'ouverte, pas au premier plan': 1200, 'réduite': 60 }, 'écran du plugin': { 'page web affichée': 1260 }, partage: { 'connecté, regardé': 300, 'connecté, personne ne regarde': 540 } },
+    cost: { measures: 9000, nsPerMeasure: 120, totalMs: 310.5, msPerSecond: 0.246 },
+    counters: [{ name: 'API LMU : requêtes', total: 431, perHour: 1849 }, { name: 'API LMU · garage/UIScreen/RepairAndRefuel', total: 10, perHour: 42 }, { name: 'Partage · octets utiles envoyés', total: 485000, perHour: 2080000 }, { name: 'Écran · /etat · diagnostic · bb=1 + diagnostic détaillé', total: 120, perHour: 343 }, { name: 'Lecture · lectures principales en piste', total: 8400, perHour: 24000 }],
+    maxima: [{ name: 'Partage · plus gros message complet (octets)', max: 4210 }],
     queues: [{ name: "séances en attente d'envoi", last: 0, max: 1, avg: 0.2 }],
     parts: [
-    { name: '0 lecture complète (en piste)', count: 12600, avg: 0.116, min: 0.012, p50: 0.081, p95: 0.24, p99: 0.48, max: 11.06 },
-    { name: '8a écran · construire l\'état · léger + commandes sans la liste', count: 266, avg: 3.2, min: 1.1, p50: 2.9, p95: 6.1, p99: 9.8, max: 12.4 },
-    { name: '9a commandes FMT · attente du fil de SimHub', count: 120, avg: 21.3, min: 0.4, p50: 18.2, p95: 61.5, p99: 151.2, max: 193.6 }] },
+    { name: '0 lecture complète (en piste)', count: 12600, avg: 0.116, min: 0.012, p50: 0.081, p90: 0.2, p95: 0.24, p99: 0.48, max: 11.06 },
+    { name: '8 écran · total · diagnostic · bb=1 + diagnostic détaillé', count: 120, avg: 41.2, min: 3.1, p50: 33.4, p90: 70.2, p95: 88.4, p99: 150.2, max: 193.6 },
+    { name: '8a écran · construire l\'état · léger + commandes sans la liste', count: 266, avg: 3.2, min: 1.1, p50: 2.9, p90: 5, p95: 6.1, p99: 9.8, max: 12.4 },
+    { name: '9a commandes FMT · attente du fil de SimHub', count: 120, avg: 21.3, min: 0.4, p50: 18.2, p90: 50, p95: 61.5, p99: 151.2, max: 193.6 },
+    { name: '13 API LMU · temps de réponse', count: 431, avg: 2.1, min: 0.6, p50: 1.4, p90: 3.9, p95: 5.2, p99: 12.5, max: 31 }] },
   site: { state: 'ok', title: 'Connecté', detail: 'Max · FMT · endurance-manager.app · dernier envoi à 20:58', linked: true, verified: true, status: 'ok', checkedAt: '21:00', origin: 'https://endurance-manager.app' },
   game: { state: 'idle', title: 'Ouvert', detail: 'Au menu ou au garage' },
   modules: { relais: true, profils: true, bb: true, mur: true, memo: true, equipe: true, dev: true },
@@ -62,10 +71,11 @@ const state = (over = {}) => Object.assign({
 
 // The fake plugin: /etat answers the current state (or hangs when asked to), /action records what it got.
 let current = state(), hang = false, visit = 0;
-const actions = [];
+const actions = [], queries = [];
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/etat') {
+    queries.push(url.search);
     if (hang) return; // never answered: the page must give up by itself
     res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(current)); return;
   }
@@ -157,6 +167,49 @@ try {
   await page.click('[data-confirmact="wallKey"]');
   await page.waitForTimeout(300);
   check(actions.some((a) => a.do === 'wallKey'), 'nouvelle clé : envoyée après confirmation');
+
+  // Mesure avancée: six folded parts that never overflow, opened all at once at 860 px.
+  for (const width of [1280, 860]) {
+    await page.setViewportSize({ width, height: 820 });
+    await page.goto(at('diagnostic'));
+    await page.waitForSelector('[data-perfopen]');
+    await page.evaluate(() => document.querySelectorAll('[data-perfopen], [data-perfopen] details').forEach((d) => { d.open = true; }));
+    await page.waitForTimeout(200);
+    const perf = await page.evaluate(() => { const m = document.querySelector('main'); const t = document.querySelector('[data-perfopen]').textContent; return { wide: m.scrollWidth - m.clientWidth, t }; });
+    check(perf.wide <= 1 && ['1. Résumé', '2. CPU et mémoire', '3. Télémétrie', '4. Interface', '5. Réseau', '6. Stabilité'].every((x) => perf.t.includes(x)) && /WebView2 de SimHub/.test(perf.t) && /Fil de lecture du plugin/.test(perf.t),
+      `mesure avancée à ${width} px : six parties, SimHub / WebView2 / plugin séparés${perf.wide > 1 ? ', déborde de ' + perf.wide + ' px' : ''}`);
+  }
+  await page.setViewportSize({ width: 1280, height: 820 });
+  // While it measures, the page says which page it is and how long it took to draw (ui=); never when it does not.
+  queries.length = 0;
+  await page.waitForTimeout(3500);
+  check(queries.some((q) => /[?&]p=diagnostic/.test(q) && /[?&]ui=r%3A\d/.test(q)), 'mesure allumée : page et temps de rendu envoyés avec /etat');
+  current = state({ perf: null });
+  await page.goto(at('home'));
+  await page.waitForSelector('#main .page');
+  queries.length = 0;
+  await page.waitForTimeout(3500);
+  check(queries.length > 0 && queries.every((q) => !/ui=|[?&]p=/.test(q)), 'mesure coupée : /etat sans rien de plus');
+  // A hidden page asks nothing; it reads again when it shows.
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+  await page.waitForTimeout(500);
+  queries.length = 0;
+  await page.waitForTimeout(4000);
+  const hiddenAsked = queries.length;
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
+  await page.waitForTimeout(3500);
+  check(hiddenAsked === 0 && queries.length > 0, `page masquée : aucune lecture (${hiddenAsked}), reprise quand elle revient`);
+  // A stopped measure: export CSV / JSON, copy, reset after confirmation.
+  current = state({ perf: Object.assign({}, state().perf, { on: false, stoppedAt: '2026-11-28 21:21:00' }) });
+  await page.goto(at('diagnostic'));
+  await page.waitForSelector('[data-perfopen]');
+  await page.evaluate(() => { document.querySelector('[data-perfopen]').open = true; });
+  actions.length = 0;
+  await page.click('[data-perfexport="csv"]'); await page.click('[data-perfexport="json"]');
+  await page.click('[data-arm="perfReset"]');
+  await page.waitForTimeout(400);
+  check(actions.some((x) => x.do === 'perfExport' && x.format === 'csv') && actions.some((x) => x.do === 'perfExport' && x.format === 'json') && !actions.some((x) => x.do === 'perfReset'), 'mesure arrêtée : export CSV et JSON, réinitialisation pas sans confirmation');
+  current = state();
 
   // The guide: « Plus tard » is not « Terminer ».
   current = state({ guideDone: false, guideFinished: false });
