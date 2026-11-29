@@ -247,7 +247,10 @@ namespace EnduranceManager.SimHub
             MakeServer();
             wallServer.Start(Settings.Wall);
             var displayDispatcher = System.Windows.Application.Current?.Dispatcher;
-            if (displayDispatcher != null) Displays = new DisplayManager(this, displayDispatcher);
+            try {
+                Settings.Displays = DisplayManager.Validate(Settings.Displays);
+                if (displayDispatcher != null) Displays = new DisplayManager(this, displayDispatcher);
+            } catch (Exception e) { Settings.Displays = new DisplayAssignment[0]; EnduranceManager.SimHub.Report.Error("Configuration écrans", e); }
             foreach (var (name, get) in WallProperties.All) this.AttachDelegate(name, () => { wallSeen.Seen(); return get(wall.View); });
             lovely = new Lovely(home);
             // The game's live standings are for the race figures only: listened to while they are wanted.
