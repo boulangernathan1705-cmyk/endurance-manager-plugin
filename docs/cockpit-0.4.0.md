@@ -33,7 +33,7 @@ Chantier expérimental séparé de la stabilisation 0.3.0. Branche issue de la P
 
 ## Race Dash (validé pour l'orientation, maquette à valider)
 
-Référence ergonomique : NeoSuperDash 1.6.1.3. Conserver les jauges inspirées de LMU, les cadres qui délimitent les groupes, la densité, les repères et les différents états ; identité Endurance Manager. Ne pas copier les ressources ou le code d'un autre produit sans autorisation. Inventorier les dépendances et les formules avant de proposer la maquette. Ne pas lancer une refonte graphique générique.
+Référence ergonomique : NeoSuperDash 1.6.1.3. Conserver les jauges inspirées de LMU, les cadres qui délimitent les groupes, la densité, les repères et les différents états ; identité Endurance Manager. Ne pas copier les ressources ou le code d'un autre produit sans autorisation. Inventorier les dépendances et les formules avant de proposer la maquette. Ne pas lancer une refonte graphique générique. Inventaire du ZIP : [race-dash-inventaire-neosuperdash.md](race-dash-inventaire-neosuperdash.md).
 
 ## Validation
 
