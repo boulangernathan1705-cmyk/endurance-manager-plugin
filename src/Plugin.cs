@@ -834,7 +834,7 @@ namespace EnduranceManager.SimHub
                             GameState = driving ? "track" : "menu";
                             // Hybrid regen for the Stream Deck: read in the pits and just after the pit exit only (LMU does not
                             // update it on track), then kept as the last known value for this car and session.
-                            if (driving && Settings.CompanionOn && regenSchedule.Due(sample.MotorState > 0, sample.InPits, sample.ET, out bool atPitExit) && !Game.RegenBusy)
+                            if (driving && (Settings.CompanionOn || race) && regenSchedule.Due(sample.MotorState > 0, sample.InPits, sample.ET, out bool atPitExit) && !Game.RegenBusy)
                             {
                                 string regenKey = GameApi.RegenKey(sample);
                                 ThreadPool.QueueUserWorkItem(_ => Game.ReadDeckRegen(regenKey, atPitExit));
@@ -900,8 +900,8 @@ namespace EnduranceManager.SimHub
                                 else Practice.Hide();
                                 if (driving && Settings.Overlays) Perf.End("7 overlay relais", perfPart);
                             }
-                            if (race && driving && frozen == 0) try { raceDash.Publish(sample, recorder.Current, raceCourse, tick % 10 == 0 && Practice.OnTrack ? Practice.View : null, Rotary, Settings.Rotaries, tick % 10 == 0, lovely.RaceCar(sample.Car,sample.Class), buffer, Computed.Predicted, api.Setup, Game.DeckRegen); } catch (Exception e) { raceDash.Clear(); EnduranceManager.SimHub.Report.Error("Race Dash", e); }
-                            else raceDash.Clear();
+                            if (race && driving && frozen == 0) try { raceDash.Publish(sample, recorder.Current, raceCourse, tick % 10 == 0 && Practice.OnTrack ? Practice.View : null, Rotary, Settings.Rotaries, tick % 10 == 0, lovely.RaceCar(sample.Car,sample.Class), buffer, Computed.Predicted, api.SetupFor(GameApi.RegenKey(sample)), Game.DeckRegen); } catch (Exception e) { raceDash.Clear(); EnduranceManager.SimHub.Report.Error("Race Dash", e); }
+                            else if (!race || !driving) raceDash.Clear(); // keep a held frame only until its existing expiry; never republish frozen data
                             misses = driving ? 0 : misses + 1;
                             // The game's API when the car stands in the pits, at most every 30 s, or in the garage and
                             // menus, every 5 s for the setup being loaded; on track only the daylight, once a minute. Read
@@ -909,7 +909,8 @@ namespace EnduranceManager.SimHub
                             if (driving && sample.InPits && sample.Speed < 1 && tick % 300 == 0 && !api.Busy)
                             {
                                 string compound = sample.FrontCompound;
-                                ThreadPool.QueueUserWorkItem(_ => api.Read(compound));
+                                string setupContext = GameApi.RegenKey(sample);
+                                ThreadPool.QueueUserWorkItem(_ => api.Read(compound, false, setupContext));
                             }
                             else if (driving && tick % 600 == 0 && !api.Busy) ThreadPool.QueueUserWorkItem(_ => api.ReadLight());
                             // The pit screens answer in the garage too: read there while the service times are still
@@ -918,7 +919,8 @@ namespace EnduranceManager.SimHub
                             {
                                 string compound = ok ? sample.FrontCompound : null;
                                 bool setupOnly = api.Service != null;
-                                ThreadPool.QueueUserWorkItem(_ => api.Read(compound, setupOnly));
+                                string setupContext = ok ? GameApi.RegenKey(sample) : null;
+                                ThreadPool.QueueUserWorkItem(_ => api.Read(compound, setupOnly, setupContext));
                             }
                             Perf.Loop(driving, perfTick, driving && Settings.Share && live.Watching);
                             // In between, while a page watches the car: two more readings of it for the wall's curves

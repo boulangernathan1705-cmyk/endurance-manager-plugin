@@ -84,7 +84,7 @@ namespace EnduranceManager.SimHub
                 if (group.Contains("gte")) return c.Contains("gte");
                 if (group.Contains("lmp2")) return c.Contains("lmp2");
                 if (group.Contains("lmp3")) return c.Contains("lmp3");
-                if (group.Contains("hyper") || group.Contains("lmh") || group.Contains("lmdh")) return c.Contains("hyper") || c.Contains("lmh") || c.Contains("lmdh");
+                if (group.Contains("hyper") || group.Contains("lmh") || group.Contains("lmdh")) return c == "hyp" || c.Contains("hyper") || c.Contains("lmh") || c.Contains("lmdh");
                 return true;
             }
             profiles = profiles.Where(Match).ToArray();

@@ -56,6 +56,9 @@ namespace EnduranceManager.SimHub
         public GameForecast Game { get; private set; }
         // The setup loaded in the garage (garage › summary › activeSetup), as the pilot named it.
         public string Setup { get; private set; }
+        sealed class ContextSetup { public string Key, Name; }
+        volatile ContextSetup contextSetup;
+        public string SetupFor(string key) { var c=contextSetup; return c!=null && c.Key==key ? c.Name : null; }
         // Daylight from the game's weather (currentWeather › lightLevel: 0 at night, 1 in full day), and when it was read.
         public double? Light { get; private set; }
         public DateTime LightAt { get; private set; }
@@ -76,12 +79,12 @@ namespace EnduranceManager.SimHub
 
         // One read of the setup and, with the car in the pits, of the two screens; what is missing keeps its last value.
         // Never throws: it runs on a pool thread, where an error would close SimHub.
-        public void Read(string compound, bool setupOnly = false)
+        public void Read(string compound, bool setupOnly = false, string setupContext = null)
         {
             if (System.Threading.Interlocked.Exchange(ref busy, 1) == 1) return;
             try
             {
-                ReadSetup();
+                ReadSetup(setupContext);
                 if (!setupOnly) ReadScreens(compound);
             }
             catch { }
@@ -111,10 +114,14 @@ namespace EnduranceManager.SimHub
         // The daylight for a lap ending now: the last reading, when it is recent enough to tell day from night.
         public double? CurrentLight() => Light.HasValue && Tape.Now - LightAt < TimeSpan.FromMinutes(3) ? Light : null;
 
-        void ReadSetup()
+        void ReadSetup(string setupContext)
         {
             var name = Get("garage/summary")?["activeSetup"];
-            if (name != null && name.Type == JTokenType.String && ((string)name).Trim() != "") Setup = ((string)name).Trim();
+            if (name != null && name.Type == JTokenType.String && ((string)name).Trim() != "")
+            {
+                Setup = ((string)name).Trim();
+                if (setupContext != null) contextSetup=new ContextSetup { Key=setupContext, Name=Setup };
+            }
         }
 
         void ReadScreens(string compound)

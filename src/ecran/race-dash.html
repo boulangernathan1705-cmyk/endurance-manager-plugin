@@ -527,7 +527,9 @@ function alerts(m){const A=[];const add=(r,tag,cl,frame,blink)=>A.push({r,tag,cl
   if(m.tyres.w.some(w=>w.flat))add(3,'CREVAISON','r','red',true);
   if(m.flags.sc)add(4,'SAFETY CAR','y','yellow',false);
   else if(m.flags.fcy)add(4,'FCY','y','yellow',false);
+  else if(m.flags.globalYellow)add(4,'FCY / SC','y','yellow',false);
   else if(m.flags.yellow)add(5,'DRAPEAU JAUNE','y','yellow',false);
+  if(m.flags.stopped)add(1,'SESSION ARRÊTÉE','r',null,false);
   if(m.flags.pen)add(6,m.flags.pen,'o',null,false);
   const lim=limiting(m);if(lim&&lim.state==='crit')add(7,(lim.name==='VE'?'ÉNERGIE':'CARBURANT')+' CRITIQUE','r',null,false);
   if(!m.partial&&m.tyres.w.some((w,i)=>w.t.every(ok)&&tempState(Math.max(...w.t),ok(w.opt)&&w.opt>=40&&w.opt<=150?w.opt:tyreRef(m))==='hot')||m.tyres.w.some(w=>ok(w.b)&&ok(m.car.brakeMax)&&w.b>=m.car.brakeMax))add(8,'TEMPÉRATURE','o',null,false);
@@ -617,7 +619,7 @@ function drawSlow(){
  const gl=nd?'':m.pit&&m.pit.limiter?'LIMITEUR':m.pit&&!m.pit.limiter?'LIMITEUR COUPÉ':gear===-1?'MARCHE ARRIÈRE':'';
  txt('cGlab',gl);cls($('cGlab'),'on',!!gl);
   const tl=m.sess.tl;const hasTL=!nd&&ok(tl.steps)&&ok(tl.per)&&tl.per>0;show($('cTLr'),hasTL);
-  if(hasTL){txt('cTLn',tl.steps.toFixed(1)+'/'+tl.per);tlSeg.forEach((r,i)=>{attr(r,'visibility','visible');attr(r,'fill',i<Math.ceil(10*Math.min(1,tl.steps/tl.per))?(tl.steps>=tl.per-1?COL.bad:COL.slow):COL.off);});}
+  if(hasTL){txt('cTLn',tl.steps.toFixed(1)+'/'+Number(tl.per.toFixed(1)));tlSeg.forEach((r,i)=>{attr(r,'visibility','visible');attr(r,'fill',i<Math.ceil(10*Math.min(1,tl.steps/tl.per))?(tl.steps>=tl.per-1?COL.bad:COL.slow):COL.off);});}
 }
 function drawObj(m){const S=m.stint, nd=m.nodata||m.reconnect||!!m.stale;const o=$('obj');
   const has=S&&(ok(S.paceT)||ok(S.veT)||ok(S.fuelT)||ok(S.wearT));
@@ -662,10 +664,11 @@ function drawFast(now){fastN++;
  txt('cGear',!ok(gear)?NA:gear===-1?'R':gear===0?'N':String(gear));
  txt('cRpm',ok(rpm)?String(Math.round(rpm)):NA);
  const steps=Array.isArray(s.ledRpm)?s.ledRpm:[],known=!nd&&ok(rpm)&&ok(max)&&max>0&&steps.length>1,inPit=!!m.pit,top=ok(gear)&&gear>0&&gear===s.topGear;
- const over=known&&!inPit&&rpm>=max,shift=known&&!inPit&&!top&&gear>0&&rpm>=steps[Math.max(0,steps.length-2)]&&rpm<max;
+ const over=known&&!inPit&&rpm>=max,shift=known&&!inPit&&!top&&gear>0&&rpm>=steps[steps.length-1]&&rpm<max;
  cls(box,'shift',shift);cls(box,'over',over&&!top&&gear>0);cls(box,'top',false);
  const flash=over&&!top&&gear>0&&Math.floor(now/90)%2===0;
- rpmSeg.forEach((sg,i)=>{const threshold=steps[Math.min(steps.length-1,Math.floor(i*steps.length/RPMN))];let c=COL.off;if(known&&ok(threshold)&&rpm>=threshold){c=i>=RPMN-4?COL.bad:i>=RPMN-10?COL.slow:COL.pb;if(flash)c=COL.best;}attr(sg,'fill',c);});
+ rpmSeg.forEach((sg,i)=>{const threshold=steps[Math.min(steps.length-1,Math.floor(i*steps.length/RPMN))];let c=COL.off;if(known&&ok(threshold)&&rpm>=threshold){c=i>=RPMN-4?COL.bad:i>=RPMN-10?COL.slow:COL.pb;if(flash)c=COL.best;}else if(!known&&!nd&&ok(rpm)&&ok(s.engineMax)&&s.engineMax>0&&rpm/s.engineMax>=(i+1)/RPMN)c=COL.ink2;attr(sg,'fill',c);});
+ attr($('rpm'),'aria-label',known?'Seuils de passage Lovely':ok(s.engineMax)?'Régime maximal LMU, sans seuil de passage':'Profil RPM indisponible');
  if(cellEl.tc)cls(cellEl.tc.el,'int',!nd&&s.tcOn);if(cellEl.abs)cls(cellEl.abs.el,'int',!nd&&s.absOn);
  const showLs=!nd&&!!lineData&&Date.now()<lineUntil;cls($('delta'),'line',showLs);if(showLs)drawLine();
  const dv=nd?null:s.delta;txt('dVal',ok(dv)?sgn(dv,3):NA);color('dVal',!ok(dv)?COL.dim:dv<0?COL.pb:dv>0?COL.bad:COL.ink);

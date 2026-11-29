@@ -36,7 +36,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run();
+            bool allOk = Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & RaceDashTelemetry();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);
@@ -56,6 +56,30 @@ namespace EnduranceManager.SimHub.Replay
                 allOk &= report.Failures.Count == 0;
             }
             return allOk;
+        }
+
+        static bool RaceDashTelemetry()
+        {
+            var dash = new RaceDashFeed();
+            var s = new Sample { Realtime=true, Car="BMW M Hybrid V8", Class="Hypercar", Track="Spa", Driver="Test",
+                Gear=1, EngineRpm=7000, EngineMaxRpm=8000, MaxGears=7, MotorState=2, MotorMapMax=5, MotorMap=5,
+                RearBrakeBias=.46, Energy=60, Fuel=45, FuelCapacity=80, TrackLimitsSteps=3, LimitsPerPoint=2, LimitsPerPenalty=10,
+                Wheels=Enumerable.Range(0,4).Select(i=>new Wheel { Pressure=165, Temp=85, InnerIn=85, InnerMid=85, InnerOut=85, Wear=.9, Brake=500 }).ToArray() };
+            var profile=JObject.Parse("{\"carId\":\"BMW M Hybrid V8\",\"ledRpm\":[{\"1\":[7635,6600,6800,7428,6800,6600],\"2\":[7500,6100,6500,7200]}]}");
+            JObject Read(JObject p) { dash.Publish(s,null,null,null,null,null,true,p); return JObject.FromObject(dash.Read()); }
+            var a=Read(profile);
+            bool ok=(double?)a["fast"]["maxRpm"]==7635 && (double?)a["fast"]["ledRpm"][4]==7428 &&
+                (double?)a["elec"]["bb"]>53.9 && (double?)a["tyres"]["w"][0]["pressure"]==165 &&
+                (double?)a["sess"]["tl"]["steps"]==1.5 && (double?)a["sess"]["tl"]["per"]==5 &&
+                (string)a["car"]["rpmSource"]=="Lovely";
+            s.Gear=2; var b=Read(profile);
+            ok &= (double?)b["fast"]["maxRpm"]==7500;
+            s.Car="Unknown"; s.Class="LMP3"; s.MotorState=0; s.Energy=0;
+            var c=Read(null);
+            ok &= (string)c["car"]["rpmSource"]=="LMU max" && (double?)c["fast"]["engineMax"]==8000 &&
+                c["fast"]["ledRpm"].Count()==0 && (bool?)c["car"]["ve"]==false;
+            Console.WriteLine(ok?"OK Race Dash: seuils miroir, rapport, pression, balance, limites, changement de voiture":"ÉCHEC Race Dash télémétrie");
+            return ok;
         }
 
         sealed class DeckPitTransport : FmtCompanion.IPitTransport

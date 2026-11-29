@@ -19,7 +19,7 @@ namespace EnduranceManager.SimHub
         CourseView cv;
         PracticeView pv;
         object lapSummary;
-        double? veAvg, fuelAvg;
+        double? veAvg, fuelAvg, classBest;
         int veN, fuelN;
         int? completed;
         double? best, last;
@@ -84,10 +84,10 @@ namespace EnduranceManager.SimHub
             {
                 key = next; hasVe = false; cv = null; pv = null; lapSummary = null; completed = null;
                 splits = new BlackBoxPages.Laps(); sectorReference = new double?[3]; lastSectorDelta = new double?[3];
-                veAvg = fuelAvg = best = last = null; veN = fuelN = 0; lastInvalid = false;
+                veAvg = fuelAvg = best = last = classBest = null; veN = fuelN = 0; lastInvalid = false;
             }
             hasVe |= s.Energy > 0 && s.Energy <= 100;
-            bool expectsVe = cls == "LMH" || cls == "LMDH" || cls == "GT3" || cls.Contains("HYPER");
+            bool expectsVe = cls == "LMH" || cls == "LMDH" || cls == "GT3" || cls == "HYP" || cls.Contains("HYPER");
             bool showVe = hasVe || expectsVe;
             if (buffer != null) splits.Update(buffer, s);
             if (slow)
@@ -140,15 +140,17 @@ namespace EnduranceManager.SimHub
             string gearKey = s.Gear < 0 ? "R" : s.Gear == 0 ? "N" : s.Gear.ToString(CultureInfo.InvariantCulture);
             var thresholds = (gears?[gearKey] as JArray)?.Select(x => double.TryParse(x.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? Range(v,500,25000) : null).ToArray();
             double? redline = thresholds != null && thresholds.Length > 1 ? thresholds[0] : null;
-            var ledRpm = redline.HasValue ? thresholds.Skip(1).Where(x=>x.HasValue && x.Value <= redline.Value).Select(x=>x.Value).ToArray() : new double[0];
-            if (ledRpm.Length < 2 || ledRpm.Zip(ledRpm.Skip(1),(a,b)=>a<=b).Any(ok=>!ok)) { redline=null; ledRpm=new double[0]; }
-            int topGear = gears == null ? 0 : gears.Properties().Select(x=>int.TryParse(x.Name,out int g)?g:0).DefaultIfEmpty(0).Max();
+            var ledRpm = redline.HasValue ? thresholds.Skip(1).Where(x=>x.HasValue && x.Value <= redline.Value).Select(x=>x.Value).OrderBy(x=>x).ToArray() : new double[0];
+            // Some physical LED layouts are mirrored (BMW, ADESS). Preserve the measured thresholds, sort for our linear bar.
+            if (thresholds == null || ledRpm.Length < 2 || ledRpm.Length != thresholds.Length-1) { redline=null; ledRpm=new double[0]; }
+            double? engineMax=Range(s.EngineMaxRpm,1000,25000);
+            int topGear = s.MaxGears>0 && s.MaxGears<=12 ? s.MaxGears : gears == null ? 0 : gears.Properties().Select(x=>int.TryParse(x.Name,out int g)?g:0).DefaultIfEmpty(0).Max();
             int? sector = s.Sector == 1 ? 1 : s.Sector == 2 ? 2 : s.Sector == 0 ? 3 : (int?)null;
             var sectorDeltas = Enumerable.Range(0,3).Select(i=>new { d = s.InPits || s.Invalid ? null :
                 sector == 1 ? lastSectorDelta[i] : splits.Current[i] - sectorReference[i] }).ToArray();
-            double? classBest = null;
-            if (buffer != null && buffer.Length >= LmuMemory.Size)
+            if (slow && buffer != null && buffer.Length >= LmuMemory.Size)
             {
+                classBest = null;
                 int n = Math.Min(LmuMemory.MaxVehicles, Math.Max(0, BitConverter.ToInt32(buffer,LmuMemory.ScoringInfo+104)));
                 for (int i=0;i<n;i++)
                 {
@@ -179,16 +181,16 @@ namespace EnduranceManager.SimHub
                 regenGarage=validRegen?(int?)regen.Level:null,regenAt=validRegen?regen.At.ToString("o"):null}:null;
             object pit=s.PitLimiter || (s.InPits && s.LimiterAvailable && s.Speed>5) ? new {limiter=s.PitLimiter}:null;
             double? tlPoints=s.LimitsPerPoint>0?Num((double)s.TrackLimitsSteps/s.LimitsPerPoint):null;
-            double? tlPenalty=s.LimitsPerPenalty>0?(double?)s.LimitsPerPenalty:null;
+            double? tlPenalty=s.LimitsPerPenalty>0 && s.LimitsPerPoint>0 ? Num((double)s.LimitsPerPenalty/s.LimitsPerPoint):null;
             frame=new Frame { At=DateTime.UtcNow,Data=new {
-                nodata=false,sessionKey=key,car=new {id=s.Car??"",cls,hybrid,ve=showVe,max,capabilities=caps,brakeMax=(double?)null,profile=(string)profile?["carId"],rpmSource=redline.HasValue?"Lovely":"unavailable"},
+                nodata=false,sessionKey=key,car=new {id=s.Car??"",cls,hybrid,ve=showVe,max,capabilities=caps,brakeMax=(double?)null,profile=(string)profile?["carId"],rpmSource=redline.HasValue?"Lovely":engineMax.HasValue?"LMU max":"unavailable"},
                 sess=new {type,lap=(int)s.LapsDone+1,left=Range(s.SessionLeft,0,864000),clock,track=Num(s.TrackTemp),air=Num(s.AirTemp),wet,
                     tl=new {steps=tlPoints,per=tlPenalty},night=false,driver=s.Driver??"",setup,position=cv?.PosOverall,classPosition=cv?.PosInClass},
                 rots,rotHl=(int?)null,hyb,elec,tyres=new {cmp=new[]{s.FrontCompound??"",string.IsNullOrEmpty(s.RearCompound)?s.FrontCompound??"":s.RearCompound},opt=(double?)null,sets=cv?.NewTyres,w=wheels},
                 times=new {best,last,abs=classBest,cur_s=sector,secs=sectorDeltas,lastInv=lastInvalid,inv=s.Invalid},
                 stint,energy=new {ve=hasVe?Range(s.Energy,0,100):null,veAvg,veN,fuel=Range(s.Fuel,0,1000),fuelMax=Positive(s.FuelCapacity),fuelAvg,fuelN},
-                flags=new {blue=s.Flag==6,yellow=s.UnderYellow!=0,pen=s.OutstandingPenalties>0?"PÉNALITÉ":null,pitReq=Telemetry.PitRequestStateFromScoring(s.PitStateScoring)==1},
-                pit,fast=new {spd=Range(s.Speed,0,500),gear=s.Gear,rpm,maxRpm=redline,ledRpm,topGear,delta,cur=Positive(s.IntoLap),est,tcOn=s.TcOn,absOn=s.AbsOn},lapSummary
+                flags=new {blue=s.Flag==6,yellow=s.UnderYellow!=0,globalYellow=s.GamePhase==6,stopped=s.GamePhase==7,pen=s.OutstandingPenalties>0?"PÉNALITÉ":null,pitReq=Telemetry.PitRequestStateFromScoring(s.PitStateScoring)==1},
+                pit,fast=new {spd=Range(s.Speed,0,500),gear=s.Gear,rpm,maxRpm=redline,engineMax,ledRpm,topGear,delta,cur=Positive(s.IntoLap),est,tcOn=s.TcOn,absOn=s.AbsOn},lapSummary
             }};
         }
     }
