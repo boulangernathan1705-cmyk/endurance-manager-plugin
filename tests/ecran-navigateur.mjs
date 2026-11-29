@@ -56,6 +56,7 @@ const state = (over = {}) => Object.assign({
   site: { state: 'ok', title: 'Connecté', detail: 'Max · FMT · endurance-manager.app · dernier envoi à 20:58', linked: true, verified: true, status: 'ok', checkedAt: '21:00', origin: 'https://endurance-manager.app' },
   game: { state: 'idle', title: 'Ouvert', detail: 'Au menu ou au garage' },
   modules: { relais: true, profils: true, bb: true, mur: true, memo: true, equipe: true, dev: true },
+  displays: { config: [], monitors: [{id:'DISPLAY1',number:1,primary:true,width:3440,height:1440,x:0,y:0},{id:'DISPLAY2',number:2,primary:false,width:1280,height:750,x:3440,y:0}], tools: ['wall','rotary','rotary1','rotary2','rotary3','rotary4'].map(id=>({id,available:id==='wall'||id==='rotary',running:false,wanted:false,error:null})) },
   rotary: { config: [], states: [null,null,null,null], captureAvailable: true, capture: {ticket:0,armed:false,property:null} },
   laps: 12, dashboards: [{ key: 'blackbox', present: true }, { key: 'banner', present: true }, { key: 'column', present: false }],
   deckDiagnostic: { wiper: 0, garageLevel: 4, garageText: '80 kW', regenSource: 'lu en sortie des stands à 20:51:12', regenNote: 'LMU met à jour la recharge au stand et en sortie des stands seulement.', rawRegen: 0, motorState: 2 },
@@ -82,7 +83,7 @@ const server = createServer((req, res) => {
   }
   if (url.pathname === '/action') {
     let body = ''; req.on('data', (c) => { body += c; });
-    req.on('end', () => { const a = JSON.parse(body); actions.push(a); let result={ok:true}; if(a.do==='rotaryLearn'){const ticket=current.rotary.capture.ticket+1;current.rotary.capture={ticket,armed:false,property:'InputStatus.JoystickPlugin.GT_Neo_B01'};result.ticket=ticket;} if(a.do==='rotarySave')current.rotary.config=a.config; if(a.do==='rotaryCancel')current.rotary.capture={ticket:current.rotary.capture.ticket,armed:false,property:null}; setTimeout(() => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(result)); }, a.do === 'slow' ? 400 : 150); });
+    req.on('end', () => { const a = JSON.parse(body); actions.push(a); let result={ok:true}; if(a.do==='rotaryLearn'){const ticket=current.rotary.capture.ticket+1;current.rotary.capture={ticket,armed:false,property:'InputStatus.JoystickPlugin.GT_Neo_B01'};result.ticket=ticket;} if(a.do==='displaySave')current.displays.config=a.config; if(a.do==='displayLaunch')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'&&current.displays.config.some(c=>c.Tool===t.id&&c.Monitor)){t.wanted=true;t.running=true;}}); if(a.do==='displayClose')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'){t.wanted=false;t.running=false;}}); if(a.do==='rotarySave')current.rotary.config=a.config; if(a.do==='rotaryCancel')current.rotary.capture={ticket:current.rotary.capture.ticket,armed:false,property:null}; setTimeout(() => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(result)); }, a.do === 'slow' ? 400 : 150); });
     return;
   }
   const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
@@ -98,7 +99,7 @@ const browser = await chromium.launch();
 const failures = [];
 const check = (ok, text) => { console.log((ok ? 'OK    ' : 'ÉCHEC ') + text); if (!ok) failures.push(text); };
 try {
-  const pages = ['home', 'relais', 'profils', 'bb', 'deck', 'rotary', 'mur', 'memo', 'equipe', 'site', 'diagnostic', 'guide', 'dev', 'souci', 'maj'];
+  const pages = ['home', 'relais', 'profils', 'bb', 'deck', 'rotary', 'displays', 'mur', 'memo', 'equipe', 'site', 'diagnostic', 'guide', 'dev', 'souci', 'maj'];
   for (const width of [1280, 860]) {
     const page = await browser.newPage({ viewport: { width, height } });
     const errors = [];
@@ -164,6 +165,20 @@ try {
   const rotarySave=actions.filter(a=>a.do==='rotarySave').at(-1);
   check(rotarySave?.config.length===1 && rotarySave.config[0].Positions.length===2 && rotarySave.config[0].Positions[0].Label==='Volume radio' && rotarySave.config[0].Positions[0].Input==='InputStatus.JoystickPlugin.GT_Neo_B01','rotary : apprentissage confirmé et configuration envoyée');
   current.rotary.config=[];
+  // Display Manager: save a wall assignment and launch/close all via explicit actions.
+  await page.goto(at('displays'));
+  await page.waitForSelector('[data-display-field="Monitor"][data-tool="wall"]');
+  await page.selectOption('[data-display-field="Monitor"][data-tool="wall"]','DISPLAY2');
+  await page.check('[data-display-field="Auto"][data-tool="wall"]');
+  await page.click('[data-display-save]');
+  await page.waitForTimeout(500);
+  const displaySave=actions.filter(a=>a.do==='displaySave').at(-1);
+  check(displaySave?.config.some(a=>a.Tool==='wall'&&a.Monitor==='DISPLAY2'&&a.Auto),'écrans : affectation et démarrage auto enregistrés');
+  await page.click('[data-display-launch="all"]');
+  await page.waitForTimeout(500);
+  await page.click('[data-display-close="all"]');
+  await page.waitForTimeout(500);
+  check(actions.some(a=>a.do==='displayLaunch'&&a.tool==='all')&&actions.some(a=>a.do==='displayClose'&&a.tool==='all'),'écrans : lancement et fermeture groupés');
   // Mur: the QR code says the network address with its key.
   await page.goto(at('mur'));
   await page.waitForSelector('svg.qr');
