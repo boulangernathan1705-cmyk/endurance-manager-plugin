@@ -290,6 +290,39 @@ carto et consigne REGEN, répartition, ARB, migration, eau, huile, dessin de la 
 | Bas centre « Delta » | Delta 104 px + barre ±1 s ; résumé du tour au passage de la ligne |
 | Bas droit « Énergie » | VE puis carburant, tours restants et conso par tour |
 
+**Version 2 (29/11, après le second audit)** : même direction artistique, mêmes données de démo, comparable à la V1 dans
+`maquettes/race-dash/index.html` (touche V). Changements : rapport −25 % (204 px), vitesse 80 px, bloc pneus −21 %
+(380 px) avec silhouette vectorielle EM au centre (BB et migration dessus), chronos hiérarchisés (estimé > dernier |
+meilleur > en cours), électronique 86 px avec pied ARB AV / ARB AR / carto (grisés si absents), relatif compact en haut à
+gauche (position de classe, voiture devant/derrière, écart), traces des pédales sous le rapport, hybride séparé en
+« INSTANTANÉ » (barre ±kW) et cadre « REGEN » (consigne relevée au stand + heure), petits textes agrandis (13–16 px).
+
+**Police** : Barlow et Barlow Condensed (Jeremy Tribby), licence SIL Open Font License 1.1 : usage, intégration dans la
+DLL et redistribution libres, seule la vente de la police seule est interdite. Le NeoSuperDash utilise Druk Trial
+(licence d'essai, non redistribuable) : à ne jamais reprendre.
+
+### 6.2 Écarts restants avec l'écran principal du NeoSuperDash (V2)
+
+| Fonction Neo | V2 | Proposition |
+|---|---|---|
+| Mini classement 5 lignes, places gagnées/perdues, pénalité par ligne | Relatif 2 lignes | Suffisant en course ; 5 lignes sur un écran Classement |
+| Régime en chiffres ; puissance de recharge à la place du régime moteur coupé | Shift lights seulement | Ajouter le régime en petit si Nathan le veut |
+| Embrayage, trace volant, trace TC/ABS | Accélérateur et frein | Embrayage inutile en LMU (palettes) ; TC/ABS déjà en témoin |
+| Rapport turquoise au stand, rouge en marche arrière, or au dernier rapport | Vert au stand, rouge sans limiteur | Ajouter R en rouge et dernier rapport en or |
+| Page glisse 4 roues (auto 3 s) | Absent | Remplacer les traces pédales 3 s quand une roue dépasse le seuil |
+| Jauge lift & coast du jeu | Absent | Même emplacement que la glisse, si le serveur l'active |
+| Page Pit automatique (demande d'arrêt, ≤ 2 tours d'énergie) | Page Stands au stand seulement | Basculer aussi à la demande d'arrêt |
+| Énergie : besoin jusqu'à l'arrivée, temps restant | Tours restants et conso | Remettre « besoin » en petit, ou sur la page Stands |
+| Temp. eau/huile | Retirées (retour V1) | Alerte seulement en surchauffe (priorité 1) |
+| Jauge de répartition 40–60 | Chiffre | Chiffre suffit |
+| Pression de freinage, dégâts aéro/suspension, temps de réparation | Absent | Écran Garage + alerte dégâts |
+| Météo prévue | Absent | Écran Météo |
+| Nom du virage | Absent | Option, petite ligne |
+| Carte de réinsertion, pré-départ, feux, damier, bandeau meilleur tour, DSQ/DNF | Non simulés | Alertes et écrans Grille, prévus §8 |
+| Assombrissement auto aux phares | Mode nuit manuel (démo) | Auto aux phares, option |
+| Zones tactiles et rôles d'écran | Absent | Actions RaceDash.Ecran.* (§5) |
+| Vérification de version sur GitHub | Absent | Inutile : le plugin a sa propre mise à jour |
+
 **Priorités d'affichage** (une seule règle : une alerte ne cache jamais rapport, vitesse, delta ni énergie) :
 
 | Niveau | Exemples | Rendu |
