@@ -19,3 +19,6 @@ Mode démonstration disponible au bouton lorsque LMU ne transmet pas de télém�
 LED virtuelles désactivées par défaut, bouton et raccourci L, préférence locale persistante. Temps de secteurs absolus indépendants d'un record de référence, temps invalides conservés et signalés, estimation locale ≈ si LMU ne fournit pas le chrono officiel et passage complet observé. Aucun record officiel basé sur estimation ou tour invalide. Retrait pression visible (télémétrie conservée), espacement icônes de frein, arrondi températures, agrandissement bandeau/chronos/électronique. Scénario de démo tour invalide. Validation matérielle nécessaire.
 
 Hybride : flèches bleues vers la gauche en décharge, grises au repos, vertes vers la droite en régénération. Source MotorState LMU (pas la cartographie ni le SOC). Pourcentage de batterie conservé à droite. État absent neutre. Scénario démo Flux hybride : alternance toutes les 3 secondes.
+
+### Finition batterie V4.7.3
+Le SOC remplit une barre blanche sur fond gris, indépendamment du flux. Flèches bleues vers la gauche (décharge) ou vertes vers la droite (recharge) dans la barre ; aucune flèche au repos ou si le flux est inconnu. Libellé CARTO supprimé, valeur en kW conservée avec conversion existante. Aucun changement du feed ni des profils Lovely. Seuil de couleur du pourcentage bas inchangé (<20 %).

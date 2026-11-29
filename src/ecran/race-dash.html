@@ -376,7 +376,7 @@ body.demomode #bar{display:flex;padding:4px 8px}body.demomode #app{gap:4px}
     <div class="p" id="elec" style="left:8px;top:600px;width:432px;height:142px"><span class="lab">Électronique</span><div id="cells"></div><div id="efoot"></div></div>
 
     <!-- centre -->
-    <div class="p" id="hyb" style="left:448px;top:72px;width:384px;height:80px"><span class="lab" id="hybLab">Hybride</span><svg id="hybSvg" width="384" height="90"><title>Cartographie sélectionnée (distincte de la puissance instantanée).</title></svg></div>
+    <div class="p" id="hyb" style="left:448px;top:72px;width:384px;height:80px"><span class="lab" id="hybLab">Hybride</span><svg id="hybSvg" width="384" height="80" role="img"><title>Niveau de batterie et flux du moteur électrique. Valeur en kW : réglage sélectionné.</title></svg></div>
     <div class="p" id="core" style="left:448px;top:162px;width:384px;height:380px">
       <div class="lim" id="cLim">60</div>
       <div class="speed"><span class="num" id="cSpd">248</span><span class="u">KM/H</span></div>
@@ -471,16 +471,26 @@ const f=(v,d)=>ok(v)?v.toFixed(d):NA;
 const RPMN=30, rpmSeg=[];
 (function(){const g=$('rpm');const w=(1280-8-(RPMN-1)*4)/RPMN;for(let i=0;i<RPMN;i++)rpmSeg.push(svg('rect',{x:4+i*(w+4),y:2,width:w,height:28,rx:2,fill:COL.off},g));})();
 
-// Hybride : charge et consigne de recharge uniquement. Pas de puissance instantanée.
+// Hybrid: independent SOC level and motor flow. The displayed kW is the selected map, not instantaneous power.
 const hyb={};
-// Direction and colour represent electric motor activity, not battery percentage or map setting.
-function hybridFlow(flow){return {left:flow==='deploy',color:flow==='deploy'?COL.deploy:flow==='regen'?COL.regen:COL.off,label:flow==='deploy'?'DÉCHARGE':flow==='regen'?'RECHARGE':flow==='idle'?'REPOS':'ÉTAT INDISPONIBLE'};}
-(function(){const g=$('hybSvg');const n=18,w=12.4;hyb.chev=[];
-  for(let i=0;i<n;i++){const x=12+i*(w+1.2);hyb.chev.push(svg('path',{d:`M${x} 8 h${w-7} l7 15 l-7 15 h-${w-7} l7 -15z`,fill:COL.off},g));}
-  hyb.soc=svg('text',{x:370,y:38,'text-anchor':'end','font-family':FN,'font-weight':800,'font-size':40,fill:COL.ink},g);
-  hyb.regK=svg('text',{x:14,y:65,'font-family':'Barlow','font-weight':700,'font-size':12,fill:COL.lab,'letter-spacing':'1.2',class:'svk'},g);hyb.regK.textContent='' ;
-  hyb.reg=svg('text',{x:192,y:72,'text-anchor':'middle','font-family':FN,'font-weight':800,'font-size':34,fill:COL.ink},g);
-  hyb.regAt=svg('text',{x:370,y:65,'text-anchor':'end','font-family':FN,'font-weight':700,'font-size':16,fill:COL.lab},g);
+const BAT_W=252;
+function hybridFlow(flow){return {active:flow==='deploy'||flow==='regen',left:flow==='deploy',color:flow==='deploy'?COL.deploy:flow==='regen'?COL.regen:COL.off,label:flow==='deploy'?'DÉCHARGE':flow==='regen'?'RECHARGE':flow==='idle'?'REPOS':'ÉTAT INDISPONIBLE'};}
+function batteryLevel(soc){return ok(soc)?BAT_W*Math.max(0,Math.min(100,soc))/100:0;}
+(function(){const g=$('hybSvg');
+  hyb.level=svg('g',{'id':'hybBattery'},g);
+  const defs=svg('defs',{},hyb.level),clip=svg('clipPath',{id:'hybBatteryClip'},defs);
+  svg('rect',{x:12,y:23,width:BAT_W,height:23,rx:3},clip);
+  svg('rect',{x:12,y:23,width:BAT_W,height:23,rx:3,fill:COL.off2},hyb.level);
+  const inside=svg('g',{'clip-path':'url(#hybBatteryClip)'},hyb.level);
+  hyb.fill=svg('rect',{id:'hybBatteryFill',x:12,y:23,width:0,height:23,fill:COL.ink},inside);
+  hyb.arrows=svg('g',{id:'hybBatteryFlow',visibility:'hidden'},inside);
+  // Stroke keeps both blue and green legible on the light level fill and dark empty part.
+  hyb.chev=[];
+  for(let i=0;i<12;i++){const x=19+i*20;hyb.chev.push(svg('path',{d:`M${x} 27 h6 l7 7.5 -7 7.5 h-6 l7 -7.5z`,fill:COL.deploy,stroke:'#0a0e10','stroke-width':1.2,'stroke-linejoin':'round'},hyb.arrows));}
+  svg('rect',{x:12,y:23,width:BAT_W,height:23,rx:3,fill:'none',stroke:'#53636a','stroke-width':1},hyb.level);
+  hyb.soc=svg('text',{x:370,y:44,'text-anchor':'end','font-family':FN,'font-weight':800,'font-size':37,fill:COL.ink},g);
+  hyb.reg=svg('text',{x:192,y:75,'text-anchor':'middle','font-family':FN,'font-weight':800,'font-size':34,fill:COL.ink},g);
+  hyb.regAt=svg('text',{x:370,y:69,'text-anchor':'end','font-family':FN,'font-weight':700,'font-size':16,fill:COL.lab},g);
 })();
 
 // Delta ±1 s
@@ -619,11 +629,16 @@ function drawSlow(){
   // hybride (sans hybride : le centre prend la hauteur, aucune zone vide)
   const hasH=!!(car.hybrid&&m.hyb),hasMap=car.capabilities.includes('map')&&(hasH||carto(m)!==NA),hasTop=hasH||hasMap;show($('hyb'),hasTop);const core=$('core');
   if(last.get('coreH')!==hasTop){last.set('coreH',hasTop);core.style.top=hasTop?'162px':'72px';core.style.height=hasTop?'380px':'470px';cls(core,'tall',!hasTop);}
-  txt('hybLab',hasH?'Hybride':'Carto');for(const el of [...hyb.chev,hyb.soc])show(el,hasH);show(hyb.regK,hasH&&hasMap);show(hyb.reg,hasMap);show(hyb.regAt,hasTop);attr(hyb.reg,'x',192);attr(hyb.reg,'y',hasH?72:60);attr(hyb.reg,'font-size',hasH?34:46);if(!hasH&&hasMap){hyb.reg.textContent=nd?NA:carto(m);hyb.regAt.textContent=car.cls;}
+  txt('hybLab',hasH?'Hybride':'');show(hyb.level,hasH);show(hyb.soc,hasH);show(hyb.reg,hasMap);show(hyb.regAt,hasTop);attr(hyb.reg,'x',192);attr(hyb.reg,'y',hasH?75:60);attr(hyb.reg,'font-size',hasH?34:46);
+  if(!hasH&&hasMap){hyb.reg.textContent=nd?NA:carto(m);hyb.regAt.textContent=car.cls;}
   if(hasH){const H=m.hyb;const soc=V(H.soc),flow=hybridFlow(nd?'unknown':H.flow);
-    hyb.chev.forEach((c,i)=>{const x=12+i*13.6;attr(c,'fill',flow.color);attr(c,'transform',flow.left?`translate(${2*x+12.4} 0) scale(-1 1)`:'');});
-    attr($('hybSvg'),'aria-label',flow.label);hyb.soc.textContent=ok(soc)?soc.toFixed(0)+' %':NA;attr(hyb.soc,'fill',ok(soc)&&soc<20?COL.bad:COL.ink);
-    hyb.regK.textContent='CARTO';hyb.reg.textContent=nd?NA:carto(m);hyb.regAt.textContent=car.cls==='LMDH'?'LMDh':car.cls;}
+    attr(hyb.fill,'width',batteryLevel(soc));
+    attr(hyb.arrows,'visibility',flow.active?'visible':'hidden');
+    attr(hyb.arrows,'transform',flow.left?'translate(276 0) scale(-1 1)':'');
+    hyb.chev.forEach(c=>attr(c,'fill',flow.color));
+    attr($('hybSvg'),'aria-label',(ok(soc)?soc.toFixed(0)+' %':'Niveau indisponible')+' · '+flow.label);
+    hyb.soc.textContent=ok(soc)?soc.toFixed(0)+' %':NA;attr(hyb.soc,'fill',ok(soc)&&soc<20?COL.bad:COL.ink);
+    hyb.reg.textContent=nd?NA:carto(m);hyb.regAt.textContent=car.cls==='LMDH'?'LMDh':car.cls;}
   // électronique
   const E=m.elec;
   for(const id in cellEl){const c=cellEl[id];const v=V(E[id]);c.v.textContent=ok(v)?String(v):NA;cls(c.el,'hl',m.rotHl!==null&&m.rots[m.rotHl]&&m.rots[m.rotHl].widget===id);}
