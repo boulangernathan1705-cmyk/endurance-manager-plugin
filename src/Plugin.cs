@@ -21,6 +21,7 @@ namespace EnduranceManager.SimHub
 {
     public class Settings
     {
+        public RotaryConfig[] Rotaries { get; set; } = new RotaryConfig[0];
         // The link code (the pilot's permanent key to the site). In memory only: written to SimHub's settings encrypted
         // for this Windows account (DPAPI, « CodeProtege »), never in clear any more (0.3.0, docs/securite-0.3.0.md).
         [Newtonsoft.Json.JsonIgnore]
@@ -85,6 +86,7 @@ namespace EnduranceManager.SimHub
     public class EnduranceManagerPlugin : IPlugin, IDataPlugin, IWPFSettingsV2
     {
         public Settings Settings;
+        public RotaryInputs Rotary { get; } = new RotaryInputs();
         public PluginManager PluginManager { get; set; }
         public ImageSource PictureIcon => Icon;
 
@@ -186,6 +188,19 @@ namespace EnduranceManager.SimHub
             Settings = this.ReadCommonSettings("GeneralSettings", () => new Settings { Enabled = false, Share = false });
             // Written back at once: a code read in clear from an older version goes encrypted (Settings.Code, DPAPI).
             this.SaveCommonSettings("GeneralSettings", Settings);
+            try { Rotary.Configure(Settings.Rotaries); }
+            catch (Exception e) { EnduranceManager.SimHub.Report.Error("Rotary configuration", e); }
+            for (int i = 1; i <= RotaryDefinition.MaxRotaries; i++)
+            {
+                int slot = i;
+                string key = "Rotary." + slot + ".";
+                this.AttachDelegate(key + "Name", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.Name);
+                this.AttachDelegate(key + "Label", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.Label);
+                this.AttachDelegate(key + "Position", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.Position);
+                this.AttachDelegate(key + "Widget", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.WidgetId);
+                this.AttachDelegate(key + "Known", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.Known == true);
+                this.AttachDelegate(key + "Visible", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.WindowVisible == true);
+            }
             // Each action belongs to a module: listed in SimHub only while its module is on (Actions.cs, SimHub 9.13.6+).
             actions = new Actions(this);
             EnduranceManager.SimHub.Report.Version = Updater.Current.ToString(3);
@@ -461,6 +476,7 @@ namespace EnduranceManager.SimHub
         public void Preview(Settings settings)
         {
             Settings = settings;
+            try { Rotary.Configure(Settings.Rotaries); } catch { }
             home = Path.Combine(Path.GetTempPath(), "EnduranceManagerPreview");
             Directory.CreateDirectory(home);
             uploader = new Uploader(home);
@@ -529,7 +545,26 @@ namespace EnduranceManager.SimHub
 
         // SimHub calls this sixty times a second; the plugin reads the game on its own thread, ten times a second (our car
         // thirty times while a teammate watches the wall).
-        public void DataUpdate(PluginManager pluginManager, ref GameData data) => Companion.DataUpdate(pluginManager, ref data);
+        public void DataUpdate(PluginManager pluginManager, ref GameData data)
+        {
+            Companion.DataUpdate(pluginManager, ref data);
+            if (Settings.Rotaries?.Length > 0)
+            {
+                long started = Perf.Begin();
+                try { Rotary.Tick(pluginManager.GetPropertyValue, DateTimeOffset.UtcNow, System.Diagnostics.Stopwatch.GetTimestamp()); }
+                finally { Perf.End("Rotary · lecture des entrées SimHub", started); }
+            }
+        }
+
+        public void SaveRotaries(RotaryConfig[] requested)
+        {
+            var next = RotaryInputs.Copy(requested);
+            var previous = Settings.Rotaries;
+            Settings.Rotaries = next;
+            try { this.SaveCommonSettings("GeneralSettings", Settings); }
+            catch { Settings.Rotaries = previous; throw; }
+            Rotary.Configure(next);
+        }
 
         // The screen SimHub shows (Guide.cs): the page src/ecran/ when WebView2 is there, else the WPF screen.
         public Shell Shell;
