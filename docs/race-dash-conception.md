@@ -301,6 +301,11 @@ gauche (position de classe, voiture devant/derrière, écart), traces des pédal
 DLL et redistribution libres, seule la vente de la police seule est interdite. Le NeoSuperDash utilise Druk Trial
 (licence d'essai, non redistribuable) : à ne jamais reprendre.
 
+**Version 3 (29/11, retour de Nathan sur la V2)** : sans traces des pédales, sans puissance instantanée ni consigne
+REGEN, sans carto. Hybride = charge seule, en grand. Un **rotary fixe** sous le rapport (fonction, nom de position,
+valeur), encadré quand on le tourne, à la place de la fenêtre surgissante. Pneus redessinés sans carrosserie : 4 pneus
+arrondis reliés par deux essieux, 3 zones en dégradé, rainures, température de frein colorée.
+
 ### 6.2 Écarts restants avec l'écran principal du NeoSuperDash (V2)
 
 | Fonction Neo | V2 | Proposition |
