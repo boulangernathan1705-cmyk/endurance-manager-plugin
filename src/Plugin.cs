@@ -196,7 +196,7 @@ namespace EnduranceManager.SimHub
             this.SaveCommonSettings("GeneralSettings", Settings);
             ListenRotaryInput(pluginManager);
             try { Rotary.Configure(Settings.Rotaries); }
-            catch (Exception e) { EnduranceManager.SimHub.Report.Error("Rotary configuration", e); }
+            catch (Exception e) { Settings.Rotaries = new RotaryConfig[0]; EnduranceManager.SimHub.Report.Error("Rotary configuration", e); }
             for (int i = 1; i <= RotaryDefinition.MaxRotaries; i++)
             {
                 int slot = i;
