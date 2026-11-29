@@ -23,7 +23,7 @@ namespace EnduranceManager.SimHub
 
     public sealed class RotaryInputs
     {
-        public const string Prefix = "InputStatus.JoystickPlugin.";
+        public const string Prefix = JoystickInput.Prefix;
         readonly object gate = new object();
         readonly RotaryManager manager = new RotaryManager();
         RotaryConfig[] config = new RotaryConfig[0];
@@ -97,7 +97,7 @@ namespace EnduranceManager.SimHub
                         if (string.IsNullOrEmpty(positions[p].Input)) { complete = false; break; }
                         try
                         {
-                            bool? state = Button(read(positions[p].Input));
+                            bool? state = JoystickInput.Read(read, positions[p].Input);
                             if (!state.HasValue) complete = false;
                             else if (state.Value) active.Add(p + 1);
                         }
@@ -106,25 +106,6 @@ namespace EnduranceManager.SimHub
                     manager.Observe(i + 1, complete, active, now);
                 }
             }
-        }
-
-        static bool? Button(object value)
-        {
-            if (value is bool b) return b;
-            if (value is byte || value is sbyte || value is short || value is ushort ||
-                value is int || value is uint || value is long || value is ulong ||
-                value is float || value is double || value is decimal)
-            {
-                double n = Convert.ToDouble(value);
-                if (n == 0) return false;
-                if (n == 1) return true;
-            }
-            if (value is string s)
-            {
-                if (bool.TryParse(s, out bool parsed)) return parsed;
-                if (s == "0" || s == "1") return s == "1";
-            }
-            return null;
         }
 
         public RotaryView View(int slot, DateTimeOffset now)
