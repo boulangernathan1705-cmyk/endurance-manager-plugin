@@ -192,7 +192,7 @@ jobs:
           New-Item -ItemType Directory -Force zip | Out-Null
           Copy-Item src/bin/Release/EnduranceManager.SimHub.dll, "src/bin/Release/Installer le plugin.cmd", "src/bin/Release/Convertir un dash NeoRed.ps1" zip/
           # Zips de test des PR : le benchmark en un double-clic (tests/Benchmark/pc), jamais dans une version publiée.
-          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { New-Item -ItemType Directory -Force zip/Benchmark | Out-Null; Copy-Item tests/Benchmark/pc/*.ps1, "tests/Benchmark/pc/Lancer le benchmark.cmd" zip/Benchmark/ }
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { New-Item -ItemType Directory -Force zip/Benchmark | Out-Null; Copy-Item tests/Benchmark/pc/*.ps1, "tests/Benchmark/pc/Lancer le benchmark.cmd" zip/Benchmark/; if (Test-Path docs/test-delta-pro.md) { Copy-Item docs/test-delta-pro.md "zip/LIRE - Test Delta PRO.md" } }
           # plugin.json for the site's update folder (/downloads/simhub/v0/, docs/publier.md): version, size, fingerprint
           # and « Ce qui change » from src/changements.json, which must be written for this very version.
           $notes = Get-Content src/changements.json -Raw -Encoding UTF8 | ConvertFrom-Json

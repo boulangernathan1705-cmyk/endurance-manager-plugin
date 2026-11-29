@@ -190,6 +190,46 @@ namespace EnduranceManager.SimHub
             yield return ("Endurance Manager · Black box", box.ToString(Formatting.None), boxMeta.ToString(Formatting.Indented));
         }
 
+        // Web Page View is a SimHub-owned renderer. Only generate a template if its real model and writable URL
+        // property exist in the loaded SimHub version. Never create a guessed $type that could break dashboard loading.
+        internal static (string name,string dash,string metadata)? WheelBridge(string url)
+        {
+            if (!Uri.TryCreate(url,UriKind.Absolute,out var uri) || uri.Scheme!="http" || !uri.IsLoopback ||
+                uri.AbsolutePath!="/"+WallServer.WheelPage) return null;
+            Type itemType=null;
+            foreach(var asm in AppDomain.CurrentDomain.GetAssemblies().Where(a=>a.GetName().Name.StartsWith("SimHub",StringComparison.Ordinal)))
+            {
+                Type[] types;
+                try { types=asm.GetTypes(); }
+                catch(System.Reflection.ReflectionTypeLoadException e) { types=e.Types.Where(t=>t!=null).ToArray(); }
+                catch { continue; }
+                itemType=types.FirstOrDefault(t=>!t.IsAbstract&&t.Namespace!=null&&t.Namespace.Contains("GraphicalDash")&&
+                    (t.Name.Equals("WebPageItem",StringComparison.OrdinalIgnoreCase)||t.Name.Equals("WebPageViewItem",StringComparison.OrdinalIgnoreCase)));
+                if(itemType!=null)break;
+            }
+            if(itemType==null)return null;
+            var props=itemType.GetProperties(System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public);
+            var address=props.FirstOrDefault(x=>x.PropertyType==typeof(string)&&x.GetSetMethod()!=null&&
+                new[]{"Url","URL","WebPageUrl","PageUrl","Address","SourceUrl"}.Contains(x.Name));
+            if(address==null)return null;
+            // Serialize using the same public CLR property name as the native model (respect JsonProperty where present).
+            var attr=address.GetCustomAttributes(typeof(JsonPropertyAttribute),true).OfType<JsonPropertyAttribute>().FirstOrDefault();
+            string property=string.IsNullOrEmpty(attr?.PropertyName)?address.Name:attr.PropertyName;
+            const string name="Endurance Manager · Race Dash USB (test)";
+            const int w=800,h=480;
+            var item=new JObject { ["$type"]=itemType.FullName+", "+itemType.Assembly.GetName().Name,["Name"]="Race Dash HTML",
+                ["Left"]=0,["Top"]=0,["Width"]=w,["Height"]=h,["Visible"]=true,[property]=url };
+            var metadata=new JObject { ["Category"]="Endurance Manager",["Title"]=name,["Author"]="Endurance Manager",
+                ["Description"]="Passerelle Web Page View locale expérimentale · écran USB · LED physiques gérées par SimHub.",
+                ["ScreenCount"]=1,["InGameScreensIndexs"]=new JArray(0),["IdleScreensIndexs"]=new JArray(0),["PitScreensIndexs"]=new JArray(),
+                ["MainPreviewIndex"]=0,["Width"]=w,["Height"]=h,["IsOverlay"]=false,["MetadataVersion"]=2.0 };
+            var dash=new JObject { ["Version"]=2,["Id"]="429cfe43-340f-4978-8464-8ec1472c1201",["BaseWidth"]=w,["BaseHeight"]=h,
+                ["BackgroundColor"]="#FF080B0D",["Screens"]=new JArray(new JObject{["Name"]="Race",["InGameScreen"]=true,["IdleScreen"]=true,
+                ["ScreenId"]="429cfe43-340f-4978-8464-8ec1472c1202",["Items"]=new JArray(item),["BackgroundColor"]="#FF080B0D"}),
+                ["Images"]=new JArray(),["Metadata"]=metadata,["IsOverlay"]=false,["ShowOnScreenControls"]=false };
+            return (name,dash.ToString(Formatting.None),metadata.ToString(Formatting.Indented));
+        }
+
         static string Hash(string text) { using (var sha = SHA256.Create()) return Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(text))); }
 
         // Into SimHub's DashTemplates, each in its own folder. Written when missing or still as the plugin last wrote it
@@ -215,12 +255,12 @@ namespace EnduranceManager.SimHub
                 }).ToArray();
         }
 
-        public static void Install(string home)
+        public static void Install(string home, string wheelUrl = null)
         {
-            lock (installGate) InstallCore(home);
+            lock (installGate) InstallCore(home,wheelUrl);
         }
 
-        static void InstallCore(string home)
+        static void InstallCore(string home,string wheelUrl)
         {
             try
             {
@@ -230,7 +270,10 @@ namespace EnduranceManager.SimHub
                 var written = File.Exists(ledger) ? JsonConvert.DeserializeObject<Dictionary<string, string>>(File.ReadAllText(ledger)) ?? new Dictionary<string, string>() : new Dictionary<string, string>();
                 bool svg = SvgImages;
                 var resources = Resources(svg);
-                foreach (var (name, dash, metadata) in All(svg))
+                var models=All(svg);
+                var bridge=WheelBridge(wheelUrl);
+                if (bridge.HasValue) models=models.Concat(new[]{bridge.Value});
+                foreach (var (name, dash, metadata) in models)
                 {
                     string folder = Path.Combine(templates, name), file = Path.Combine(folder, name + ".djson");
                     if (File.Exists(file) && (!written.TryGetValue(name, out var mine) || mine != Hash(File.ReadAllText(file)))) continue;

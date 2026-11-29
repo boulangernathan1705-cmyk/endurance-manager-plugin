@@ -1,0 +1,14 @@
+# Endurance Manager — essai Delta PRO (Race Dash V4.7.2)
+Version expérimentale, non validée sur le matériel. Aucun changement de firmware, de profil LED, de commande ou de configuration PitStopApp.
+
+## Installation
+1. Sauvegarder les réglages du volant et les profils SimHub. Fermer SimHub et installer le ZIP de test avec Installer le plugin.cmd. Relancer SimHub.
+2. Vérifier que le Delta PRO est déjà configuré dans **Devices** de SimHub et fonctionne avec son dashboard habituel. Ne pas faire fonctionner deux logiciels qui contrôlent simultanément le même écran.
+3. Dans Dash Studio, chercher **Endurance Manager · Race Dash USB (test)**. Ce modèle n'est installé que si le type natif Web Page View et sa propriété URL sont détectés dans la version SimHub chargée. Redémarrer SimHub si la liste ne l'affiche pas immédiatement.
+4. Assigner ce dashboard au Delta PRO dans Devices. Ne pas modifier les profils LED.
+5. Si le dashboard est absent ou noir : créer un nouveau dashboard 800 × 480 (dimensions de départ, confirmer la résolution réelle dans Devices), ajouter un composant **Web Page View**, le mettre à x=0, y=0, largeur=800, hauteur=480. URL : http://127.0.0.1:8686/ecran/race-dash-wheel.html?leds=0 . Si le port est différent, lire la propriété EnduranceManagerPlugin.RaceDash.WheelUrl dans SimHub (propriétés disponibles) et utiliser sa valeur. Enregistrer le dashboard puis l'assigner au volant. Le composant Web Page View peut nécessiter son activation dans les réglages de Dash Studio selon la version.
+6. Avant toute assignation, tester la même URL dans Edge sur le PC. Sans LMU, la page doit afficher PAS DE TÉLÉMÉTRIE. Puis lancer LMU et vérifier RPM, vitesse, rapport, pneus, énergie et alertes. Les LED virtuelles sont masquées par défaut ; ajouter ?leds=1 à l'URL pour les afficher. Les LED physiques restent gérées par SimHub/PitStopApp comme auparavant (cohabitation à confirmer, ne pas forcer).
+7. Si l'écran reste noir, revenir au dashboard habituel et envoyer : version SimHub, firmware Delta PRO, capture de Devices, résultat de l'URL dans Edge, capture du composant Web Page View dans Dash Studio, et si possible une photo du volant. Ne pas désactiver les protections du navigateur.
+
+## Sécurité et limites
+Page de lecture seule réservée à localhost/127.0.0.1. Seule cette page autorise un cadre SimHub local sur 8888 (CSP explicite) ; les autres routes restent protégées. Aucun accès LAN ni modification d'actions. Aucune compatibilité matérielle garantie avant essai ; la génération automatique dépend du modèle CLR de SimHub, procédure manuelle en secours. Format compact existant, pas encore optimisé physiquement pour le 4,3 pouces. Le serveur choisit le port local disponible : vérifier l'URL si le port change. Si SimHub exige une licence/option de rendu Web Page View, suivre sa documentation. Pas de modification de la PR #34.

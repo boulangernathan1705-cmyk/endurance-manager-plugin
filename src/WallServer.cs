@@ -24,6 +24,10 @@ namespace EnduranceManager.SimHub
     public class WallServer
     {
         public const int FirstPort = 8686;
+        internal const string WheelPage = "ecran/race-dash-wheel.html";
+        // Only the display-only Race Dash page may be framed by SimHub on this PC. No other page/API is changed.
+        internal const string WheelFramePolicy = "Content-Security-Policy: frame-ancestors 'self' http://localhost:8888 http://127.0.0.1:8888;\r\n";
+        internal static bool WheelPageAllowed(bool local,string host,string method,string path) => local && method=="GET" && path==WheelPage && (host.StartsWith("localhost:",StringComparison.OrdinalIgnoreCase)||host.StartsWith("127.0.0.1:",StringComparison.OrdinalIgnoreCase));
         readonly Func<object> view;
         readonly Action<int, int, int, int> placed;
         readonly Func<string, object> state;
@@ -175,7 +179,8 @@ namespace EnduranceManager.SimHub
                     // A page of another site (Sec-Fetch-Site sent by Edge, Chrome, WebView2) never reads nor drives the plugin.
                     string site = Header(head, "sec-fetch-site").ToLowerInvariant();
                     bool crossSite = site == "cross-site" || site == "same-site";
-                    if (!IsAddressHost(host) || (crossSite && path != "" && path != "index.html")) { Send(stream, 403, "text/plain", Encoding.UTF8.GetBytes("Interdit")); return; }
+                    bool wheelPage = WheelPageAllowed(local,host,parts[0],path);
+                    if (!IsAddressHost(host) || (crossSite && !wheelPage && path != "" && path != "index.html")) { Send(stream, 403, "text/plain", Encoding.UTF8.GetBytes("Interdit")); return; }
                     // The screen: this PC only, asked by its own page (a header no other site can send without asking first),
                     // with a Host of this PC (no page of the web renamed to point here).
                     bool screen = local && Header(head, "x-em") == "1" && (host.StartsWith("localhost:") || host.StartsWith("127.0.0.1:"));
@@ -210,6 +215,13 @@ namespace EnduranceManager.SimHub
                         return;
                     }
                     if (parts[0] != "GET") { Send(stream, 405, "text/plain", Encoding.UTF8.GetBytes("GET")); return; }
+                    if (path == WheelPage)
+                    {
+                        if (!wheelPage) { Send(stream,403,"text/plain",Encoding.UTF8.GetBytes("Interdit")); return; }
+                        if (Files.TryGetValue("ecran/race-dash.html",out var wheel)) Send(stream,200,Type(WheelPage),wheel,null,true);
+                        else Send(stream,404,"text/plain",Encoding.UTF8.GetBytes("Introuvable"));
+                        return;
+                    }
                     if (path == "ecran") path = "ecran/";
                     if (path.StartsWith("ecran/"))
                     {
@@ -315,11 +327,12 @@ namespace EnduranceManager.SimHub
             return values;
         }
 
-        static void Send(Stream stream, int code, string type, byte[] body, string cookie = null)
+        static void Send(Stream stream, int code, string type, byte[] body, string cookie = null, bool wheelPage = false)
         {
             string status = code == 200 ? "OK" : code == 204 ? "No Content" : code == 403 ? "Forbidden" : code == 404 ? "Not Found" : code == 411 ? "Length Required" : code == 413 ? "Payload Too Large" : "Method Not Allowed";
             // No other site may frame or sniff these pages; nothing is cached.
-            var head = Encoding.ASCII.GetBytes($"HTTP/1.1 {code} {status}\r\nContent-Type: {type}\r\nContent-Length: {body.Length}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\n"
+            var head = Encoding.ASCII.GetBytes($"HTTP/1.1 {code} {status}\r\nContent-Type: {type}\r\nContent-Length: {body.Length}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n"
+                + (wheelPage ? WheelFramePolicy : "X-Frame-Options: DENY\r\n")
                 + (cookie != null ? "Set-Cookie: " + cookie + "\r\n" : "") + "Connection: close\r\n\r\n");
             stream.Write(head, 0, head.Length);
             stream.Write(body, 0, body.Length);
@@ -357,6 +370,7 @@ namespace EnduranceManager.SimHub
         // ── Addresses ───────────────────────────────────────────────────────────────────────────────────────────────
         public string LocalUrl => "http://localhost:" + Port + "/";
         public string ScreenUrl => "http://localhost:" + Port + "/ecran/";
+        public string WheelUrl => Running ? "http://127.0.0.1:" + Port + "/" + WheelPage + "?leds=0" : "";
 
         // The address a tablet on the same network types: this PC's address on its wifi or cable.
         public string NetworkUrl

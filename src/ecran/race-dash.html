@@ -37,6 +37,9 @@ body.full #bar,body.emb #bar{display:none} body.full,body.emb{padding:0} body.fu
 
 /* ------------- ÉCRAN ------------- */
 #dash{position:relative;width:1280px;height:750px;background:var(--ground);overflow:hidden;font-variant-numeric:tabular-nums;user-select:none}
+#dash.wheel-noled #rpm{visibility:hidden}
+#dash.wheel-noled #strip{top:5px}
+#dash.wheel-noled #demoOpen{display:none!important}
 #dash.night .p,#dash.night #rpm,#dash.night #strip .l,#dash.night #strip .r{filter:brightness(var(--night-brightness,.65));transition:filter .6s}
 #dash.night .p:has(.crit),#dash.night #core:has(.pitwarn),#dash.night #core:has(.shift),#dash.night #core:has(.over){filter:none}
 body.demomode #bar{display:flex;padding:4px 8px}body.demomode #app{gap:4px}
@@ -394,6 +397,7 @@ body.demomode #bar{display:flex;padding:4px 8px}body.demomode #app{gap:4px}
 <script>
 "use strict";
 const NS='http://www.w3.org/2000/svg';
+const wheelMode=location.pathname.endsWith('/race-dash-wheel.html'),wheelLed= new URLSearchParams(location.search).get('leds')==='1';
 const $=id=>document.getElementById(id);
 const svg=(tag,a,p)=>{const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;};
 const C=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -714,10 +718,11 @@ let rafId=0;function start(){if(!rafId&&running)rafId=requestAnimationFrame(loop
 
 /* =============== échelle, compact, commandes =============== */
 function fit(){const w=$('wrap');const s=Math.min(w.clientWidth/1280,w.clientHeight/750);const sc=$('scaler');sc.style.transform=`translate(${-640*s}px,${-375*s}px) scale(${s})`;
-  cls($('dash'),'compact',s<0.72);}
+  cls($('dash'),'compact',wheelMode||s<0.72);}
 addEventListener('resize',fit);
 
 document.body.classList.add('full');
+$('dash').classList.toggle('wheel-noled',wheelMode&&!wheelLed);
 let lastOk=0,lastSession='',lastSummary=null,rotChanged=-1,rotUntil=0,busy=false,motion=null,motionAt=0,motionBusy=false,demo=false,demoTick=0,demoEpoch=0,demoNight=false;
 function accept(m){
  if(!m||m.nodata||!m.fast||!m.car||!m.tyres){cur=emptyState();lineData=null;lineUntil=0;lastSession='';lastSummary=null;motion=null;}
@@ -769,7 +774,7 @@ demoScenarios.forEach((s,i)=>$('demoScenario').add(new Option(s,String(i))));
 function tickDemo(){if(!demo||document.hidden)return;const sc=Number($('demoScenario').value),m=demoState(Number($('demoCar').value),sc,demoTick,demoNight,demoEpoch);demoTick+=.1;accept(m);
  if(sc===2&&!lineData&&m.lapSummary){lineData=m.lapSummary;lineUntil=Date.now()+lsDur*1000;}}
 function resetDemo(){demoTick=0;demoEpoch++;lineData=null;lineUntil=0;tickDemo();fit();}
-function switchDemo(on){if(on&&!cur.nodata&&!demo)return;demo=on;motion=null;document.body.classList.toggle('demomode',on);$('dash').classList.toggle('demo',on);accept(null);if(on)resetDemo();else{lastOk=0;fit();poll();}}
+function switchDemo(on){if(wheelMode&&on)return;if(on&&!cur.nodata&&!demo)return;demo=on;motion=null;document.body.classList.toggle('demomode',on);$('dash').classList.toggle('demo',on);accept(null);if(on)resetDemo();else{lastOk=0;fit();poll();}}
 $('demoOpen').onclick=()=>switchDemo(true);$('demoExit').onclick=()=>switchDemo(false);
 $('demoCar').onchange=resetDemo;$('demoScenario').onchange=resetDemo;
 $('demoNight').onclick=()=>{demoNight=!demoNight;$('demoNight').textContent='Nuit : '+(demoNight?'oui':'non');tickDemo();};

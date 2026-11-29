@@ -347,6 +347,7 @@ namespace EnduranceManager.SimHub
             this.AttachDelegate("Profils.Popup.Aide", () => PopupNow?.Help ?? "");
             this.AttachDelegate("Profils.Popup.Confirmer", () => PopupNow?.Confirm ?? false);
             try { popup = ProfilePopup.Start(this); } catch (Exception e) { EnduranceManager.SimHub.Report.Log("popup", e.Message); }
+            this.AttachDelegate("RaceDash.WheelUrl", () => wallServer?.WheelUrl ?? "");
             this.AttachDelegate("Status", () => Status);
             this.AttachDelegate("LapsRecorded", () => laps);
             this.AttachDelegate("Enabled", () => Settings.Enabled);
@@ -426,7 +427,7 @@ namespace EnduranceManager.SimHub
             reader.Start();
             sender.Start();
             // The overlays « Endurance Manager · Bandeau » and « · Colonne » in Dash Studio's templates.
-            ThreadPool.QueueUserWorkItem(_ => Dashes.Install(home));
+            ThreadPool.QueueUserWorkItem(_ => Dashes.Install(home, wallServer?.WheelUrl));
             // FMT companion knows from us whether LMU runs (our reading of its memory) and gets each pit menu we read.
             // Also for Réglages voiture en course alone: its clicks go through FMT companion (Profiles.Reach).
             if (Settings.CompanionOn || Settings.Profiles) Companion.Start(pluginManager, () => GameState != "closed");

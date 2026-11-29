@@ -7,6 +7,14 @@ namespace EnduranceManager.SimHub.Replay
         {
             int failures=0;
             void Is(bool ok,string why) { if(!ok){failures++;Console.WriteLine("ÉCHEC écran : "+why);} }
+            Is(WallServer.WheelPageAllowed(true,"127.0.0.1:8686","GET",WallServer.WheelPage),"passerelle locale");
+            Is(!WallServer.WheelPageAllowed(false,"127.0.0.1:8686","GET",WallServer.WheelPage),"passerelle interdite réseau");
+            Is(!WallServer.WheelPageAllowed(true,"localhost:8686","POST",WallServer.WheelPage),"passerelle lecture seule");
+            Is(!WallServer.WheelPageAllowed(true,"evil.example:8686","GET",WallServer.WheelPage),"hôte non local interdit");
+            Is(!WallServer.WheelPageAllowed(true,"localhost:8686","GET","action"),"aucune exception action");
+            Is(!WallServer.WheelPageAllowed(true,"localhost:8686","GET","etat"),"aucune exception état");
+            Is(WallServer.WheelFramePolicy.Contains("http://localhost:8888") && !WallServer.WheelFramePolicy.Contains("*"),"parents SimHub restreints");
+            Is(!Dashes.WheelBridge("https://example.com/ecran/race-dash-wheel.html").HasValue,"URL distante refusée");
             var empty=DisplayPlan.Validate(null);
             Is(empty.Length==0,"aucune affectation par défaut");
             var wall=new DisplayAssignment {Tool="wall",Monitor="DISPLAY2",Auto=true};
