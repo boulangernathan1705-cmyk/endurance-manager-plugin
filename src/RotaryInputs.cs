@@ -29,6 +29,7 @@ namespace EnduranceManager.SimHub
         RotaryConfig[] config = new RotaryConfig[0];
         long last;
         bool sampled;
+        DateTimeOffset lastObservation;
         // Validate the entire configuration before replacing it. Empty = no input reads.
         public void Configure(RotaryConfig[] next)
         {
@@ -85,6 +86,7 @@ namespace EnduranceManager.SimHub
                 if (sampled && stamp - last < Math.Max(1, Stopwatch.Frequency / 20)) return;
                 sampled = true;
                 last = stamp;
+                lastObservation = now;
                 for (int i = 0; i < config.Length; i++)
                 {
                     var active = new List<int>(2);
@@ -127,7 +129,13 @@ namespace EnduranceManager.SimHub
 
         public RotaryView View(int slot, DateTimeOffset now)
         {
-            lock (gate) return manager.View(slot, now);
+            lock (gate)
+            {
+                // If SimHub stops calling DataUpdate, do not show an old position indefinitely.
+                if (sampled && now - lastObservation > TimeSpan.FromMilliseconds(500))
+                    manager.Observe(slot, false, null, now);
+                return manager.View(slot, now);
+            }
         }
     }
 }
