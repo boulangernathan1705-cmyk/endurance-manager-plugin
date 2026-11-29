@@ -82,6 +82,7 @@ namespace EnduranceManager.SimHub
                 recording = Tape.Recording,
                 record = Tape.Status,
                 profiles = Profiles(),
+                rotary = (query ?? "").Contains("rotary=1") ? new { config = s.Rotaries ?? new RotaryConfig[0], states = Enumerable.Range(1, RotaryDefinition.MaxRotaries).Select(i => plugin.Rotary.View(i, DateTimeOffset.UtcNow)).ToArray() } : null,
             };
         }
 
@@ -155,6 +156,13 @@ namespace EnduranceManager.SimHub
                 switch (what)
                 {
                     case "module": return Module((string)a["key"], on);
+                    case "rotarySave":
+                        if (!(a["config"] is JArray list) || list.Count > RotaryDefinition.MaxRotaries) return new { ok = false, message = "Configuration rotary invalide." };
+                        var rotary = list.ToObject<RotaryConfig[]>();
+                        // Validate before dispatch; report failures through Act rather than through the UI dispatcher.
+                        rotary = RotaryInputs.Copy(rotary);
+                        plugin.SaveRotaries(rotary);
+                        return Ok("Configuration rotary enregistrée.");
                     case "laps": plugin.SetStintLaps((int?)a["value"] ?? plugin.Settings.StintLaps); return Ok();
                     case "paste": { string said = null; OnScreen(() => said = Paste(false)); return new { ok = said == null, message = said ?? "Code enregistré. Tes séances partiront dans la minute." }; }
                     case "site": return OpenSite((string)a["path"] ?? "/");
