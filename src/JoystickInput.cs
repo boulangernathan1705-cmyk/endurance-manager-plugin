@@ -48,8 +48,8 @@ namespace EnduranceManager.SimHub
         DateTimeOffset until;
         string candidate, confirmed;
         int ticket;
-        bool armed;
-        public bool Pending { get { lock (gate) return armed; } }
+        volatile bool armed;
+        public bool Pending => armed;
 
         public int Start(DateTimeOffset now)
         {
