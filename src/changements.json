@@ -10,6 +10,11 @@
       "type": "nouveau",
       "text": "Gestionnaire d’écrans expérimental : mur natif plein écran, fenêtres rotary séparées ou groupées et lancement du cockpit.",
       "page": "home"
+    },
+    {
+      "type": "mieux",
+      "text": "Placement libre des rotaries : position horizontale et verticale, taille et aperçu de cinq secondes sur le moniteur choisi.",
+      "page": "home"
     }
   ]
 }
