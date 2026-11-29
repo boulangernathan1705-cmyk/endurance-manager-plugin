@@ -24,6 +24,14 @@ namespace EnduranceManager.SimHub.Replay
             Is(small.X>=0&&small.Y>=0&&small.X+small.W<=240&&small.Y+small.H<=100,"petit écran, aucun dépassement");
             var popup=DisplayPlan.Place(1920,0,1280,750,"topRight",false,1);
             Is(popup.X+popup.W==3188&&popup.Y==12,"position mémorisable");
+            var free=DisplayPlan.Validate(new[]{new DisplayAssignment{Tool="rotary1",Monitor="DISPLAY2",Corner="free",X=50,Y=75,Scale=150}})[0];
+            Is(free.X==50&&free.Y==75&&free.Scale==150,"position libre et taille conservées");
+            var freeRect=DisplayPlan.Place(-1280,-750,1280,750,free.Corner,false,1,false,free.X,free.Y,free.Scale);
+            Is(freeRect.X==-880&&freeRect.Y==-280&&freeRect.W==480&&freeRect.H==123,"placement relatif sur moniteur négatif");
+            var edge=DisplayPlan.Place(0,0,240,100,"free",false,4,false,100,100,200);
+            Is(edge.X==0&&edge.Y==0&&edge.W==240&&edge.H==100,"grande taille limitée aux dimensions de l’écran");
+            try { DisplayPlan.Validate(new[]{new DisplayAssignment{Tool="rotary1",Monitor="DISPLAY2",Corner="free",X=101}}); Is(false,"position hors limites"); } catch(ArgumentException){}
+            try { DisplayPlan.Validate(new[]{new DisplayAssignment{Tool="rotary1",Monitor="DISPLAY2",Scale=0}}); Is(false,"taille invalide"); } catch(ArgumentException){}
             Console.WriteLine(failures==0?"OK    Écrans : affectations, groupes, géométrie":"ÉCHEC Écrans : "+failures);
             return failures==0;
         }
