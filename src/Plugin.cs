@@ -87,6 +87,10 @@ namespace EnduranceManager.SimHub
     {
         public Settings Settings;
         public RotaryInputs Rotary { get; } = new RotaryInputs();
+        public JoystickCapture RotaryCapture { get; } = new JoystickCapture();
+        System.Reflection.EventInfo rotaryPressEvent;
+        Delegate rotaryPressHandler;
+        public bool RotaryCaptureAvailable => rotaryPressHandler != null;
         public PluginManager PluginManager { get; set; }
         public ImageSource PictureIcon => Icon;
 
@@ -188,6 +192,7 @@ namespace EnduranceManager.SimHub
             Settings = this.ReadCommonSettings("GeneralSettings", () => new Settings { Enabled = false, Share = false });
             // Written back at once: a code read in clear from an older version goes encrypted (Settings.Code, DPAPI).
             this.SaveCommonSettings("GeneralSettings", Settings);
+            ListenRotaryInput(pluginManager);
             try { Rotary.Configure(Settings.Rotaries); }
             catch (Exception e) { EnduranceManager.SimHub.Report.Error("Rotary configuration", e); }
             for (int i = 1; i <= RotaryDefinition.MaxRotaries; i++)
@@ -526,6 +531,9 @@ namespace EnduranceManager.SimHub
 
         public void End(PluginManager pluginManager)
         {
+            RotaryCapture.Cancel();
+            try { if (rotaryPressHandler != null) rotaryPressEvent?.RemoveEventHandler(pluginManager, rotaryPressHandler); } catch { }
+            rotaryPressHandler = null;
             running = false;
             updateTimer?.Dispose();
             try { popup?.Stop(); } catch { }
@@ -548,12 +556,35 @@ namespace EnduranceManager.SimHub
         public void DataUpdate(PluginManager pluginManager, ref GameData data)
         {
             Companion.DataUpdate(pluginManager, ref data);
+            if (RotaryCapture.Pending) RotaryCapture.Tick(pluginManager.GetPropertyValue, DateTimeOffset.UtcNow);
             if (Settings.Rotaries?.Length > 0)
             {
                 long started = Perf.Begin();
                 try { Rotary.Tick(pluginManager.GetPropertyValue, DateTimeOffset.UtcNow, System.Diagnostics.Stopwatch.GetTimestamp()); }
                 finally { Perf.End("Rotary · lecture des entrées SimHub", started); }
             }
+        }
+
+        // Reuse the existing SimHub InputPressed event signature (BlackBoxRoles.cs).
+        // Do not consume an input or subscribe to Control Mapper output roles.
+        void ListenRotaryInput(PluginManager manager)
+        {
+            try
+            {
+                rotaryPressEvent = manager.GetType().GetEvent("InputPressed");
+                if (rotaryPressEvent == null) return;
+                var method = GetType().GetMethod(nameof(OnRotaryPress), System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                var handler = Delegate.CreateDelegate(rotaryPressEvent.EventHandlerType, this, method);
+                rotaryPressEvent.AddEventHandler(manager, handler);
+                rotaryPressHandler = handler;
+            }
+            catch (Exception e) { EnduranceManager.SimHub.Report.Error("Rotary input", e); }
+        }
+
+        bool OnRotaryPress(string input)
+        {
+            if (RotaryCapture.Pending) RotaryCapture.Press(input, DateTimeOffset.UtcNow);
+            return false;
         }
 
         public void SaveRotaries(RotaryConfig[] requested)
