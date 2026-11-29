@@ -22,6 +22,7 @@ namespace EnduranceManager.SimHub
     public class Settings
     {
         public RotaryConfig[] Rotaries { get; set; } = new RotaryConfig[0];
+        public DisplayAssignment[] Displays { get; set; } = new DisplayAssignment[0];
         // The link code (the pilot's permanent key to the site). In memory only: written to SimHub's settings encrypted
         // for this Windows account (DPAPI, « CodeProtege »), never in clear any more (0.3.0, docs/securite-0.3.0.md).
         [Newtonsoft.Json.JsonIgnore]
@@ -87,6 +88,7 @@ namespace EnduranceManager.SimHub
     {
         public Settings Settings;
         public RotaryInputs Rotary { get; } = new RotaryInputs();
+        public DisplayManager Displays { get; private set; }
         public JoystickCapture RotaryCapture { get; } = new JoystickCapture();
         System.Reflection.EventInfo rotaryPressEvent;
         Delegate rotaryPressHandler;
@@ -244,6 +246,8 @@ namespace EnduranceManager.SimHub
             if (string.IsNullOrEmpty(Settings.WallKey)) { Settings.WallKey = WallServer.NewKey(); this.SaveCommonSettings("GeneralSettings", Settings); }
             MakeServer();
             wallServer.Start(Settings.Wall);
+            var displayDispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (displayDispatcher != null) Displays = new DisplayManager(this, displayDispatcher);
             foreach (var (name, get) in WallProperties.All) this.AttachDelegate(name, () => { wallSeen.Seen(); return get(wall.View); });
             lovely = new Lovely(home);
             // The game's live standings are for the race figures only: listened to while they are wanted.
@@ -353,6 +357,8 @@ namespace EnduranceManager.SimHub
             this.AttachDelegate("Essais.ToursParRelais", () => Settings.StintLaps);
             actions.Add("ToursParRelaisPlus", () => Settings.Overlays, (manager, button) => SetStintLaps(Settings.StintLaps + 1));
             actions.Add("ToursParRelaisMoins", () => Settings.Overlays, (manager, button) => SetStintLaps(Settings.StintLaps - 1));
+            actions.Add("CockpitLancer", () => Settings.Displays?.Any(a => !string.IsNullOrEmpty(a.Monitor)) == true, (manager, button) => CockpitAction(true));
+            actions.Add("CockpitFermer", () => Settings.Displays?.Any(a => !string.IsNullOrEmpty(a.Monitor)) == true, (manager, button) => CockpitAction(false));
             actions.Sync();
             // The dashes' own buttons A and B, that pilots already have on their wheel, do the same while the overlays show
             // (practice or race, car on track): A one lap more, B one lap less.
@@ -425,6 +431,7 @@ namespace EnduranceManager.SimHub
             // Updates (Update.cs, UpdateWindow.cs): looked for at the start then every hour, shown in a small window.
             Updater.Tidy(home);
             updateTimer = new Timer(_ => UpdateTick(), null, 8000, 30000);
+            Displays?.AutoStart();
         }
 
         Timer updateTimer;
@@ -531,6 +538,7 @@ namespace EnduranceManager.SimHub
 
         public void End(PluginManager pluginManager)
         {
+            try { Displays?.Stop(); } catch (Exception e) { EnduranceManager.SimHub.Report.Error("Fermeture affichages", e); }
             RotaryCapture.Cancel();
             try { if (rotaryPressHandler != null) rotaryPressEvent?.RemoveEventHandler(pluginManager, rotaryPressHandler); } catch { }
             rotaryPressHandler = null;
@@ -585,6 +593,23 @@ namespace EnduranceManager.SimHub
         {
             if (RotaryCapture.Pending) RotaryCapture.Press(input, DateTimeOffset.UtcNow);
             return false;
+        }
+
+        void CockpitAction(bool launch)
+        {
+            System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() => {
+                try { if (launch) Displays?.Launch("all"); else Displays?.Close("all"); }
+                catch (Exception e) { EnduranceManager.SimHub.Report.Error("Commande cockpit", e); }
+            }));
+        }
+
+        public void SaveDisplays(DisplayAssignment[] requested)
+        {
+            var previous = Settings.Displays;
+            Settings.Displays = DisplayManager.Validate(requested);
+            try { this.SaveCommonSettings("GeneralSettings", Settings); }
+            catch { Settings.Displays = previous; throw; }
+            actions?.Sync();
         }
 
         public void SaveRotaries(RotaryConfig[] requested)
@@ -674,7 +699,7 @@ namespace EnduranceManager.SimHub
         {
             Settings.Wall = on;
             // Off: the page leaves the network but stays on this PC for the plugin's screen.
-            if (!on) wall.Clear();
+            if (!on) { Displays?.Close("wall"); wall.Clear(); }
             wallServer?.Start(on);
             this.SaveCommonSettings("GeneralSettings", Settings);
         }
