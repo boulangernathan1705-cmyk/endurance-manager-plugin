@@ -15,7 +15,13 @@ Chantier expérimental séparé de la stabilisation 0.3.0. Branche issue de main
 
 `src/RotaryManager.cs` est un modèle indépendant de SimHub et du rendu : quatre slots, définitions copiées, instantanés physiques injectés, mode d'affichage, nom et identifiant de widget facultatif. Aucun polling, aucune commande ni dépendance SimHub. `tests/Replay/RotaryChecks.cs` teste les quatre slots, les états inconnus, les noms et l'expiration des fenêtres. Le modèle n'est pas encore branché au plugin ; pas de fonctionnalité matérielle ni écran utilisable dans cette tranche.
 
-À faire : preuve de lecture des états physiques avec le SDK réel (y compris démarrage, reconnexion, conflit et positions maintenues), persistance locale validée, écran de configuration (apprentissage des positions), fenêtres sans focus, propriétés de dash, tests matériels. Ne pas supposer que les événements InputPressed suffisent pour connaître la position initiale.
+### Deuxième tranche : lecture et configuration (expérimentale)
+
+- `RotaryInputs.cs` lit uniquement les propriétés existantes `InputStatus.JoystickPlugin.*` via `PluginManager.GetPropertyValue` (signature déjà présente dans reference/simhub-api.txt). Les propriétés joystick sont notamment documentées par les utilisateurs de SimHub : https://github.com/SHWotever/SimHub/issues/2302 et https://github.com/bibimax-org/simhub-encoder. Ne pas recopier de code externe.
+- Au plus 20 échantillons/s ; zéro lecture des entrées si aucun rotary configuré. Toutes les entrées d'un rotary doivent être renseignées et lisibles ; exactement une active. Manquant, invalide ou ambigu : inconnu. Aucun appel API LMU, aucune écriture Control Mapper. À valider : disponibilité et fraîcheur des propriétés à l'arrêt du jeu et après débranchement (SimHub peut conserver des valeurs ; ne pas promettre de détecter une déconnexion si la source ne l'indique pas).
+- Page Rotary Manager : 0 à 4 sélecteurs, 2 à 12 positions, noms libres, modes, durée et widget optionnel ; saisie manuelle du chemin de propriété pour cette étape technique. Configuration dans GeneralSettings, sans requête externe. Les chemins dupliqués sont refusés. L'état actif est visible dans le diagnostic de la page. Les propriétés `Rotary.1.Name/Label/Position/Widget/Known/Visible` (jusqu'à 4) sont exposées à SimHub ; Visible est une intention d'affichage, pas une fenêtre existante.
+- Tests Replay : aucune lecture désactivé, échantillon initial, cadence, ambiguïté, propriété manquante, config invalide. Pas de validation réelle des entrées GT Neo.
+- À faire : apprentissage automatique, vérification d'identité et de présence matérielle, fenêtres sans focus et leur placement, regroupement, tests matériels et benchmark. Ne pas supposer que les événements InputPressed suffisent pour connaître la position initiale. Réconcilier les changements UI/Plugin avec la PR 30 avant intégration.
 
 ## Gestion des affichages (validé)
 
