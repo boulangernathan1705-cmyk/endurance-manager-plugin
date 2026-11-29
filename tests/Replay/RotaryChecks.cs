@@ -85,6 +85,25 @@ namespace EnduranceManager.SimHub.Replay
             int previousReads = reads;
             inputs.Tick(read, now, stamp + 6 * step);
             Is(reads == previousReads && inputs.View(1, now) == null, "désactivation");
+            var capture = new JoystickCapture();
+            capture.Press("JoystickPlugin.GT_Neo_B01", now);
+            Is(!capture.Pending, "aucune capture hors apprentissage");
+            capture.Start(now);
+            capture.Press("ControlMapperPlugin.TC", now);
+            capture.Tick(p => true, now);
+            Is(capture.Pending, "ne capture pas les sorties du Control Mapper");
+            capture.Press("JoystickPlugin.GT_Neo_B01", now);
+            capture.Tick(p => false, now);
+            Is(capture.Pending, "attend une propriété réellement maintenue");
+            capture.Tick(p => true, now);
+            var captured = Newtonsoft.Json.Linq.JObject.FromObject(capture.View(now));
+            Is(!capture.Pending && (string)captured["property"] == JoystickInput.Prefix + "GT_Neo_B01", "capture confirmée par propriété");
+            capture.Start(now);
+            capture.Press("JoystickPlugin.GT_Neo_B02", now);
+            capture.Tick(p => true, now.AddSeconds(16));
+            Is(!capture.Pending && Newtonsoft.Json.Linq.JObject.FromObject(capture.View(now))["property"].Type == Newtonsoft.Json.Linq.JTokenType.Null, "capture expirée");
+            capture.Start(now); capture.Cancel();
+            Is(!capture.Pending, "annulation");
             Console.WriteLine(errors == 0 ? "OK    Rotary : quatre sélecteurs, noms, fenêtres et états inconnus" : "ÉCHEC Rotary : " + errors);
             return errors == 0;
         }
