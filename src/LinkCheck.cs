@@ -85,6 +85,7 @@ namespace EnduranceManager.SimHub
                 using (var request = new HttpRequestMessage(HttpMethod.Get, code.Origin + "/api/combos/plugin/status"))
                 {
                     request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", code.Token);
+                    Perf.Site("vérification de liaison");
                     using (var response = client.SendAsync(request).GetAwaiter().GetResult())
                     {
                         int s = (int)response.StatusCode;

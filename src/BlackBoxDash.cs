@@ -193,7 +193,7 @@ namespace EnduranceManager.SimHub
                     try
                     {
                         var body = new StringContent(menu.ToString(Formatting.None), Encoding.UTF8, "application/json");
-                        client.PostAsync(LoadUrl, body).GetAwaiter().GetResult().EnsureSuccessStatusCode();
+                        Perf.Api(LoadUrl); client.PostAsync(LoadUrl, body).GetAwaiter().GetResult().EnsureSuccessStatusCode();
                     }
                     catch { Say("Le jeu ne répond pas"); lock (gate) { wanted = null; writing = 0; holdUntil = DateTime.MinValue; } break; }
                     lock (gate) { sent = v; basis = menu; }

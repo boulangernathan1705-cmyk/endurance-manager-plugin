@@ -537,7 +537,7 @@ namespace EnduranceManager.SimHub
                     }
                     if (wanted.Count == 0) break;
                     var body = new StringContent(lines.ToString(Formatting.None), Encoding.UTF8, "application/json");
-                    client.PostAsync(LoadUrl, body).GetAwaiter().GetResult().EnsureSuccessStatusCode();
+                    Perf.Api(LoadUrl); client.PostAsync(LoadUrl, body).GetAwaiter().GetResult().EnsureSuccessStatusCode();
                     for (int check = 0; check < 4 && wanted.Count > 0; check++)
                     {
                         Thread.Sleep(250);

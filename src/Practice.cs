@@ -108,6 +108,7 @@ namespace EnduranceManager.SimHub
                     string url = $"{code.Origin}/api/combos/plugin/sheet?track={Uri.EscapeDataString(track)}&car={Uri.EscapeDataString(car)}";
                     var request = new HttpRequestMessage(HttpMethod.Get, url);
                     request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", code.Token);
+                    Perf.Site("fiche de l'équipe");
                     using (var response = client.SendAsync(request).GetAwaiter().GetResult())
                     {
                         if (!response.IsSuccessStatusCode) { fetchAt = DateTime.Now.AddSeconds(30); return; }

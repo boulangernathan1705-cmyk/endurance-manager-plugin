@@ -216,6 +216,7 @@ namespace EnduranceManager.SimHub
                     var request = new HttpRequestMessage(HttpMethod.Post, code.Origin + "/api/combos/plugin/report")
                     { Content = new StringContent(File.ReadAllText(file), Encoding.UTF8, "application/json") };
                     request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", code.Token);
+                    Perf.Site("rapport");
                     using (request)
                     using (var response = client.SendAsync(request).GetAwaiter().GetResult())
                     {

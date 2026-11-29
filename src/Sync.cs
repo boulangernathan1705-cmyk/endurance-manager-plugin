@@ -177,6 +177,7 @@ namespace EnduranceManager.SimHub
                 request.Content = new ByteArrayContent(File.ReadAllBytes(path));
                 request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", code.Token);
+                Perf.Site("envoi de séance");
                 using (var response = client.SendAsync(request).GetAwaiter().GetResult())
                 {
                     Heard?.Invoke(code, response.StatusCode, (int)response.StatusCode == 401 || (int)response.StatusCode == 403 ? Reason(response) : null);

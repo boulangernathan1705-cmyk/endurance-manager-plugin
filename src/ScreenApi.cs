@@ -23,8 +23,17 @@ namespace EnduranceManager.SimHub
         static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
 
         // ── What the page shows ─────────────────────────────────────────────────────────────────────────────────────
+        // A piece of the state, timed apart in the Mesure avancée (8d to 8n). Off: no clock read.
+        static T Timed<T>(string part, Func<T> read)
+        {
+            long t = Perf.Begin();
+            try { return read(); } finally { Perf.End(part, t); }
+        }
+
         public object State(string query = null)
         {
+            query = query ?? "";
+            long perfLink = Perf.Begin();
             var s = plugin.Settings;
             var code = plugin.Link;
             var saved = LinkCode.Parse(s.Code);
@@ -33,8 +42,14 @@ namespace EnduranceManager.SimHub
             plugin.Updater.Check(code);
             var uploader = plugin.Uploader;
             string host = code == null ? "" : new Uri(code.Origin).Host;
+            Perf.End("8d · liaison (code, mise à jour)", perfLink);
+            // Disk: the queues of sessions and reports, each folder counted once per reading.
+            long perfDisk = Perf.Begin();
             int waiting = uploader?.Waiting(code) ?? 0;
             int held = uploader?.Held(code) ?? 0;
+            int files = Report.WaitingCount, reportsHeld = Report.HeldCount, reportsRefused = Report.RefusedCount;
+            Perf.End("8e · disque : files d'envoi et rapports", perfDisk);
+            long perfSite = Perf.Begin();
             string kept = waiting > 0 ? $" {waiting} séance{(waiting > 1 ? "s" : "")} en attente, rien n'est perdu." : "";
 
             // The link's real state (LinkCheck.cs): a saved code is never shown as a confirmed connection.
@@ -62,39 +77,48 @@ namespace EnduranceManager.SimHub
             }
 
             var server = plugin.WallServer;
-            int files = Report.WaitingCount;
             string memo = !s.Enabled ? "Module coupé : aucune séance enregistrée." : plugin.LastSession is string recorded ? "Dernière séance : " + recorded : "Aucune séance depuis le lancement de SimHub.";
             if (held > 0) memo += $" {held} séance(s) conservées sur ce PC, sans envoi avec ce code.";
             if (waiting > 0) memo += kept;
             if (uploader?.LastRefusal is string refusal) memo += " Une séance a été refusée par le site " + refusal + ".";
+            Perf.End("8f · états du site, du jeu et des modules", perfSite);
+            var installed = Timed("8g · disque : notes de la version installée", () => plugin.Updater.Installed());
+            var setup = Timed("8h · suivi de configuration", () => SetupMarks.State(s.Setup, deckFingerprint ?? (deckFingerprint = DeckCheck.ProfileFingerprint())));
+            var deck = query.Contains("deck=1") ? Timed("8i · Stream Deck : détection (deck=1)", () => DeckCheck.State(AppDomain.CurrentDomain.BaseDirectory)) : null;
+            var perf = query.Contains("perf=1") || Perf.On ? Timed("8j · mesure avancée", () => Perf.State()) : null;
+            var dashboards = query.Contains("dash=1") ? Timed("8k · dashs (dash=1)", () => Dashes.Catalog()) : null;
+            var deckDiagnostic = query.Contains("deckdiag=1") ? Timed("8l · valeurs Stream Deck (deckdiag=1)", () => plugin.DeckDiagnostic()) : null;
+            var bbPage = plugin.Companion.Running && query.Contains("bb=1") ? Timed("8m · commandes FMT (bb=1)", () => plugin.CompanionPage.State(query.Contains("rows=1"))) : null;
+            var buttons = Timed("8n · disque : sauvegardes des commandes", () => Repartir.State(plugin));
+            var profiles = Timed("8o · profils", () => Profiles());
             return new
             {
                 version = Updater.Current.ToString(3),
                 build = Updater.Build,
                 update = plugin.Updater.Available?.ToString(3),
                 upd = new { changes = Lines(plugin.Updater.Changes), phase = plugin.Updater.Phase, error = plugin.Updater.Error, checkedOk = plugin.Updater.CheckSucceeded, checkError = plugin.Updater.CheckError, manual = plugin.Updater.ManualOnly, channel = plugin.Updater.ChannelName, rollback = plugin.Updater.CanRollBack, last = Updater.LastInstall },
-                installed = plugin.Updater.Installed() is var done && done != null ? Lines(done.Value.Changes) : null,
+                installed = installed != null ? Lines(installed.Value.Changes) : null,
                 go = new { n = plugin.GoCount, page = plugin.GoPage },
                 guideDone = s.GuideDone || guideLater,
                 guideFinished = s.GuideDone,
                 commit = Updater.Commit,
-                setup = SetupMarks.State(s.Setup, deckFingerprint ?? (deckFingerprint = DeckCheck.ProfileFingerprint())),
-                deck = (query ?? "").Contains("deck=1") ? DeckCheck.State(AppDomain.CurrentDomain.BaseDirectory) : null,
+                setup,
+                deck,
                 sync = new
                 {
                     waiting, held,
                     lastSent = uploader?.LastSent?.ToString("dd/MM HH:mm"),
                     lastRefusal = uploader?.LastRefusal,
-                    reports = new { on = s.Report, waiting = Report.WaitingCount, held = Report.HeldCount, refused = Report.RefusedCount, lastRefusal = Report.LastRefusal, lastSent = Report.LastSent },
+                    reports = new { on = s.Report, waiting = files, held = reportsHeld, refused = reportsRefused, lastRefusal = Report.LastRefusal, lastSent = Report.LastSent },
                 },
-                perf = (query ?? "").Contains("perf=1") || Perf.On ? Perf.State() : null,
+                perf,
                 site = new { site.state, site.title, site.detail, linked = saved != null, verified = check.State == LinkCheck.Ok, status = plugin.TeamOn && code != null ? check.State : code == null ? "none" : "off", checkedAt = check.CheckedAt?.ToString("HH:mm"), origin = code?.Origin },
                 game = new { game.state, game.title, game.detail },
                 modules = new { relais = s.Overlays, profils = s.Profiles, bb = s.CompanionOn, mur = s.Wall, memo = s.Enabled, equipe = s.Share, dev = s.Report },
                 laps = s.StintLaps,
-                dashboards = (query ?? "").Contains("dash=1") ? Dashes.Catalog() : null,
-                deckDiagnostic = (query ?? "").Contains("deckdiag=1") ? plugin.DeckDiagnostic() : null,
-                bb = new { running = plugin.Companion.Running, pending = s.CompanionOn != plugin.Companion.StartAttempted, status = plugin.Companion.Status, page = plugin.Companion.Running && (query ?? "").Contains("bb=1") ? plugin.CompanionPage.State((query ?? "").Contains("rows=1")) : null, buttons = Repartir.State(plugin) },
+                dashboards,
+                deckDiagnostic,
+                bb = new { running = plugin.Companion.Running, pending = s.CompanionOn != plugin.Companion.StartAttempted, status = plugin.Companion.Status, page = bbPage, buttons },
                 mur = new
                 {
                     running = server?.Running == true && s.Wall,
@@ -109,7 +133,7 @@ namespace EnduranceManager.SimHub
                 dev = !s.Report ? "Module coupé : rien n'est noté." : "Journal en cours, écrit à la fin de chaque séance." + (files > 0 ? $" {files} fichier{(files > 1 ? "s" : "")} en attente." : "") + (Report.LastSent is string at ? $" Dernier envoi à {at}." : ""),
                 recording = Tape.Recording,
                 record = Tape.Status,
-                profiles = Profiles(),
+                profiles,
             };
         }
 

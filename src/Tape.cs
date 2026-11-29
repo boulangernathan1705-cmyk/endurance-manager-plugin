@@ -49,6 +49,7 @@ namespace EnduranceManager.SimHub
         // recording in the tests (null there when the recording has none: the caller's catch handles it as offline).
         public static string Get(HttpClient client, string url)
         {
+            Perf.Api(url);
             if (Answer != null) return Answer(url) ?? throw new HttpRequestException("Pas de réponse enregistrée pour " + url);
             string body = client.GetStringAsync(url).GetAwaiter().GetResult();
             if (Recording) Write(Http, Encoding.UTF8.GetBytes(url + "\n" + body));

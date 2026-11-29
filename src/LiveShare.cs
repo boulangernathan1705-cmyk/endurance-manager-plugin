@@ -571,6 +571,7 @@ namespace EnduranceManager.SimHub
                     try
                     {
                         var quick = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(fast));
+                        Perf.Count("Partage · messages rapides"); Perf.Count("Partage · octets envoyés", quick.Length);
                         if (!socket.SendAsync(new ArraySegment<byte>(quick), WebSocketMessageType.Text, true, CancellationToken.None).Wait(2000)) throw new TimeoutException();
                     }
                     catch { Drop("Coupé, nouvel essai dans " + backoff + " s"); }
@@ -588,6 +589,7 @@ namespace EnduranceManager.SimHub
                     string message = Encode(snap, watching ? last : null);
                     if (message == null) continue;
                     var bytes = Encoding.UTF8.GetBytes(message);
+                    Perf.Count("Partage · messages complets"); Perf.Count("Partage · octets envoyés", bytes.Length);
                     if (!socket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, CancellationToken.None).Wait(5000)) throw new TimeoutException();
                     SentAt = DateTime.Now;
                     backoff = 5;
@@ -634,6 +636,7 @@ namespace EnduranceManager.SimHub
                 uri = new Uri(Regex.Replace(link.Origin, "^https://", "wss://") + "/api/combos/plugin/live");
                 opened.Options.SetRequestHeader("Authorization", "Bearer " + link.Token);
             }
+            Perf.Count("Partage · connexions au relais");
             if (!opened.ConnectAsync(uri, CancellationToken.None).Wait(10000) || opened.State != WebSocketState.Open) { opened.Dispose(); throw new TimeoutException(); }
             socket = opened;
             socketLink = link.QueueId;
@@ -652,6 +655,7 @@ namespace EnduranceManager.SimHub
                 using (var request = new HttpRequestMessage(HttpMethod.Get, link.Origin + "/api/combos/plugin/live/pass"))
                 {
                     request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", link.Token);
+                    Perf.Site("laissez-passer du relais");
                     using (var response = client.SendAsync(request).GetAwaiter().GetResult())
                     {
                         if (!response.IsSuccessStatusCode) return null;

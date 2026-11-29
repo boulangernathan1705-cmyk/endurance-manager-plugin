@@ -89,9 +89,15 @@ namespace EnduranceManager.SimHub
                 Read();
                 object state = null;
                 bool full = rows || Volatile.Read(ref lastRows) == null;
-                long perf = Perf.Begin();
-                OnScreen(() => state = Build(full));
-                Perf.End(full ? "9 commandes FMT, avec la liste (fil de SimHub)" : "9 commandes FMT, sans la liste (fil de SimHub)", perf);
+                // Mesure avancée: the wait for SimHub's thread, then the reading of FMT companion on it.
+                long queued = Perf.Begin();
+                OnScreen(() =>
+                {
+                    Perf.End("9a commandes FMT · attente du fil de SimHub", queued);
+                    long run = Perf.Begin();
+                    state = Build(full);
+                    Perf.End(full ? "9b commandes FMT · lecture avec la liste (fil de SimHub)" : "9c commandes FMT · lecture sans la liste (fil de SimHub)", run);
+                });
                 return state;
             }
             catch (Exception e)

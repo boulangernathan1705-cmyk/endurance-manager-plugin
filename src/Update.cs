@@ -103,6 +103,7 @@ namespace EnduranceManager.SimHub
         {
             var uri = new Uri(url);
             if (!UpdateTrust.Allowed(uri)) throw new UpdateRefused("source de mise à jour non autorisée");
+            Perf.Site("mise à jour");
             using (var response = client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult())
             {
                 int status = (int)response.StatusCode;

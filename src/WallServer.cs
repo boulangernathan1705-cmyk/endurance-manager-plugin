@@ -182,8 +182,10 @@ namespace EnduranceManager.SimHub
                     {
                         if (!screen || state == null) { Send(stream, 403, "text/plain", Encoding.UTF8.GetBytes("Interdit")); return; }
                         object answer;
+                        // Mesure avancée: the whole request by kind of page, then building, JSON and sending apart.
                         long perfAsk = Perf.Begin();
-                        if (path == "etat") { answer = state(query); Perf.End("8 écran du plugin (/etat)", perfAsk); }
+                        string kind = path == "etat" && perfAsk != 0 ? Perf.ScreenKind(query) : null;
+                        if (path == "etat") { answer = state(query); Perf.End("8a écran · construire l'état · " + kind, perfAsk); }
                         else
                         {
                             if (parts[0] != "POST") { Send(stream, 405, "text/plain", Encoding.UTF8.GetBytes("POST")); return; }
@@ -193,7 +195,12 @@ namespace EnduranceManager.SimHub
                             if (body == null) return;
                             answer = act(body);
                         }
-                        Send(stream, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(answer)));
+                        long perfJson = Perf.Begin();
+                        var json = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(answer));
+                        if (kind != null) { Perf.End("8b écran · JSON · " + kind, perfJson); Perf.Count("Écran · octets de /etat", json.Length); }
+                        long perfSend = Perf.Begin();
+                        Send(stream, 200, "application/json; charset=utf-8", json);
+                        if (kind != null) { Perf.End("8c écran · envoi", perfSend); Perf.End("8 écran · total · " + kind, perfAsk); }
                         return;
                     }
                     if (parts[0] != "GET") { Send(stream, 405, "text/plain", Encoding.UTF8.GetBytes("GET")); return; }
@@ -217,7 +224,12 @@ namespace EnduranceManager.SimHub
                         else if (Cookie(head, "em_mur") != Key) { Send(stream, 403, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(Locked)); return; }
                     }
                     if (path == "vue")
-                        Send(stream, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(view())), cookie);
+                    {
+                        long perfVue = Perf.Begin();
+                        var json = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(view()));
+                        Send(stream, 200, "application/json; charset=utf-8", json, cookie);
+                        if (perfVue != 0) { Perf.End(local ? "10 mur · /vue (ce PC)" : "10 mur · /vue (tablette)", perfVue); Perf.Count("Mur · octets de /vue", json.Length); }
+                    }
                     else if (path == "place")
                     {
                         var q = Query(query);
