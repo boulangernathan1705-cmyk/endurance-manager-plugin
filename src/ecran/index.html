@@ -430,7 +430,7 @@ async function poll() {
 
 // One action of a kind at a time (a double click sends it once); never sent again by itself after a timeout: the pilot
 // checks the result first (an action may have been done even without an answer).
-const LONG = ['bbPrepare', 'bbUndo', 'cleanup', 'zero', 'restore', 'update', 'rollback', 'signal', 'diagCopy', 'perfExport'];
+const LONG = ['bbPrepare', 'bbUndo', 'cleanup', 'zero', 'restore', 'update', 'rollback', 'signal', 'diagCopy', 'perfExport', 'usbDisplayProbe'];
 async function act(body, quiet) {
   const key = [body.do, body.i, body.id, body.key, body.format, body.tool].filter((x) => x !== undefined).join(':');
   if (acting.has(key)) return { ok: false, busy: true };
@@ -679,7 +679,7 @@ function displayPage(){
       '<div class="btns"><button type="button" class="btn p s" data-display-launch="'+t.id+'" '+(busy||UI.displayDraft||!t.available||!saved?.Monitor||t.wanted?'disabled':'')+'>Lancer</button><button type="button" class="btn s" data-display-close="'+t.id+'" '+(busy||!t.wanted&&!t.running?'disabled':'')+'>Fermer</button></div></section>';
   }).join('');
   return '<div class="page">'+plain('Mon cockpit','Gestionnaire d’écrans','Tes affichages Endurance Manager, une seule configuration.')+
-    '<section class="card stack"><h2>Moniteurs Windows</h2><div class="grid g3">'+tiles+'</div><div class="btns"><button type="button" class="btn" data-display-identify '+(busy?'disabled':'')+'>Identifier les écrans</button></div><p class="mut small">Les numéros correspondent à ce gestionnaire. Évite de choisir l’écran de LMU pour le mur plein écran. USB dédiés : configuration dans SimHub Devices pour le moment.</p></section>'+
+    '<section class="card stack"><h2>Moniteurs Windows</h2><div class="grid g3">'+tiles+'</div><div class="btns"><button type="button" class="btn" data-display-identify '+(busy?'disabled':'')+'>Identifier les écrans</button></div><p class="mut small">Les numéros correspondent à ce gestionnaire. Évite de choisir l’écran de LMU pour le mur plein écran. USB dédiés : configuration dans SimHub Devices pour le moment.</p><button type="button" class="btn s" data-act="usbDisplayProbe" '+(busy||S.game.state==='ok'?'disabled':'')+'>Copier le diagnostic USB SimHub</button></section>'+
     '<section class="card stack"><div class="btns"><button type="button" class="btn p" data-display-launch="all" '+(busy||UI.displayDraft||!d.tools.some(t=>t.available&&d.config.some(a=>a.Tool===t.id&&a.Monitor))?'disabled':'')+'>Lancer mon cockpit</button><button type="button" class="btn" data-display-close="all" '+(busy?'disabled':'')+'>Tout fermer</button></div><span class="mut small">Enregistre les affectations avant de lancer.</span></section>'+
     '<div class="grid duo">'+rows+'</div><section class="card stack"><div class="btns"><button class="btn p" type="button" data-display-save '+(busy||!UI.displayDraft?'disabled':'')+'>Enregistrer</button><button type="button" class="btn" data-display-cancel '+(busy||!UI.displayDraft?'disabled':'')+'>Annuler</button></div><p class="mut small">Race Dash, Black box et overlays : pas encore disponibles dans le moteur natif. Les anciens affichages restent dans Dash Studio.</p><button class="btn" data-go="relais">Dashs &amp; Overlays</button><button class="btn" data-go="mur">Ancien mur / tablette</button></section></div>';
 }
