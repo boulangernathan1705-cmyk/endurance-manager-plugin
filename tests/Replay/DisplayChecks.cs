@@ -1,0 +1,31 @@
+using System;
+namespace EnduranceManager.SimHub.Replay
+{
+    public static class DisplayChecks
+    {
+        public static bool Run()
+        {
+            int failures=0;
+            void Is(bool ok,string why) { if(!ok){failures++;Console.WriteLine("ÉCHEC écran : "+why);} }
+            var empty=DisplayPlan.Validate(null);
+            Is(empty.Length==0,"aucune affectation par défaut");
+            var wall=new DisplayAssignment {Tool="wall",Monitor="DISPLAY2",Auto=true};
+            var r=new DisplayAssignment {Tool="rotary",Monitor="DISPLAY3",Corner="bottomLeft"};
+            var valid=DisplayPlan.Validate(new[]{wall,r});
+            wall.Monitor="";
+            Is(valid[0].Monitor=="DISPLAY2"&&valid[0].Auto,"copie des réglages");
+            Is(!DisplayPlan.Validate(new[]{wall})[0].Auto,"pas de lancement automatique sans écran");
+            try { DisplayPlan.Validate(new[]{r,new DisplayAssignment{Tool="rotary1",Monitor="DISPLAY4"}}); Is(false,"groupe et individuel simultanés"); } catch(ArgumentException){}
+            try { DisplayPlan.Validate(new[]{r,r}); Is(false,"affectation dupliquée"); } catch(ArgumentException){}
+            try { DisplayPlan.Validate(new[]{new DisplayAssignment{Tool="arbitrary",Monitor="DISPLAY2"}}); Is(false,"outil non supporté"); } catch(ArgumentException){}
+            var full=DisplayPlan.Place(-1920,-80,1920,1080,"topRight",true,1);
+            Is(full.X==-1920&&full.Y==-80&&full.W==1920&&full.H==1080,"plein écran à gauche du principal");
+            var small=DisplayPlan.Place(0,0,240,100,"bottomRight",false,4);
+            Is(small.X>=0&&small.Y>=0&&small.X+small.W<=240&&small.Y+small.H<=100,"petit écran, aucun dépassement");
+            var popup=DisplayPlan.Place(1920,0,1280,750,"topRight",false,1);
+            Is(popup.X+popup.W==3188&&popup.Y==12,"position mémorisable");
+            Console.WriteLine(failures==0?"OK    Écrans : affectations, groupes, géométrie":"ÉCHEC Écrans : "+failures);
+            return failures==0;
+        }
+    }
+}
