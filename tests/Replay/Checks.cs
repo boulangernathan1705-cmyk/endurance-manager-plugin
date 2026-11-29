@@ -36,7 +36,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & RaceDashTelemetry();
+            bool allOk = Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & RaceDashTelemetry() & RaceDashConsumption();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);
@@ -56,6 +56,24 @@ namespace EnduranceManager.SimHub.Replay
                 allOk &= report.Failures.Count == 0;
             }
             return allOk;
+        }
+
+        static bool RaceDashConsumption()
+        {
+            var laps=new List<LiveLap> {
+                new LiveLap{N=1,Time=30,Fuel=1,Energy=1},new LiveLap{N=2,Time=120,Fuel=3,Energy=4},
+                new LiveLap{N=3,Time=120,Fuel=3,Energy=4},new LiveLap{N=4,Time=140,Pit=true,Fuel=1,Energy=1},
+                new LiveLap{N=5,Time=120,Fuel=5,Energy=6},new LiveLap{N=6,Time=120,Fuel=4,Energy=5} };
+            var stops=new List<LiveStop>{new LiveStop{Lap=4}};
+            var a=RaceDashFeed.Consumption(laps,stops,0,0,0);
+            bool ok=a.FuelN==1&&a.Fuel==4&&a.Ve==5&&a.FuelProvisional;
+            laps.Add(new LiveLap{N=7,Time=120,Fuel=6,Energy=7});
+            var b=RaceDashFeed.Consumption(laps,stops,0,0,0);
+            ok &= b.FuelN==2&&b.Fuel==5&&b.Ve==6&&!b.FuelProvisional;
+            var c=RaceDashFeed.Consumption(laps,stops,7,0,0);ok &= c.Fuel==null;
+            var d=RaceDashFeed.Consumption(laps,stops,0,.3,.3);ok &= d.Fuel==null;
+            Console.WriteLine(ok?"OK Race Dash consommation : relais, météo, changement pilote":"ÉCHEC Race Dash consommation");
+            return ok;
         }
 
         static bool RaceDashTelemetry()

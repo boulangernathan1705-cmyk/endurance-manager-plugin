@@ -531,7 +531,7 @@ namespace EnduranceManager.SimHub
                 if (Settings.MurX == x && Settings.MurY == y && Settings.MurW == w && Settings.MurH == h) return;
                 Settings.MurX = x; Settings.MurY = y; Settings.MurW = w; Settings.MurH = h;
                 this.SaveCommonSettings("GeneralSettings", Settings);
-            }, query => query == "raceDash=1" ? raceDash.Read() : screenApi.State(query), body => screenApi.Act(body)) { Key = Settings.WallKey };
+            }, query => query == "raceDash=1" ? raceDash.Read() : query == "raceDashFast=1" ? raceDash.ReadMotion() : screenApi.State(query), body => screenApi.Act(body)) { Key = Settings.WallKey };
         }
 
         // The profiles' popup on screen now, or null.
@@ -900,7 +900,7 @@ namespace EnduranceManager.SimHub
                                 else Practice.Hide();
                                 if (driving && Settings.Overlays) Perf.End("7 overlay relais", perfPart);
                             }
-                            if (race && driving && frozen == 0) try { raceDash.Publish(sample, recorder.Current, raceCourse, tick % 10 == 0 && Practice.OnTrack ? Practice.View : null, Rotary, Settings.Rotaries, tick % 10 == 0, lovely.RaceCar(sample.Car,sample.Class), buffer, Computed.Predicted, api.SetupFor(GameApi.RegenKey(sample)), Game.DeckRegen); } catch (Exception e) { raceDash.Clear(); EnduranceManager.SimHub.Report.Error("Race Dash", e); }
+                            if (race && driving && frozen == 0) try { raceDash.Publish(sample, recorder.Current, raceCourse, tick % 10 == 0 && Practice.OnTrack ? Practice.View : null, Rotary, Settings.Rotaries, tick % 10 == 0, lovely.RaceCar(sample.Car,sample.Class), buffer, Computed.Predicted, api.SetupFor(GameApi.RegenKey(sample)), Game.DeckRegen, api.CurrentLight()); } catch (Exception e) { raceDash.Clear(); EnduranceManager.SimHub.Report.Error("Race Dash", e); }
                             else if (!race || !driving) raceDash.Clear(); // keep a held frame only until its existing expiry; never republish frozen data
                             misses = driving ? 0 : misses + 1;
                             // The game's API when the car stands in the pits, at most every 30 s, or in the garage and
@@ -928,9 +928,18 @@ namespace EnduranceManager.SimHub
                             for (int extra = 0; extra < 2; extra++)
                             {
                                 Thread.Sleep(33);
-                                if (!driving || !Settings.Share || !live.Watching) continue;
+                                bool shareFast=driving && Settings.Share && live.Watching;
+                                bool dashFast=driving && race && frozen==0;
+                                if (!shareFast&&!dashFast) continue;
                                 Copy(view, buffer);
-                                if (LmuMemory.Read(buffer, out var between) && between.Realtime) live.Frame(between);
+                                if (shareFast && LmuMemory.Read(buffer, out var between) && between.Realtime) live.Frame(between);
+                                if (dashFast && LmuMemory.ReadMotion(buffer,sample,out var quick))
+                                {
+                                    long quickPerf=Perf.Begin();
+                                    try { raceDash.PublishMotion(quick,lovely.RaceCar(sample.Car,sample.Class)); }
+                                    catch (Exception e) { EnduranceManager.SimHub.Report.Error("Race Dash rapide",e); }
+                                    Perf.End("9 Race Dash rapide",quickPerf);
+                                }
                                 Perf.Extra();
                             }
                             Thread.Sleep(34);

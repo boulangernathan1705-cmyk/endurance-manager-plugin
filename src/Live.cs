@@ -146,6 +146,22 @@ namespace EnduranceManager.SimHub
             return player >= 0 ? b[player + 457] : -1;
         }
 
+        // Fast dashboard path: reuse the already validated main sample's identity; no wheel arrays or scoring scans.
+        internal static bool ReadMotion(byte[] b,Sample basis,out Sample s)
+        {
+            s=basis;
+            if (b==null||b.Length<Size||b[TelemetryOff+2]==0||b[TelemetryOff+1]>=MaxVehicles||
+                b[ScoringInfo+115]==0||I32(b,ScoringInfo+64)!=basis.Session) return false;
+            int t=TelemInfo+b[TelemetryOff+1]*TelemSize;
+            if(I32(b,t)!=basis.Id) return false;
+            double et=F64(b,t+12);
+            if(double.IsNaN(et)||double.IsInfinity(et)||et<=basis.ET||et-basis.ET>1) return false;
+            double vx=F64(b,t+184),vy=F64(b,t+192),vz=F64(b,t+200);
+            s.ET=et;s.Speed=Math.Sqrt(vx*vx+vy*vy+vz*vz)*3.6;s.Gear=I32(b,t+352);s.EngineRpm=F64(b,t+356);
+            s.EngineMaxRpm=F64(b,t+532);s.MaxGears=b[t+605];s.AbsOn=b[t+746]!=0;s.TcOn=b[t+747]!=0;
+            return s.Gear>=-1&&s.Gear<=12&&s.Speed>=0&&s.Speed<=500&&s.EngineRpm>=0&&s.EngineRpm<=25000;
+        }
+
         // The player's car from a copy of the shared memory; false when nobody drives.
         public static bool Read(byte[] b, out Sample s)
         {
