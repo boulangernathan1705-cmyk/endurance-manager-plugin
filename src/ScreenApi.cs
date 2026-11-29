@@ -91,7 +91,11 @@ namespace EnduranceManager.SimHub
             var bbPage = plugin.Companion.Running && query.Contains("bb=1") ? Timed("8m · commandes FMT (bb=1)", () => plugin.CompanionPage.State(query.Contains("rows=1"))) : null;
             var buttons = Timed("8n · disque : sauvegardes des commandes", () => Repartir.State(plugin));
             var profiles = Timed("8o · profils", () => Profiles());
-            return new
+            // The wall's address on the network: asked of Windows (every network card) once per reading.
+            bool wallUp = s.Wall && server?.Running == true;
+            string networkUrl = wallUp ? Timed("8p · adresse réseau du mur (cartes réseau de Windows)", () => server.NetworkUrl) : null;
+            long perfAnswer = Perf.Begin();
+            var answer = new
             {
                 version = Updater.Current.ToString(3),
                 build = Updater.Build,
@@ -122,9 +126,9 @@ namespace EnduranceManager.SimHub
                 mur = new
                 {
                     running = server?.Running == true && s.Wall,
-                    address = s.Wall && server?.Running == true ? (server.NetworkUrl ?? server.LocalUrl) : null,
-                    local = s.Wall && server?.Running == true ? server.LocalUrl : null,
-                    network = s.Wall && server?.Running == true ? server.NetworkUrl : null,
+                    address = wallUp ? (networkUrl ?? server.LocalUrl) : null,
+                    local = wallUp ? server.LocalUrl : null,
+                    network = networkUrl,
                     serving = server?.Serving ?? 0,
                     status = !s.Wall ? "Module coupé." : plugin.Wall.Status + (server?.Error is string error && server.Running != true ? " · Page du mur impossible à lancer : " + error : ""),
                 },
@@ -135,6 +139,8 @@ namespace EnduranceManager.SimHub
                 record = Tape.Status,
                 profiles,
             };
+            Perf.End("8q · assemblage de la réponse (états des modules, mise à jour, mur)", perfAnswer);
+            return answer;
         }
 
         // The track picked in the « Circuit » list to look at another combo of the car (null = the one in LMU).
