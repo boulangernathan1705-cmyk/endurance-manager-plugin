@@ -6,7 +6,7 @@ Maquette HTML/CSS/SVG autonome, 1280 × 750, données fictives clairement marqu�
   touche **V** ou boutons V1/V2/V3 pour passer de l'une à l'autre, aussi en plein écran (**F**).
 - `v1.html` : version allégée après le premier retour de Nathan.
 - `v2.html` : version après le second audit (relatif, silhouette, réglages, pédales, regen séparée).
-- `v3.html` : V2 sans pédales, regen ni carto, avec rotary fixe et pneus redessinés.
+- `v3.html` : V2 sans pédales, regen ni carto, avec rotary fixe (à la place du relatif) et pneus redessinés.
 
 Touches : 1 à 0 et L = états, V = version, F = plein écran. Boutons : animation, objectifs équipe, nuit, unité de pression.
 

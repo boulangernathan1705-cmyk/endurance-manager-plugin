@@ -108,12 +108,12 @@ body.emb #bar{display:none} body.emb{padding:0} body.emb #app{padding:0}
 #elec .foot .num{font-size:30px}
 #elec .foot .off{opacity:.35}
 /* centre */
-#core .speed{position:absolute;left:0;right:0;top:6px;text-align:center}
+#core .speed{position:absolute;left:0;right:0;top:26px;text-align:center}
 #core .speed .num{font-size:80px;font-weight:800}
 #core .speed .u{position:absolute;right:26px;top:48px}
-#core .lim{position:absolute;left:18px;top:14px;width:58px;height:58px;border-radius:50%;border:5px solid var(--slow);background:#fff;color:#111;display:none;align-items:center;justify-content:center;font:800 26px var(--f-num)}
+#core .lim{position:absolute;left:18px;top:34px;width:58px;height:58px;border-radius:50%;border:5px solid var(--slow);background:#fff;color:#111;display:none;align-items:center;justify-content:center;font:800 26px var(--f-num)}
 #core .lim.on{display:flex}
-#core .gearbox{position:absolute;left:24px;right:24px;top:94px;height:178px;border-radius:3px;display:flex;align-items:center;justify-content:center;transition:background-color .08s}
+#core .gearbox{position:absolute;left:24px;right:24px;top:118px;height:178px;border-radius:3px;display:flex;align-items:center;justify-content:center;transition:background-color .08s}
 #core .gear{font:800 204px/1 var(--f-num);margin-top:-2px}
 #core .gearbox.shift{background:#3a0d10} #core .gearbox.over{background:var(--slow)}
 #core .gearbox.pit{background:#0d3a22} #core .gearbox.pitwarn{background:var(--slow);animation:pw .25s steps(1) infinite}
@@ -121,15 +121,12 @@ body.emb #bar{display:none} body.emb{padding:0} body.emb #app{padding:0}
 #core .glabel{position:absolute;left:0;right:0;top:8px;text-align:center;font:800 18px var(--f-num);letter-spacing:.2em;color:#fff;display:none}
 #core .gearbox.pit .glabel,#core .gearbox.pitwarn .glabel{display:block}
 #core .maxg{position:absolute;right:10px;top:8px;font:700 14px var(--f-num);color:var(--dim)}
-#core .tl{position:absolute;left:24px;right:24px;top:280px;height:10px}
-#core .rfix{position:absolute;left:24px;right:24px;top:298px;height:70px;border:1.5px solid var(--off2);border-radius:3px;box-sizing:border-box;transition:border-color .1s,background-color .1s}
-#core .rfix .k{position:absolute;left:12px;top:8px}
-#core .rfix .nm{position:absolute;left:12px;bottom:6px;font:800 34px/1 var(--f-num)}
-#core .rfix .ps{position:absolute;left:96px;bottom:10px;font:600 17px var(--f-ui);color:var(--ink2);white-space:nowrap}
-#core .rfix .val{position:absolute;right:14px;top:6px;font:800 58px/1 var(--f-num)}
-#core .rfix.hl{border-color:var(--em-cyan);background:rgba(79,209,217,.12)}
-/* voiture sans hybride : le centre prend toute la hauteur */
-#core.tall .speed{top:50px} #core.tall .lim{top:58px} #core.tall .gearbox{top:144px} #core.tall .tl{top:330px} #core.tall .rfix{top:352px}
+#core .tl{position:absolute;left:24px;right:24px;top:310px;height:10px}
+#rFix .nm{position:absolute;left:16px;top:16px;font:800 58px/1 var(--f-num)}
+#rFix .ps{position:absolute;left:130px;top:36px;font:600 22px var(--f-ui);color:var(--ink2);white-space:nowrap}
+#rFix .val{position:absolute;right:18px;top:8px;font:800 72px/1 var(--f-num)}
+#rFix.hl{border-color:var(--em-cyan);background:#0d2124}
+#core.tall .speed{top:76px} #core.tall .lim{top:84px} #core.tall .gearbox{top:170px} #core.tall .tl{top:358px}
 
 /* chronos */
 #times .row{position:absolute;left:14px;right:14px;height:58px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--off2)}
@@ -205,10 +202,8 @@ body.emb #bar{display:none} body.emb{padding:0} body.emb #app{padding:0}
     </div>
 
     <!-- colonne gauche -->
-    <div class="p" id="pos" style="left:8px;top:62px;width:432px;height:90px"><span class="lab">Relatif</span>
-      <div class="cls" id="pCls"><span class="num" id="pPos">P3</span><small id="pClsN">HYPER</small></div>
-      <div class="row" style="top:11px"><span class="ar">▲</span><span class="who" id="pAh"></span><span class="gap num" id="pAhG"></span></div>
-      <div class="row" style="top:47px"><span class="ar">▼</span><span class="who" id="pBh"></span><span class="gap num" id="pBhG"></span></div>
+    <div class="p" id="rFix" style="left:8px;top:62px;width:432px;height:90px"><span class="lab">Rotary 1</span>
+      <span class="nm num" id="rfNm">TC</span><span class="ps" id="rfPs">Pluie</span><span class="val num" id="rfVal">6</span>
     </div>
     <div class="p" id="tyres" style="left:8px;top:162px;width:432px;height:380px"><span class="lab">Pneus · freins</span><svg id="tyreSvg" width="430" height="376"></svg></div>
     <div class="p" id="elec" style="left:8px;top:552px;width:432px;height:190px"><span class="lab">Électronique</span>
@@ -231,7 +226,6 @@ body.emb #bar{display:none} body.emb{padding:0} body.emb #app{padding:0}
       <div class="speed"><span class="num" id="cSpd">248</span><span class="u">KM/H</span></div>
       <div class="gearbox" id="cBox"><span class="maxg" id="cMax">/ 7</span><span class="gear" id="cGear">5</span><span class="glabel" id="cGlab">LIMITEUR STANDS</span></div>
       <svg class="tl" id="cTL" width="336" height="10"></svg>
-      <div class="rfix" id="rFix"><span class="k">Rotary 1</span><span class="nm num" id="rfNm">TC</span><span class="ps" id="rfPs">Pluie</span><span class="val num" id="rfVal">6</span></div>
     </div>
 
     <!-- droite -->
@@ -416,11 +410,6 @@ function drawSlow(force){
   if(last.get('alert')!==html){last.set('alert',html);tagE.innerHTML=html;}
   const af=$('alertFrame');if(last.get('af')!==fr){last.set('af',fr);af.className=fr;}
   cls($('nodata'),'on',nd);
-  // relatif
-  const P=m.pos;txt('pPos',nd?NA:'P'+P.p);txt('pClsN',m.car.cls);$('pCls').style.background=m.car.clsColor;
-  const who=(o,id)=>{const h=nd?'<span style="color:var(--dim)">—</span>':`<em style="background:${o.c}">${o.n.split(' ')[0]}</em>${o.n.split(' ').slice(1).join(' ')}`;if(last.get(id)!==h){last.set(id,h);$(id).innerHTML=h;}};
-  who(P.ahead,'pAh');who(P.behind,'pBh');txt('pAhG',nd?NA:sgn(P.ahead.g,2));txt('pBhG',nd?NA:sgn(P.behind.g,2));
-  color('pAhG',!nd&&Math.abs(P.ahead.g)<1?COL.warn:COL.ink);color('pBhG',!nd&&Math.abs(P.behind.g)<1?COL.warn:COL.ink);
   // hybride (ou remplaçant)
   const H=m.hyb, hasH=m.car.hybrid;
   $('hyb').style.display=hasH?'':'none';
@@ -482,7 +471,7 @@ function drawSlow(force){
   // limites de piste (sous le rapport), visibles seulement si des pas existent
   const tl=m.sess.tl, maxS=tl.per*4;tlSeg.forEach((r,i)=>{attr(r,'visibility',!nd&&tl.steps>0&&i<maxS?'visible':'hidden');attr(r,'fill',i<tl.steps?(tl.steps>maxS*0.8?COL.slow:COL.warn):COL.off);});
   // rotary
-  // rotary fixe : toujours visible sous le rapport ; il s'encadre quand on tourne le rotary (pas de fenêtre par-dessus)
+  // rotary fixe : toujours visible en haut à gauche ; il s'encadre quand on tourne le rotary (pas de fenêtre par-dessus)
   const RF=m.rot||m.rotFix, re=$('rot');cls(re,'on',false);cls($('rFix'),'hl',!!m.rot);
   txt('rfNm',nd?NA:RF.name);txt('rfPs',nd?'':RF.ps);txt('rfVal',nd?NA:String(RF.val));const R=null;
   if(R){txt('rSl','ROTARY '+R.slot);txt('rNm',R.name);txt('rPs','');txt('rVal',R.val);txt('rExt','');
