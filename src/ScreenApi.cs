@@ -117,7 +117,7 @@ namespace EnduranceManager.SimHub
                 modules = new { relais = s.Overlays, profils = s.Profiles, bb = s.CompanionOn, mur = s.Wall, memo = s.Enabled, equipe = s.Share, dev = s.Report },
                 laps = s.StintLaps,
                 dashboards,
-                rotary = (query ?? "").Contains("rotary=1") ? new { config = s.Rotaries ?? new RotaryConfig[0], states = Enumerable.Range(1, RotaryDefinition.MaxRotaries).Select(i => plugin.Rotary.View(i, DateTimeOffset.UtcNow)).ToArray() } : null,
+                rotary = (query ?? "").Contains("rotary=1") ? new { config = s.Rotaries ?? new RotaryConfig[0], captureAvailable = plugin.RotaryCaptureAvailable, capture = plugin.RotaryCapture.View(DateTimeOffset.UtcNow), states = Enumerable.Range(1, RotaryDefinition.MaxRotaries).Select(i => plugin.Rotary.View(i, DateTimeOffset.UtcNow)).ToArray() } : null,
                 deckDiagnostic,
                 bb = new { running = plugin.Companion.Running, pending = s.CompanionOn != plugin.Companion.StartAttempted, status = plugin.Companion.Status, page = bbPage, buttons },
                 mur = new
@@ -214,6 +214,11 @@ namespace EnduranceManager.SimHub
                 switch (what)
                 {
                     case "module": return Module((string)a["key"], on);
+                    case "rotaryLearn":
+                        if (!plugin.RotaryCaptureAvailable) return new { ok = false, message = "Capture SimHub indisponible. Utilise la saisie manuelle." };
+                        return new { ok = true, ticket = plugin.RotaryCapture.Start(DateTimeOffset.UtcNow) };
+                    case "rotaryCancel":
+                        plugin.RotaryCapture.Cancel(); return Ok();
                     case "rotarySave":
                         if (!(a["config"] is JArray list) || list.Count > RotaryDefinition.MaxRotaries) return new { ok = false, message = "Configuration rotary invalide." };
                         var rotary = list.ToObject<RotaryConfig[]>();
