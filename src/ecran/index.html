@@ -255,6 +255,7 @@ function requestRefresh() {
   if (!document.hidden) return poll(); else pollTimer = setTimeout(poll, 1500);
 }
 function navigate(page) {
+  if(UI.page==='rotary' && page!=='rotary' && UI.rotLearn){UI.rotLearn=null;act({do:'rotaryCancel'},true);}
   const wasCommands = wantsCommands();
   UI.page = page; save('page', page); $('main').scrollTop = 0;
   if (!wasCommands && wantsCommands()) UI.bbStale = !!bbCache;
@@ -641,7 +642,7 @@ function rotaryPage(){
   const cfg=UI.rotDraft||S.rotary.config||[], busy=UI.rotSaving||UI.offline;
   const choice=(v,current,label)=>`<option value="${v}"${+v===+current?' selected':''}>${esc(label)}</option>`;
   const field=(i,p,key,value,label,max)=>`<label class="mut small">${esc(label)}<input class="field" maxlength="${max}" data-rot-field="${key}" data-r="${i}" data-p="${p}" value="${esc(value??'')}" ${busy?'disabled':''}></label>`;
-  const sel=Number.isInteger(UI.rotSelected)&&UI.rotSelected<cfg.length?UI.rotSelected:-1;
+  const sel=Number.isInteger(UI.rotSelected)&&UI.rotSelected>=0&&UI.rotSelected<cfg.length?UI.rotSelected:-1;
   const current=cfg[sel], ps=current?.Positions||[], pos=Math.min(UI.rotPosition||0,Math.max(0,ps.length-1)), p=ps[pos];
   const rows=cfg.map((c,i)=>{
     const st=UI.offline?null:S.rotary.states?.[i], n=(c.Positions||[]).filter(p=>p.Input).length;
@@ -698,12 +699,12 @@ function displayPage(){
   const separate=cfg.some(a=>a.Tool!=='rotary'&&a.Tool.startsWith('rotary')&&a.Monitor);
   const options=(a)=>'<option value="">Non affecté</option>'+d.monitors.map(m=>'<option value="'+esc(m.id)+'" '+(m.id===a.Monitor?'selected':'')+'>'+esc('Écran '+m.number+' · '+m.width+' × '+m.height+(m.primary?' · principal':''))+'</option>').join('')+(a.Monitor&&!d.monitors.some(m=>m.id===a.Monitor)?'<option selected value="'+esc(a.Monitor)+'">Écran absent</option>':'');
   const tiles=d.monitors.map(m=>'<div class="card stack" style="gap:4px;text-align:center"><b style="font-size:24px">'+m.number+'</b><span>'+m.width+' × '+m.height+'</span><span class="mut small">'+(m.primary?'Principal':'Secondaire')+'</span></div>').join('');
-  const rows=d.tools.filter(t=>cfg.some(a=>a.Tool===t.id&&a.Monitor)||UI.displayAdd===t.id).map(t=>{
+  const rows=d.tools.filter(t=>cfg.some(a=>a.Tool===t.id&&a.Monitor)||UI.displayAdd===t.id||UI.displayOpen===t.id).map(t=>{
     const a=cfg.find(x=>x.Tool===t.id)||{Tool:t.id,Monitor:'',Auto:false,Corner:'topRight'};
     const conflict=t.id==='rotary'?separate:t.id!=='wall'&&!!group;
     const saved=d.config.find(x=>x.Tool===t.id);
     const state=t.error?esc(t.error):t.running?'Actif':t.wanted?'En attente / masqué':t.available?'Arrêté':'Module désactivé';
-    const editing=UI.displayAdd===t.id||UI.displayOpen===t.id;
+    const editing=UI.displayOpen===t.id;
     const mon=d.monitors.find(m=>m.id===a.Monitor);
     const top='<section class="card stack"><div class="row" style="padding:0;border:0"><div class="t"><h2>'+esc(labels[t.id]||t.id)+'</h2><span class="mut small">'+state+' · '+(mon?'Écran '+mon.number:a.Monitor?'Écran absent':'Non affecté')+'</span></div><button type="button" class="btn s" data-display-open="'+t.id+'" aria-expanded="'+editing+'">'+(editing?'Réduire':'Configurer')+'</button></div>';
     const controls='<div class="btns">'+(t.wanted||t.running?'<button type="button" class="btn s" data-display-close="'+t.id+'" '+(busy?'disabled':'')+'>Fermer</button>':'<button type="button" class="btn s" data-display-launch="'+t.id+'" '+(busy||UI.displayDraft||!t.available||!saved?.Monitor?'disabled':'')+'>Lancer</button>')+'</div>';
