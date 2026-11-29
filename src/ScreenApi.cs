@@ -255,6 +255,11 @@ namespace EnduranceManager.SimHub
                     case "displayClose":
                         if (plugin.Displays == null) return new { ok = false, message = "Gestionnaire Windows indisponible." };
                         plugin.Displays.Close((string)a["tool"]); return Ok();
+                    case "usbDisplayProbe":
+                        if (plugin.GameState == "track") return new { ok = false, message = "Diagnostic USB : attends d’être hors piste." };
+                        var usbReport = UsbDisplayProbe.Collect();
+                        OnScreen(() => Clipboard.SetText(usbReport));
+                        return Ok("Inventaire USB copié. Tu peux le transmettre pour vérifier les interfaces SimHub.");
                     case "displayIdentify":
                         if (plugin.Displays == null) return new { ok = false, message = "Gestionnaire Windows indisponible." };
                         plugin.Displays.Identify(); return Ok();
