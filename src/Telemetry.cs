@@ -33,6 +33,7 @@ namespace EnduranceManager.SimHub
         internal static string Cartography(Sample s)
         {
             if (s.MotorMapMax <= 0 || s.MotorMap < 0 || s.MotorMap > s.MotorMapMax) return "—";
+            if (s.MotorState > 0) return RaceDashFeed.MapText(s);
             if (s.MotorMapMax >= 10 && s.MotorMap <= 10) return (s.MotorMap * 20).ToString(System.Globalization.CultureInfo.InvariantCulture) + " kW";
             if (s.MotorMapMax <= 2 && s.MotorMap <= 1) return s.MotorMap == 0 ? "SAFETY CAR" : "COURSE";
             return Level(s.MotorMap, s.MotorMapMax);
@@ -92,7 +93,7 @@ namespace EnduranceManager.SimHub
                 ("Voiture.LiftAndCoast", s => s.LiftCoast),
                 ("Voiture.Turbo_kPa", s => R(s.Boost, 1)),
                 ("Voiture.Hybride.Etat", s => s.MotorState),
-                ("Voiture.Hybride.Charge_%", s => s.MotorState == 0 || s.Battery <= 0 ? null : R(s.Battery * 100, 1)),
+                ("Voiture.Hybride.Charge_%", s => s.MotorState == 0 || s.Battery < 0 || s.Battery > 1 ? null : R(s.Battery * 100, 1)),
                 ("Voiture.Hybride.Moteur_C", s => s.MotorState == 0 ? null : R(s.MotorTemp, 1)),
                 ("Voiture.Hybride.Eau_C", s => s.MotorState == 0 ? null : R(s.MotorWater, 1)),
                 ("Voiture.Hybride.Regime", s => s.MotorState == 0 ? null : R(s.MotorRpm, 0)),

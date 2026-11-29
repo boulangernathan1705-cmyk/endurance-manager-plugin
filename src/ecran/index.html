@@ -694,14 +694,14 @@ function displayPage(){
   const d=S.displays;
   if(!d)return '<div class="page">'+plain('Mon cockpit','Gestionnaire d’écrans','Gestionnaire Windows indisponible ou en cours de chargement.')+'</div>';
   const cfg=UI.displayDraft||d.config||[], busy=UI.offline||UI.displaySaving;
-  const labels={wall:'Mur des stands',rotary:'Rotaries regroupés',rotary1:'Rotary 1',rotary2:'Rotary 2',rotary3:'Rotary 3',rotary4:'Rotary 4'};
+  const labels={raceDash:'Race Dash LMU (bêta)',wall:'Mur des stands',rotary:'Rotaries regroupés',rotary1:'Rotary 1',rotary2:'Rotary 2',rotary3:'Rotary 3',rotary4:'Rotary 4'};
   const group=cfg.find(a=>a.Tool==='rotary')?.Monitor;
   const separate=cfg.some(a=>a.Tool!=='rotary'&&a.Tool.startsWith('rotary')&&a.Monitor);
   const options=(a)=>'<option value="">Non affecté</option>'+d.monitors.map(m=>'<option value="'+esc(m.id)+'" '+(m.id===a.Monitor?'selected':'')+'>'+esc('Écran '+m.number+' · '+m.width+' × '+m.height+(m.primary?' · principal':''))+'</option>').join('')+(a.Monitor&&!d.monitors.some(m=>m.id===a.Monitor)?'<option selected value="'+esc(a.Monitor)+'">Écran absent</option>':'');
   const tiles=d.monitors.map(m=>'<div class="card stack" style="gap:4px;text-align:center"><b style="font-size:24px">'+m.number+'</b><span>'+m.width+' × '+m.height+'</span><span class="mut small">'+(m.primary?'Principal':'Secondaire')+'</span></div>').join('');
   const rows=d.tools.filter(t=>cfg.some(a=>a.Tool===t.id&&a.Monitor)||UI.displayAdd===t.id||UI.displayOpen===t.id).map(t=>{
     const a=cfg.find(x=>x.Tool===t.id)||{Tool:t.id,Monitor:'',Auto:false,Corner:'topRight'};
-    const conflict=t.id==='rotary'?separate:t.id!=='wall'&&!!group;
+    const conflict=t.id==='rotary'?separate:t.id.startsWith('rotary')&&!!group;
     const saved=d.config.find(x=>x.Tool===t.id);
     const state=t.error?esc(t.error):t.running?'Actif':t.wanted?'En attente / masqué':t.available?'Arrêté':'Module désactivé';
     const editing=UI.displayOpen===t.id;
@@ -711,12 +711,12 @@ function displayPage(){
     if(!editing)return top+controls+'</section>';
     return top+
       '<label class="mut small">Écran<select class="field" data-display-field="Monitor" data-tool="'+t.id+'" '+(busy||conflict?'disabled':'')+'>'+options(a)+'</select></label>'+
-      (t.id==='wall'?'<span class="mut small">Plein écran sans bordure · clics traversants</span>':'<label class="mut small">Emplacement<select class="field" data-display-field="Corner" data-tool="'+t.id+'" '+(busy||conflict?'disabled':'')+'>'+[['topLeft','Haut gauche'],['topRight','Haut droite'],['bottomLeft','Bas gauche'],['bottomRight','Bas droite'],['free','Placement libre']].map(([v,n])=>'<option value="'+v+'" '+(a.Corner===v?'selected':'')+'>'+n+'</option>').join('')+'</select></label>')+
-      (t.id==='wall'?'':displayPlacement(a,busy||conflict))+
+      ((t.id==='wall'||t.id==='raceDash')?'<span class="mut small">Plein écran sans bordure · clics traversants</span>':'<label class="mut small">Emplacement<select class="field" data-display-field="Corner" data-tool="'+t.id+'" '+(busy||conflict?'disabled':'')+'>'+[['topLeft','Haut gauche'],['topRight','Haut droite'],['bottomLeft','Bas gauche'],['bottomRight','Bas droite'],['free','Placement libre']].map(([v,n])=>'<option value="'+v+'" '+(a.Corner===v?'selected':'')+'>'+n+'</option>').join('')+'</select></label>')+
+      ((t.id==='wall'||t.id==='raceDash')?'':displayPlacement(a,busy||conflict))+
       '<label><input type="checkbox" data-display-field="Auto" data-tool="'+t.id+'" '+(a.Auto?'checked ':'')+(busy||!a.Monitor||conflict?'disabled':'')+'> Au démarrage de SimHub</label>'+
       controls+'</section>';
   }).join('');
-  const candidates=d.tools.filter(t=>t.available&&!cfg.some(a=>a.Tool===t.id&&a.Monitor)&&UI.displayAdd!==t.id&&!(t.id==='rotary'?separate:t.id!=='wall'&&!!group));
+  const candidates=d.tools.filter(t=>t.available&&!cfg.some(a=>a.Tool===t.id&&a.Monitor)&&UI.displayAdd!==t.id&&!(t.id==='rotary'?separate:t.id.startsWith('rotary')&&!!group));
   const add=UI.displayPicker?'<section class="card stack"><h2>Ajouter un affichage</h2>'+ (candidates.map(t=>'<button type="button" class="btn" data-display-add="'+t.id+'">'+esc(labels[t.id])+'</button>').join('')||'<p class="mut small">Aucun autre affichage natif disponible. Active un outil ci-dessous ou retire une affectation existante.</p>')+'<button type="button" class="btn s" data-display-picker>Annuler</button></section>':'<div><button class="btn" type="button" data-display-picker '+(busy?'disabled':'')+'>+ Ajouter un affichage</button></div>';
   return '<div class="page">'+plain('Mon cockpit','Mes affichages','Lance et organise tes affichages depuis un seul endroit.')+
     '<section class="card stack">'+cockpitButtons()+'<div class="mut small">Pour les fenêtres natives Endurance Manager. Les dashs USB dédiés et les anciens overlays restent gérés dans SimHub.</div></section>'+
