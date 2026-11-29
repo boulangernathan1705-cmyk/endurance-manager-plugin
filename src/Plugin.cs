@@ -595,6 +595,7 @@ namespace EnduranceManager.SimHub
             try { this.SaveCommonSettings("GeneralSettings", Settings); }
             catch { Settings.Rotaries = previous; throw; }
             Rotary.Configure(next);
+            RotaryCapture.Cancel();
         }
 
         // The screen SimHub shows (Guide.cs): the page src/ecran/ when WebView2 is there, else the WPF screen.
