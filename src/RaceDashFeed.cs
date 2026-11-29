@@ -18,7 +18,6 @@ namespace EnduranceManager.SimHub
         bool night, veProvisional, fuelProvisional;
         double? lastLight;
         bool hasVe;
-        BlackBoxPages.Laps splits = new BlackBoxPages.Laps();
         DashClock chrono=new DashClock();
         double?[] sectorReference = new double?[3], lastSectorDelta = new double?[3];
         CourseView cv;
@@ -26,7 +25,7 @@ namespace EnduranceManager.SimHub
         object lapSummary;
         double? veAvg, fuelAvg, classBest;
         int veN, fuelN;
-        int? completed;
+        int? completed, detailed;
         double? best, last;
         bool lastInvalid;
         public bool Wanted => seen.Now;
@@ -227,12 +226,14 @@ namespace EnduranceManager.SimHub
                     int at=LmuMemory.VehScoring+i*LmuMemory.VehSize;
                     if(BitConverter.ToInt32(buffer,at)!=s.Id)continue;
                     double c1=BitConverter.ToDouble(buffer,at+176),c2=BitConverter.ToDouble(buffer,at+184);
-                    if(sec>=2&&Duration(c1).HasValue){Current[0]=c1;Approx[0]=false;}
-                    if(sec==3&&Duration(c1).HasValue&&Duration(c2-c1).HasValue){Current[1]=c2-c1;Approx[1]=false;}
+                    if(sec>=2&&Duration(c1).HasValue&&(!cur.HasValue||c1<=cur.Value+1)){Current[0]=c1;Approx[0]=false;}
+                    if(sec==3&&Duration(c1).HasValue&&Duration(c2-c1).HasValue&&(!cur.HasValue||c2<=cur.Value+1)){Current[1]=c2-c1;Approx[1]=false;}
                     break;
                 }
             }
         }
+        // LMU's raw electric motor state: 1 idle/off, 2 drawing, 3 regenerating. Unknown is not idle.
+        internal static string HybridFlow(int motorState)=>motorState==2?"deploy":motorState==3?"regen":motorState==1?"idle":"unknown";
         public void Publish(Sample s, LiveSession session, CourseView course, PracticeView practice, RotaryInputs rotary, RotaryConfig[] config, bool slow, JObject profile = null, byte[] buffer = null, double? predicted = null, string setup = null, GameApi.RegenReading regen = null, double? light = null)
         {
             if (s.Garage || !s.Realtime || s.Wheels == null || s.Wheels.Length != 4) { Clear(); return; }
@@ -243,8 +244,8 @@ namespace EnduranceManager.SimHub
             else if (driverContext!=s.Driver) { driverContext=s.Driver; driverFromLap=s.LapsDone+1; }
             if (key != next)
             {
-                key = next; hasVe = false; cv = null; pv = null; lapSummary = null; completed = null;
-                splits = new BlackBoxPages.Laps(); chrono=new DashClock(); sectorReference = new double?[3]; lastSectorDelta = new double?[3];
+                key = next; hasVe = false; cv = null; pv = null; lapSummary = null; completed = detailed = null;
+                chrono=new DashClock(); sectorReference = new double?[3]; lastSectorDelta = new double?[3];
                 veAvg = fuelAvg = best = last = classBest = null; veN = fuelN = 0; lastInvalid = false;
                 night=false; lastLight=null; motion=null; veProvisional=fuelProvisional=false;
             }
@@ -268,9 +269,9 @@ namespace EnduranceManager.SimHub
                 sectorReference = reference == null ? new double?[3] : new[] { reference.S1, reference.S2, reference.S3 };
                 var lap = laps.LastOrDefault();
                 if(chrono.Completed<0&&lap!=null&&lap.N==s.LapsDone&&lap.Invalid)lastInvalid=true;
-                if (lap != null && lap.N == s.LapsDone && lap.Time > 0 && completed != lap.N && !(chrono.LastApprox || (chrono.Completed==lap.N&&chrono.LastInvalid)))
+                if (lap != null && lap.N == s.LapsDone && lap.Time > 0 && detailed != lap.N && !(chrono.LastApprox || (chrono.Completed==lap.N&&chrono.LastInvalid)))
                 {
-                    completed = lap.N;
+                    completed = detailed = lap.N;
                     var priorRef = clean.Where(l => l.N < lap.N && l.S1 > 0 && l.S2 > 0 && l.S3 > 0).OrderBy(l => l.Time).FirstOrDefault();
                     lastSectorDelta = priorRef == null || lap.Invalid || lap.Pit ? new double?[3] : new[] { lap.S1-priorRef.S1, lap.S2-priorRef.S2, lap.S3-priorRef.S3 };
                     var prior = clean.Where(l => l.N < lap.N).Select(l => l.Time).ToArray();
@@ -340,7 +341,7 @@ namespace EnduranceManager.SimHub
             string wet=s.Rain>=0.5?"PLUIE":s.Wet>=0.1||s.Rain>=0.1?"HUMIDE":"SEC";
             // Keep raw sources distinct: MotorMap is live; garage regen is last-known, not a live command.
             bool validRegen = regen != null && regen.Key == GameApi.RegenKey(s);
-            object hyb=hybrid?new {soc=Range(s.Battery*100,0,100),mapSource="MotorMap",regenRaw=Num(s.Regen),
+            object hyb=hybrid?new {soc=Range(s.Battery*100,0,100),flow=HybridFlow(s.MotorState),mapSource="MotorMap",regenRaw=Num(s.Regen),
                 regenGarage=validRegen?(int?)regen.Level:null,regenAt=validRegen?regen.At.ToString("o"):null}:null;
             object pit=s.PitLimiter || (s.InPits && s.LimiterAvailable && s.Speed>5) ? new {limiter=s.PitLimiter}:null;
             double? tlPoints=s.LimitsPerPoint>0?Num((double)s.TrackLimitsSteps/s.LimitsPerPoint):null;

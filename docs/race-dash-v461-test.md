@@ -17,3 +17,5 @@ Mode démonstration disponible au bouton lorsque LMU ne transmet pas de télém�
 
 ## V4.7.3
 LED virtuelles désactivées par défaut, bouton et raccourci L, préférence locale persistante. Temps de secteurs absolus indépendants d'un record de référence, temps invalides conservés et signalés, estimation locale ≈ si LMU ne fournit pas le chrono officiel et passage complet observé. Aucun record officiel basé sur estimation ou tour invalide. Retrait pression visible (télémétrie conservée), espacement icônes de frein, arrondi températures, agrandissement bandeau/chronos/électronique. Scénario de démo tour invalide. Validation matérielle nécessaire.
+
+Hybride : flèches bleues vers la gauche en décharge, grises au repos, vertes vers la droite en régénération. Source MotorState LMU (pas la cartographie ni le SOC). Pourcentage de batterie conservé à droite. État absent neutre. Scénario démo Flux hybride : alternance toutes les 3 secondes.

@@ -82,7 +82,7 @@ namespace EnduranceManager.SimHub.Replay
             var s=new Sample{LapsDone=1,ET=100,IntoLap=0,Sector=1};
             c.Update(s,null);
             s.ET=130;s.IntoLap=30;s.Sector=2;s.Invalid=true;c.Update(s,null);
-            bool ok=c.Invalid&&c.Current[0]==30;
+            bool ok=c.Invalid&&c.Current[0]==30 && RaceDashFeed.HybridFlow(2)=="deploy" && RaceDashFeed.HybridFlow(3)=="regen" && RaceDashFeed.HybridFlow(1)=="idle" && RaceDashFeed.HybridFlow(0)=="unknown";
             s.ET=165;s.IntoLap=65;s.Sector=0;s.Invalid=false;c.Update(s,null);
             ok &= c.Invalid&&c.Current[1]==35;
             s.ET=199.9;s.IntoLap=99.9;c.Update(s,null);

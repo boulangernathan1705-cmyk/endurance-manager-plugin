@@ -473,6 +473,8 @@ const RPMN=30, rpmSeg=[];
 
 // Hybride : charge et consigne de recharge uniquement. Pas de puissance instantanée.
 const hyb={};
+// Direction and colour represent electric motor activity, not battery percentage or map setting.
+function hybridFlow(flow){return {left:flow==='deploy',color:flow==='deploy'?COL.deploy:flow==='regen'?COL.regen:COL.off,label:flow==='deploy'?'DÉCHARGE':flow==='regen'?'RECHARGE':flow==='idle'?'REPOS':'ÉTAT INDISPONIBLE'};}
 (function(){const g=$('hybSvg');const n=18,w=12.4;hyb.chev=[];
   for(let i=0;i<n;i++){const x=12+i*(w+1.2);hyb.chev.push(svg('path',{d:`M${x} 8 h${w-7} l7 15 l-7 15 h-${w-7} l7 -15z`,fill:COL.off},g));}
   hyb.soc=svg('text',{x:370,y:38,'text-anchor':'end','font-family':FN,'font-weight':800,'font-size':40,fill:COL.ink},g);
@@ -618,8 +620,9 @@ function drawSlow(){
   const hasH=!!(car.hybrid&&m.hyb),hasMap=car.capabilities.includes('map')&&(hasH||carto(m)!==NA),hasTop=hasH||hasMap;show($('hyb'),hasTop);const core=$('core');
   if(last.get('coreH')!==hasTop){last.set('coreH',hasTop);core.style.top=hasTop?'162px':'72px';core.style.height=hasTop?'380px':'470px';cls(core,'tall',!hasTop);}
   txt('hybLab',hasH?'Hybride':'Carto');for(const el of [...hyb.chev,hyb.soc])show(el,hasH);show(hyb.regK,hasH&&hasMap);show(hyb.reg,hasMap);show(hyb.regAt,hasTop);attr(hyb.reg,'x',192);attr(hyb.reg,'y',hasH?72:60);attr(hyb.reg,'font-size',hasH?34:46);if(!hasH&&hasMap){hyb.reg.textContent=nd?NA:carto(m);hyb.regAt.textContent=car.cls;}
-  if(hasH){const H=m.hyb;const soc=V(H.soc);const lit=ok(soc)?Math.round(soc/100*18):0;const cc=!ok(soc)?COL.off:soc<20?COL.bad:soc<40?COL.slow:COL.deploy;
-    hyb.chev.forEach((c,i)=>attr(c,'fill',i<lit?cc:COL.off));hyb.soc.textContent=ok(soc)?soc.toFixed(0)+' %':NA;attr(hyb.soc,'fill',ok(soc)&&soc<20?COL.bad:COL.ink);
+  if(hasH){const H=m.hyb;const soc=V(H.soc),flow=hybridFlow(nd?'unknown':H.flow);
+    hyb.chev.forEach((c,i)=>{const x=12+i*13.6;attr(c,'fill',flow.color);attr(c,'transform',flow.left?`translate(${2*x+12.4} 0) scale(-1 1)`:'');});
+    attr($('hybSvg'),'aria-label',flow.label);hyb.soc.textContent=ok(soc)?soc.toFixed(0)+' %':NA;attr(hyb.soc,'fill',ok(soc)&&soc<20?COL.bad:COL.ink);
     hyb.regK.textContent='CARTO';hyb.reg.textContent=nd?NA:carto(m);hyb.regAt.textContent=car.cls==='LMDH'?'LMDh':car.cls;}
   // électronique
   const E=m.elec;
@@ -787,7 +790,7 @@ async function pollMotion(){
 }
 // Pure browser-local demo. No simulated data is sent to the plugin, recorder or website.
 const demoCars=[['Toyota GR010','LMH',true,true,10,3],['BMW M Hybrid V8','LMDH',true,true,5,3],['Ferrari 296 LMGT3','GT3',false,true,0,4],['Ferrari 488 GTE','GTE',false,false,0,3],['Oreca 07','LMP2',false,false,0,1],['Ligier JS P325','LMP3',false,false,0,1]];
-const demoScenarios=['Pilotage normal','Passage de rapport','Passage de ligne','Entrée aux stands','Pneus usés','Énergie critique','Drapeau jaune','Perte de télémétrie','Tour invalide'];
+const demoScenarios=['Pilotage normal','Passage de rapport','Passage de ligne','Entrée aux stands','Pneus usés','Énergie critique','Drapeau jaune','Perte de télémétrie','Tour invalide','Flux hybride'];
 function demoState(index,scenario,t,night,epoch){
  const c=demoCars[index]||demoCars[0],m=emptyState();if(scenario===7)return m;
  const [id,cl,h,ve,map,n]=c, lapN=25+Math.floor(t/12);
@@ -796,7 +799,7 @@ function demoState(index,scenario,t,night,epoch){
  m.car={id,cls:cl,hybrid:h,ve,max:{tc:12,cut:8,slip:8,abs:12,map,bb:1,arbF:15,arbR:15,migration:5},capabilities:caps,brakeMax:cl==='GT3'||cl==='GTE'?750:cl==='LMP3'?null:850,profile:'Démo fictive',rpmSource:'Simulation'};
  m.sess={type:'COURSE',lap:lapN,left:4200-t,clock:night?'01:28':'15:42',track:night?19:28,air:night?16:22,wet:'SEC',tl:{steps:1.5,per:5},night,light:night?.05:.9,driver:'PILOTE TEST',setup:'Endurance',position:7,classPosition:3};
  m.rots=[{name:'Rotary 1',pos:1,n:5,label:'TC',widget:'tc'},{name:'Rotary 2',pos:2,n:5,label:'BB',widget:'bb'}];
- m.elec={tc:4,cut:2,slip:3,abs:5,map:map?Math.floor(map*.6):null,bb:54.2,arbF:4,arbR:3,migration:2};m.hyb=h?{soc:64}:null;
+ m.elec={tc:4,cut:2,slip:3,abs:5,map:map?Math.floor(map*.6):null,bb:54.2,arbF:4,arbR:3,migration:2};m.hyb=h?{soc:64,flow:scenario===9?['deploy','idle','regen'][Math.floor(t/3)%3]:scenario===3?'idle':'deploy'}:null;
  m.tyres={cmp:['MEDIUM','MEDIUM'],sets:8,opt:null,w:Array.from({length:4},(_,i)=>({t:[88+i*2,88+i*2,88+i*2],opt:88,wear:scenario===4?18+i*3:78-i*3,b:scenario===4?820:420+i*45,pressure:164+i,flat:false,off:false}))};
  m.times={best:123.898,last:124.182,abs:123.512,cur_s:2,secs:[{t:34.123,d:-.124,st:'pb',inv:scenario===8},{t:52.456,d:.25,st:'sl',inv:scenario===8},{}],lastInv:scenario===8,inv:scenario===8};
  m.stint={counted:1,pace:124.182,paceT:124.0,ve:4.2,veT:4.15,fuel:2.6,fuelT:2.5,wear:.85,wearT:.8,tol:{pace:.15,cons:.05,wear:.03}};
