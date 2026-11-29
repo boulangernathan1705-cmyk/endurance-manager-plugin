@@ -617,7 +617,7 @@ function rotaryPage(){
   const field = (i,p,key,value,label,max) => `<label class="mut small">${esc(label)}<input class="field" maxlength="${max}" data-rot-field="${key}" data-r="${i}" data-p="${p}" value="${esc(value)}"></label>`;
   return `<div class="page">${plain('Centre cockpit','Rotary Manager','Affiche le nom de la fonction active, sans modifier tes commandes.') }
     <section class="card stack"><label>Nombre de rotaries <select class="field" data-rot-count>${Array.from({length:5},(_,i)=>choice(i,cfg.length,i)).join('')}</select></label>
-    <p class="mut small">Première version : relève les propriétés InputStatus.JoystickPlugin.* dans SimHub (Propriétés disponibles). La capture automatique et les fenêtres ne sont pas encore intégrées.</p></section>
+    <p class="mut small">Première version : relève les propriétés InputStatus.JoystickPlugin.* dans SimHub (Propriétés disponibles). Utilise « Apprendre » pour détecter une position, ou renseigne son entrée manuellement. Les fenêtres ne sont pas encore intégrées.</p></section>
     ${cfg.map((c,i)=>{
       const st=UI.offline?null:S.rotary.states?.[i]; const ps=c.Positions||[];
       return `<section class="card stack"><h2>Rotary ${i+1}</h2>
@@ -626,11 +626,22 @@ function rotaryPage(){
       <div class="grid duo"><label>Nombre de positions<select class="field" data-rot-size="${i}">${Array.from({length:11},(_,j)=>choice(j+2,ps.length,j+2)).join('')}</select></label>
       <label>Mode d'affichage<select class="field" data-rot-field="Mode" data-r="${i}" data-p="-1">${['Permanent','Temporaire','Dashboard uniquement'].map((m,j)=>choice(j,c.Mode,m)).join('')}</select></label></div>
       ${+c.Mode===1?`<label>Durée<select class="field" data-rot-field="Seconds" data-r="${i}" data-p="-1">${Array.from({length:10},(_,j)=>choice(j+1,c.Seconds,(j+1)+' s')).join('')}</select></label>`:''}
-      ${ps.map((p,j)=>`<div class="stack" style="border-top:1px solid var(--line2);padding-top:10px;gap:6px"><b>Position ${j+1}</b>${field(i,j,'Label',p.Label,'Nom affiché',80)}${field(i,j,'Input',p.Input,'Propriété SimHub (entrée maintenue)',250)}${field(i,j,'Widget',p.Widget,'Identifiant du widget (facultatif)',80)}</div>`).join('')}
+      ${ps.map((p,j)=>`<div class="stack" style="border-top:1px solid var(--line2);padding-top:10px;gap:6px"><b>Position ${j+1}</b>${field(i,j,'Label',p.Label,'Nom affiché',80)}${field(i,j,'Input',p.Input,'Propriété SimHub (entrée maintenue)',250)}${rotaryLearnButtons(i,j)}${field(i,j,'Widget',p.Widget,'Identifiant du widget (facultatif)',80)}</div>`).join('')}
       </section>`;
     }).join('')}
     <section class="card"><div class="btns"><button type="button" class="btn p" data-rot-save ${(UI.rotSaving||UI.offline)?'disabled':''}>Enregistrer</button><button type="button" class="btn" data-rot-cancel ${UI.rotSaving?'disabled':''}>Annuler</button></div></section></div>`;
 }
+
+function rotaryLearnButtons(i,j){
+  const c=S.rotary?.capture, target=UI.rotLearn;
+  const mine=target && target.i===i && target.j===j;
+  if(!mine)return '<button type="button" class="btn s" data-rot-learn="'+i+':'+j+'" '+(!S.rotary?.captureAvailable||UI.offline||UI.rotSaving?'disabled':'')+'>Apprendre</button>';
+  const matching=c && c.ticket===target.ticket;
+  const ready=matching && !!c.property;
+  return '<div class="btns">'+(ready?'<button type="button" class="btn p s" data-rot-use>Utiliser cette entrée</button><span class="mut small">'+esc(c.property)+'</span>':matching&&!c.armed?'<span class="mut small">Délai dépassé, réessaie.</span>':'<span class="mut small">Tourne le rotary sur cette position et laisse-le en place.</span>')+
+    '<button type="button" class="btn s" data-rot-stop>Annuler</button></div>';
+}
+
 function rotaryDraft(){
   if(!UI.rotDraft)UI.rotDraft=JSON.parse(JSON.stringify(S.rotary?.config||[]));
   return UI.rotDraft;
@@ -998,8 +1009,27 @@ document.addEventListener('click', async (e) => {
   if (d.go) { if (UI.guide) { UI.guide = false; act({ do: UI.step === 3 ? 'guideDone' : 'guideLater' }, true); } if (d.commandmode) UI.commandMode = 'commands'; navigate(d.go); return; }
   if (d.dashfilter) { UI.dashFilter = d.dashfilter; render(); return; }
   if (d.commandmode) { UI.commandMode = 'commands'; if (d.commandmode === 'deck') navigate('deck'); else render(); return; }
+  if(d.rotLearn!==undefined){
+    if(UI.offline||UI.rotSaving||!S.rotary?.captureAvailable)return;
+    const [i,j]=d.rotLearn.split(':').map(Number);
+    rotaryDraft();
+    const a=await act({do:'rotaryLearn'});
+    if(a.ok){UI.rotLearn={i,j,ticket:a.ticket};render();}
+    return;
+  }
+  if(d.rotUse!==undefined){
+    const l=UI.rotLearn,c=S.rotary?.capture;
+    if(l && c?.ticket===l.ticket && c.property && rotaryDraft()[l.i]?.Positions[l.j]){
+      rotaryDraft()[l.i].Positions[l.j].Input=c.property;
+      UI.rotLearn=null;
+      act({do:'rotaryCancel'},true);render();
+    }
+    return;
+  }
+  if(d.rotStop!==undefined){UI.rotLearn=null;act({do:'rotaryCancel'},true);render();return;}
   if (d.rotSave !== undefined) {
     if(UI.rotSaving||UI.offline)return;
+    UI.rotLearn=null;
     UI.rotSaving=true;
     const config=rotaryDraft(); render();
     const answer=await act({do:'rotarySave',config});
@@ -1007,7 +1037,7 @@ document.addEventListener('click', async (e) => {
     if(answer.ok){if(S.rotary)S.rotary.config=JSON.parse(JSON.stringify(config));UI.rotDraft=null;}
     render(); return;
   }
-  if(d.rotCancel !== undefined){UI.rotDraft=null;render();return;}
+  if(d.rotCancel !== undefined){UI.rotDraft=null;UI.rotLearn=null;act({do:'rotaryCancel'},true);render();return;}
   if (d.module) { const previous=S.modules[d.module]; S.modules[d.module] = !previous; render(); const result=await act({ do: 'module', key: d.module, on: !previous }); if (!result.ok) { S.modules[d.module]=previous; render(); } return; }
   if (d.laps) { S.laps = Math.max(1, Math.min(60, S.laps + +d.laps)); render(); act({ do: 'laps', value: S.laps }, true); return; }
   if (d.cleanup !== undefined) { if (!UI.cleanArm) { UI.cleanArm = true; render(); return; } UI.cleanArm = false; render(); act({ do: 'cleanup' }); return; }
@@ -1042,8 +1072,8 @@ document.addEventListener('click', async (e) => {
 });
 document.addEventListener('change', (e) => {
   const t = e.target;
-  if(t.dataset.rotCount!==undefined){const a=rotaryDraft(),n=+t.value;while(a.length<n)a.push({Name:'Rotary '+(a.length+1),Mode:0,Seconds:2,Positions:Array.from({length:12},(_,j)=>newRotaryPosition(j))});a.length=n;t.blur();render();return;}
-  if(t.dataset.rotSize!==undefined){const ps=rotaryDraft()[+t.dataset.rotSize].Positions,n=+t.value;while(ps.length<n)ps.push(newRotaryPosition(ps.length));ps.length=n;t.blur();render();return;}
+  if(t.dataset.rotCount!==undefined){if(UI.rotLearn){UI.rotLearn=null;act({do:'rotaryCancel'},true);}const a=rotaryDraft(),n=+t.value;while(a.length<n)a.push({Name:'Rotary '+(a.length+1),Mode:0,Seconds:2,Positions:Array.from({length:12},(_,j)=>newRotaryPosition(j))});a.length=n;t.blur();render();return;}
+  if(t.dataset.rotSize!==undefined){if(UI.rotLearn){UI.rotLearn=null;act({do:'rotaryCancel'},true);}const ps=rotaryDraft()[+t.dataset.rotSize].Positions,n=+t.value;while(ps.length<n)ps.push(newRotaryPosition(ps.length));ps.length=n;t.blur();render();return;}
   if(rotaryEdit(t)){if(t.tagName==='SELECT'){t.blur();render();}return;}
   if (t.dataset && t.dataset.rename !== undefined) act({ do: 'rename', i: +t.dataset.rename, name: t.value }, true);
   if (t.dataset && t.dataset.ptrack !== undefined) { act({ do: 'track', track: t.value }, true); t.blur(); }
