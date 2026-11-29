@@ -28,6 +28,10 @@ namespace EnduranceManager.SimHub.Benchmark
         readonly List<double> values = new List<double>();
         public long Count;
         public double Total;
+        // Bytes allocated by the module on the replay thread (.NET 8: GC.GetAllocatedBytesForCurrentThread; net48 has
+        // no per-thread counter, so 0 there). Point 12 of the 29/11/2026 ask: allocations by module, measured here and
+        // not in SimHub, where only the whole process can be counted.
+        public long Allocated;
         public void Add(double microseconds)
         {
             Count++; Total += microseconds;
@@ -38,7 +42,7 @@ namespace EnduranceManager.SimHub.Benchmark
             if (Count == 0) return null;
             var sorted = values.OrderBy(x => x).ToArray();
             double P(double q) => sorted[Math.Min(sorted.Length - 1, (int)Math.Ceiling(q * sorted.Length) - 1)];
-            return new { n = Count, moyenne_us = R(Total / Count), p50_us = R(P(0.50)), p95_us = R(P(0.95)), p99_us = R(P(0.99)), max_us = R(sorted[sorted.Length - 1]) };
+            return new { n = Count, octets_alloues_par_appel = Math.Round(Allocated / (double)Count, 1), moyenne_us = R(Total / Count), p50_us = R(P(0.50)), p95_us = R(P(0.95)), p99_us = R(P(0.99)), max_us = R(sorted[sorted.Length - 1]) };
         }
         static double R(double x) => Math.Round(x, 2);
     }
@@ -143,6 +147,13 @@ namespace EnduranceManager.SimHub.Benchmark
             };
         }
 
+        static long ThreadAllocated() =>
+#if NETFRAMEWORK
+            0;
+#else
+            GC.GetAllocatedBytesForCurrentThread();
+#endif
+
         static long Allocated() =>
 #if NETFRAMEWORK
             AppDomain.CurrentDomain.MonitoringTotalAllocatedMemorySize;
@@ -160,9 +171,12 @@ namespace EnduranceManager.SimHub.Benchmark
             Timings T(string key) { if (!modules.TryGetValue(key, out var t)) modules[key] = t = new Timings(); return t; }
             void Time(string key, Action action)
             {
+                long bytes = ThreadAllocated();
                 long start = Stopwatch.GetTimestamp();
                 try { action(); } catch { T(key + " (erreur)").Add(0); }
-                T(key).Add((Stopwatch.GetTimestamp() - start) * TickUs);
+                var timing = T(key);
+                timing.Add((Stopwatch.GetTimestamp() - start) * TickUs);
+                timing.Allocated += ThreadAllocated() - bytes;
             }
             var calls = new Dictionary<string, int>();
             var answers = new Dictionary<string, string>();
@@ -451,11 +465,11 @@ namespace EnduranceManager.SimHub.Benchmark
                 md.AppendLine();
                 md.AppendLine("Modules (1re répétition) :");
                 md.AppendLine();
-                md.AppendLine("| Module | Appels | Moyenne µs | P99 µs | Max µs |");
-                md.AppendLine("|---|---|---|---|---|");
+                md.AppendLine("| Module | Appels | Moyenne µs | P99 µs | Max µs | Octets alloués / appel |");
+                md.AppendLine("|---|---|---|---|---|---|");
                 foreach (Newtonsoft.Json.Linq.JProperty m in first["modules"])
                     if (m.Value.Type == Newtonsoft.Json.Linq.JTokenType.Object)
-                        md.AppendLine($"| {m.Name} | {m.Value["n"]} | {m.Value["moyenne_us"]} | {m.Value["p99_us"]} | {m.Value["max_us"]} |");
+                        md.AppendLine($"| {m.Name} | {m.Value["n"]} | {m.Value["moyenne_us"]} | {m.Value["p99_us"]} | {m.Value["max_us"]} | {m.Value["octets_alloues_par_appel"]} |");
             }
             md.AppendLine();
             md.AppendLine("## Synthétique");

@@ -1,0 +1,9 @@
+﻿partie;nombre;moyenne_ms;p50_ms;p95_ms;p99_ms;max_ms
+0 lecture complète (en piste);3142;0.116;0.25;0.25;0.5;11.057
+0 lecture complète (hors piste);956;0.068;0.25;0.25;0.25;7.007
+1 mémoire LMU;4098;0.054;0.25;0.25;0.25;6.855
+2 calculs (Computed);4098;0.012;0.25;0.25;0.25;5.969
+4 partage équipe (complet);314;0.11;0.25;0.25;1;4.662
+4 partage équipe (rapide);2828;0.001;0.25;0.25;0.25;0.039
+7 overlay relais;314;0.056;0.25;0.25;0.25;6.17
+8 écran du plugin (/etat);266;56.127;48;193.599;193.599;193.599

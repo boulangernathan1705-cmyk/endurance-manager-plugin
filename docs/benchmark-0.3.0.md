@@ -78,24 +78,62 @@ locales de moins par heure de course en hybride.
 | Coût du diagnostic (journal coupé / allumé) | 0,08 / 1,15 µs par ligne | 0,06 / 1,10 µs | = | négligeable | VALIDÉ (synthétique) |
 | Coût de la Mesure avancée coupée | — | 0 octet alloué sur 100 000 appels | — | nul | VALIDÉ (contrôle `PerfRules`) |
 
-## Première mesure sur le PC de Nathan (29/11/2026, Mesure avancée, 7 min)
+## Référence réelle : PC de Nathan (29/11/2026, 0.3.0 `53c7e97`)
 
-0.3.0 (53c7e97), 16 cœurs, LMU en piste et au garage. SimHub : 7,8 % de CPU, 614 Mo.
+Fichiers bruts : `tests/Benchmark/resultats/pc-nathan-reference-53c7e97.{json,csv}`. 16 cœurs, LMU en piste et au garage.
 
-| Partie | Nombre | Moyenne | P99 | Max |
-| --- | --- | --- | --- | --- |
-| Lecture complète (en piste) | 3 142 | 0,12 ms | 0,5 ms | 11 ms |
-| Mémoire LMU | 4 098 | 0,05 ms | 0,25 ms | 6,9 ms |
-| Partage équipe (complet) | 314 | 0,11 ms | 1 ms | 4,7 ms |
-| Overlay relais | 314 | 0,06 ms | 0,25 ms | 6,2 ms |
-| **Écran du plugin (`/etat`)** | 266 | **56 ms** | **> 100 ms** | 194 ms |
+| Partie | Nombre | Moyenne | P50 | P99 | Max |
+| --- | --- | --- | --- | --- | --- |
+| Lecture complète (en piste) | 3 142 | 0,116 ms | < 0,25 ms | 0,5 ms | 11,06 ms |
+| Lecture complète (hors piste) | 956 | 0,068 ms | < 0,25 ms | < 0,25 ms | 7,0 ms |
+| Mémoire LMU | 4 098 | 0,054 ms | < 0,25 ms | < 0,25 ms | 6,9 ms |
+| Partage équipe (complet) | 314 | 0,11 ms | < 0,25 ms | 1 ms | 4,7 ms |
+| Overlay relais | 314 | 0,056 ms | < 0,25 ms | < 0,25 ms | 6,2 ms |
+| **Écran du plugin (`/etat`)** | 266 | **56,1 ms** | **48 ms** | **> 100 ms** | **193,6 ms** |
 
-Lecture : 4 098 lectures en 419 s = 9,8 Hz, P99 sous l'objectif de 2 ms. VALIDÉ (PC).
+SimHub : 5,78 % du CPU, 585,6 Mo, 17 937 GC gen0 (relevé de Nathan, 846 s). Le fichier exporté dit 419 s, 7,78 %,
+614,3 Mo et 12 462 GC : défaut de la mesure 0.3.0, l'arrêt figeait les parties mais pas la durée, le CPU, la mémoire
+ni le GC (corrigé, voir plus bas). Les deux relevés viennent de la même séance.
 
-Écran : au-dessus de l'objectif de 50 ms. Cause trouvée dans le code : sur les pages Diagnostic, Stream Deck et
-Commandes, chaque lecture (toutes les 1,5 s) relisait toutes les commandes de FMT companion sur le fil de SimHub.
-Corrigé : la liste n'est relue que sur la page Commandes (et après une action) ; la Mesure avancée sépare maintenant
-« 9 commandes FMT, avec / sans la liste ». À REMESURER SUR SIMHUB.
+Lecture : 4 098 lectures en 419 s = 9,8 Hz, P99 0,5 ms (objectif < 2 ms). **VALIDÉ (PC)**, le moteur n'est pas touché.
+Écran : au-dessus de l'objectif de 50 ms. **À REMESURER** avec la mesure détaillée ci-dessous.
+
+## Mesure avancée détaillée (après la référence)
+
+Ce qui a changé dans `src/Perf.cs` (contrôle `PerfRules`, `tests/Replay/Consolidation.cs`) :
+
+- **Arrêt** : tout est figé (parties, compteurs, durée, CPU, mémoire, GC). La page et l'export montrent les mêmes chiffres.
+- **Histogramme** : classes géométriques de 1 µs à 60 s, 4 % de large (≈ 450 classes, 3,6 Ko par partie, mémoire fixe).
+  Précision ±2 % sur toute la plage : vérifiée à 0,015 ms et à 150–195 ms. Minimum et maximum exacts gardés.
+- **SimHub entier** : CPU (tous les cœurs et un cœur), GC gen0 / gen1 / gen2, mémoire privée au départ, moyenne,
+  maximum, à l'arrêt et en Mo/h, mémoire .NET, une valeur par minute dans l'export (24 h au plus).
+- **Plugin mesuré** : temps des parties extérieures (lecture du jeu + `/etat`) en ms par seconde et en part du temps CPU
+  de SimHub, et **CPU propre du fil de lecture** (lu dans Windows toutes les 10 s). L'écart avec le CPU de SimHub entier
+  est ce que font SimHub, ses dashs, ses autres plugins et FMT companion.
+- **Fréquence réelle** : intervalle entre deux lectures en piste (histogramme) et lectures par seconde en piste.
+- **Compteurs** : requêtes à l'API de LMU (en tout et par chemin), requêtes au site (par sorte), messages et octets du
+  partage, connexions au relais, octets de `/etat` et du mur. Les appels faits par FMT companion (DLL) ne sont pas comptés.
+- **Files** (toutes les 30 s) : séances et rapports en attente, connexions ouvertes de l'écran et du mur.
+- **Écran découpé** : `8 total` par sorte de page (léger, Commandes, Diagnostic, Stream Deck, Dashs), `8a` construire
+  l'état, `8b` JSON, `8c` envoi, puis `8d` à `8o` chaque morceau (liaison, disque des files, états, notes de version,
+  suivi, détection Stream Deck, mesure, dashs, valeurs Stream Deck, commandes FMT, sauvegardes, profils). Commandes
+  FMT : `9a` attente du fil de SimHub, `9b` lecture avec la liste, `9c` sans la liste.
+
+Optimisations : seulement celles qui ont une cause trouvée. La liste des commandes FMT n'est relue que sur la page
+Commandes (`b810e84`) ; le dossier des rapports en attente était compté deux fois par lecture de l'écran (une seule
+maintenant). Le reste attend la prochaine mesure PC.
+
+## Allocations par module (point 12)
+
+Dans SimHub (.NET Framework 4.8), aucun compteur d'allocations par fil : seul le total du processus existe
+(`AppDomain.MonitoringTotalAllocatedMemorySize`), et une fois allumé il ne s'éteint plus. Il n'est donc pas utilisé
+dans le plugin. Les allocations par module sont mesurées dans le rejeu (.NET 8, `GC.GetAllocatedBytesForCurrentThread`,
+colonne « Octets alloués / appel », `tests/Benchmark/resultats/allocations-par-module-cloud-linux.md`).
+
+Le Mans · 9x8 : les deux gros postes sont le **mur local** (≈ 261 Ko par appel, une fois par seconde, seulement quand
+un mur est affiché) et le **message du mur équipage** (≈ 112 Ko par seconde, partage allumé). Le reste fait moins de 7 Ko
+par appel. Ce n'est pas une lenteur (0,34 ms et 0,13 ms en moyenne) : c'est du travail pour le GC gen0. On n'y touche
+pas sans mesure PC qui le montre (les moteurs restent tels quels).
 
 ## Mesures à faire sur le PC (non faites ici)
 
