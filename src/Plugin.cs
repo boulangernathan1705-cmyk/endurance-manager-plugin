@@ -22,6 +22,7 @@ namespace EnduranceManager.SimHub
     public class Settings
     {
         public string Code { get; set; } = "";
+        public RotaryConfig[] Rotaries { get; set; } = new RotaryConfig[0];
         // Was the Site module's switch: kept so old settings still read, no longer used (the team modules use the site, Plugin.TeamOn).
         public bool Site { get; set; } = true;
         // Off: nothing is read from the game and nothing is sent; the sessions waiting stay on the disk.
@@ -63,6 +64,7 @@ namespace EnduranceManager.SimHub
     public class EnduranceManagerPlugin : IPlugin, IDataPlugin, IWPFSettingsV2
     {
         public Settings Settings;
+        public RotaryInputs Rotary { get; } = new RotaryInputs();
         public PluginManager PluginManager { get; set; }
         public ImageSource PictureIcon => Icon;
 
@@ -146,6 +148,19 @@ namespace EnduranceManager.SimHub
         public void Init(PluginManager pluginManager)
         {
             Settings = this.ReadCommonSettings("GeneralSettings", () => new Settings());
+            try { Rotary.Configure(Settings.Rotaries); }
+            catch (Exception e) { EnduranceManager.SimHub.Report.Error("Rotary configuration", e); }
+            for (int i = 1; i <= RotaryDefinition.MaxRotaries; i++)
+            {
+                int slot = i;
+                string key = "Rotary." + slot + ".";
+                this.AttachDelegate(key + "Name", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.Name);
+                this.AttachDelegate(key + "Label", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.Label);
+                this.AttachDelegate(key + "Position", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.Position);
+                this.AttachDelegate(key + "Widget", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.WidgetId);
+                this.AttachDelegate(key + "Known", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.Known == true);
+                this.AttachDelegate(key + "Visible", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.WindowVisible == true);
+            }
             // Each action belongs to a module: listed in SimHub only while its module is on (Actions.cs, SimHub 9.13.6+).
             actions = new Actions(this);
             EnduranceManager.SimHub.Report.Version = Updater.Current.ToString(3);
@@ -427,7 +442,22 @@ namespace EnduranceManager.SimHub
 
         // SimHub calls this sixty times a second; the plugin reads the game on its own thread, ten times a second (our car
         // thirty times while a teammate watches the wall).
-        public void DataUpdate(PluginManager pluginManager, ref GameData data) => Companion.DataUpdate(pluginManager, ref data);
+        public void DataUpdate(PluginManager pluginManager, ref GameData data)
+        {
+            Companion.DataUpdate(pluginManager, ref data);
+            if (Settings.Rotaries?.Length > 0)
+                Rotary.Tick(pluginManager.GetPropertyValue, DateTimeOffset.UtcNow, System.Diagnostics.Stopwatch.GetTimestamp());
+        }
+
+        public void SaveRotaries(RotaryConfig[] requested)
+        {
+            var next = RotaryInputs.Copy(requested);
+            var previous = Settings.Rotaries;
+            Settings.Rotaries = next;
+            try { this.SaveCommonSettings("GeneralSettings", Settings); }
+            catch { Settings.Rotaries = previous; throw; }
+            Rotary.Configure(next);
+        }
 
         // The screen SimHub shows (Guide.cs): the page src/ecran/ when WebView2 is there, else the WPF screen.
         public Shell Shell;
