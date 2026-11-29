@@ -71,7 +71,7 @@ namespace EnduranceManager.SimHub.Replay
             bool ok=(double?)a["fast"]["maxRpm"]==7635 && (double?)a["fast"]["ledRpm"][4]==7428 &&
                 (double?)a["elec"]["bb"]>53.9 && (double?)a["tyres"]["w"][0]["pressure"]==165 &&
                 (double?)a["sess"]["tl"]["steps"]==1.5 && (double?)a["sess"]["tl"]["per"]==5 &&
-                (string)a["car"]["rpmSource"]=="Lovely";
+                (string)a["car"]["rpmSource"]=="Lovely" && (double?)a["car"]["brakeMax"]==850 && RaceDashFeed.BrakeReference("GT3")==750 && RaceDashFeed.BrakeReference("GTE")==750 && RaceDashFeed.BrakeReference("LMP2")==850 && RaceDashFeed.BrakeReference("LMP3")==null;
             s.Gear=2; var b=Read(profile);
             ok &= (double?)b["fast"]["maxRpm"]==7500;
             s.Car="Unknown"; s.Class="LMP3"; s.MotorState=0; s.Energy=0;

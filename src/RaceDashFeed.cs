@@ -59,6 +59,14 @@ namespace EnduranceManager.SimHub
             int max = cls == "LMH" ? 10 : cls == "LMDH" ? 5 : -1;
             return step > 0 && s.MotorMap <= max ? (s.MotorMap * step).ToString(CultureInfo.InvariantCulture) + " kW" : "—";
         }
+        // Display references published by NeoSuperDash, not per-car physics limits.
+        // https://www.overtake.gg/downloads/lmu-neosuperdash.77210/
+        internal static double? BrakeReference(string cls)
+        {
+            if (cls == "LMH" || cls == "LMDH" || cls == "HYP" || cls.Contains("HYPER") || cls == "LMP2") return 850;
+            if (cls == "GT3" || cls == "GTE") return 750;
+            return null;
+        }
         static string Widget(string id)
         {
             switch ((id ?? "").ToLowerInvariant())
@@ -183,7 +191,7 @@ namespace EnduranceManager.SimHub
             double? tlPoints=s.LimitsPerPoint>0?Num((double)s.TrackLimitsSteps/s.LimitsPerPoint):null;
             double? tlPenalty=s.LimitsPerPenalty>0 && s.LimitsPerPoint>0 ? Num((double)s.LimitsPerPenalty/s.LimitsPerPoint):null;
             frame=new Frame { At=DateTime.UtcNow,Data=new {
-                nodata=false,sessionKey=key,car=new {id=s.Car??"",cls,hybrid,ve=showVe,max,capabilities=caps,brakeMax=(double?)null,profile=(string)profile?["carId"],rpmSource=redline.HasValue?"Lovely":engineMax.HasValue?"LMU max":"unavailable"},
+                nodata=false,sessionKey=key,car=new {id=s.Car??"",cls,hybrid,ve=showVe,max,capabilities=caps,brakeMax=BrakeReference(cls),brakeSource=BrakeReference(cls).HasValue?"NeoSuperDash class reference":"unavailable",profile=(string)profile?["carId"],rpmSource=redline.HasValue?"Lovely":engineMax.HasValue?"LMU max":"unavailable"},
                 sess=new {type,lap=(int)s.LapsDone+1,left=Range(s.SessionLeft,0,864000),clock,track=Num(s.TrackTemp),air=Num(s.AirTemp),wet,
                     tl=new {steps=tlPoints,per=tlPenalty},night=false,driver=s.Driver??"",setup,position=cv?.PosOverall,classPosition=cv?.PosInClass},
                 rots,rotHl=(int?)null,hyb,elec,tyres=new {cmp=new[]{s.FrontCompound??"",string.IsNullOrEmpty(s.RearCompound)?s.FrontCompound??"":s.RearCompound},opt=(double?)null,sets=cv?.NewTyres,w=wheels},
