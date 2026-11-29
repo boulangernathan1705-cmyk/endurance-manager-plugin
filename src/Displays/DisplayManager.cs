@@ -12,18 +12,9 @@ using Screen = System.Windows.Forms.Screen;
 
 namespace EnduranceManager.SimHub
 {
-    public sealed class DisplayAssignment
-    {
-        public string Tool { get; set; }
-        public string Monitor { get; set; }
-        public bool Auto { get; set; }
-        public string Corner { get; set; } = "topRight";
-    }
-
     public sealed class DisplayManager
     {
-        public static readonly string[] Tools = { "wall", "rotary", "rotary1", "rotary2", "rotary3", "rotary4" };
-        static readonly string[] Corners = { "topLeft", "topRight", "bottomLeft", "bottomRight" };
+        public static readonly string[] Tools = DisplayPlan.Tools;
         readonly EnduranceManagerPlugin plugin;
         readonly Dispatcher dispatcher;
         readonly DispatcherTimer timer;
@@ -41,28 +32,10 @@ namespace EnduranceManager.SimHub
             this.plugin = plugin;
             this.dispatcher = dispatcher;
             timer = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = TimeSpan.FromMilliseconds(100) };
-            timer.Tick += (s,e) => Refresh();
+            timer.Tick += (s,e) => { long began=Perf.Begin(); try { Refresh(); } finally { Perf.End("Cockpit · fenêtres natives",began); } };
         }
 
-        public static DisplayAssignment[] Validate(DisplayAssignment[] input)
-        {
-            input = input ?? new DisplayAssignment[0];
-            if (input.Length > Tools.Length) throw new ArgumentException("Trop d'affichages.");
-            var result = new List<DisplayAssignment>();
-            foreach (var a in input)
-            {
-                if (a == null || !Tools.Contains(a.Tool) || result.Any(x => x.Tool == a.Tool))
-                    throw new ArgumentException("Affichage invalide ou en double.");
-                if (a.Monitor == null || a.Monitor.Length > 128 || a.Monitor.Any(char.IsControl))
-                    throw new ArgumentException("Écran invalide.");
-                if (!Corners.Contains(a.Corner)) throw new ArgumentException("Position invalide.");
-                result.Add(new DisplayAssignment { Tool=a.Tool, Monitor=a.Monitor, Auto=a.Auto && a.Monitor.Length > 0, Corner=a.Corner });
-            }
-            if (result.Any(x => x.Tool == "rotary" && x.Monitor.Length > 0) &&
-                result.Any(x => x.Tool.StartsWith("rotary") && x.Tool != "rotary" && x.Monitor.Length > 0))
-                throw new ArgumentException("Choisis les rotaries regroupés ou séparés, pas les deux.");
-            return result.ToArray();
-        }
+        public static DisplayAssignment[] Validate(DisplayAssignment[] input) => DisplayPlan.Validate(input);
 
         DisplayAssignment[] Config => plugin.Settings.Displays ?? new DisplayAssignment[0];
         bool Enabled(string tool)
@@ -204,6 +177,7 @@ namespace EnduranceManager.SimHub
                     } catch(Exception e) { Report.Error("Affichage "+key,e); Failed(key,e.Message); }
                 }
             } catch(Exception e) { Report.Error("Gestionnaire d'écrans",e); }
+            timer.Interval=TimeSpan.FromMilliseconds(wanted.Any(k=>k.StartsWith("rotary"))?100:500);
             if(wanted.Count>0 && !timer.IsEnabled)timer.Start();
             else if(wanted.Count==0)timer.Stop();
         }
@@ -222,7 +196,7 @@ namespace EnduranceManager.SimHub
             string lastRows, lastPlacement;
             public NativeWindow(string title, FrameworkElement content)
             {
-                Title=title; element=content; Content=content;
+                Title=title; element=content; Content=content is StackPanel ? new Viewbox { Stretch=Stretch.Uniform,Child=content } : content;
                 WindowStyle=WindowStyle.None; ResizeMode=ResizeMode.NoResize;
                 WindowStartupLocation=WindowStartupLocation.Manual;
                 ShowInTaskbar=false; ShowActivated=false; Focusable=false;
@@ -239,7 +213,7 @@ namespace EnduranceManager.SimHub
                 var signature=string.Join("\n",rows.Select(v=>v.Name+"\t"+v.Label));
                 if(signature==lastRows)return;
                 lastRows=signature;
-                var panel=(StackPanel)element; panel.Children.Clear();
+                var panel=(StackPanel)element; panel.Width=320; panel.Children.Clear();
                 foreach(var v in rows) {
                     var card=new StackPanel { Margin=new Thickness(12,7,12,7) };
                     card.Children.Add(new TextBlock { Text=v.Name.ToUpperInvariant(),FontSize=11,Foreground=Brushes.LightGray,TextTrimming=TextTrimming.CharacterEllipsis });
@@ -250,13 +224,14 @@ namespace EnduranceManager.SimHub
             public void ShowAt(Screen s,string corner,bool full,int rows,bool identify=false)
             {
                 var b=s.Bounds;
-                int w=full?b.Width:Math.Min(b.Width,identify?120:Math.Max(260,b.Width/4));
-                int h=full?b.Height:Math.Min(b.Height,identify?110:Math.Max(82,rows*80));
-                int x=full?b.X:corner.EndsWith("Right")?b.Right-w-12:b.X+12;
-                int y=full?b.Y:corner.StartsWith("bottom")?b.Bottom-h-12:b.Y+12;
+                var (x,y,w,h)=DisplayPlan.Place(b.X,b.Y,b.Width,b.Height,corner,full,rows,identify);
                 var place=x+":"+y+":"+w+":"+h;
                 bool wasVisible=IsVisible;
-                if(!wasVisible)Show();
+                if(!wasVisible) {
+                    var handle=new WindowInteropHelper(this).EnsureHandle();
+                    SetWindowPos(handle,new IntPtr(-1),x,y,w,h,0x0010);
+                    Show();
+                }
                 if(!wasVisible || place!=lastPlacement) {
                     if(!SetWindowPos(new WindowInteropHelper(this).Handle,new IntPtr(-1),x,y,w,h,0x0010|0x0040))
                         throw new InvalidOperationException("Impossible de placer la fenêtre sur cet écran.");
