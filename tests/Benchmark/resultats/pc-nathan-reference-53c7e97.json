@@ -1,0 +1,94 @@
+{
+  "version": "0.3.0 (53c7e97)",
+  "machine": "16 cœurs",
+  "state": {
+    "on": false,
+    "startedAt": "2026-11-29 01:19:49",
+    "seconds": 419.0,
+    "simhubCpu": 7.78,
+    "simhubMemoryMb": 614.3,
+    "gen0": 12462,
+    "parts": [
+      {
+        "name": "0 lecture complète (en piste)",
+        "count": 3142,
+        "avg": 0.116,
+        "p50": 0.25,
+        "p95": 0.25,
+        "p99": 0.5,
+        "max": 11.057,
+        "total": 364.9
+      },
+      {
+        "name": "0 lecture complète (hors piste)",
+        "count": 956,
+        "avg": 0.068,
+        "p50": 0.25,
+        "p95": 0.25,
+        "p99": 0.25,
+        "max": 7.007,
+        "total": 64.7
+      },
+      {
+        "name": "1 mémoire LMU",
+        "count": 4098,
+        "avg": 0.054,
+        "p50": 0.25,
+        "p95": 0.25,
+        "p99": 0.25,
+        "max": 6.855,
+        "total": 220.9
+      },
+      {
+        "name": "2 calculs (Computed)",
+        "count": 4098,
+        "avg": 0.012,
+        "p50": 0.25,
+        "p95": 0.25,
+        "p99": 0.25,
+        "max": 5.969,
+        "total": 50.8
+      },
+      {
+        "name": "4 partage équipe (complet)",
+        "count": 314,
+        "avg": 0.11,
+        "p50": 0.25,
+        "p95": 0.25,
+        "p99": 1.0,
+        "max": 4.662,
+        "total": 34.6
+      },
+      {
+        "name": "4 partage équipe (rapide)",
+        "count": 2828,
+        "avg": 0.001,
+        "p50": 0.25,
+        "p95": 0.25,
+        "p99": 0.25,
+        "max": 0.039,
+        "total": 1.8
+      },
+      {
+        "name": "7 overlay relais",
+        "count": 314,
+        "avg": 0.056,
+        "p50": 0.25,
+        "p95": 0.25,
+        "p99": 0.25,
+        "max": 6.17,
+        "total": 17.6
+      },
+      {
+        "name": "8 écran du plugin (/etat)",
+        "count": 266,
+        "avg": 56.127,
+        "p50": 48.0,
+        "p95": 193.599,
+        "p99": 193.599,
+        "max": 193.599,
+        "total": 14929.8
+      }
+    ]
+  }
+}

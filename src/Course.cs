@@ -799,6 +799,7 @@ namespace EnduranceManager.SimHub
                     {
                         try
                         {
+                            Perf.Api("http://localhost:6397/rest/" + path);
                             string answer = client.GetStringAsync("http://localhost:6397/rest/" + path).GetAwaiter().GetResult();
                             File.WriteAllText(Path.Combine(folder, tag + "-" + path.Replace('/', '-') + ".json"), answer);
                         }

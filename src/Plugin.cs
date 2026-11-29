@@ -21,7 +21,22 @@ namespace EnduranceManager.SimHub
 {
     public class Settings
     {
+        // The link code (the pilot's permanent key to the site). In memory only: written to SimHub's settings encrypted
+        // for this Windows account (DPAPI, « CodeProtege »), never in clear any more (0.3.0, docs/securite-0.3.0.md).
+        [Newtonsoft.Json.JsonIgnore]
         public string Code { get; set; } = "";
+        // Settings of 0.2.x and before: the code in clear, read once then written encrypted (the clear one goes).
+        [Newtonsoft.Json.JsonProperty("Code", NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        string LegacyCode { get => null; set { if (!string.IsNullOrEmpty(value) && string.IsNullOrEmpty(Code)) Code = value; } }
+        [Newtonsoft.Json.JsonProperty("CodeProtege", NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        string ProtectedCode
+        {
+            get => LocalSecret.Protect(Code);
+            set { var clear = LocalSecret.Unprotect(value); if (clear != null) Code = clear; else if (!string.IsNullOrEmpty(value)) CodeUnreadable = true; }
+        }
+        // The encrypted code could not be read (settings copied from another PC or Windows account): paste it again.
+        [Newtonsoft.Json.JsonIgnore]
+        public bool CodeUnreadable { get; set; }
         // Was the Site module's switch: kept so old settings still read, no longer used (the team modules use the site, Plugin.TeamOn).
         public bool Site { get; set; } = true;
         // Off: nothing is read from the game and nothing is sent; the sessions waiting stay on the disk.
@@ -54,6 +69,13 @@ namespace EnduranceManager.SimHub
         public bool GuideDone { get; set; } = false;
         // The version the pilot was told about (Update.cs): after an update, the window « Tu as la version… » shows once.
         public string SeenVersion { get; set; }
+        // Update channel: "stable", "beta", or empty = stable (beta for a plugin linked to the test site). Update.cs.
+        public string UpdateChannel { get; set; }
+        // The key a tablet needs to open the mur (in its address and QR code). Made at first start; « Nouvelle clé » on the
+        // mur's page makes another one (the tablets must scan again).
+        public string WallKey { get; set; }
+        // The pilot's confirmations of what the plugin cannot check by itself (Setup.cs): key → "date|context".
+        public Dictionary<string, string> Setup { get; set; } = new Dictionary<string, string>();
         [Newtonsoft.Json.JsonIgnore] public bool CompanionOn => Companion ?? (System.IO.File.Exists(EnduranceManager.SimHub.Companion.Kept) || System.IO.File.Exists(EnduranceManager.SimHub.Companion.Spare));
     }
 
@@ -139,8 +161,10 @@ namespace EnduranceManager.SimHub
             Sample? sample = latest is Sample s ? s : (Sample?)null;
             int? level = sample.HasValue && sample.Value.MotorState > 0 ? Game.DeckRegenLevel(GameApi.RegenKey(sample.Value)) : null;
             double? raw = sample.HasValue && !double.IsNaN(sample.Value.Regen) && !double.IsInfinity(sample.Value.Regen) ? (double?)sample.Value.Regen : null;
+            var reading = Game.DeckRegen;
+            string source = reading == null ? null : (reading.AtPitExit ? "lu en sortie des stands à " : "lu au stand à ") + reading.At.ToString("HH:mm:ss");
             int pitRaw = deckPitScoring;
-            return new { pitRaw, pitRequest = Telemetry.PitRequestStateFromScoring(pitRaw), wiper = sample?.Wipers, garageLevel = level, garageText = GameApi.RegenText(level), rawRegen = raw, motorState = sample?.MotorState };
+            return new { pitRaw, pitRequest = Telemetry.PitRequestStateFromScoring(pitRaw), wiper = sample?.Wipers, garageLevel = level, garageText = GameApi.RegenText(level), regenSource = source, regenNote = "LMU met à jour la recharge au stand et en sortie des stands seulement : un changement en piste apparaît au prochain passage aux stands.", rawRegen = raw, motorState = sample?.MotorState };
         }
         // Separate display-only snapshot: a valid scoring sample can precede the driving state.
         volatile int deckPitScoring = -1;
@@ -155,23 +179,49 @@ namespace EnduranceManager.SimHub
         // The race figures are wanted now (a dash reads them, or the black box's pages): set by the reading thread.
         volatile bool courseWanted;
         Actions actions;
+        readonly RegenSchedule regenSchedule = new RegenSchedule();
 
         public void Init(PluginManager pluginManager)
         {
             Settings = this.ReadCommonSettings("GeneralSettings", () => new Settings { Enabled = false, Share = false });
+            // Written back at once: a code read in clear from an older version goes encrypted (Settings.Code, DPAPI).
+            this.SaveCommonSettings("GeneralSettings", Settings);
             // Each action belongs to a module: listed in SimHub only while its module is on (Actions.cs, SimHub 9.13.6+).
             actions = new Actions(this);
             EnduranceManager.SimHub.Report.Version = Updater.Current.ToString(3);
             EnduranceManager.SimHub.Report.On = Settings.Report;
+            LinkCheck?.Tick(Link);
             EnduranceManager.SimHub.Report.State("modules", Newtonsoft.Json.JsonConvert.SerializeObject(Modules()));
             home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EnduranceManager", "Combos");
             Directory.CreateDirectory(home);
             uploader = new Uploader(home);
-            updater = new Updater(home);
-            live = new LiveShare(() => Link);
+            updater = new Updater(home, () => Settings.UpdateChannel);
+            // The queues, read every 30 s while the Mesure avancée runs (Perf.cs).
+            Perf.Watch("séances en attente d'envoi", () => uploader?.Waiting(Link) ?? 0);
+            Perf.Watch("rapports en attente d'envoi", () => EnduranceManager.SimHub.Report.WaitingCount);
+            Perf.Watch("écran et mur : connexions ouvertes", () => wallServer?.Serving ?? 0);
+            // The time spent in each state, read every second while it runs.
+            Perf.Track("jeu", () => GameState == "track" ? "en piste" : GameState == "menu" ? "menus ou garage" : GameState == "paused" ? "lecture coupée (aucun module)" : "LMU fermé");
+            Perf.Track("fenêtre SimHub", () => { WatchWindow(); return windowState; });
+            Perf.Track("écran du plugin", () => screenState);
+            Perf.Track("partage", () => !Settings.Share ? "coupé" : live?.Connected != true ? "pas connecté" : live.Watching ? "connecté, regardé" : "connecté, personne ne regarde");
+            Perf.Context(() =>
+            {
+                var at = latest is Sample now ? now : (Sample?)null;
+                return new Dictionary<string, string>
+                {
+                    ["version"] = Updater.Build,
+                    ["voiture"] = at?.Car,
+                    ["circuit"] = at?.Track,
+                    ["séance"] = at.HasValue ? SessionName(at.Value.Session) : null,
+                    ["modules"] = Newtonsoft.Json.JsonConvert.SerializeObject(Modules()),
+                };
+            });
+            Wire();
             wall = new Wall();
             // The mur's page and the plugin's screen: always on this PC (the screen), on the network too while the mur
             // module is on (WallServer.cs, ScreenApi.cs).
+            if (string.IsNullOrEmpty(Settings.WallKey)) { Settings.WallKey = WallServer.NewKey(); this.SaveCommonSettings("GeneralSettings", Settings); }
             MakeServer();
             wallServer.Start(Settings.Wall);
             foreach (var (name, get) in WallProperties.All) this.AttachDelegate(name, () => { wallSeen.Seen(); return get(wall.View); });
@@ -319,6 +369,9 @@ namespace EnduranceManager.SimHub
                 return latest is Sample s && s.MotorState > 0 ? GameApi.RegenText(Game.DeckRegenLevel(GameApi.RegenKey(s))) : "—";
             });
             this.AttachDelegate("StreamDeck.RegenLevel", () => latest is Sample s && s.MotorState > 0 ? Game.DeckRegenLevel(GameApi.RegenKey(s)) : null);
+            // Where the regen value comes from: LMU gives it in the pits and at the pit exit only, never live on track.
+            this.AttachDelegate("StreamDeck.RegenSource", () => latest is Sample s && s.MotorState > 0 && Game.DeckRegen is GameApi.RegenReading r && r.Key == GameApi.RegenKey(s)
+                ? (r.AtPitExit ? "sortie des stands " : "stand ") + r.At.ToString("HH:mm") : "");
             this.AttachDelegate("StreamDeck.Penalty.Type", () => Settings.CompanionOn && GameState == "track" ? penalties.View.Type : "—");
             this.AttachDelegate("StreamDeck.Penalty.Text", () => Settings.CompanionOn && GameState == "track" ? penalties.View.Text : "—");
             this.AttachDelegate("StreamDeck.Penalty.Pending", () => Settings.CompanionOn && GameState == "track" && penalties.View.Pending);
@@ -350,7 +403,7 @@ namespace EnduranceManager.SimHub
             Menu.Shared = Companion.Offer;
             EnduranceManager.SimHub.Report.State("fmt companion", Companion.Status);
             // Updates (Update.cs, UpdateWindow.cs): looked for at the start then every hour, shown in a small window.
-            Updater.Tidy();
+            Updater.Tidy(home);
             updateTimer = new Timer(_ => UpdateTick(), null, 8000, 30000);
         }
 
@@ -412,10 +465,28 @@ namespace EnduranceManager.SimHub
             Directory.CreateDirectory(home);
             uploader = new Uploader(home);
             updater = new Updater(home);
-            live = new LiveShare(() => Link);
+            Wire();
             wall = new Wall();
             Profiles = new Profiles(home, () => null, () => PluginManager, () => Settings.Profiles);
             MakeServer();
+        }
+
+        // The site's real answers (LinkCheck.cs): the link's state, the reports' and sessions' destination, and the live
+        // sharing given a code only while the site has not refused it.
+        public LinkCheck LinkCheck { get; private set; }
+        void Wire()
+        {
+            LinkCheck = new LinkCheck();
+            uploader.Heard = LinkCheck.Heard;
+            EnduranceManager.SimHub.Report.Heard = LinkCheck.Heard;
+            EnduranceManager.SimHub.Report.Destination = () => Link;
+            EnduranceManager.SimHub.Report.Migrate();
+            live = new LiveShare(() =>
+            {
+                var link = Link;
+                string state = LinkCheck.For(link).State;
+                return state == LinkCheck.Refused || state == LinkCheck.Forbidden ? null : link;
+            });
         }
 
         ScreenApi screenApi;
@@ -428,7 +499,7 @@ namespace EnduranceManager.SimHub
                 if (Settings.MurX == x && Settings.MurY == y && Settings.MurW == w && Settings.MurH == h) return;
                 Settings.MurX = x; Settings.MurY = y; Settings.MurW = w; Settings.MurH = h;
                 this.SaveCommonSettings("GeneralSettings", Settings);
-            }, query => screenApi.State(query), body => screenApi.Act(body));
+            }, query => screenApi.State(query), body => screenApi.Act(body)) { Key = Settings.WallKey };
         }
 
         // The profiles' popup on screen now, or null.
@@ -467,13 +538,16 @@ namespace EnduranceManager.SimHub
         // A module « Avec mon équipe » is on: the site is used (no switch of its own any more).
         public bool TeamOn => Settings.Enabled || Settings.Share || Settings.Report;
         // The team's site, when a team module is on and a code is saved: everything that talks to the site goes through it.
-        public LinkCode Link => TeamOn ? LinkCode.Parse(Settings.Code) : null;
+        public LinkCode Link => TeamOn ? LinkCode.ParseCached(Settings.Code) : null;
 
         public void SaveCode(string code)
         {
             Settings.Code = code?.Trim() ?? "";
             this.SaveCommonSettings("GeneralSettings", Settings);
             uploader.Reset();
+            // A new code: the old connection closes at once, and the new code is checked with the site, aside.
+            live?.LinkChanged();
+            LinkCheck?.Changed(Link);
         }
 
         // A module's switch on its tab.
@@ -487,6 +561,31 @@ namespace EnduranceManager.SimHub
         }
 
         // Which modules are on, for the test reports.
+        // LMU's session number as a name, for the Mesure avancée only.
+        static string SessionName(int n) => n == 0 ? "journée de test" : n <= 4 ? "essais " + n : n <= 8 ? "qualifications " + (n - 4) : n == 9 ? "warm-up" : n <= 13 ? "course " + (n - 9) : "séance " + n;
+
+        // SimHub's window and the plugin's screen, read on SimHub's thread (BeginInvoke: the measure never waits for it)
+        // every second while the Mesure avancée runs; the value read the previous second is the one counted.
+        volatile string windowState = "?", screenState = "?";
+        int windowAsked;
+        void WatchWindow()
+        {
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (dispatcher == null || Interlocked.Exchange(ref windowAsked, 1) == 1) return;
+            dispatcher.BeginInvoke(new Action(() =>
+            {
+                try
+                {
+                    var main = System.Windows.Application.Current?.MainWindow;
+                    windowState = main == null ? "?" : main.WindowState == System.Windows.WindowState.Minimized ? "réduite" : main.IsActive ? "au premier plan" : "ouverte, pas au premier plan";
+                    var page = Shell?.Page;
+                    screenState = Shell == null || !Shell.IsVisible ? "pas affiché (autre page de SimHub)" : page is System.Windows.FrameworkElement shown && shown.GetType().Name.Contains("WebView") ? "page web affichée" : "écran WPF affiché";
+                }
+                catch { }
+                finally { windowAsked = 0; }
+            }), System.Windows.Threading.DispatcherPriority.Background);
+        }
+
         public object Modules() => new
         {
             equipe = TeamOn, lie = Link != null, fiches = Settings.Enabled, partage = Settings.Share, mur = Settings.Wall, overlays = Settings.Overlays,
@@ -518,6 +617,7 @@ namespace EnduranceManager.SimHub
         {
             Settings.Share = share;
             this.SaveCommonSettings("GeneralSettings", Settings);
+            LinkCheck?.Tick(Link);
         }
 
         void DashButton(string input, string action)
@@ -539,6 +639,7 @@ namespace EnduranceManager.SimHub
         {
             Settings.Enabled = enabled;
             this.SaveCommonSettings("GeneralSettings", Settings);
+            LinkCheck?.Tick(Link);
         }
 
         void ReadGame()
@@ -562,6 +663,7 @@ namespace EnduranceManager.SimHub
                 {
                     deckPitScoring = -1;
                     Game.ClearDeckRegen();
+                    regenSchedule.Reset();
                     GameState = "paused";
                     penalties.Reset();
                     Practice.Hide();
@@ -576,6 +678,7 @@ namespace EnduranceManager.SimHub
                     // The game is closed: the session is over, send it now.
                     deckPitScoring = -1;
                     Game.ClearDeckRegen();
+                    regenSchedule.Reset();
                     GameState = "closed";
                     penalties.Reset();
                     Practice.Hide();
@@ -601,10 +704,13 @@ namespace EnduranceManager.SimHub
                             bool murLocal = Settings.Wall && wallSeen.Now;
                             if (tick % 10 == 0) linked = Settings.Share && Link != null;
                             bool share = Settings.Share && linked;
+                            long perfTick = Perf.Begin(), perfPart = perfTick;
+                            if (perfTick != 0) Perf.NameThread("lecture du jeu");
                             Copy(view, buffer);
                             // The session recorder for the tests (Tape.cs), while its switch is on.
                             Tape.Frame(buffer);
                             bool ok = LmuMemory.Read(buffer, out var sample);
+                            Perf.End("1 mémoire LMU", perfPart);
                             // The game's clock stopped (paused, crashed or closed while on track): not driving. After a
                             // minute the memory is let go and the session written, so nothing is lost on a crash.
                             frozen = ok && sample.Realtime && sample.ET == lastEt ? frozen + 1 : 0;
@@ -619,19 +725,21 @@ namespace EnduranceManager.SimHub
                             // Each car's pit lane and our optimal and predicted lap (Computed.cs), ten times a second, while
                             // the race figures' modules are on or the car is shared with the team (they keep a history:
                             // not stopped with a screen).
+                            perfPart = Perf.Begin();
                             if (driving && (CourseOn || share)) try { Computed.Update(buffer, sample, recorder.Current); } catch (Exception e) { EnduranceManager.SimHub.Report.Error("Computed", e); }
+                            Perf.End("2 calculs (Computed)", perfPart);
                             // The wheel's black box pages (BlackBoxPages.cs), ten times a second while its dash is shown.
+                            perfPart = Perf.Begin();
                             if (driving && blackBox) try { BlackBoxPages.Update(buffer, sample, Course.View, api.Game); } catch (Exception e) { EnduranceManager.SimHub.Report.Error("BlackBox", e); }
+                            if (driving && blackBox) Perf.End("3 black box", perfPart);
                             GameState = driving ? "track" : "menu";
-                            if (driving && Settings.CompanionOn && sample.MotorState > 0 && deckRegenSeen.Now)
+                            // Hybrid regen for the Stream Deck: read in the pits and just after the pit exit only (LMU does not
+                            // update it on track), then kept as the last known value for this car and session.
+                            if (driving && Settings.CompanionOn && regenSchedule.Due(sample.MotorState > 0, sample.InPits, sample.ET, out bool atPitExit) && !Game.RegenBusy)
                             {
-                                if (tick % 10 == 3 && !Game.RegenBusy)
-                                {
-                                    string regenKey = GameApi.RegenKey(sample);
-                                    ThreadPool.QueueUserWorkItem(_ => Game.ReadDeckRegen(regenKey));
-                                }
+                                string regenKey = GameApi.RegenKey(sample);
+                                ThreadPool.QueueUserWorkItem(_ => Game.ReadDeckRegen(regenKey, atPitExit));
                             }
-                            else Game.ClearDeckRegen();
                             if (driving && Settings.CompanionOn)
                             {
                                 var penaltyLine = standings?.Player;
@@ -640,11 +748,14 @@ namespace EnduranceManager.SimHub
                             }
                             else penalties.Reset();
                             // Once a second, the car and the field for the team's mur des stands (with a team code only).
+                            perfPart = Perf.Begin();
                             if (driving && share) live.Frame(sample);
                             if (driving && share && tick % 10 == 0) live.Offer(buffer, sample, recorder, api, Computed);
                             // Between two, nine quick messages a second: our car's frames and the cars on the map.
                             else if (driving && share) live.Fast(buffer);
                             else if (driving && Settings.Share && tick % 10 == 0) live.Unlinked();
+                            if (driving && share) Perf.End(tick % 10 == 0 ? "4 partage équipe (complet)" : "4 partage équipe (rapide)", perfPart);
+                            perfPart = Perf.Begin();
                             // Once a second, the race figures for the dashboards; the pit menu every 2 s, read aside.
                             // Once a second, the mur des stands on this PC (solo, Wall.cs), while it is shown: our own
                             // snapshot, nothing sent.
@@ -654,8 +765,11 @@ namespace EnduranceManager.SimHub
                             else if (!driving && Settings.Wall && tick % 10 == 0) wall.Pause();
                             // The mur's inputs at each reading (10 a second), between the full updates.
                             if (driving && murLocal && tick % 10 != 0) wall.Inputs(sample.Speed, sample.Throttle * 100, sample.BrakePedal * 100, sample.Steer * 100, sample.Gear);
+                            if (driving && murLocal) Perf.End(tick % 10 == 0 ? "5 mur local (complet)" : "5 mur local (entrées)", perfPart);
+                            perfPart = Perf.Begin();
                             // The race figures while a dash reads them (with their module on) or the black box shows.
                             if (driving && course && tick % 10 == 0) try { Course.Update(buffer, sample, recorder.Current, api.Service, Menu, Game, api.Refuel, standings, lovely); } catch (Exception e) { EnduranceManager.SimHub.Report.Error("Course", e); }
+                            if (driving && course && tick % 10 == 0) Perf.End("6 chiffres de course", perfPart);
                             // Every half second while the wheel's screen shows « Arrêt aux stands », every 2 s for the
                             // figures. A change from the wheel is read back at once anyway (BlackBox, BlackBoxDash.cs).
                             if (driving && (standsShown ? tick % 5 == 0 : course && tick % 20 == 5) && !Menu.Busy)
@@ -680,8 +794,10 @@ namespace EnduranceManager.SimHub
                             if (tick % 10 == 0)
                             {
                                 if (EnduranceManager.SimHub.Report.On) Watch(driving, tick);
+                                perfPart = Perf.Begin();
                                 if (driving && Settings.Overlays) try { Practice.Update(sample, recorder.Current, Link, Settings.StintLaps); } catch (Exception e) { EnduranceManager.SimHub.Report.Error("Overlays", e); Practice.Hide(); }
                                 else Practice.Hide();
+                                if (driving && Settings.Overlays) Perf.End("7 overlay relais", perfPart);
                             }
                             misses = driving ? 0 : misses + 1;
                             // The game's API when the car stands in the pits, at most every 30 s, or in the garage and
@@ -701,6 +817,7 @@ namespace EnduranceManager.SimHub
                                 bool setupOnly = api.Service != null;
                                 ThreadPool.QueueUserWorkItem(_ => api.Read(compound, setupOnly));
                             }
+                            Perf.Loop(driving, perfTick, driving && Settings.Share && live.Watching);
                             // In between, while a page watches the car: two more readings of it for the wall's curves
                             // (thirty a second), nothing else.
                             for (int extra = 0; extra < 2; extra++)
@@ -709,6 +826,7 @@ namespace EnduranceManager.SimHub
                                 if (!driving || !Settings.Share || !live.Watching) continue;
                                 Copy(view, buffer);
                                 if (LmuMemory.Read(buffer, out var between) && between.Realtime) live.Frame(between);
+                                Perf.Extra();
                             }
                             Thread.Sleep(34);
                         }
@@ -768,6 +886,8 @@ namespace EnduranceManager.SimHub
             Thread.Sleep(10000);
             while (running)
             {
+                // The link's real state, checked when due (30 min when good, sooner when the site did not answer).
+                if (GameState != "track" || Settings.Share) try { LinkCheck.Tick(Link); } catch { }
                 if (Settings.Enabled && GameState != "track") try { uploader.SendAll(Link, () => Link); } catch { }
                 if (GameState != "track") try { EnduranceManager.SimHub.Report.SendAll(Link); } catch { }
                 // A newer version on the site, looked for once an hour: offered on the plugin's screen.

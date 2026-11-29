@@ -50,3 +50,22 @@ crème, petits titres or, fond à motif circuit, 4 bandes sous le bandeau, bouto
 ### Navigation des commandes (28/11/2026)
 
 Lecture immédiate à la navigation, une seule requête locale en vol, préchargement ponctuel lorsque le moteur est démarré. Cache en mémoire de la session WebView : un état léger ne l’efface pas ; arrêt moteur l’invalide. Les données précédentes restent visibles, mais les actions sont désactivées pendant la vérification ou en cas d’erreur. Les noms FMT des rôles Control Mapper restent inchangés ; le nom du moteur et ses détails sont réservés au diagnostic. Aucun changement au moteur ni au profil Stream Deck. Mesurer le délai réel dans SimHub.
+
+
+## Consolidation 0.3.0 (28/11/2026)
+
+- **Suivi de configuration** (Accueil) : `setupTasks()` mêle ce que le plugin voit seul (moteur de commandes, profil
+  mémorisé, serveur du mur, connexion vérifiée) et ce que le pilote confirme (« C'est fait »). Les confirmations sont dans
+  les réglages du plugin (`Settings.Setup`, `Setup.cs`), plus dans la WebView : « date|contexte ». Le Stream Deck n'a
+  d'étapes que si le pilote dit en avoir un ; ses confirmations deviennent « à refaire » si le profil Racing est exporté
+  à nouveau (empreinte du fichier). « Repartir de zéro » et « Retirer » effacent la confirmation des boutons.
+- **Guide** : « Plus tard » = fermé pour ce lancement de SimHub (`guideLater`, en mémoire) ; « Terminer » = `GuideDone`.
+- **Requêtes** : `fetchJson` avec AbortController (`/etat` 4 s, actions 12 s, longues 60 s) ; une lecture partie avant un
+  clic est ignorée (`actSeq`) ; une action d'un genre à la fois ; jamais renvoyée seule après un délai.
+- **Pages** : Commandes (filtres), Stream Deck (`deck=1` : `DeckCheck`, versions et extension lues sur le PC), Dashs
+  (aperçus `src/ecran/dashs/`), Profils (résultat), Mur (adresse locale et réseau, QR dessiné par la page, nouvelle clé),
+  Connexion au site et Diagnostic (envois, « Copier mon diagnostic » nettoyé par `Report.Clean`, Mesure avancée
+  `perf=1`), Mises à jour (canal, installation manuelle, retour arrière).
+- Une action irréversible demande un 2e clic (`armed()`), jamais une boîte de dialogue du navigateur.
+- Test : `tests/ecran-navigateur.mjs`. Les confirmations Stream Deck « limitées à la session » (paragraphe du 28/11
+  ci-dessus) sont remplacées par ce suivi.

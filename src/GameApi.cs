@@ -26,15 +26,20 @@ namespace EnduranceManager.SimHub
         public volatile JObject Setup;
         string setupKey;
 
-        // Stream Deck only: read the selected regen level separately from the legacy garage snapshot.
-        // The API may still expose the saved setup in motion; this is not a confirmed live telemetry field.
-        sealed class RegenReading
+        // Hybrid regen level (VM_REGEN_LEVEL of rest/garage/UIScreen/CarSetupOverview), for the Stream Deck.
+        // LMU updates this value when the car is in the pits and as it leaves them, NOT while driving (Nathan, 28/11/2026):
+        // a change made on track shows only at the next pit exit. So it is read only in the pits and in the 20 s after the
+        // pit exit (RegenSchedule), then kept as « last known at pit exit » until the car or the session changes. Never
+        // presented as a live value (StreamDeck.RegenSource says where it comes from).
+        public sealed class RegenReading
         {
             public string Key;
             public int Level;
             public DateTime At;
+            public bool AtPitExit;
         }
         volatile RegenReading deckRegen;
+        public RegenReading DeckRegen => deckRegen;
         int regenBusy;
         public bool RegenBusy => regenBusy != 0;
 
@@ -57,25 +62,27 @@ namespace EnduranceManager.SimHub
             ? level.Value == 0 ? "OFF" : (level.Value * 20).ToString(System.Globalization.CultureInfo.InvariantCulture) + " kW"
             : "—";
 
+        // The last level read for this car and session (kept after the pits), else null.
         public int? DeckRegenLevel(string key)
         {
             var reading = deckRegen;
-            return reading != null && reading.Key == key && DateTime.UtcNow - reading.At < TimeSpan.FromSeconds(4)
-                ? (int?)reading.Level : null;
+            return reading != null && reading.Key == key ? (int?)reading.Level : null;
         }
 
         public void ClearDeckRegen() => deckRegen = null;
 
-        // One independent read at a time, on the pool, never on the game or SimHub callback thread.
-        public void ReadDeckRegen(string key)
+        // One independent read at a time, on the pool, never on the game or SimHub callback thread. A failed read keeps
+        // the previous value of the same car and session (it is still the last known one); another key clears it.
+        public void ReadDeckRegen(string key, bool atPitExit = false)
         {
             if (System.Threading.Interlocked.Exchange(ref regenBusy, 1) == 1) return;
             try
             {
                 var level = ParseRegenLevel(Get("rest/garage/UIScreen/CarSetupOverview"));
-                deckRegen = level.HasValue ? new RegenReading { Key = key, Level = level.Value, At = DateTime.UtcNow } : null;
+                if (level.HasValue) deckRegen = new RegenReading { Key = key, Level = level.Value, At = DateTime.Now, AtPitExit = atPitExit };
+                else if (deckRegen?.Key != key) deckRegen = null;
             }
-            catch { deckRegen = null; }
+            catch { if (deckRegen?.Key != key) deckRegen = null; }
             finally { System.Threading.Volatile.Write(ref regenBusy, 0); }
         }
 
@@ -134,5 +141,31 @@ namespace EnduranceManager.SimHub
             catch { }
             finally { busy = 0; }
         }
+    }
+
+    // When to read the regen level (GameApi.ReadDeckRegen): in the pits every 2 s, and every 2 s during the 20 s after
+    // the pit exit (when LMU refreshes it); never on track otherwise (it would only read the same old value again,
+    // 3 600 calls an hour before 0.3.0). One per reading loop (10 Hz).
+    public sealed class RegenSchedule
+    {
+        bool wasInPits;
+        double exitAt = double.NegativeInfinity, lastAt = double.NegativeInfinity;
+        public const double Every = 2, AfterExit = 20;
+
+        // et: the game's clock (s). Returns whether to read now, and whether it is the pit exit window.
+        public bool Due(bool hybrid, bool inPits, double et, out bool atPitExit)
+        {
+            atPitExit = false;
+            if (!hybrid) { wasInPits = inPits; return false; }
+            if (wasInPits && !inPits) exitAt = et;
+            wasInPits = inPits;
+            bool window = !inPits && et - exitAt >= 0 && et - exitAt <= AfterExit;
+            if (!(inPits || window) || et - lastAt < Every && et >= lastAt) return false;
+            lastAt = et;
+            atPitExit = window;
+            return true;
+        }
+
+        public void Reset() { wasInPits = false; exitAt = lastAt = double.NegativeInfinity; }
     }
 }
