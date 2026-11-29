@@ -192,6 +192,7 @@ table.perf th{color:var(--muted);font-weight:700}
 'use strict';
 // ── Icons (stroke, currentColor) ─────────────────────────────────────────────────────────────────────────────────
 const ICON = {
+  displays: '<rect x="2" y="3" width="20" height="13" rx="1"/><path d="M8 21h8M12 16v5"/>',
   rotary: '<circle cx="12" cy="12" r="9"/><path d="M12 12l4-5M12 1v2M21 12h2M12 21v2M1 12h2"/>',
   deck: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16M3 9h18M3 15h18"/>',
   site: '<path d="M9 15l6-6M8 16l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0M16 8l2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0" transform="translate(2 2) scale(.83)"/>',
@@ -383,7 +384,7 @@ async function poll() {
   const prefetch = !WIN && !bbPrefetched && !!S?.bb?.running;
   const askBB = wantsCommands() || prefetch;
   const askDash = !WIN && requestedPage === 'relais';
-  const query = [askBB ? 'bb=1' : '', askBB && requestedPage === 'bb' ? 'rows=1' : '', askDash ? 'dash=1' : '', !WIN && requestedPage === 'rotary' ? 'rotary=1' : '', !WIN && requestedPage === 'diagnostic' ? 'deckdiag=1&perf=1' : '', !WIN && requestedPage === 'deck' ? 'deck=1' : '', !WIN ? uiQuery() : ''].filter(Boolean).join('&');
+  const query = [askBB ? 'bb=1' : '', askBB && requestedPage === 'bb' ? 'rows=1' : '', askDash ? 'dash=1' : '', !WIN && requestedPage === 'displays' ? 'displays=1' : '', !WIN && requestedPage === 'rotary' ? 'rotary=1' : '', !WIN && requestedPage === 'diagnostic' ? 'deckdiag=1&perf=1' : '', !WIN && requestedPage === 'deck' ? 'deck=1' : '', !WIN ? uiQuery() : ''].filter(Boolean).join('&');
   const seq = actSeq;
   try {
     const next = await fetchJson('/etat' + (query ? '?' + query : ''), { headers: { 'X-EM': '1' } }, POLL_MS);
@@ -431,7 +432,7 @@ async function poll() {
 // checks the result first (an action may have been done even without an answer).
 const LONG = ['bbPrepare', 'bbUndo', 'cleanup', 'zero', 'restore', 'update', 'rollback', 'signal', 'diagCopy', 'perfExport'];
 async function act(body, quiet) {
-  const key = [body.do, body.i, body.id, body.key, body.format].filter((x) => x !== undefined).join(':');
+  const key = [body.do, body.i, body.id, body.key, body.format, body.tool].filter((x) => x !== undefined).join(':');
   if (acting.has(key)) return { ok: false, busy: true };
   acting.add(key); actSeq++;
   try {
@@ -496,7 +497,7 @@ function renderWin() {
 function renderNav() {
   const item = (k, name, dot) => `<button type="button" class="nv" data-go="${k}" aria-label="${esc(name)}" ${UI.page === k ? 'aria-current="page"' : ''}>${svg(k)}<span class="lb">${esc(name)}</span>${dot ? `<span class="dot${S.modules[k] ? ' on' : ''}"></span>` : ''}</button>`;
   const markup = item('home', 'Accueil')
-    + '<div class="grp">Mon cockpit</div><div class="sep"></div>' + SOLO.map((k) => item(k, MOD[k].name, true)).join('') + item('deck', 'Stream Deck') + item('rotary', 'Rotary Manager')
+    + '<div class="grp">Mon cockpit</div><div class="sep"></div>' + SOLO.map((k) => item(k, MOD[k].name, true)).join('') + item('deck', 'Stream Deck') + item('rotary', 'Rotary Manager') + item('displays', 'Gestionnaire d’écrans')
     + '<div class="grp">Mon équipe</div><div class="sep"></div>' + item('site', 'Connexion au site') + TEAM.filter(k => k !== 'dev').map((k) => item(k, MOD[k].name, true)).join('')
     + '<div class="grp">Assistance</div><div class="sep"></div>' + item('diagnostic', 'Diagnostic et aide') + item('guide', 'Guide') + item('dev', 'Aide au développement', true) + item('souci', 'Signaler un souci') + item('maj', 'Mises à jour' + (S.update ? ' · nouvelle version' : ''))
     + `<div class="ver">Endurance Manager ${esc(S.build)}</div>`;
@@ -657,7 +658,45 @@ function rotaryEdit(t){
 function newRotaryPosition(j){return {Label:'Position '+(j+1),Input:'',Widget:''};}
 
 
+function displayPage(){
+  const d=S.displays;
+  if(!d)return '<div class="page">'+plain('Mon cockpit','Gestionnaire d’écrans','Gestionnaire Windows indisponible ou en cours de chargement.')+'</div>';
+  const cfg=UI.displayDraft||d.config||[], busy=UI.offline||UI.displaySaving;
+  const labels={wall:'Mur des stands',rotary:'Rotaries regroupés',rotary1:'Rotary 1',rotary2:'Rotary 2',rotary3:'Rotary 3',rotary4:'Rotary 4'};
+  const group=cfg.find(a=>a.Tool==='rotary')?.Monitor;
+  const separate=cfg.some(a=>a.Tool!=='rotary'&&a.Tool.startsWith('rotary')&&a.Monitor);
+  const options=(a)=>'<option value="">Non affecté</option>'+d.monitors.map(m=>'<option value="'+esc(m.id)+'" '+(m.id===a.Monitor?'selected':'')+'>'+esc('Écran '+m.number+' · '+m.width+' × '+m.height+(m.primary?' · principal':''))+'</option>').join('')+(a.Monitor&&!d.monitors.some(m=>m.id===a.Monitor)?'<option selected value="'+esc(a.Monitor)+'">Écran absent</option>':'');
+  const tiles=d.monitors.map(m=>'<div class="card stack" style="gap:4px;text-align:center"><b style="font-size:24px">'+m.number+'</b><span>'+m.width+' × '+m.height+'</span><span class="mut small">'+(m.primary?'Principal':'Secondaire')+'</span></div>').join('');
+  const rows=d.tools.map(t=>{
+    const a=cfg.find(x=>x.Tool===t.id)||{Tool:t.id,Monitor:'',Auto:false,Corner:'topRight'};
+    const conflict=t.id==='rotary'?separate:t.id!=='wall'&&!!group;
+    const saved=d.config.find(x=>x.Tool===t.id);
+    const state=t.error?esc(t.error):t.running?'Actif':t.wanted?'En attente / masqué':t.available?'Arrêté':'Module désactivé';
+    return '<section class="card stack"><div class="row" style="padding:0;border:0"><div class="t"><h2>'+esc(labels[t.id]||t.id)+'</h2><span class="mut small">'+state+'</span></div><span class="pill'+(t.running?' on':'')+'">'+(t.running?'Actif':'')+'</span></div>'+
+      '<label class="mut small">Écran<select class="field" data-display-field="Monitor" data-tool="'+t.id+'" '+(busy||conflict?'disabled':'')+'>'+options(a)+'</select></label>'+
+      (t.id==='wall'?'<span class="mut small">Plein écran sans bordure · clics traversants</span>':'<label class="mut small">Emplacement<select class="field" data-display-field="Corner" data-tool="'+t.id+'" '+(busy||conflict?'disabled':'')+'>'+[['topLeft','Haut gauche'],['topRight','Haut droite'],['bottomLeft','Bas gauche'],['bottomRight','Bas droite']].map(([v,n])=>'<option value="'+v+'" '+(a.Corner===v?'selected':'')+'>'+n+'</option>').join('')+'</select></label>')+
+      '<label><input type="checkbox" data-display-field="Auto" data-tool="'+t.id+'" '+(a.Auto?'checked ':'')+(busy||!a.Monitor||conflict?'disabled':'')+'> Au démarrage de SimHub</label>'+
+      '<div class="btns"><button type="button" class="btn p s" data-display-launch="'+t.id+'" '+(busy||UI.displayDraft||!t.available||!saved?.Monitor||t.wanted?'disabled':'')+'>Lancer</button><button type="button" class="btn s" data-display-close="'+t.id+'" '+(busy||!t.wanted&&!t.running?'disabled':'')+'>Fermer</button></div></section>';
+  }).join('');
+  return '<div class="page">'+plain('Mon cockpit','Gestionnaire d’écrans','Tes affichages Endurance Manager, une seule configuration.')+
+    '<section class="card stack"><h2>Moniteurs Windows</h2><div class="grid g3">'+tiles+'</div><div class="btns"><button type="button" class="btn" data-display-identify '+(busy?'disabled':'')+'>Identifier les écrans</button></div><p class="mut small">Les numéros correspondent à ce gestionnaire. Évite de choisir l’écran de LMU pour le mur plein écran. USB dédiés : configuration dans SimHub Devices pour le moment.</p></section>'+
+    '<section class="card stack"><div class="btns"><button type="button" class="btn p" data-display-launch="all" '+(busy||UI.displayDraft||!d.tools.some(t=>t.available&&d.config.some(a=>a.Tool===t.id&&a.Monitor))?'disabled':'')+'>Lancer mon cockpit</button><button type="button" class="btn" data-display-close="all" '+(busy?'disabled':'')+'>Tout fermer</button></div><span class="mut small">Enregistre les affectations avant de lancer.</span></section>'+
+    '<div class="grid duo">'+rows+'</div><section class="card stack"><div class="btns"><button class="btn p" type="button" data-display-save '+(busy||!UI.displayDraft?'disabled':'')+'>Enregistrer</button><button type="button" class="btn" data-display-cancel '+(busy||!UI.displayDraft?'disabled':'')+'>Annuler</button></div><p class="mut small">Race Dash, Black box et overlays : pas encore disponibles dans le moteur natif. Les anciens affichages restent dans Dash Studio.</p><button class="btn" data-go="relais">Dashs &amp; Overlays</button><button class="btn" data-go="mur">Ancien mur / tablette</button></section></div>';
+}
+function displayEdit(t){
+  if(!t.dataset.displayField)return false;
+  if(!S.displays||UI.displaySaving)return true;
+  if(!UI.displayDraft)UI.displayDraft=JSON.parse(JSON.stringify(S.displays.config||[]));
+  const id=t.dataset.tool;
+  let a=UI.displayDraft.find(x=>x.Tool===id);
+  if(!a){a={Tool:id,Monitor:'',Auto:false,Corner:'topRight'};UI.displayDraft.push(a);}
+  a[t.dataset.displayField]=t.type==='checkbox'?t.checked:t.value;
+  if(!a.Monitor)a.Auto=false;
+  return true;
+}
+
 const PAGES = {
+  displays: displayPage,
   rotary: rotaryPage,
   deck: deckPage,
   site() { const s = S.site; return `<div class="page">${plain('Mon équipe','Connexion au site','Facultatif : les outils personnels fonctionnent sans compte.')}${stateCard('Site de l’équipe',esc(s.detail),s.state,s.title)}<section class="card stack"><h2>Associer mon compte</h2><p class="mut">Sur le site, ouvre Fiches combo → Relier SimHub → Créer mon code, puis reviens ici. Le code enregistré ne confirme pas encore la connexion.</p><div class="btns"><button class="btn p" data-site="/fiches-combo.html">Ouvrir le site</button><button class="btn" data-act="paste">Coller mon code</button></div><p class="mut small">Active uniquement les partages souhaités dans Télémétrie Mémo ou Partage en direct.</p>${s.linked ? '<div class="btns"><button class="btn s" data-act="linkCheck">Vérifier maintenant</button></div>' : ''}</section>${syncCard()}</div>`; },
@@ -728,7 +767,7 @@ const PAGES = {
         <section class="card stack"><div class="tipw"><h2>Tours par relais</h2>${tip('laps', 'À quoi sert le nombre de tours', `Il donne l’énergie à tenir par tour : 100 % ÷ ${S.laps} tours = <b>${per} %</b>. En roulant : boutons A (+1) et B (−1) des dashs, ou les actions ToursParRelaisPlus et ToursParRelaisMoins.`)}</div>
           <div class="stepper"><button type="button" class="btn" style="width:44px;padding:0" aria-label="Un tour de moins" data-laps="-1">−</button><span class="n">${S.laps}</span>
           <button type="button" class="btn" style="width:44px;padding:0" aria-label="Un tour de plus" data-laps="1">+</button><span class="mut">Énergie à tenir : <b style="color:var(--accent)">${per} %</b> par tour</span></div></section>
-        <section class="card stack"><h2>Mur des stands</h2><p class="mut">Le mur reste un affichage indépendant, sur ce PC ou une tablette.</p><div class="btns"><button type="button" class="btn" data-go="mur">Gérer le mur</button></div><p class="mut small">Les overlays sont visibles en essais et en course, avec LMU en mode fenêtré sans bordure.</p></section>
+        <section class="card stack"><h2>Mur des stands</h2><p class="mut">Le mur reste un affichage indépendant, sur ce PC ou une tablette.</p><button class="btn p" data-go="displays">Gestionnaire d’écrans</button><div class="btns"><button type="button" class="btn" data-go="mur">Gérer le mur</button></div><p class="mut small">Les overlays sont visibles en essais et en course, avec LMU en mode fenêtré sans bordure.</p></section>
       </div></div>`;
   },
 
@@ -826,7 +865,7 @@ const PAGES = {
     const show = (u) => esc(String(u || '').replace(/^http:\/\//, '').replace(/\/$/, ''));
     return `<div class="page">${head('mur', '', 'Ta voiture et la course, sur un 2e écran ou une tablette.')}
       <div class="grid duo">
-        <section class="card stack"><h2>Sur ce PC</h2><p class="mut">Une fenêtre à poser où tu veux, à la taille que tu veux. Elle se rouvre au même endroit.</p>
+        <section class="card stack"><h2>Sur ce PC</h2><p class="mut">Plein écran natif dans le gestionnaire, ou ancienne fenêtre navigateur en secours.</p><button class="btn p" data-go="displays">Gestionnaire d’écrans</button>
           <div class="btns"><button type="button" class="btn p" data-act="wall" ${S.modules.mur ? '' : 'disabled'}>Ouvrir le mur</button><button type="button" class="btn" data-act="wallFull" ${S.modules.mur ? '' : 'disabled'}>Plein écran</button></div>
           ${m.local ? `<div class="kv"><span>Adresse sur ce PC</span><b>${show(m.local)}</b></div>` : ''}
           <p class="mut small">${esc(m.status)}</p></section>
@@ -1038,6 +1077,11 @@ document.addEventListener('click', async (e) => {
     render(); return;
   }
   if(d.rotCancel !== undefined){UI.rotDraft=null;UI.rotLearn=null;act({do:'rotaryCancel'},true);render();return;}
+  if(d.displaySave!==undefined){if(UI.displaySaving||UI.offline||!UI.displayDraft)return; UI.displaySaving=true;const config=UI.displayDraft;render();const a=await act({do:'displaySave',config});UI.displaySaving=false;if(a.ok){if(S.displays)S.displays.config=config;UI.displayDraft=null;}render();return;}
+  if(d.displayCancel!==undefined){UI.displayDraft=null;render();return;}
+  if(d.displayIdentify!==undefined){act({do:'displayIdentify'});return;}
+  if(d.displayLaunch!==undefined){act({do:'displayLaunch',tool:d.displayLaunch});return;}
+  if(d.displayClose!==undefined){act({do:'displayClose',tool:d.displayClose});return;}
   if (d.module) { const previous=S.modules[d.module]; S.modules[d.module] = !previous; render(); const result=await act({ do: 'module', key: d.module, on: !previous }); if (!result.ok) { S.modules[d.module]=previous; render(); } return; }
   if (d.laps) { S.laps = Math.max(1, Math.min(60, S.laps + +d.laps)); render(); act({ do: 'laps', value: S.laps }, true); return; }
   if (d.cleanup !== undefined) { if (!UI.cleanArm) { UI.cleanArm = true; render(); return; } UI.cleanArm = false; render(); act({ do: 'cleanup' }); return; }
@@ -1072,6 +1116,7 @@ document.addEventListener('click', async (e) => {
 });
 document.addEventListener('change', (e) => {
   const t = e.target;
+  if(displayEdit(t)){t.blur();render();return;}
   if(t.dataset.rotCount!==undefined){if(UI.rotLearn){UI.rotLearn=null;act({do:'rotaryCancel'},true);}const a=rotaryDraft(),n=+t.value;while(a.length<n)a.push({Name:'Rotary '+(a.length+1),Mode:0,Seconds:2,Positions:Array.from({length:12},(_,j)=>newRotaryPosition(j))});a.length=n;t.blur();render();return;}
   if(t.dataset.rotSize!==undefined){if(UI.rotLearn){UI.rotLearn=null;act({do:'rotaryCancel'},true);}const ps=rotaryDraft()[+t.dataset.rotSize].Positions,n=+t.value;while(ps.length<n)ps.push(newRotaryPosition(ps.length));ps.length=n;t.blur();render();return;}
   if(rotaryEdit(t)){if(t.tagName==='SELECT'){t.blur();render();}return;}
