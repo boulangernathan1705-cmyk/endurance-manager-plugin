@@ -174,6 +174,16 @@ jobs:
       - name: Photos de l'écran du plugin (guide et onglets, thème du site)
         run: dotnet run --project tests/Preview -c Release -- "$env:GITHUB_WORKSPACE\apercus"
 
+      - name: Scripts du benchmark lisibles par Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $bad = 0
+          foreach ($f in Get-ChildItem tests/Benchmark/pc/*.ps1) {
+            $errors = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errors)
+            foreach ($e in $errors) { "::error file=$($f.Name)::ligne $($e.Extent.StartLineNumber) : $($e.Message)"; $bad++ }
+          }
+          if ($bad) { exit 1 }
+
       - name: Préparer le zip
         id: zip
         run: |
@@ -181,6 +191,8 @@ jobs:
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           New-Item -ItemType Directory -Force zip | Out-Null
           Copy-Item src/bin/Release/EnduranceManager.SimHub.dll, "src/bin/Release/Installer le plugin.cmd", "src/bin/Release/Convertir un dash NeoRed.ps1" zip/
+          # Zips de test des PR : le benchmark en un double-clic (tests/Benchmark/pc), jamais dans une version publiée.
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { New-Item -ItemType Directory -Force zip/Benchmark | Out-Null; Copy-Item tests/Benchmark/pc/*.ps1, "tests/Benchmark/pc/Lancer le benchmark.cmd" zip/Benchmark/ }
           # plugin.json for the site's update folder (/downloads/simhub/v0/, docs/publier.md): version, size, fingerprint
           # and « Ce qui change » from src/changements.json, which must be written for this very version.
           $notes = Get-Content src/changements.json -Raw -Encoding UTF8 | ConvertFrom-Json

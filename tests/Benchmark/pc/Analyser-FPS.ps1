@@ -1,4 +1,4 @@
-<#
+﻿<#
   FPS et temps d'image de LMU à partir d'une capture PresentMon (outil libre d'Intel, compatible AMD et Windows 11,
   https://github.com/GameTechDev/PresentMon). Rien n'est installé ni réglé par ce script : il lit un fichier CSV.
 

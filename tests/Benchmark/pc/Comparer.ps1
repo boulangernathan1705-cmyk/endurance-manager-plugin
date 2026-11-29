@@ -1,4 +1,4 @@
-<#
+﻿<#
   Compare deux résumés de Mesurer-SimHub.ps1 (même scénario, même PC) : .\Comparer.ps1 avant.json apres.json
   Refuse de comparer deux PC ou deux scénarios différents.
 #>

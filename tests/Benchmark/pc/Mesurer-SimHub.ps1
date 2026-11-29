@@ -1,4 +1,4 @@
-<#
+﻿<#
   Mesure du plugin sur le vrai PC (SimHub, LMU, matériel) : scénarios B00 à B30 de docs/benchmark-0.3.0.md.
   Ne fait que lire les compteurs de Windows : aucun réglage n'est touché, rien n'est envoyé sur Internet.
 

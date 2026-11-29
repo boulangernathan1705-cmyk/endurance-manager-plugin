@@ -79,6 +79,14 @@ croissance continue de la mémoire ou des poignées, aucune erreur dans le journ
 But : savoir si un ralentissement vient d'Endurance Manager, de SimHub, de WebView2 ou de la concurrence avec LMU.
 Rien n'est optimisé avant ces mesures. Version : la bêta « Test PR #30 » la plus récente.
 
+### Le plus simple : « Lancer le benchmark.cmd »
+
+Dans le zip de test, dossier `Benchmark` : double-cliquer sur « Lancer le benchmark.cmd », accepter la demande
+administrateur (pour PresentMon), choisir la lettre. Le script dit la configuration à mettre, attend Entrée, fait les
+2 min de chauffe, lance en même temps la Mesure avancée, `Mesurer-SimHub.ps1` et PresentMon (proposé au téléchargement
+s'il manque), arrête et exporte à la fin, puis analyse les FPS. « Z » met tout dans un zip sur le Bureau. Mêmes mesures
+que la procédure ci-dessous, sans rien changer aux réglages.
+
 ### Avant chaque scénario
 
 - **Mêmes conditions** : mêmes modules, overlays, dashs, Stream Deck, partage, voiture, circuit, réglages graphiques,
