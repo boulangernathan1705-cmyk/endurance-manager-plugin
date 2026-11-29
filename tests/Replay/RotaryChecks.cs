@@ -80,6 +80,7 @@ namespace EnduranceManager.SimHub.Replay
             try { inputs.Configure(new[] {cfg,cfg}); Is(false, "doublon refusé"); } catch (ArgumentException) { }
             inputs.Tick(read, now, stamp + 5 * step);
             Is(inputs.View(1, now).Label == "TC" && inputs.View(2, now) == null, "config invalide ne change rien");
+            Is(!inputs.View(1, now.AddSeconds(1)).Known, "échantillon expiré lorsque SimHub ne rappelle plus le plugin");
             inputs.Configure(null);
             int previousReads = reads;
             inputs.Tick(read, now, stamp + 6 * step);
