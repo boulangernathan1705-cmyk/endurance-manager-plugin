@@ -3,6 +3,7 @@ using System;
 using System.Linq;
 using System.Globalization;
 using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
 
 namespace EnduranceManager.SimHub
 {
@@ -13,6 +14,8 @@ namespace EnduranceManager.SimHub
         volatile Frame frame;
         string key;
         bool hasVe;
+        BlackBoxPages.Laps splits = new BlackBoxPages.Laps();
+        double?[] sectorReference = new double?[3], lastSectorDelta = new double?[3];
         CourseView cv;
         PracticeView pv;
         object lapSummary;
@@ -67,10 +70,12 @@ namespace EnduranceManager.SimHub
                 case "map": case "carto": case "motormap": case "voiture.reglages.carto": return "map";
                 case "arbf": case "frontarb": case "voiture.reglages.antiroulisav": return "arbF";
                 case "arbr": case "reararb": case "voiture.reglages.antiroulisar": return "arbR";
+                case "bb": case "bias": case "voiture.reglages.repartition": return "bb";
+                case "migration": case "voiture.reglages.migration": return "migration";
                 default: return null;
             }
         }
-        public void Publish(Sample s, LiveSession session, CourseView course, PracticeView practice, RotaryInputs rotary, RotaryConfig[] config, bool slow)
+        public void Publish(Sample s, LiveSession session, CourseView course, PracticeView practice, RotaryInputs rotary, RotaryConfig[] config, bool slow, JObject profile = null, byte[] buffer = null, double? predicted = null, string setup = null, GameApi.RegenReading regen = null)
         {
             if (s.Garage || !s.Realtime || s.Wheels == null || s.Wheels.Length != 4) { Clear(); return; }
             string cls = Class(s);
@@ -78,9 +83,13 @@ namespace EnduranceManager.SimHub
             if (key != next)
             {
                 key = next; hasVe = false; cv = null; pv = null; lapSummary = null; completed = null;
+                splits = new BlackBoxPages.Laps(); sectorReference = new double?[3]; lastSectorDelta = new double?[3];
                 veAvg = fuelAvg = best = last = null; veN = fuelN = 0; lastInvalid = false;
             }
             hasVe |= s.Energy > 0 && s.Energy <= 100;
+            bool expectsVe = cls == "LMH" || cls == "LMDH" || cls == "GT3" || cls.Contains("HYPER");
+            bool showVe = hasVe || expectsVe;
+            if (buffer != null) splits.Update(buffer, s);
             if (slow)
             {
                 cv = course; pv = practice;
@@ -91,11 +100,15 @@ namespace EnduranceManager.SimHub
                 veN = ve.Length; fuelN = fu.Length;
                 veAvg = veN >= 2 ? Num(ve.Average()) : null; fuelAvg = fuelN >= 2 ? Num(fu.Average()) : null;
                 best = cv?.BestLap ?? (clean.Length > 0 ? Positive(clean.Min(l => l.Time)) : null);
+                var reference = clean.Where(l => l.S1 > 0 && l.S2 > 0 && l.S3 > 0).OrderBy(l => l.Time).FirstOrDefault();
+                sectorReference = reference == null ? new double?[3] : new[] { reference.S1, reference.S2, reference.S3 };
                 var lap = laps.LastOrDefault();
                 last = Positive(s.LastLap); lastInvalid = lap != null && lap.N == s.LapsDone && lap.Invalid;
                 if (lap != null && lap.N == s.LapsDone && lap.Time > 0 && completed != lap.N)
                 {
                     completed = lap.N;
+                    var priorRef = clean.Where(l => l.N < lap.N && l.S1 > 0 && l.S2 > 0 && l.S3 > 0).OrderBy(l => l.Time).FirstOrDefault();
+                    lastSectorDelta = priorRef == null || lap.Invalid || lap.Pit ? new double?[3] : new[] { lap.S1-priorRef.S1, lap.S2-priorRef.S2, lap.S3-priorRef.S3 };
                     var prior = clean.Where(l => l.N < lap.N).Select(l => l.Time).ToArray();
                     double? wear = lap.Wear != null && lap.Wear.Length == 4 && lap.Wear.All(v => v >= 0 && v <= 100) ? Num(lap.Wear.Average()) : null;
                     bool targetVe = pv?.Energy.Title == "ÉNERGIE DU TOUR";
@@ -106,21 +119,46 @@ namespace EnduranceManager.SimHub
             }
             bool hybrid = s.MotorState > 0;
             var max = new Dictionary<string, int> { ["tc"]=s.TCMax, ["cut"]=s.TCCutMax, ["slip"]=s.TCSlipMax, ["abs"]=s.ABSMax,
-                ["map"]=s.MotorMapMax, ["arbF"]=s.AntiSwayFrontMax, ["arbR"]=s.AntiSwayRearMax };
+                ["map"]=s.MotorMapMax, ["arbF"]=s.AntiSwayFrontMax, ["arbR"]=s.AntiSwayRearMax, ["migration"]=s.MigrationMax,
+                ["bb"]=s.RearBrakeBias > 0 && s.RearBrakeBias < 1 ? 1 : 0 };
             if (!hybrid && (cls == "GT3" || cls == "GTE" || s.MotorMapMax > 2)) max["map"]=0;
             var caps = max.Where(kv => kv.Value > 0).Select(kv => kv.Key).ToArray();
             var elec = new { tc=Level(s.TC,s.TCMax),cut=Level(s.TCCut,s.TCCutMax),slip=Level(s.TCSlip,s.TCSlipMax),abs=Level(s.ABS,s.ABSMax),
-                map=Level(s.MotorMap,max["map"]),arbF=Level(s.AntiSwayFront,s.AntiSwayFrontMax),arbR=Level(s.AntiSwayRear,s.AntiSwayRearMax) };
+                map=Level(s.MotorMap,max["map"]),arbF=Level(s.AntiSwayFront,s.AntiSwayFrontMax),arbR=Level(s.AntiSwayRear,s.AntiSwayRearMax),
+                migration=Level(s.Migration,s.MigrationMax),bb=max["bb"]>0?Num((1-s.RearBrakeBias)*100):null };
             config = config ?? new RotaryConfig[0];
             var now = DateTimeOffset.UtcNow;
             var rots = config.Select((r,i) => { var v = rotary.View(i+1,now); return new { name=r.Name ?? "", pos=v?.Position, n=r.Positions?.Length ?? 0, label=v?.Label ?? "", widget=Widget(v?.WidgetId) }; }).ToArray();
             var wheels = s.Wheels.Select(w => {
                 double? temp = w.Off ? null : Num(0.54*w.Temp+0.46*(w.InnerIn+w.InnerMid+w.InnerOut)/3);
-                return new { t=new[] {temp,temp,temp}, opt=Range(w.Optimal,40,150), wear=w.Off?null:Range(w.Wear*100,0,100), b=w.Off?null:Range(w.Brake,0,3000), flat=w.Flat,off=w.Off };
+                return new { t=new[] {temp,temp,temp}, opt=Range(w.Optimal,40,150), wear=w.Off?null:Range(w.Wear*100,0,100), b=w.Off?null:Range(w.Brake,0,3000), pressure=w.Off?null:Range(w.Pressure,1,500), flat=w.Flat,off=w.Off };
             }).ToArray();
-            double? delta = best.HasValue ? Num(s.DeltaBest) : null;
-            double? est = best.HasValue && delta.HasValue ? Positive(best.Value+delta.Value) : null;
-            double? rpm=Range(s.EngineRpm,0,25000), redline=cv?.Redline;
+            double? delta = best.HasValue && !s.InPits && !s.Invalid ? Range(s.DeltaBest,-60,60) : null;
+            double? est = delta.HasValue && predicted.HasValue && predicted.Value > 0 ? predicted : null;
+            double? rpm = Range(s.EngineRpm,0,25000);
+            var gears = (profile?["ledRpm"] as JArray)?.FirstOrDefault() as JObject;
+            string gearKey = s.Gear < 0 ? "R" : s.Gear == 0 ? "N" : s.Gear.ToString(CultureInfo.InvariantCulture);
+            var thresholds = (gears?[gearKey] as JArray)?.Select(x => double.TryParse(x.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? Range(v,500,25000) : null).ToArray();
+            double? redline = thresholds != null && thresholds.Length > 1 ? thresholds[0] : null;
+            var ledRpm = redline.HasValue ? thresholds.Skip(1).Where(x=>x.HasValue && x.Value <= redline.Value).Select(x=>x.Value).ToArray() : new double[0];
+            if (ledRpm.Length < 2 || ledRpm.Zip(ledRpm.Skip(1),(a,b)=>a<=b).Any(ok=>!ok)) { redline=null; ledRpm=new double[0]; }
+            int topGear = gears == null ? 0 : gears.Properties().Select(x=>int.TryParse(x.Name,out int g)?g:0).DefaultIfEmpty(0).Max();
+            int? sector = s.Sector == 1 ? 1 : s.Sector == 2 ? 2 : s.Sector == 0 ? 3 : (int?)null;
+            var sectorDeltas = Enumerable.Range(0,3).Select(i=>new { d = s.InPits || s.Invalid ? null :
+                sector == 1 ? lastSectorDelta[i] : splits.Current[i] - sectorReference[i] }).ToArray();
+            double? classBest = null;
+            if (buffer != null && buffer.Length >= LmuMemory.Size)
+            {
+                int n = Math.Min(LmuMemory.MaxVehicles, Math.Max(0, BitConverter.ToInt32(buffer,LmuMemory.ScoringInfo+104)));
+                for (int i=0;i<n;i++)
+                {
+                    int at=LmuMemory.VehScoring+i*LmuMemory.VehSize;
+                    string c=System.Text.Encoding.UTF8.GetString(buffer,at+200,32).Split('\0')[0].Trim();
+                    if (c != s.Class) continue;
+                    double t=BitConverter.ToDouble(buffer,at+144);
+                    if (t>0 && t<3600 && (!classBest.HasValue || t<classBest.Value)) classBest=t;
+                }
+            }
             double? targetEnergy = pv?.Energy.TargetNumber;
             bool targetsVe = pv?.Energy.Title == "ÉNERGIE DU TOUR";
             if (targetsVe != hasVe) targetEnergy = null;
@@ -130,23 +168,27 @@ namespace EnduranceManager.SimHub
                 fuel=!hasVe&&!targetsVe?pv.Energy.Number:null,fuelT=!hasVe?targetEnergy:null,
                 wear=pv.Wear.Number,wearT=pv.Wear.TargetNumber,tol=new {pace=0.15,cons=0.05,wear=0.03}
             };
-            // No invented setup name, sector delta, reference brake temperature or FCY/SC distinction.
+            // Thermal brake limits and FCY/SC remain unknown until a reliable source is available.
             double? tod=Range(s.TimeOfDay,0,86400);
             string clock=tod.HasValue ? TimeSpan.FromSeconds(tod.Value%86400).ToString(@"hh\:mm") : "";
             string type=s.Session>=10?"COURSE":s.Session>=5&&s.Session<=8?"QUALIF":s.Session==9?"WARM-UP":"ESSAIS";
             string wet=s.Rain>=0.5?"PLUIE":s.Wet>=0.1||s.Rain>=0.1?"HUMIDE":"SEC";
-            double? kw=s.MotorState==1?0.0:Num(s.MotorTorque*s.MotorRpm*Math.PI/30000);
-            object hyb=hybrid?new {soc=Range(s.Battery*100,0,100),kw}:null;
-            object pit=s.InPits&&s.PitLimiter?new {limiter=true}:null;
+            // Keep raw sources distinct: MotorMap is live; garage regen is last-known, not a live command.
+            bool validRegen = regen != null && regen.Key == GameApi.RegenKey(s);
+            object hyb=hybrid?new {soc=Range(s.Battery*100,0,100),mapSource="MotorMap",regenRaw=Num(s.Regen),
+                regenGarage=validRegen?(int?)regen.Level:null,regenAt=validRegen?regen.At.ToString("o"):null}:null;
+            object pit=s.PitLimiter || (s.InPits && s.LimiterAvailable && s.Speed>5) ? new {limiter=s.PitLimiter}:null;
+            double? tlPoints=s.LimitsPerPoint>0?Num((double)s.TrackLimitsSteps/s.LimitsPerPoint):null;
+            double? tlPenalty=s.LimitsPerPenalty>0?(double?)s.LimitsPerPenalty:null;
             frame=new Frame { At=DateTime.UtcNow,Data=new {
-                nodata=false,sessionKey=key,car=new {id=s.Car??"",cls,hybrid,ve=hasVe,max,capabilities=caps,brakeMax=(double?)null},
+                nodata=false,sessionKey=key,car=new {id=s.Car??"",cls,hybrid,ve=showVe,max,capabilities=caps,brakeMax=(double?)null,profile=(string)profile?["carId"],rpmSource=redline.HasValue?"Lovely":"unavailable"},
                 sess=new {type,lap=(int)s.LapsDone+1,left=Range(s.SessionLeft,0,864000),clock,track=Num(s.TrackTemp),air=Num(s.AirTemp),wet,
-                    tl=new {steps=(int?)null,per=(int?)null},night=false,driver=s.Driver??"",setup=(string)null},
-                rots,rotHl=(int?)null,hyb,elec,tyres=new {cmp=new[]{s.FrontCompound??"",s.RearCompound??""},opt=(double?)null,sets=cv?.NewTyres,w=wheels},
-                times=new {best,last,abs=(double?)null,cur_s=(int?)null,secs=new[]{new {d=(double?)null},new {d=(double?)null},new {d=(double?)null}},lastInv=lastInvalid,inv=s.Invalid},
+                    tl=new {steps=tlPoints,per=tlPenalty},night=false,driver=s.Driver??"",setup,position=cv?.PosOverall,classPosition=cv?.PosInClass},
+                rots,rotHl=(int?)null,hyb,elec,tyres=new {cmp=new[]{s.FrontCompound??"",string.IsNullOrEmpty(s.RearCompound)?s.FrontCompound??"":s.RearCompound},opt=(double?)null,sets=cv?.NewTyres,w=wheels},
+                times=new {best,last,abs=classBest,cur_s=sector,secs=sectorDeltas,lastInv=lastInvalid,inv=s.Invalid},
                 stint,energy=new {ve=hasVe?Range(s.Energy,0,100):null,veAvg,veN,fuel=Range(s.Fuel,0,1000),fuelMax=Positive(s.FuelCapacity),fuelAvg,fuelN},
                 flags=new {blue=s.Flag==6,yellow=s.UnderYellow!=0,pen=s.OutstandingPenalties>0?"PÉNALITÉ":null,pitReq=Telemetry.PitRequestStateFromScoring(s.PitStateScoring)==1},
-                pit,fast=new {spd=Range(s.Speed,0,500),gear=s.Gear,rpm,maxRpm=redline,delta,cur=Positive(s.IntoLap),est,tcOn=s.TcOn,absOn=s.AbsOn},lapSummary
+                pit,fast=new {spd=Range(s.Speed,0,500),gear=s.Gear,rpm,maxRpm=redline,ledRpm,topGear,delta,cur=Positive(s.IntoLap),est,tcOn=s.TcOn,absOn=s.AbsOn},lapSummary
             }};
         }
     }

@@ -882,10 +882,11 @@ namespace EnduranceManager.SimHub
                                 ThreadPool.QueueUserWorkItem(_ => Game.Read(standing));
                             }
                             // Lovely's track and car files for the ones being driven, looked at every 30 s (downloaded once).
-                            if (driving && course && tick % 300 == 150 && !lovely.Busy)
+                            if (driving && course && !lovely.Busy && (tick % 300 == 0 || (race && tick % 50 == 0 && lovely.RaceCar(sample.Car, sample.Class) == null)))
                             {
                                 string trackId = Text("DataCorePlugin.GameData.TrackId"), carId = Text("DataCorePlugin.GameData.CarId"), track = sample.Track;
-                                ThreadPool.QueueUserWorkItem(_ => lovely.Load(trackId, track, carId));
+                                string model = sample.Car, cls = sample.Class;
+                                ThreadPool.QueueUserWorkItem(_ => lovely.Load(trackId, track, carId, model, cls));
                             }
                             // The game's answers not used yet, kept once per SimHub run on track and stopped in the pits.
                             if (driving && tick % 600 == 300) ThreadPool.QueueUserWorkItem(_ => ApiSamples.Take(home, "piste"));
@@ -899,7 +900,7 @@ namespace EnduranceManager.SimHub
                                 else Practice.Hide();
                                 if (driving && Settings.Overlays) Perf.End("7 overlay relais", perfPart);
                             }
-                            if (race && driving && frozen == 0) try { raceDash.Publish(sample, recorder.Current, raceCourse, tick % 10 == 0 && Practice.OnTrack ? Practice.View : null, Rotary, Settings.Rotaries, tick % 10 == 0); } catch (Exception e) { raceDash.Clear(); EnduranceManager.SimHub.Report.Error("Race Dash", e); }
+                            if (race && driving && frozen == 0) try { raceDash.Publish(sample, recorder.Current, raceCourse, tick % 10 == 0 && Practice.OnTrack ? Practice.View : null, Rotary, Settings.Rotaries, tick % 10 == 0, lovely.RaceCar(sample.Car,sample.Class), buffer, Computed.Predicted, api.Setup, Game.DeckRegen); } catch (Exception e) { raceDash.Clear(); EnduranceManager.SimHub.Report.Error("Race Dash", e); }
                             else raceDash.Clear();
                             misses = driving ? 0 : misses + 1;
                             // The game's API when the car stands in the pits, at most every 30 s, or in the garage and

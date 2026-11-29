@@ -20,13 +20,21 @@ namespace EnduranceManager.SimHub
         string trackAsked, carAsked;
 
         public volatile JObject Track, Car;
+        sealed class RaceCarProfile { public string Key; public JObject Data; }
+        volatile RaceCarProfile raceCar;
+        static string RaceKey(string model, string cls) => (model ?? "") + "|" + (cls ?? "");
+        public JObject RaceCar(string model, string cls)
+        {
+            var profile = raceCar;
+            return profile != null && profile.Key == RaceKey(model, cls) ? profile.Data : null;
+        }
         public bool Busy => busy != 0;
 
         public Lovely(string home) { folder = Path.Combine(home, "lovely"); }
 
         // The track and car being driven (SimHub's TrackId and CarId, the names Lovely files them under, and the game's
         // track name). Loads what changed. Never throws: it runs on a pool thread.
-        public void Load(string trackId, string trackName, string carId)
+        public void Load(string trackId, string trackName, string carId, string model = null, string cls = null)
         {
             if (System.Threading.Interlocked.Exchange(ref busy, 1) == 1) return;
             try
@@ -41,16 +49,49 @@ namespace EnduranceManager.SimHub
                     // Not found (offline, no copy yet): asked again at the next call.
                     if (Track == null) trackAsked = null;
                 }
-                if (carId != null && carId != carAsked)
+                string asked = (carId ?? "") + "|" + RaceKey(model, cls);
+                if ((carId != null || model != null) && asked != carAsked)
                 {
-                    carAsked = carId;
-                    var entry = Find(Cars, "cars", "carId", carId, null);
-                    Car = entry != null ? File(Cars, (string)entry["path"]) : null;
-                    if (Car == null) carAsked = null;
+                    carAsked = asked;
+                    Car = null; raceCar = null;
+                    var data = FindCar(carId, model, cls);
+                    Car = data;
+                    if (data == null) carAsked = null;
+                    else raceCar = new RaceCarProfile { Key = RaceKey(model, cls), Data = data };
                 }
             }
             catch { }
             finally { busy = 0; }
+        }
+
+        // Exact model or SimHub ID, never the first entry of an ambiguous livery name.
+        JObject FindCar(string id, string model, string cls)
+        {
+            var list = File(Cars, "manifest.json", TimeSpan.FromDays(1))?["cars"]?["lmu"] as JArray;
+            if (list == null) return null;
+            bool Same(JToken value, string key) => !string.IsNullOrWhiteSpace(key) &&
+                string.Equals(((string)value ?? "").Trim(), key.Trim(), StringComparison.OrdinalIgnoreCase);
+            var exact = list.OfType<JObject>().Where(x => Same(x["carId"], id)).ToArray();
+            var models = list.OfType<JObject>().Where(x => Same(x["carId"], model) || Same(x["carName"], model)).ToArray();
+            var candidates = models.Length == 1 ? models : exact.Length == 1 ? exact : exact.Length > 0 ? exact : models;
+            var profiles = candidates.Select(x => File(Cars, (string)x["path"], TimeSpan.FromDays(7))).Where(x => x != null).ToArray();
+            if (profiles.Length == 0 || profiles.Length != candidates.Length) return null;
+            string group = (cls ?? "").ToLowerInvariant();
+            bool Match(JObject x)
+            {
+                string c = ((string)x["carClass"] ?? "").ToLowerInvariant();
+                if (group.Contains("gt3")) return c.Contains("gt3") || c.Contains("lmgt");
+                if (group.Contains("gte")) return c.Contains("gte");
+                if (group.Contains("lmp2")) return c.Contains("lmp2");
+                if (group.Contains("lmp3")) return c.Contains("lmp3");
+                if (group.Contains("hyper") || group.Contains("lmh") || group.Contains("lmdh")) return c.Contains("hyper") || c.Contains("lmh") || c.Contains("lmdh");
+                return true;
+            }
+            profiles = profiles.Where(Match).ToArray();
+            if (profiles.Length == 1) return profiles[0];
+            if (profiles.Length > 1 && profiles[0]["ledRpm"] != null &&
+                profiles.All(x => JToken.DeepEquals(x["ledRpm"], profiles[0]["ledRpm"]))) return profiles[0];
+            return null;
         }
 
         // The game's line in Lovely's list (manifest.json): by SimHub's id, else by the track's name.
