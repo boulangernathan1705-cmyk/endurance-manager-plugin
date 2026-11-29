@@ -68,44 +68,27 @@ body.full #bar{display:none} body.full{padding:0} body.full #app{padding:0}
 .tag.demo{background:#2a2110;color:var(--em-gold);border:1px solid #5a4416}
 .tag.y{background:var(--warn);color:#111} .tag.b{background:var(--info);color:#fff} .tag.r{background:var(--slow);color:#fff} .tag.g{background:var(--go);color:#062}
 
-/* position */
-#pos .cls{position:absolute;left:12px;top:14px;width:62px;height:62px;border-radius:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#c8201b}
-#pos .cls .num{font-size:40px}
-#pos .cls small{font:800 10px var(--f-ui);letter-spacing:.1em;margin-top:2px}
-#pos .row{position:absolute;left:88px;right:12px;height:30px;display:flex;align-items:center;gap:8px}
-#pos .row .who{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:600 15px var(--f-ui);color:var(--ink2)}
-#pos .row .who em{font-style:normal;font:800 13px var(--f-num);padding:0 5px;border-radius:2px;margin-right:6px;color:#fff}
-#pos .row .gap{font:700 30px var(--f-num);min-width:96px;text-align:right}
-#pos .row .tr{width:46px;height:6px;background:var(--off);border-radius:1px;position:relative;overflow:hidden}
-#pos .row .tr i{position:absolute;top:0;bottom:0;right:0;background:var(--ink2)}
-
 /* hybride */
 #hyb svg{position:absolute;left:0;top:0}
 /* delta */
-#delta .v{position:absolute;right:14px;top:4px;font:800 54px var(--f-num);letter-spacing:-.01em}
-#delta .ref{position:absolute;left:14px;top:10px}
-#delta .ref .k{display:block}
-#delta .ref .s{font:600 14px var(--f-ui);color:var(--ink2);margin-top:4px}
-#delta svg{position:absolute;left:14px;bottom:8px}
-#delta .lapsum{position:absolute;inset:0;display:none;align-items:center;justify-content:space-between;padding:0 16px;background:#0d1a14}
+#delta .v{position:absolute;left:0;right:0;top:18px;text-align:center;font:800 104px var(--f-num);letter-spacing:-.01em}
+#delta svg{position:absolute;left:14px;bottom:18px}
+#delta .lapsum{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#0d1a14}
 #delta.line .lapsum{display:flex}
-#delta .lapsum .num{font-size:52px}
+#delta .lapsum .num{font-size:80px}
 
 /* pneus */
 #tyres svg{position:absolute;left:0;top:0}
 /* électronique */
-.cell{position:absolute;top:12px;height:112px;border-left:1px solid var(--off2);box-sizing:border-box}
+.cell{position:absolute;top:14px;height:162px;border-left:1px solid var(--off2);box-sizing:border-box}
 .cell:first-child{border-left:0}
 .cell .k{position:absolute;left:10px;top:4px}
-.cell .num{position:absolute;right:10px;bottom:6px;font-size:78px}
+.cell .num{position:absolute;right:12px;bottom:8px;font-size:104px}
 .cell .act{position:absolute;left:10px;bottom:12px;width:12px;height:12px;border-radius:50%;background:var(--off2)}
 .cell.int .act{background:var(--warn);box-shadow:0 0 8px var(--warn)}
 .cell.abs.int .act{background:#fff3a6}
-.cell.absent .num{font-size:44px;color:var(--off2)} .cell.absent .k{color:var(--off2)}
+.cell.absent .num{font-size:60px;color:var(--off2)} .cell.absent .k{color:var(--off2)}
 .cell.hl{background:rgba(79,209,217,.12);box-shadow:inset 0 0 0 2px var(--em-cyan)}
-#elec .foot{position:absolute;left:0;right:0;bottom:0;height:56px;border-top:1px solid var(--off2);display:flex;align-items:center;justify-content:space-around}
-#elec .foot div{display:flex;align-items:baseline;gap:6px}
-#elec .foot .num{font-size:26px}
 
 /* centre */
 #core .speed{position:absolute;left:0;right:0;top:10px;text-align:center}
@@ -122,26 +105,26 @@ body.full #bar{display:none} body.full{padding:0} body.full #app{padding:0}
 #core .gearbox.pit .glabel,#core .gearbox.pitwarn .glabel{display:block}
 #core .maxg{position:absolute;right:10px;top:8px;font:700 14px var(--f-num);color:var(--dim)}
 #core .tl{position:absolute;left:24px;right:24px;top:360px;height:10px}
+/* voiture sans hybride : le centre prend toute la hauteur */
+#core.tall .speed{top:60px} #core.tall .lim{top:74px} #core.tall .gearbox{top:166px} #core.tall .tl{top:412px}
 
-/* bas centre : entrées */
-#inputs svg{position:absolute;left:0;top:0}
 /* chronos */
-#times .row{position:absolute;left:14px;right:14px;height:46px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--off2)}
+#times .row{position:absolute;left:14px;right:14px;height:58px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--off2)}
 #times .row .k{width:110px}
-#times .row .num{font-size:42px}
-#times .row.big .num{font-size:52px}
+#times .row .num{font-size:52px}
+#times .row.big .num{font-size:64px}
 #times .row .inv{font:800 12px var(--f-ui);color:var(--slow);letter-spacing:.1em;margin-right:auto;margin-left:6px;display:none}
 #times .row .inv.on{display:block}
-.sec{position:absolute;top:0;width:128px;height:62px;border:1.5px solid var(--off2);border-radius:3px;box-sizing:border-box}
+.sec{position:absolute;top:0;width:128px;height:72px;border:1.5px solid var(--off2);border-radius:3px;box-sizing:border-box}
 .sec .k{position:absolute;left:8px;top:4px}
-.sec .num{position:absolute;right:8px;bottom:5px;font-size:32px}
+.sec .num{position:absolute;right:8px;bottom:6px;font-size:38px}
 .sec.cur{border-color:var(--ink2)} .sec.y{border-color:var(--warn);background:rgba(255,197,49,.12)}
 .sec.pb .num{color:var(--best)} .sec.up .num{color:var(--go)} .sec.dn .num{color:var(--warn)}
 #stint{position:absolute;left:14px;right:14px}
 #stint .hd{display:flex;justify-content:space-between;align-items:center;height:22px}
 #stint .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:0 10px;margin-top:4px}
 #stint .grid>div{border-left:2px solid var(--off2);padding-left:8px}
-#stint .grid .num{font-size:30px;display:block;margin-top:2px}
+#stint .grid .num{font-size:40px;display:block;margin-top:2px}
 #stint .grid small{font:600 13px var(--f-ui);color:var(--ink2)}
 #stint .grid small b{font-family:var(--f-num);font-size:15px}
 #stint.off{display:none}
@@ -188,74 +171,62 @@ body.full #bar{display:none} body.full{padding:0} body.full #app{padding:0}
   <div id="wrap"><div id="scaler"><div id="dash">
     <svg id="rpm" width="1280" height="24"></svg>
     <div id="strip">
-      <div class="l"><span id="sSess">COURSE</span><span>TOUR <b id="sLap">26</b></span><span><b id="sLeft">01:42:36</b> RESTANT</span><span id="sTL"></span></div>
+      <div class="l"><span id="sSess">COURSE</span><span>TOUR <b id="sLap">26</b></span><span><b id="sLeft">01:42:36</b> RESTANT</span></div>
       <div class="c"><span class="em"><i></i><i></i></span><span id="sAlert"></span></div>
       <div class="r"><span class="tag demo">DÉMO · DONNÉES FICTIVES</span><span>PISTE <b id="sTrack">26°</b></span><span>AIR <b id="sAir">19°</b></span><span id="sWet">SEC</span><span><b id="sClock">14:52</b></span></div>
     </div>
 
     <!-- colonne gauche -->
-    <div class="p" id="pos" style="left:8px;top:62px;width:432px;height:90px"><span class="lab">Course</span>
-      <div class="cls" id="pCls"><span class="num" id="pPos">P3</span><small id="pClsN">HYPER</small></div>
-      <div class="row" style="top:12px"><span class="k" style="width:22px">▲</span><span class="who" id="pAh"></span><span class="gap num" id="pAhG"></span></div>
-      <div class="row" style="top:48px"><span class="k" style="width:22px">▼</span><span class="who" id="pBh"></span><span class="gap num" id="pBhG"></span></div>
-    </div>
-    <div class="p" id="tyres" style="left:8px;top:162px;width:432px;height:380px"><span class="lab">Pneus · freins · équilibre</span><svg id="tyreSvg" width="430" height="376"></svg></div>
+    <div class="p" id="tyres" style="left:8px;top:62px;width:432px;height:480px"><span class="lab">Pneus · freins</span><svg id="tyreSvg" width="430" height="476"></svg></div>
     <div class="p" id="elec" style="left:8px;top:552px;width:432px;height:190px"><span class="lab">Électronique</span>
       <div id="cells"></div>
-      <div class="foot">
-        <div><span class="k">Eau</span><span class="num" id="eWat">88°</span></div>
-        <div><span class="k">Huile</span><span class="num" id="eOil">104°</span></div>
-        <div><span class="k">Carto</span><span class="num" id="eMap">8</span></div>
-      </div>
     </div>
 
     <!-- centre -->
     <div class="p" id="hyb" style="left:448px;top:62px;width:384px;height:90px"><span class="lab" id="hybLab">Hybride</span><svg id="hybSvg" width="381" height="87"></svg></div>
+    <div class="p" id="delta" style="left:448px;top:552px;width:384px;height:190px"><span class="lab">Delta · meilleur tour</span>
+      <div class="v num" id="dVal">−0.284</div>
+      <svg id="dBar" width="356" height="14"></svg>
+      <div class="lapsum"><span class="k">Tour 25</span><span class="num" id="lsTime">2:04.182</span><span style="font:600 15px var(--f-ui);color:var(--ink2)" id="lsMeta">VE 4.08 % · 2.31 L</span></div>
+    </div>
     <div class="p" id="core" style="left:448px;top:162px;width:384px;height:380px">
       <div class="lim" id="cLim">60</div>
       <div class="speed"><span class="num" id="cSpd">248</span><span class="u">KM/H</span></div>
       <div class="gearbox" id="cBox"><span class="maxg" id="cMax">/ 7</span><span class="gear" id="cGear">5</span><span class="glabel" id="cGlab">LIMITEUR STANDS</span></div>
       <svg class="tl" id="cTL" width="336" height="10"></svg>
     </div>
-    <div class="p" id="inputs" style="left:448px;top:552px;width:384px;height:190px"><span class="lab">Régime · pédales</span><svg id="inSvg" width="381" height="187"></svg></div>
 
     <!-- droite -->
-    <div class="p" id="delta" style="left:840px;top:62px;width:432px;height:90px"><span class="lab">Delta</span>
-      <div class="ref"><span class="k">Réf.</span><div class="s" id="dRef">Meilleur tour</div></div>
-      <div class="v num" id="dVal">−0.284</div>
-      <svg id="dBar" width="404" height="14"></svg>
-      <div class="lapsum"><div><div class="k">Tour 25 terminé</div><div style="font:600 14px var(--f-ui);color:var(--ink2);margin-top:6px" id="lsMeta">VE 4.08 % · 2.31 L</div></div><span class="num" id="lsTime">2:04.182</span></div>
-    </div>
-    <div class="p" id="times" style="left:840px;top:162px;width:432px;height:380px"><span class="lab">Chronos</span>
-      <div class="row big" style="top:6px"><span class="k">Estimé</span><span class="inv" id="tInv">INVALIDE</span><span class="num" id="tEst">2:03.614</span></div>
-      <div class="row" style="top:52px"><span class="k">En cours</span><span class="num" id="tCur">1:12.448</span></div>
-      <div class="row" style="top:98px"><span class="k">Dernier</span><span class="num" id="tLast">2:04.182</span></div>
-      <div class="row" style="top:144px"><span class="k">Meilleur</span><span class="num" id="tBest" style="color:var(--best)">2:03.898</span></div>
-      <div style="position:absolute;left:14px;top:200px;width:404px;height:62px" id="secs"></div>
-      <div id="stint" style="top:276px">
-        <div class="hd"><span class="k" style="color:var(--em-gold)">Relais · objectifs équipe</span><span style="font:700 15px var(--f-num);color:var(--ink2)"><b id="stL" style="color:var(--ink)">14</b> TOURS · <b id="stT" style="color:var(--ink)">29:12</b></span></div>
+    <div class="p" id="times" style="left:840px;top:62px;width:432px;height:480px"><span class="lab">Chronos</span>
+      <div class="row big" style="top:8px"><span class="k">Estimé</span><span class="inv" id="tInv">INVALIDE</span><span class="num" id="tEst">2:03.614</span></div>
+      <div class="row" style="top:72px"><span class="k">En cours</span><span class="num" id="tCur">1:12.448</span></div>
+      <div class="row" style="top:130px"><span class="k">Dernier</span><span class="num" id="tLast">2:04.182</span></div>
+      <div class="row" style="top:188px"><span class="k">Meilleur</span><span class="num" id="tBest" style="color:var(--best)">2:03.898</span></div>
+      <div style="position:absolute;left:14px;top:262px;width:404px;height:72px" id="secs"></div>
+      <div id="stint" style="top:352px">
+        <div class="hd"><span class="k" style="color:var(--em-gold)">Relais · équipe</span><span style="font:700 15px var(--f-num);color:var(--ink2)"><b id="stL" style="color:var(--ink)">14</b> TOURS · <b id="stT" style="color:var(--ink)">29:12</b></span></div>
         <div class="grid">
-          <div><span class="k">Rythme</span><span class="num" id="stP">+0.38</span><small>moy <b id="stPa">2:04.38</b></small></div>
-          <div><span class="k">VE / tour</span><span class="num" id="stV">−0.23</span><small>moy <b id="stVa">4.12</b> · cible <b id="stVt">4.35</b></small></div>
-          <div><span class="k">Usure / tour</span><span class="num" id="stW">−0.08</span><small>moy <b id="stWa">0.82</b> · réf <b id="stWt">0.90</b></small></div>
+          <div><span class="k">Rythme</span><span class="num" id="stP">+0.38</span><small><b id="stPa">2:04.38</b></small></div>
+          <div><span class="k">VE / tour</span><span class="num" id="stV">−0.23</span><small>cible <b id="stVt">4.35</b></small></div>
+          <div><span class="k">Usure / tour</span><span class="num" id="stW">−0.08</span><small>réf <b id="stWt">0.90</b></small></div>
         </div>
       </div>
       <div id="pitp">
-        <div class="k" style="color:var(--go)">Arrêt aux stands</div>
-        <div class="row2"><span class="k">Arrêt prévu</span><span class="num" id="ppPlan">38.4 s</span></div>
-        <div class="row2"><span class="k">Au stand depuis</span><span class="num" id="ppSince">0:12</span></div>
+        <div class="k" style="color:var(--go)">Stands</div>
+        <div class="row2"><span class="k">Arrêt</span><span class="num" id="ppPlan">38.4 s</span></div>
+        <div class="row2"><span class="k">Depuis</span><span class="num" id="ppSince">0:12</span></div>
         <div class="row2"><span class="k">Menu</span><span style="font:700 20px var(--f-num)" id="ppMenu">VE 100 % · 4 PNEUS · PILOTE</span></div>
-        <div class="row2"><span class="k">Arrêts faits</span><span class="num" id="ppDone">2 · 1:16</span></div>
+        <div class="row2"><span class="k">Faits</span><span class="num" id="ppDone">2 · 1:16</span></div>
       </div>
     </div>
     <div class="p" id="energy" style="left:840px;top:552px;width:432px;height:190px"><span class="lab">Énergie</span>
       <div class="erow" id="eVE" style="top:14px"><span class="k">Énergie virtuelle</span><span class="big" id="veBig">68.0<span class="u">%</span></span><svg id="veBar" width="404" height="16"></svg>
-        <div class="meta"><span><b id="veLaps">16.5</b> tours · <b id="veTime">34:05</b></span><span><b id="veAvg">4.12</b> %/t moy 5</span></div></div>
+        <div class="meta"><span><b id="veLaps">16.5</b> tours</span><span><b id="veAvg">4.12</b> %/t</span></div></div>
       <div class="erow" id="eFu" style="top:100px"><span class="k">Carburant</span><span class="big" id="fuBig">41.8<span class="u">L</span></span><svg id="fuBar" width="404" height="16"></svg>
-        <div class="meta" id="fuMeta"><span><b id="fuLaps">18.1</b> tours</span><span><b id="fuAvg">2.31</b> L/t moy 5</span></div></div>
+        <div class="meta" id="fuMeta"><span><b id="fuLaps">18.1</b> tours</span><span><b id="fuAvg">2.31</b> L/t</span></div></div>
     </div>
 
-    <div id="rot"><div class="sl" id="rSl">ROTARY 1</div><div class="nm" id="rNm">TC</div><div class="ps" id="rPs">Position 6 · « TC pluie »</div><div class="val num" id="rVal">6</div><div class="ext" id="rExt"></div></div>
+    <div id="rot"><div class="sl" id="rSl">ROTARY 1</div><div class="nm" id="rNm">TC</div><div class="ps" id="rPs"></div><div class="val num" id="rVal">6</div><div class="ext" id="rExt"></div></div>
     <div id="nodata">LMU au menu · données en attente</div>
     <div id="alertFrame"></div>
   </div></div></div>
@@ -288,82 +259,47 @@ function sgn(v,d){if(!ok(v))return NA;const a=Math.abs(v).toFixed(d);return (v>0
 const RPMN=46, rpmSeg=[];
 (function(){const g=$('rpm');const w=(1280-8-(RPMN-1)*4)/RPMN;for(let i=0;i<RPMN;i++){rpmSeg.push(svg('rect',{x:4+i*(w+4),y:3,width:w,height:18,rx:1.5,fill:COL.off},g));}})();
 
-// Hybride : chevrons de charge + barre de puissance instantanée centrée sur 0 (recharge à gauche, déploiement à droite)
+// Hybride : chevrons de charge + puissance instantanée centrée sur 0 (recharge à gauche, déploiement à droite)
 const hyb={};
-(function(){const g=$('hybSvg');const n=24,w=11.6;hyb.chev=[];hyb.on=svg('g',{},g);const G=hyb.on;
-  for(let i=0;i<n;i++){const x=12+i*(w+1.4);hyb.chev.push(svg('path',{d:`M${x} 8 h${w-5} l5 10 l-5 10 h-${w-5} l5 -10z`,fill:COL.off},G));}
-  hyb.soc=svg('text',{x:370,y:29,'text-anchor':'end','font-family':'Barlow Condensed','font-weight':800,'font-size':32,fill:COL.ink},G);
-  // puissance instantanée (mRegen) : recharge vers la gauche, déploiement vers la droite ; ce n'est PAS la consigne REGEN
-  svg('rect',{x:12,y:38,width:220,height:12,fill:COL.off,rx:1},G);
-  svg('rect',{x:121,y:34,width:2,height:20,fill:COL.ink2},G);
-  hyb.pw=svg('rect',{x:122,y:38,width:0,height:12,fill:COL.deploy},G);
-  hyb.pwT=svg('text',{x:370,y:51,'text-anchor':'end','font-family':'Barlow Condensed','font-weight':700,'font-size':19,fill:COL.ink},G);
-  hyb.map=svg('text',{x:12,y:77,'font-family':'Barlow Condensed','font-weight':700,'font-size':19,fill:COL.ink},G);
-  hyb.reg=svg('text',{x:370,y:77,'text-anchor':'end','font-family':'Barlow Condensed','font-weight':700,'font-size':19,fill:COL.ink2},G);
-  // voiture sans hybride : la zone garde sa place et montre la référence de la classe (pas de doublon avec « Course »)
-  hyb.rel=svg('g',{},g);
+(function(){const g=$('hybSvg');const n=24,w=10.4;hyb.chev=[];hyb.on=svg('g',{},g);const G=hyb.on;
+  for(let i=0;i<n;i++){const x=12+i*(w+1.2);hyb.chev.push(svg('path',{d:`M${x} 12 h${w-5} l5 12 l-5 12 h-${w-5} l5 -12z`,fill:COL.off},G));}
+  hyb.soc=svg('text',{x:370,y:40,'text-anchor':'end','font-family':'Barlow Condensed','font-weight':800,'font-size':40,fill:COL.ink},G);
+  svg('rect',{x:12,y:56,width:220,height:14,fill:COL.off,rx:1},G);
+  svg('rect',{x:121,y:52,width:2,height:22,fill:COL.ink2},G);
+  hyb.pw=svg('rect',{x:122,y:56,width:0,height:14,fill:COL.deploy},G);
+  hyb.pwT=svg('text',{x:370,y:72,'text-anchor':'end','font-family':'Barlow Condensed','font-weight':700,'font-size':22,fill:COL.ink},G);
 })();
 
 // Delta : barre ±1.0 s en segments, curseur au centre
-const dSeg=[];(function(){const g=$('dBar');const n=40,w=(404-(n-1)*2)/n;for(let i=0;i<n;i++)dSeg.push(svg('rect',{x:i*(w+2),y:3,width:w,height:9,rx:1,fill:COL.off},g));svg('rect',{x:201,y:0,width:2,height:14,fill:COL.ink},g);})();
+const dSeg=[];(function(){const g=$('dBar');const n=36,w=(356-(n-1)*2)/n;for(let i=0;i<n;i++)dSeg.push(svg('rect',{x:i*(w+2),y:3,width:w,height:9,rx:1,fill:COL.off},g));svg('rect',{x:177,y:0,width:2,height:14,fill:COL.ink},g);})();
 
-// Pneus : vue de dessus originale, 4 pneus = 3 bandes de température, hauteur = gomme restante ; disques de frein.
+// Pneus : 4 pneus seuls (pas de dessin de voiture), 3 bandes de température, barre de gomme restante, disque de frein.
 const T={};
 (function(){const g=$('tyreSvg');
-  const car=svg('g',{transform:'translate(0,4) scale(1,0.93)'},g);
-  const body='M215 30 C228 30 236 44 238 70 L242 120 C262 124 270 132 270 150 L268 250 C268 262 262 270 250 274 L256 340 C258 360 250 372 236 374 L194 374 C180 372 172 360 174 340 L180 274 C168 270 162 262 162 250 L160 150 C160 132 168 124 188 120 L192 70 C194 44 202 30 215 30 Z';
-  svg('path',{d:body,fill:'#0f1719',stroke:COL.frame,'stroke-width':1.5},car);
-  svg('path',{d:'M200 150 C200 136 230 136 230 150 L232 210 C232 222 198 222 198 210 Z',fill:'#060a0b',stroke:COL.frame},car);
-  svg('rect',{x:160,y:356,width:110,height:14,rx:2,fill:'#0f1719',stroke:COL.frame},car);
-  svg('rect',{x:180,y:24,width:70,height:10,rx:2,fill:'#0f1719',stroke:COL.frame},car);
-  svg('path',{d:'M138 94 H292 M138 284 H292',stroke:COL.off2,'stroke-width':3},g);
-  const pos=[[92,42,'AVG',0],[296,42,'AVD',1],[92,232,'ARG',0],[296,232,'ARD',1]];
+  const pos=[[128,40,'AVG',0],[232,40,'AVD',1],[128,256,'ARG',0],[232,256,'ARD',1]];
   T.w=pos.map(([x,y,name,right])=>{
-    const o={};const W=42,H=100;
-    o.frame=svg('rect',{x:x-1,y:y-1,width:W+2,height:H+2,rx:6,fill:'#060909',stroke:COL.frame,'stroke-width':1.2},g);
-    o.band=[0,1,2].map(i=>svg('rect',{x:x+1+i*13.5,y:y+1,width:12.5,height:H-2,rx:i===0||i===2?4:0,fill:COL.off},g));
-    // gomme restante : jauge fine sous le pneu (100 % = largeur du pneu)
-    svg('rect',{x:x,y:y+H+5,width:W,height:5,rx:1,fill:COL.off},g);
-    o.wearBar=svg('rect',{x:x,y:y+H+5,width:W,height:5,rx:1,fill:COL.ink2},g);
-    o.flat=svg('text',{x:x+W/2,y:y+H/2+8,'text-anchor':'middle','font-family':'Barlow Condensed','font-weight':800,'font-size':20,fill:'#fff',visibility:'hidden'},g);o.flat.textContent='CREV.';
-    const bx=right?x-16:x+W+6;
-    o.disc=svg('rect',{x:bx,y:y+20,width:10,height:60,rx:2,fill:COL.off},g);
-    const tx=right?x+W+14:x-14, an=right?'start':'end';
-    o.temp=svg('text',{x:tx,y:y+30,'text-anchor':an,'font-family':'Barlow Condensed','font-weight':800,'font-size':38,fill:COL.ink},g);
-    o.wear=svg('text',{x:tx,y:y+57,'text-anchor':an,'font-family':'Barlow Condensed','font-weight':700,'font-size':24,fill:COL.ink2},g);
-    o.pres=svg('text',{x:tx,y:y+80,'text-anchor':an,'font-family':'Barlow Condensed','font-weight':700,'font-size':20,fill:COL.ink2},g);
-    o.brk=svg('text',{x:tx,y:y+102,'text-anchor':an,'font-family':'Barlow Condensed','font-weight':700,'font-size':18,fill:COL.dim},g);
-    svg('text',{x:right?x+W:x,y:y-6,'text-anchor':right?'end':'start','font-family':'Barlow','font-weight':700,'font-size':11,fill:COL.dim,'letter-spacing':'1.2'},g).textContent=name;
+    const o={};const W=70,H=164;
+    o.frame=svg('rect',{x:x-1,y:y-1,width:W+2,height:H+2,rx:8,fill:'#060909',stroke:COL.frame,'stroke-width':1.2},g);
+    o.band=[0,1,2].map(i=>svg('rect',{x:x+1+i*22.7,y:y+1,width:21.7,height:H-2,rx:i===0||i===2?6:0,fill:COL.off},g));
+    svg('rect',{x:x,y:y+H+7,width:W,height:6,rx:1,fill:COL.off},g);
+    o.wearBar=svg('rect',{x:x,y:y+H+7,width:W,height:6,rx:1,fill:COL.ink2},g);
+    o.flat=svg('text',{x:x+W/2,y:y+H/2+8,'text-anchor':'middle','font-family':'Barlow Condensed','font-weight':800,'font-size':22,fill:'#fff',visibility:'hidden'},g);o.flat.textContent='CREV.';
+    const bx=right?x+W+6:x-16;
+    o.disc=svg('rect',{x:bx,y:y+40,width:10,height:84,rx:2,fill:COL.off},g);
+    const tx=right?x+W+24:x-24, an=right?'start':'end';
+    o.temp=svg('text',{x:tx,y:y+46,'text-anchor':an,'font-family':'Barlow Condensed','font-weight':800,'font-size':46,fill:COL.ink},g);
+    o.wear=svg('text',{x:tx,y:y+84,'text-anchor':an,'font-family':'Barlow Condensed','font-weight':700,'font-size':28,fill:COL.ink2},g);
+    o.pres=svg('text',{x:tx,y:y+118,'text-anchor':an,'font-family':'Barlow Condensed','font-weight':700,'font-size':26,fill:COL.ink2},g);
+    o.brk=svg('text',{x:tx,y:y+150,'text-anchor':an,'font-family':'Barlow Condensed','font-weight':700,'font-size':24,fill:COL.dim},g);
+    svg('text',{x:right?x+W:x,y:y-8,'text-anchor':right?'end':'start','font-family':'Barlow','font-weight':700,'font-size':11,fill:COL.dim,'letter-spacing':'1.2'},g).textContent=name;
     o.x=x;o.y=y;o.W=W;o.H=H;return o;});
-  T.bbK=svg('text',{x:215,y:222,'text-anchor':'middle','font-family':'Barlow','font-weight':700,'font-size':11,fill:COL.dim,'letter-spacing':'1.4'},g);T.bbK.textContent='RÉPARTITION';
-  T.bb=svg('text',{x:215,y:256,'text-anchor':'middle','font-family':'Barlow Condensed','font-weight':800,'font-size':38,fill:COL.ink},g);
-  T.mig=svg('text',{x:215,y:276,'text-anchor':'middle','font-family':'Barlow Condensed','font-weight':700,'font-size':17,fill:COL.ink2},g);
-  T.arbF=svg('text',{x:215,y:113,'text-anchor':'middle','font-family':'Barlow Condensed','font-weight':700,'font-size':20,fill:COL.ink},g);
-  T.arbR=svg('text',{x:215,y:308,'text-anchor':'middle','font-family':'Barlow Condensed','font-weight':700,'font-size':20,fill:COL.ink},g);
-  T.cmp=svg('text',{x:12,y:368,'font-family':'Barlow','font-weight':700,'font-size':12,fill:COL.dim,'letter-spacing':'1.2'},g);
-  T.ref=svg('text',{x:418,y:368,'text-anchor':'end','font-family':'Barlow','font-weight':600,'font-size':12,fill:COL.dim},g);
-  T.bbBox=svg('rect',{x:176,y:206,width:78,height:80,rx:3,fill:'none',stroke:'transparent','stroke-width':2},g);
-  T.arbBox=svg('rect',{x:170,y:95,width:90,height:24,rx:3,fill:'none',stroke:'transparent','stroke-width':2},g);
+  T.cmp=svg('text',{x:215,y:466,'text-anchor':'middle','font-family':'Barlow','font-weight':700,'font-size':12,fill:COL.dim,'letter-spacing':'1.4'},g);
 })();
 
-// Électronique : 4 emplacements fixes. Le 4e prend ABS, sinon migration, sinon reste vide (même place pour tous).
+// Électronique : 4 emplacements fixes. Le 4e prend l'ABS si la voiture l'a, sinon reste vide.
 const CELLS=[{id:'tc',k:'TC'},{id:'cut',k:'TC Cut'},{id:'slip',k:'TC Slip'},{id:'x4',k:'ABS'}];
 (function(){const box=$('cells');CELLS.forEach((c,i)=>{const d=document.createElement('div');d.className='cell';d.id='cell-'+c.id;d.style.left=(i*108)+'px';d.style.width='108px';
   d.innerHTML=`<span class="k">${c.k}</span><span class="act"></span><span class="num">—</span>`;box.appendChild(d);c.el=d;c.kEl=d.querySelector('.k');c.v=d.querySelector('.num');});})();
-
-// Entrées : régime numérique, barres et traces accélérateur/frein (5 s)
-const inp={};(function(){const g=$('inSvg');
-  inp.rpm=svg('text',{x:14,y:46,'font-family':'Barlow Condensed','font-weight':800,'font-size':42,fill:COL.ink},g);
-  svg('text',{x:14,y:64,'font-family':'Barlow','font-weight':700,'font-size':11,fill:COL.dim,'letter-spacing':'1.2'},g).textContent='TR/MIN';
-  inp.shift=svg('text',{x:300,y:30,'text-anchor':'end','font-family':'Barlow Condensed','font-weight':700,'font-size':17,fill:COL.ink2},g);
-  inp.tl=svg('text',{x:300,y:52,'text-anchor':'end','font-family':'Barlow Condensed','font-weight':700,'font-size':17,fill:COL.ink2},g);
-  for(let i=0;i<4;i++)svg('line',{x1:14,x2:300,y1:82+i*28,y2:82+i*28,stroke:COL.off,'stroke-width':1},g);
-  inp.thr=svg('polyline',{fill:'none',stroke:COL.go,'stroke-width':2.4,'stroke-linejoin':'round',points:''},g);
-  inp.brk=svg('polyline',{fill:'none',stroke:COL.slow,'stroke-width':2.4,'stroke-linejoin':'round',points:''},g);
-  inp.bT=svg('rect',{x:322,y:0,width:20,height:0,fill:COL.go},g);inp.bB=svg('rect',{x:348,y:0,width:20,height:0,fill:COL.slow},g);
-  svg('rect',{x:322,y:14,width:20,height:160,fill:'none',stroke:COL.off2},g);svg('rect',{x:348,y:14,width:20,height:160,fill:'none',stroke:COL.off2},g);
-})();
-const HIST=150, hT=new Float32Array(HIST), hB=new Float32Array(HIST);let hI=0;
 
 // Secteurs
 const secEl=[1,2,3].map(i=>{const d=document.createElement('div');d.className='sec';d.style.left=((i-1)*138)+'px';d.innerHTML=`<span class="k">S${i}</span><span class="num">—</span>`;$('secs').appendChild(d);return d;});
@@ -427,38 +363,28 @@ function drawSlow(force){
   const m=cur, nd=m.nodata; const V=v=>nd?null:v;
   // bandeau
   txt('sSess',m.sess.type);txt('sLap',nd?NA:String(m.sess.lap));txt('sLeft',hms(V(m.sess.left)));txt('sTrack',ok(V(m.sess.track))?m.sess.track+'°':NA);txt('sAir',ok(V(m.sess.air))?m.sess.air+'°':NA);txt('sWet',m.sess.wet);txt('sClock',m.sess.clock);
-  txt('sTL',m.sess.tl.steps>0&&!nd?'LIMITES '+m.sess.tl.steps+'/'+(m.sess.tl.per*4):'');
   let al='',fr='';if(m.flags.yellow){al=m.flags.yellow==='FCY'?'FCY':'JAUNE '+m.flags.yellow;fr='yellow';}
   if(m.flags.blue){fr='blue blink';} if(m.pit&&!m.pit.limiter){fr='red blink';al='LIMITEUR !';}
   const tagE=$('sAlert');const html=(al?`<span class="tag ${fr.startsWith('red')?'r':'y'}">${al}</span>`:'')+(m.flags.blue?'<span class="tag b">BLEU</span>':'')+(m.flags.pen?`<span class="tag r">${m.flags.pen}</span>`:'');
   if(last.get('alert')!==html){last.set('alert',html);tagE.innerHTML=html;}
   const af=$('alertFrame');if(last.get('af')!==fr){last.set('af',fr);af.className=fr;}
   cls($('nodata'),'on',nd);
-  // position
-  const P=m.pos;txt('pPos',nd?NA:'P'+P.p);txt('pClsN',m.car.cls);$('pCls').style.background=m.car.clsColor;
-  const who=(o,id)=>{const h=nd?'<span style="color:var(--dim)">—</span>':`<em style="background:${o.c}">${o.n.split(' ')[0]}</em>${o.n.split(' ').slice(1).join(' ')}`;if(last.get(id)!==h){last.set(id,h);$(id).innerHTML=h;}};
-  who(P.ahead,'pAh');who(P.behind,'pBh');txt('pAhG',nd?NA:sgn(P.ahead.g,2));txt('pBhG',nd?NA:sgn(P.behind.g,2));
-  color('pAhG',Math.abs(P.ahead.g)<1?COL.warn:COL.ink);color('pBhG',Math.abs(P.behind.g)<1?COL.warn:COL.ink);
   // hybride (ou remplaçant)
   const H=m.hyb, hasH=m.car.hybrid;
-  txt('hybLab',hasH?'Batterie hybride':'Référence classe');
-  attr(hyb.on,'visibility',hasH?'visible':'hidden');
+  $('hyb').style.display=hasH?'':'none';
+  const core=$('core');core.style.top=hasH?'162px':'62px';core.style.height=hasH?'380px':'480px';cls(core,'tall',!hasH);
   if(hasH){
     const soc=V(H.soc);const lit=ok(soc)?Math.round(soc/100*24):0;const cc=!ok(soc)?COL.off:soc<20?COL.slow:soc<40?COL.warn:COL.deploy;
     hyb.chev.forEach((c,i)=>attr(c,'fill',i<lit?cc:COL.off));
     hyb.soc.textContent=ok(soc)?soc.toFixed(0)+' %':NA;attr(hyb.soc,'fill',ok(soc)&&soc<20?COL.slow:COL.ink);
-    hyb.map.textContent=ok(V(H.map))?'CARTO '+H.map+' · '+(H.map*20)+' kW':'CARTO —';
-    hyb.reg.textContent=H.regen?`REGEN ${H.regen.lvl} · relevé au stand ${H.regen.at}`:'REGEN — · pas encore relevée';
-  } else drawRelative(m);
-  attr(hyb.rel,'visibility',hasH?'hidden':'visible');
-  // électronique : 4e case = ABS si la voiture l'a, sinon migration, sinon vide
+  }
+  // électronique : 4e case = ABS si la voiture l'a, sinon vide
   const E=m.elec, car=m.car;
-  const x4=car.absMax>0?{k:'ABS',v:E.abs,abs:true}:car.migMax>0?{k:'Migration',v:E.mig}:{k:'—',v:null,absent:true};
+  const x4=car.absMax>0?{k:'ABS',v:E.abs,abs:true}:{k:'ABS',v:null,absent:true};
   const vals={tc:[E.tc,car.tcMax],cut:[E.cut,car.cutMax],slip:[E.slip,car.slipMax],x4:[x4.v,x4.absent?0:1]};
   CELLS.forEach(c=>{const [v,max]=vals[c.id];const absent=!max;cls(c.el,'absent',absent);c.v.textContent=absent?'—':nd||!ok(v)?NA:String(v);
     if(c.id==='x4'){c.kEl.textContent=x4.k;cls(c.el,'abs',!!x4.abs);}
     cls(c.el,'hl',!!(m.rot&&m.rot.widget===c.id));});
-  txt('eWat',ok(V(E.water))?E.water+'°':NA);txt('eOil',ok(V(E.oil))?E.oil+'°':NA);txt('eMap',ok(V(E.map))?String(E.map):NA);
   // pneus
   const TY=m.tyres;T.w.forEach((o,i)=>{const w=TY.w[i];const z=v=>nd?null:v;
     o.band.forEach((b,j)=>attr(b,'fill',tempCol(z(w.t[j]),TY.opt)));
@@ -467,12 +393,9 @@ function drawSlow(force){
     o.temp.textContent=ok(z(w.core))?w.core+'°':NA;attr(o.temp,'fill',ok(z(w.core))?tempCol(w.core,TY.opt):COL.dim);
     o.wear.textContent=ok(z(w.wear))?w.wear.toFixed(0)+' %':NA;
     o.pres.textContent=pr(z(w.p))+' '+(pressUnit==='kpa'?'kPa':pressUnit);
-    o.brk.textContent='F '+(ok(z(w.b))?w.b+'°':NA);
+    o.brk.textContent=ok(z(w.b))?w.b+'°':NA;
     attr(o.flat,'visibility',w.flat?'visible':'hidden');});
-  T.bb.textContent=ok(V(E.bb))?E.bb.toFixed(1):NA;T.mig.textContent=car.migMax>0&&ok(V(E.mig))?'MIGRATION '+E.mig+'/'+car.migMax:'';
-  T.arbF.textContent='ARB AV '+(ok(V(E.arbF))?'P'+E.arbF:NA);T.arbR.textContent='ARB AR '+(ok(V(E.arbR))?'P'+E.arbR:NA);
-  T.cmp.textContent='GOMME '+TY.cmp+' · IDÉALE '+TY.opt+'° (JEU)';T.ref.textContent='barre : gomme restante';
-  attr(T.bbBox,'stroke',m.rot&&m.rot.widget==='bb'?COL.cyan:'transparent');
+  T.cmp.textContent=TY.cmp;
   // chronos
   const TI=m.times;txt('tEst',nd?NA:lap(TI.est));color('tEst',TI.est<TI.best?COL.best:TI.delta<0?COL.go:COL.warn);
   txt('tLast',nd?NA:lap(TI.last));txt('tBest',nd?NA:lap(TI.best));cls($('tInv'),'on',TI.inv);
@@ -482,8 +405,8 @@ function drawSlow(force){
   if(showObj){txt('stL',String(S.laps));txt('stT',hms(S.time));
     const dp=S.pace-S.paceT, dv=S.ve-S.veT, dw=S.wear-S.wearT;
     txt('stP',sgn(dp,2));color('stP',dp>0?COL.warn:COL.go);txt('stPa',lap(S.pace));
-    txt('stV',sgn(dv,2));color('stV',dv>0?COL.warn:COL.go);txt('stVa',S.ve.toFixed(2));txt('stVt',S.veT.toFixed(2));
-    txt('stW',sgn(dw,2));color('stW',dw>0?COL.warn:COL.go);txt('stWa',S.wear.toFixed(2));txt('stWt',S.wearT.toFixed(2));}
+    txt('stV',sgn(dv,2));color('stV',dv>0?COL.warn:COL.go);txt('stVt',S.veT.toFixed(2));
+    txt('stW',sgn(dw,2));color('stW',dw>0?COL.warn:COL.go);txt('stWt',S.wearT.toFixed(2));}
   // stands
   cls($('times'),'pit',!!m.pit);if(m.pit){txt('ppPlan',m.pit.plan.toFixed(1)+' s');txt('ppSince',hms(m.pit.since));txt('ppMenu',m.pit.menu);txt('ppDone',m.pit.done);}
   cls($('delta'),'line',m.line);
@@ -492,7 +415,7 @@ function drawSlow(force){
   $('eVE').style.display=hasVE?'':'none';
   const fu=$('eFu');fu.style.top=hasVE?'100px':'14px';
   if(hasVE){txt('veBig',nd?NA:EN.ve.toFixed(1));$('veBig').insertAdjacentHTML('beforeend','');
-    fillSeg(veSeg,nd?null:EN.ve/100,EN.ve<10?COL.slow:COL.cyan);txt('veLaps',nd?NA:EN.veLaps.toFixed(1));txt('veTime',nd?NA:hms(EN.veTime));txt('veAvg',nd?NA:EN.veAvg.toFixed(2));
+    fillSeg(veSeg,nd?null:EN.ve/100,EN.ve<10?COL.slow:COL.cyan);txt('veLaps',nd?NA:EN.veLaps.toFixed(1));txt('veAvg',nd?NA:EN.veAvg.toFixed(2));
     cls($('eVE'),'alert',!nd&&EN.veLaps<3);}
   txt('fuBig',nd?NA:EN.fuel.toFixed(1));fillSeg(fuSeg,nd?null:EN.fuel/EN.fuelMax,EN.fuelLaps<3?COL.slow:COL.gold);txt('fuLaps',nd?NA:EN.fuelLaps.toFixed(1));txt('fuAvg',nd?NA:EN.fuelAvg.toFixed(2));
   cls($('eFu'),'alert',!nd&&EN.fuelLaps<3);
@@ -502,27 +425,15 @@ function drawSlow(force){
   const tl=m.sess.tl, maxS=tl.per*4;tlSeg.forEach((r,i)=>{attr(r,'visibility',!nd&&tl.steps>0&&i<maxS?'visible':'hidden');attr(r,'fill',i<tl.steps?(tl.steps>maxS*0.8?COL.slow:COL.warn):COL.off);});
   // rotary
   const R=m.rot, re=$('rot');cls(re,'on',!!R);
-  if(R){txt('rSl','ROTARY '+R.slot);txt('rNm',R.name);txt('rPs',R.pos);txt('rVal',R.val);txt('rExt',R.widget?'Case surlignée : '+R.name:'Fonction hors dash');
-    const box={l:12,t:166,w:424,h:372}; /* recouvre le cadre Pneus le temps de la notification */Object.assign(re.style,{left:box.l+'px',top:box.t+'px',width:box.w+'px',height:box.h+'px'});}
+  if(R){txt('rSl','ROTARY '+R.slot);txt('rNm',R.name);txt('rPs','');txt('rVal',R.val);txt('rExt','');
+    const box={l:12,t:66,w:424,h:472}; /* recouvre le cadre Pneus le temps de la notification */Object.assign(re.style,{left:box.l+'px',top:box.t+'px',width:box.w+'px',height:box.h+'px'});}
   // centre (pit)
   const box=$('cBox');cls(box,'pit',!!(m.pit&&m.pit.limiter));cls(box,'pitwarn',!!(m.pit&&!m.pit.limiter));cls($('cLim'),'on',!!m.pit);
   txt('cGlab',m.pit&&!m.pit.limiter?'LIMITEUR COUPÉ':'LIMITEUR STANDS');
   txt('cMax','/ '+m.car.gears);
-  txt('dRef',nd?'—':'Meilleur tour perso');
 }
 function fillSeg(a,frac,col){const n=a.length;const lit=ok(frac)?Math.round(Math.max(0,Math.min(1,frac))*n):0;a.forEach((r,i)=>attr(r,'fill',i<lit?col:COL.off));}
-function drawRelative(m){const g=hyb.rel;const key='ref'+m.car.cls+m.nodata;if(last.get('relk')===key)return;last.set('relk',key);g.textContent='';
-  // Référence de la classe (classement LMU) : écart au leader, meilleur tour de la classe et qui l'a fait. Faits seulement.
-  const ref=m.car.cls==='GT3'?{lead:'+18.6',best:'3:54.902',who:'#46 BMW M4 GT3'}:{lead:'+41.3',best:'3:28.115',who:'#28 IDEC Sport'};
-  if(m.car.cls==='HYPER')ref.lead='+12.4';
-  const t=(x,y,str,o)=>{const e=svg('text',Object.assign({x,y,'font-family':'Barlow Condensed','font-weight':700,'font-size':20,fill:COL.ink},o||{}),g);e.textContent=m.nodata?'—':str;return e;};
-  const k=(x,y,str,a)=>{const e=svg('text',{x,y,'text-anchor':a||'start','font-family':'Barlow','font-weight':700,'font-size':11,fill:COL.dim,'letter-spacing':'1.2'},g);e.textContent=str;};
-  k(12,22,'LEADER CLASSE');t(12,58,ref.lead,{'font-size':38,'font-weight':800});
-  k(370,22,'MEILLEUR TOUR CLASSE','end');t(370,58,ref.best,{'text-anchor':'end','font-size':38,'font-weight':800,fill:COL.best});
-  t(370,78,ref.who,{'text-anchor':'end','font-size':16,fill:COL.ink2,'font-weight':600});
-  k(12,78,'SANS HYBRIDE · ZONE RÉUTILISÉE');}
-
-/* =============== rendu « rapide » : 30 Hz (rapport, régime, vitesse, pédales, delta, puissance hybride) =============== */
+/* =============== rendu « rapide » : 30 Hz (rapport, régime, vitesse, delta, puissance hybride) =============== */
 let t0=performance.now(), animOn=true, showObj=true, lastFast=0;
 function sim(t){ // tour fictif de 30 s en boucle, uniquement pour juger le mouvement
   const x=(((t/1000)%30)+30)%30; let spd=120,thr=0,brk=0;
@@ -544,13 +455,6 @@ function drawFast(now){
   const lit=ok(rpm)?Math.round(Math.min(1,rpm/car.max)*RPMN):0, sIdx=Math.round(shift/car.max*RPMN);
   const flash=r>=1&&Math.floor(now/90)%2===0;
   rpmSeg.forEach((s,i)=>{let c=COL.off;if(i<lit){c=i>=sIdx?COL.best:i>=sIdx-4?COL.slow:i>=sIdx-10?COL.warn:COL.go;if(flash)c=COL.best;}attr(s,'fill',c);});
-  inp.rpm.textContent=ok(rpm)?Math.round(rpm).toLocaleString('fr-FR'):NA;inp.shift.textContent=nd?'':'PASSAGE R'+gear+' · '+shift.toLocaleString('fr-FR');
-  inp.tl.textContent=nd?'':'MAX '+car.max.toLocaleString('fr-FR');
-  // pédales
-  hT[hI]=nd?0:thr;hB[hI]=nd?0:brk;hI=(hI+1)%HIST;
-  let pt='',pb='';for(let i=0;i<HIST;i++){const j=(hI+i)%HIST;const x=(14+i*(286/(HIST-1))).toFixed(1);pt+=x+','+(166-hT[j]*80).toFixed(1)+' ';pb+=x+','+(166-hB[j]*80).toFixed(1)+' ';}
-  inp.thr.setAttribute('points',pt);inp.brk.setAttribute('points',pb);
-  attr(inp.bT,'y',(174-thr*160).toFixed(1));attr(inp.bT,'height',(thr*160).toFixed(1));attr(inp.bB,'y',(174-brk*160).toFixed(1));attr(inp.bB,'height',(brk*160).toFixed(1));
   // delta
   const dv=nd?null:delta;txt('dVal',ok(dv)?sgn(dv,3):'-.---');color('dVal',!ok(dv)?COL.dim:dv<0?COL.go:COL.slow);
   const n=dSeg.length,c=n/2;const k=ok(dv)?Math.round(Math.max(-1,Math.min(1,dv))*c):0;
@@ -559,7 +463,7 @@ function drawFast(now){
   if(car.hybrid){let kw=m.hyb.kw;if(animOn&&!nd&&!m.pit&&scen!=='2'){kw=brk>0.2?-Math.round(brk*200):thr>0.95&&spd>120?160:0;}
     const st=nd?null:kw;const w=ok(st)?Math.min(108,Math.abs(st)/200*108):0;
     attr(hyb.pw,'x',ok(st)&&st<0?(122-w).toFixed(1):'122');attr(hyb.pw,'width',w.toFixed(1));attr(hyb.pw,'fill',st<0?COL.regen:COL.deploy);
-    hyb.pwT.textContent=!ok(st)?NA:st===0?'0 kW':(st<0?'RECHARGE '+Math.abs(st)+' kW':'DÉPLOIE '+st+' kW');attr(hyb.pwT,'fill',st<0?COL.regen:st>0?COL.deploy:COL.ink2);}
+    hyb.pwT.textContent=!ok(st)?NA:st===0?'0 kW':(st<0?'−':'+')+Math.abs(st)+' kW';attr(hyb.pwT,'fill',st<0?COL.regen:st>0?COL.deploy:COL.ink2);}
   // estimé et en cours suivent le delta
   if(!nd){txt('tCur',lap(m.times.cur+((now-t0)/1000%30)));txt('tEst',lap(m.times.best+delta));}
 }

@@ -275,19 +275,20 @@ Grille fixe 1280 × 750, trois colonnes 440 / 384 / 440, quatre bandes : shift l
 ruban (90 px), corps (380 px), bas (190 px). Réduite proportionnellement aux autres écrans, jamais réarrangée (même
 règle que le mur).
 
-| Zone | Contenu | Pourquoi |
-|---|---|---|
-| Bande RPM pleine largeur | 46 segments, zones relatives au seuil du rapport engagé, violet au passage | Vision périphérique ; absent chez Neo (qui colore le fond du rapport) : on garde les deux |
-| Bandeau | Séance, tour, temps restant, limites de piste · drapeaux/pénalités au centre · piste, air, humidité, heure | Infos lentes, une ligne ; les alertes y ont leur étiquette sans masquer de données |
-| Haut gauche « Course » | Position + couleur de classe, voiture devant/derrière avec écart (jaune sous 1 s) | Même place que le mini classement Neo |
-| Haut centre « Batterie hybride » | Chevrons de charge, puissance instantanée signée, carto + kW, consigne REGEN avec heure | Les quatre grandeurs hybrides séparées et nommées |
-| Haut droit « Delta » | Delta 54 px + barre ±1 s ; remplacé 3 s par le résumé du tour au passage de la ligne | Place Neo ; vert = plus rapide |
-| Gauche « Pneus · freins · équilibre » | Voiture de dessus originale, 3 bandes de température par pneu, barre de gomme restante, disque coloré, temp./usure/pression/frein en chiffres, répartition + migration au centre, ARB AV/AR | Lecture mécanique d'un coup d'œil, comme Neo, en plus grand |
-| Centre | Vitesse 96 px, rapport 272 px dont le fond suit le régime, vert au limiteur, rouge clignotant sans limiteur dans la voie, limites de piste | Le rapport domine |
-| Droite « Chronos » | Estimé, en cours, dernier, meilleur ; 3 secteurs (violet record, vert mieux, jaune moins bien, cadre jaune si drapeau) ; bloc **Relais · objectifs équipe** | Place Neo + différenciation EM |
-| Bas gauche | TC, TC Cut, TC Slip, 4e case (ABS / migration / vide), témoin d'intervention ; eau, huile, carto | Chiffres de 78 px : lisibles à 7″ |
-| Bas centre | Régime en chiffres, seuil de passage, traces 5 s accélérateur/frein + barres | Utile, jamais critique : en bas |
-| Bas droit « Énergie » | VE (segments, tours, temps, conso moyenne 5) puis carburant ; batterie reste en haut | Trois énergies jamais mélangées |
+**Version 2 (retour de Nathan, 29/11)** : trop chargé, trop de texte. Retirés : cadre Course, régime et pédales,
+carto et consigne REGEN, répartition, ARB, migration, eau, huile, dessin de la voiture, libellés explicatifs.
+
+| Zone | Contenu |
+|---|---|
+| Bande RPM pleine largeur | 46 segments, zones relatives au seuil du rapport engagé, violet au passage |
+| Bandeau | Séance, tour, temps restant · drapeaux/pénalités au centre · piste, air, humidité, heure |
+| Gauche « Pneus · freins » (haut + corps) | 4 pneus seuls, 3 bandes de température, barre de gomme restante, disque coloré ; temp., usure, pression, frein en chiffres |
+| Haut centre « Hybride » | Chevrons de charge et %, puissance instantanée signée (±kW). Sans hybride : cadre retiré, le centre prend toute la hauteur |
+| Centre | Vitesse, rapport dont le fond suit le régime, vert au limiteur, rouge clignotant sans limiteur, limites de piste |
+| Droite « Chronos » (haut + corps) | Estimé, en cours, dernier, meilleur ; 3 secteurs ; bloc Relais · équipe (écart à l'objectif) ; page Stands au stand |
+| Bas gauche « Électronique » | TC, TC Cut, TC Slip, ABS (vide si la voiture ne l'a pas), chiffres de 104 px |
+| Bas centre « Delta » | Delta 104 px + barre ±1 s ; résumé du tour au passage de la ligne |
+| Bas droit « Énergie » | VE puis carburant, tours restants et conso par tour |
 
 **Priorités d'affichage** (une seule règle : une alerte ne cache jamais rapport, vitesse, delta ni énergie) :
 
