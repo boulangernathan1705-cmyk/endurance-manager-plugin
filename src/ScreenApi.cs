@@ -232,6 +232,7 @@ namespace EnduranceManager.SimHub
                         rotary = RotaryInputs.Copy(rotary);
                         plugin.SaveRotaries(rotary);
                         return Ok("Configuration rotary enregistrée.");
+                    case "raceDashLeds": plugin.SaveRaceDashLeds(on); return Ok();
                     case "laps": plugin.SetStintLaps((int?)a["value"] ?? plugin.Settings.StintLaps); return Ok();
                     case "paste": { string said = null; OnScreen(() => said = Paste(false)); return new { ok = said == null, message = said ?? "Code enregistré. Vérification auprès du site en cours…" }; }
                     case "linkCheck": plugin.LinkCheck?.Changed(plugin.Link); return Ok("Vérification relancée.");

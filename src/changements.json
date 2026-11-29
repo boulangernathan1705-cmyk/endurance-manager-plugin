@@ -2,6 +2,11 @@
   "version": "0.4.0",
   "changes": [
     {
+      "type": "mieux",
+      "text": "Race Dash V4.8 : rotary toujours affiché (dernière position gardée), Toyota et hybrides stables, batterie en barre pleine, chrono officiel reçu en retard pris en compte, préférence LED gardée.",
+      "page": "home"
+    },
+    {
       "type": "nouveau",
       "text": "Version de développement : Rotary Manager expérimental, jusqu’à quatre sélecteurs et apprentissage des positions. Fenêtres et essais matériels encore à faire.",
       "page": "home"

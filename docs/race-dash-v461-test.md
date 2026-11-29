@@ -22,3 +22,6 @@ Hybride : flèches bleues vers la gauche en décharge, grises au repos, vertes v
 
 ### Finition batterie V4.7.3
 Le SOC remplit une barre blanche sur fond gris, indépendamment du flux. Flèches bleues vers la gauche (décharge) ou vertes vers la droite (recharge) dans la barre ; aucune flèche au repos ou si le flux est inconnu. Libellé CARTO supprimé, valeur en kW conservée avec conversion existante. Aucun changement du feed ni des profils Lovely. Seuil de couleur du pourcentage bas inchangé (<20 %).
+
+## V4.8 — consolidation
+Voir [race-dash-v4.8.md](race-dash-v4.8.md) : causes du rotary et de la Toyota, batterie en barre pleine, chrono officiel en retard, performances, tests.

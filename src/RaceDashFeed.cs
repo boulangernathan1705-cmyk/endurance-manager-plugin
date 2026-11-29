@@ -1,4 +1,5 @@
-// Race Dash V4.6.1 beta: local-only, read-only snapshot. No synthetic driving values.
+// Race Dash V4.8: local-only, read-only snapshot. No synthetic driving values.
+// The car's traits and electronics (CarCapabilities) are learnt and kept; a value missing for a moment shows « — ».
 using System;
 using System.Linq;
 using System.Globalization;
@@ -10,7 +11,15 @@ namespace EnduranceManager.SimHub
     public sealed class RaceDashFeed
     {
         readonly Watched seen = new Watched();
-        sealed class Frame { public DateTime At; public object Data; }
+        // The JSON of a frame is written once, by the first request that reads it (WallServer serialises a JRaw as is).
+        sealed class Frame
+        {
+            public DateTime At; public object Data; JRaw json;
+            public JRaw Json => json ?? (json = new JRaw(Newtonsoft.Json.JsonConvert.SerializeObject(Data)));
+        }
+        readonly CarCapabilities caps = new CarCapabilities();
+        LiveLap[] cleanLaps = new LiveLap[0];
+        int summaryN = -1; bool summaryApprox, summaryEnriched;
         volatile Frame frame, motion;
         string key, driverContext;
         long driverSession;
@@ -33,37 +42,19 @@ namespace EnduranceManager.SimHub
         {
             seen.Seen();
             var f = frame;
-            return f != null && (DateTime.UtcNow - f.At).TotalMilliseconds < 1000 ? f.Data : new { nodata = true };
+            return f != null && (DateTime.UtcNow - f.At).TotalMilliseconds < 1000 ? (object)f.Json : NoData;
         }
-        public object ReadMotion() { var f=motion; return f!=null && (DateTime.UtcNow-f.At).TotalMilliseconds<300 ? f.Data : new { nodata=true }; }
-        public void Clear() { frame = null; motion = null; key = null; }
+        static readonly JRaw NoData = new JRaw("{\"nodata\":true}");
+        public object ReadMotion() { var f=motion; return f!=null && (DateTime.UtcNow-f.At).TotalMilliseconds<300 ? (object)f.Json : NoData; }
+        // Garage, menu or game closed: no frame is served, but the session's state (best lap, car traits) is kept, so a
+        // return from the garage in the same session does not lose the references. A new session resets it (key).
+        public void Clear() { frame = null; motion = null; }
+        internal object Snapshot() { var f = frame; return f?.Data; }
         static double? Num(double n) => double.IsNaN(n) || double.IsInfinity(n) ? (double?)null : n;
         static double? Range(double n, double min, double max) => n >= min && n <= max ? Num(n) : null;
         static double? Positive(double n) => n > 0 ? Num(n) : null;
         static double? Level(int n, int max) => max > 0 && n >= 0 && n <= max ? (double?)n : null;
-        internal static string Class(Sample s)
-        {
-            string c = (s.Class ?? "").ToUpperInvariant(), name = (s.Car ?? "").ToUpperInvariant();
-            if (c.Contains("GT3")) return "GT3";
-            if (c.Contains("GTE")) return "GTE";
-            if (c.Contains("LMP2")) return "LMP2";
-            if (c.Contains("LMP3")) return "LMP3";
-            if (c.Contains("LMDH")) return "LMDH";
-            if (c.Contains("LMH")) return "LMH";
-            if (name.Contains("963") || name.Contains("HYBRID V8") || name.Contains("V-SERIES") || name.Contains("A424") || name.Contains("ARX-06") || name.Contains("GMR-001") || name.Contains("SC63")) return "LMDH";
-            if (name.Contains("GR010") || name.Contains("499P") || name.Contains("9X8") || name.Contains("007") || name.Contains("VALKYRIE") || name.Contains("VANDERVELL")) return "LMH";
-            if (s.MotorState > 0 && s.MotorMapMax == 10) return "LMH";
-            if (s.MotorState > 0 && s.MotorMapMax == 5) return "LMDH";
-            return c;
-        }
-        public static string MapText(Sample s)
-        {
-            if (s.MotorState <= 0 || !Level(s.MotorMap, s.MotorMapMax).HasValue) return "—";
-            string cls = Class(s);
-            int step = cls == "LMH" ? 20 : cls == "LMDH" ? 10 : 0;
-            int max = cls == "LMH" ? 10 : cls == "LMDH" ? 5 : -1;
-            return step > 0 && s.MotorMap <= max ? (s.MotorMap * step).ToString(CultureInfo.InvariantCulture) + " kW" : "—";
-        }
+        internal static string Class(Sample s) => CarIdentity.Class(s);
         // Display references published by NeoSuperDash, not per-car physics limits.
         // https://www.overtake.gg/downloads/lmu-neosuperdash.77210/
         internal static double? BrakeReference(string cls)
@@ -169,44 +160,64 @@ namespace EnduranceManager.SimHub
             Average(l=>l.Fuel,out result.Fuel,out result.FuelN,out result.FuelProvisional);
             return result;
         }
-        // Independent display clock. Never promotes a locally measured or invalid lap to official best.
+        // Independent display clock. Every lap is timed, invalid ones too; only an official (LMU), valid lap outside the
+        // pits becomes the best. LMU may count the lap before it writes mLastLapTime: then the lap is shown measured
+        // (« ≈ », LastApprox) and replaced by the official time as soon as it arrives (up to 10 s later). The previous
+        // lap's time is never taken for the new one.
         internal sealed class DashClock
         {
-            int lap=-1,sector=-1;
-            double elapsed,et,rawLast;
-            bool startSeen,pit;
+            public const double OfficialWaitSeconds = 10;
+            int lap=-1,sector=-1,pendingLap=-1;
+            double elapsed,et,rawLast,pendingSince;
+            bool startSeen,pit,staleInvalid;
             public bool Invalid,LastInvalid,LastApprox,LastPit;
             public int Completed=-1;
-            public double? Last,Best;
+            public double? Last,Best,BestBefore;
             public double?[] Current=new double?[3],Previous=new double?[3];
             public bool[] Approx=new bool[3],PreviousApprox=new bool[3];
             public double? Elapsed=>Range(elapsed,0,3600);
+            public bool Pending=>pendingLap>=0&&pendingLap==Completed;
             public static double? Duration(double t)=>Range(t,.001,3600);
+            static bool Changed(double a,double b)=>Math.Abs(a-b)>.00001;
+            void OfficialSectors(Sample s,double official)
+            {
+                if(s.LastSector1>0&&s.LastSector2>s.LastSector1&&official>s.LastSector2)
+                {Previous=new double?[]{s.LastSector1,s.LastSector2-s.LastSector1,official-s.LastSector2};PreviousApprox=new bool[3];}
+                else if(Previous[0].HasValue&&Previous[1].HasValue)
+                {Previous[2]=Duration(official-Previous[0].Value-Previous[1].Value);PreviousApprox[2]=true;}
+            }
+            void Promote(double official)
+            {
+                if(!LastInvalid&&!LastPit&&(!Best.HasValue||official<Best.Value))Best=official;
+            }
             public void Update(Sample s,byte[] buffer)
             {
                 int sec=s.Sector==0?3:s.Sector;
                 var cur=Range(s.IntoLap,0,3600);
                 if(lap<0||s.LapsDone<lap||s.ET+1<et)
                 {
-                    lap=s.LapsDone;sector=sec;elapsed=cur??0;et=s.ET;rawLast=s.LastLap;
-                    Invalid=s.Invalid;pit=s.InPits;startSeen=cur.HasValue&&cur.Value<=1;
-                    Last=Duration(s.LastLap);Best=null;Completed=-1;LastInvalid=LastApprox=LastPit=false;
+                    lap=s.LapsDone;sector=sec;elapsed=cur??0;et=s.ET;rawLast=s.LastLap;pendingLap=-1;
+                    Invalid=s.Invalid;staleInvalid=false;pit=s.InPits;startSeen=cur.HasValue&&cur.Value<=1;
+                    Last=Duration(s.LastLap);Best=BestBefore=null;Completed=-1;LastInvalid=LastApprox=LastPit=false;
                     Current=new double?[3];Previous=new double?[3];Approx=new bool[3];PreviousApprox=new bool[3];
                 }
                 else if(s.LapsDone>lap)
                 {
                     bool next=s.LapsDone==lap+1;
                     var measured=next&&startSeen&&cur.HasValue&&s.ET>=et&&s.ET-et<=1?Duration(elapsed+s.ET-et-cur.Value):null;
-                    var official=Duration(s.LastLap);
-                    if(Invalid&&Math.Abs(s.LastLap-rawLast)<.00001)official=null;
+                    // Official only when LMU actually wrote a new last lap time (an unchanged value is the previous lap's).
+                    var official=Changed(s.LastLap,rawLast)?Duration(s.LastLap):null;
                     Last=official??measured;LastApprox=!official.HasValue&&measured.HasValue;LastInvalid=Invalid;LastPit=pit;Completed=s.LapsDone;
+                    BestBefore=Best;
                     Previous=next?(double?[])Current.Clone():new double?[3];PreviousApprox=next?(bool[])Approx.Clone():new bool[3];
-                    if(official.HasValue&&s.LastSector1>0&&s.LastSector2>s.LastSector1&&official.Value>s.LastSector2)
-                    {Previous=new double?[]{s.LastSector1,s.LastSector2-s.LastSector1,official.Value-s.LastSector2};PreviousApprox=new bool[3];}
+                    if(official.HasValue)OfficialSectors(s,official.Value);
                     else if(Last.HasValue&&Previous[0].HasValue&&Previous[1].HasValue)
                     {Previous[2]=Duration(Last.Value-Previous[0].Value-Previous[1].Value);PreviousApprox[2]=true;}
-                    if(official.HasValue&&!Invalid&&!pit&&(!Best.HasValue||official.Value<Best.Value))Best=official;
-                    lap=s.LapsDone;sector=sec;elapsed=cur??0;rawLast=s.LastLap;Invalid=s.Invalid;pit=s.InPits;
+                    if(official.HasValue)Promote(official.Value);
+                    pendingLap=official.HasValue?-1:s.LapsDone;pendingSince=s.ET;
+                    lap=s.LapsDone;sector=sec;elapsed=cur??0;rawLast=s.LastLap;pit=s.InPits;
+                    // The invalid flag of the lap just ended can linger a moment after the line: not the new lap's.
+                    Invalid=false;staleInvalid=LastInvalid;
                     startSeen=next&&cur.HasValue&&cur.Value<=2;Current=new double?[3];Approx=new bool[3];
                 }
                 else
@@ -216,7 +227,19 @@ namespace EnduranceManager.SimHub
                         double before=sector==1?0:Current[0]??double.NaN;
                         if(!Current[sector-1].HasValue){Current[sector-1]=Duration(cur.Value-before);Approx[sector-1]=Current[sector-1].HasValue;}
                     }
-                    sector=sec;elapsed=cur??elapsed;Invalid|=s.Invalid;pit|=s.InPits;
+                    sector=sec;elapsed=cur??elapsed;pit|=s.InPits;
+                    if(staleInvalid&&cur.HasValue&&cur.Value>=1.5)staleInvalid=false;
+                    if(!staleInvalid)Invalid|=s.Invalid;
+                    // The official time of the lap just completed, received late.
+                    if(pendingLap>=0)
+                    {
+                        if(s.LapsDone!=pendingLap||s.ET-pendingSince>OfficialWaitSeconds)pendingLap=-1;
+                        else if(Changed(s.LastLap,rawLast)&&Duration(s.LastLap) is double late)
+                        {
+                            Last=late;LastApprox=false;rawLast=s.LastLap;pendingLap=-1;
+                            OfficialSectors(s,late);Promote(late);
+                        }
+                    }
                 }
                 et=s.ET;
                 if(buffer==null||buffer.Length<LmuMemory.Size)return;
@@ -234,10 +257,14 @@ namespace EnduranceManager.SimHub
         }
         // LMU's raw electric motor state: 1 idle/off, 2 drawing, 3 regenerating. Unknown is not idle.
         internal static string HybridFlow(int motorState)=>motorState==2?"deploy":motorState==3?"regen":motorState==1?"idle":"unknown";
+        // A level read now, against the largest range seen for this car: a range at 0 for one frame = « — », never a lost box.
+        static double? LevelNow(int value, int maxNow, int maxSeen) => maxNow > 0 && maxSeen > 0 && value >= 0 && value <= maxSeen ? (double?)value : null;
+        object lapExtra; int lapExtraN = -1;
         public void Publish(Sample s, LiveSession session, CourseView course, PracticeView practice, RotaryInputs rotary, RotaryConfig[] config, bool slow, JObject profile = null, byte[] buffer = null, double? predicted = null, string setup = null, GameApi.RegenReading regen = null, double? light = null)
         {
             if (s.Garage || !s.Realtime || s.Wheels == null || s.Wheels.Length != 4) { Clear(); return; }
-            string cls = Class(s);
+            caps.Observe(s);
+            string cls = caps.Cls;
             string next = (session?.At ?? 0) + "|" + s.Track + "|" + s.Car + "|" + s.Session + "|" + s.Driver + "|" + s.Id;
             long sessionAt=session?.At ?? 0;
             if (driverSession!=sessionAt) { driverSession=sessionAt; driverContext=s.Driver; driverFromLap=0; }
@@ -248,6 +275,7 @@ namespace EnduranceManager.SimHub
                 chrono=new DashClock(); sectorReference = new double?[3]; lastSectorDelta = new double?[3];
                 veAvg = fuelAvg = best = last = classBest = null; veN = fuelN = 0; lastInvalid = false;
                 night=false; lastLight=null; motion=null; veProvisional=fuelProvisional=false;
+                cleanLaps = new LiveLap[0]; summaryN = -1; summaryApprox = summaryEnriched = false; lapExtra = null; lapExtraN = -1;
             }
             hasVe |= s.Energy > 0 && s.Energy <= 100;
             if (light.HasValue && light.Value>=0 && light.Value<=1) { lastLight=light; if (light.Value<.25) night=true; else if (light.Value>.40) night=false; }
@@ -260,42 +288,59 @@ namespace EnduranceManager.SimHub
                 cv = course; pv = practice;
                 var laps = session?.Laps ?? new List<LiveLap>();
                 var clean = laps.Where(l => !l.Invalid && !l.Pit && l.Time > 0).ToArray();
+                cleanLaps = clean;
                 var use=Consumption(laps,session?.Stops,driverFromLap,s.Wet,s.Rain);
                 veN=use.VeN; fuelN=use.FuelN; veAvg=use.Ve; fuelAvg=use.Fuel;
                 veProvisional=use.VeProvisional; fuelProvisional=use.FuelProvisional;
                 best = clean.Length>0?Positive(clean.Min(l=>l.Time)):null;
-                if(chrono.Best.HasValue&&(!best.HasValue||chrono.Best.Value<best.Value))best=chrono.Best;
                 var reference = clean.Where(l => l.S1 > 0 && l.S2 > 0 && l.S3 > 0).OrderBy(l => l.Time).FirstOrDefault();
                 sectorReference = reference == null ? new double?[3] : new[] { reference.S1, reference.S2, reference.S3 };
                 var lap = laps.LastOrDefault();
                 if(chrono.Completed<0&&lap!=null&&lap.N==s.LapsDone&&lap.Invalid)lastInvalid=true;
-                if (lap != null && lap.N == s.LapsDone && lap.Time > 0 && detailed != lap.N && !(chrono.LastApprox || (chrono.Completed==lap.N&&chrono.LastInvalid)))
+                // The recorder's lap (consumption, wear) completes the clock's summary, even for an invalid lap.
+                if (lap != null && lap.N == s.LapsDone && lap.Time > 0 && detailed != lap.N)
                 {
-                    completed = detailed = lap.N;
+                    detailed = lap.N;
+                    bool inv = lap.Invalid || (chrono.Completed == lap.N && chrono.LastInvalid);
                     var priorRef = clean.Where(l => l.N < lap.N && l.S1 > 0 && l.S2 > 0 && l.S3 > 0).OrderBy(l => l.Time).FirstOrDefault();
-                    lastSectorDelta = priorRef == null || lap.Invalid || lap.Pit ? new double?[3] : new[] { lap.S1-priorRef.S1, lap.S2-priorRef.S2, lap.S3-priorRef.S3 };
-                    var prior = clean.Where(l => l.N < lap.N).Select(l => l.Time).ToArray();
+                    lastSectorDelta = priorRef == null || inv || lap.Pit ? new double?[3] : new[] { lap.S1-priorRef.S1, lap.S2-priorRef.S2, lap.S3-priorRef.S3 };
                     double? wear = !lap.Pit && lap.Wear != null && lap.Wear.Length == 4 && lap.Wear.All(v => v >= 0 && v <= 100) ? Num(lap.Wear.Average()) : null;
                     bool targetVe = pv?.Energy.Title == "ÉNERGIE DU TOUR";
-                    lapSummary = new { n = lap.N, t = lap.Time, inv = lap.Invalid, pit=lap.Pit,
-                        d = prior.Length > 0 ? Num(lap.Time - prior.Min()) : null, ve = hasVe && !lap.Pit ? Positive(lap.Energy) : null, fu = !lap.Pit ? Positive(lap.Fuel) : null, wr = wear,
+                    lapExtra = new { ve = hasVe && !lap.Pit ? Positive(lap.Energy) : null, fu = !lap.Pit ? Positive(lap.Fuel) : null, wr = wear,
                         veT = hasVe && targetVe ? pv?.Energy.TargetNumber : null, fuT = !hasVe && !targetVe ? pv?.Energy.TargetNumber : null, wrT = pv?.Wear.TargetNumber, fuelOnly = !hasVe };
+                    lapExtraN = lap.N;
                 }
             }
             if(chrono.Best.HasValue&&(!best.HasValue||chrono.Best.Value<best.Value))best=chrono.Best;
-            if(chrono.Completed>=0&&chrono.Last.HasValue&&completed!=chrono.Completed){completed=chrono.Completed;lapSummary=new {n=completed,t=chrono.Last,inv=chrono.LastInvalid,pit=chrono.LastPit,approx=chrono.LastApprox};}
-            bool hybrid = s.MotorState > 0;
-            var max = new Dictionary<string, int> { ["tc"]=s.TCMax, ["cut"]=s.TCCutMax, ["slip"]=s.TCSlipMax, ["abs"]=s.ABSMax,
-                ["map"]=s.MotorMapMax, ["arbF"]=s.AntiSwayFrontMax, ["arbR"]=s.AntiSwayRearMax, ["migration"]=s.MigrationMax,
-                ["bb"]=s.RearBrakeBias > 0 && s.RearBrakeBias < 1 ? 1 : 0 };
-            if (!hybrid && (cls == "GT3" || cls == "GTE" || s.MotorMapMax > 2)) max["map"]=0;
-            var caps = max.Where(kv => kv.Value > 0).Select(kv => kv.Key).ToArray();
-            var elec = new { tc=Level(s.TC,s.TCMax),cut=Level(s.TCCut,s.TCCutMax),slip=Level(s.TCSlip,s.TCSlipMax),abs=Level(s.ABS,s.ABSMax),
-                map=Level(s.MotorMap,max["map"]),arbF=Level(s.AntiSwayFront,s.AntiSwayFrontMax),arbR=Level(s.AntiSwayRear,s.AntiSwayRearMax),
-                migration=Level(s.Migration,s.MigrationMax),bb=max["bb"]>0?Num((1-s.RearBrakeBias)*100):null };
+            // One end-of-lap summary: the clock's time (official, or measured « ≈ » until LMU confirms it), delta only for
+            // an official valid lap against the best before it, then the recorder's consumption when it arrives.
+            if (chrono.Completed>=0 && chrono.Last.HasValue)
+            {
+                int n = chrono.Completed;
+                bool enriched = lapExtra != null && lapExtraN == n;
+                if (n != summaryN || chrono.LastApprox != summaryApprox || enriched != summaryEnriched)
+                {
+                    double? prior = chrono.BestBefore;
+                    foreach (var l in cleanLaps) if (l.N < n && l.Time > 0 && (!prior.HasValue || l.Time < prior.Value)) prior = l.Time;
+                    bool official = !chrono.LastApprox, inv = chrono.LastInvalid, inPit = chrono.LastPit;
+                    double? d = official && !inv && !inPit && prior.HasValue ? Num(chrono.Last.Value - prior.Value) : null;
+                    var x = enriched ? JObject.FromObject(lapExtra) : new JObject();
+                    x["n"] = n; x["t"] = chrono.Last.Value; x["inv"] = inv; x["pit"] = inPit; x["approx"] = !official; x["d"] = d.HasValue ? (JToken)d.Value : JValue.CreateNull();
+                    if (!enriched) x["fuelOnly"] = !hasVe;
+                    lapSummary = x; completed = n;
+                    summaryN = n; summaryApprox = chrono.LastApprox; summaryEnriched = enriched;
+                }
+            }
+            bool hybrid = caps.Hybrid;
+            var max = new Dictionary<string, int>();
+            foreach (var k in CarCapabilities.Keys) max[k] = caps.Has(k) ? caps.Max[k] : 0;
+            var capList = caps.Capabilities;
+            var elec = new { tc=LevelNow(s.TC,s.TCMax,max["tc"]),cut=LevelNow(s.TCCut,s.TCCutMax,max["cut"]),slip=LevelNow(s.TCSlip,s.TCSlipMax,max["slip"]),abs=LevelNow(s.ABS,s.ABSMax,max["abs"]),
+                map=LevelNow(s.MotorMap,s.MotorMapMax,max["map"]),mapText=caps.MapText(s),arbF=LevelNow(s.AntiSwayFront,s.AntiSwayFrontMax,max["arbF"]),arbR=LevelNow(s.AntiSwayRear,s.AntiSwayRearMax,max["arbR"]),
+                migration=LevelNow(s.Migration,s.MigrationMax,max["migration"]),bb=max["bb"]>0&&s.RearBrakeBias>0&&s.RearBrakeBias<1?Num((1-s.RearBrakeBias)*100):null };
             config = config ?? new RotaryConfig[0];
             var now = DateTimeOffset.UtcNow;
-            var rots = config.Select((r,i) => { var v = rotary.View(i+1,now); return new { name=r.Name ?? "", pos=v?.Position, n=r.Positions?.Length ?? 0, label=v?.Label ?? "", widget=Widget(v?.WidgetId) }; }).ToArray();
+            var rots = config.Select((r,i) => { var v = rotary?.View(i+1,now); return new { name=r.Name ?? "", pos=v?.Position, n=r.Positions?.Length ?? 0, label=v?.Label ?? "", widget=Widget(v?.WidgetId) }; }).ToArray();
             var wheels = s.Wheels.Select(w => {
                 double? temp = w.Off ? null : Num(0.54*w.Temp+0.46*(w.InnerIn+w.InnerMid+w.InnerOut)/3);
                 return new { t=new[] {temp,temp,temp}, opt=Range(w.Optimal,40,150), wear=w.Off?null:Range(w.Wear*100,0,100), b=w.Off?null:Range(w.Brake,0,3000), pressure=w.Off?null:Range(w.Pressure,1,500), flat=w.Flat,off=w.Off };
@@ -308,8 +353,9 @@ namespace EnduranceManager.SimHub
             var sectorDeltas = Enumerable.Range(0,3).Select(i=>{
                 bool previous=sector==1&&chrono.Previous.Any(x=>x.HasValue);
                 double? t=previous?chrono.Previous[i]:chrono.Current[i];
-                double? d=previous?lastSectorDelta[i]:t-sectorReference[i];
                 bool inv=previous?chrono.LastInvalid:chrono.Invalid;
+                // A sector delta needs a valid reference and a timed sector; never against nothing.
+                double? d=inv?null:previous?lastSectorDelta[i]:t-sectorReference[i];
                 return new {t,d,inv,previous,approx=previous?chrono.PreviousApprox[i]:chrono.Approx[i],st=!inv&&d.HasValue&&d.Value<-.0005?"pb":!inv&&d.HasValue&&d.Value>.0005?"sl":null};
             }).ToArray();
             if (slow && buffer != null && buffer.Length >= LmuMemory.Size)
@@ -339,15 +385,17 @@ namespace EnduranceManager.SimHub
             string clock=tod.HasValue ? TimeSpan.FromSeconds(tod.Value%86400).ToString(@"hh\:mm") : "";
             string type=s.Session>=10?"COURSE":s.Session>=5&&s.Session<=8?"QUALIF":s.Session==9?"WARM-UP":"ESSAIS";
             string wet=s.Rain>=0.5?"PLUIE":s.Wet>=0.1||s.Rain>=0.1?"HUMIDE":"SEC";
-            // Keep raw sources distinct: MotorMap is live; garage regen is last-known, not a live command.
+            // Keep raw sources distinct: MotorMap is the selected setting; garage regen is last-known, not a live command.
+            // MotorState: 0 unavailable, 1 idle, 2 propulsion (deploy, battery discharging), 3 regeneration (charging).
             bool validRegen = regen != null && regen.Key == GameApi.RegenKey(s);
-            object hyb=hybrid?new {soc=Range(s.Battery*100,0,100),flow=HybridFlow(s.MotorState),mapSource="MotorMap",regenRaw=Num(s.Regen),
+            bool motorKnown = s.MotorState >= 1 && s.MotorState <= 3;
+            object hyb=hybrid?new {soc=motorKnown||s.Battery>0?Range(s.Battery*100,0,100):null,flow=HybridFlow(s.MotorState),mapText=elec.mapText,mapSource="MotorMap",regenRaw=Num(s.Regen),
                 regenGarage=validRegen?(int?)regen.Level:null,regenAt=validRegen?regen.At.ToString("o"):null}:null;
             object pit=s.PitLimiter || (s.InPits && s.LimiterAvailable && s.Speed>5) ? new {limiter=s.PitLimiter}:null;
             double? tlPoints=s.LimitsPerPoint>0?Num((double)s.TrackLimitsSteps/s.LimitsPerPoint):null;
             double? tlPenalty=s.LimitsPerPenalty>0 && s.LimitsPerPoint>0 ? Num((double)s.LimitsPerPenalty/s.LimitsPerPoint):null;
             frame=new Frame { At=DateTime.UtcNow,Data=new {
-                nodata=false,sessionKey=key,car=new {id=s.Car??"",cls,hybrid,ve=showVe,max,capabilities=caps,brakeMax=BrakeReference(cls),brakeSource=BrakeReference(cls).HasValue?"NeoSuperDash class reference":"unavailable",profile=(string)profile?["carId"],rpmSource=rp.redline.HasValue?((bool?)profile?["emLocalOverride"]==true?"Local":"Lovely"):rp.engineMax.HasValue?"LMU max":"unavailable"},
+                nodata=false,sessionKey=key,car=new {id=s.Car??"",cls,hybrid,ve=showVe,max,capabilities=capList,brakeMax=BrakeReference(cls),brakeSource=BrakeReference(cls).HasValue?"NeoSuperDash class reference":"unavailable",profile=(string)profile?["carId"],rpmSource=rp.redline.HasValue?((bool?)profile?["emLocalOverride"]==true?"Local":"Lovely"):rp.engineMax.HasValue?"LMU max":"unavailable"},
                 sess=new {type,lap=(int)s.LapsDone+1,left=Range(s.SessionLeft,0,864000),clock,track=Num(s.TrackTemp),air=Num(s.AirTemp),wet,
                     tl=new {steps=tlPoints,per=tlPenalty},night,light=lastLight,driver=s.Driver??"",setup,position=cv?.PosOverall,classPosition=cv?.PosInClass},
                 rots,rotHl=(int?)null,hyb,elec,tyres=new {cmp=new[]{s.FrontCompound??"",string.IsNullOrEmpty(s.RearCompound)?s.FrontCompound??"":s.RearCompound},opt=(double?)null,sets=cv?.NewTyres,w=wheels},

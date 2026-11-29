@@ -38,16 +38,16 @@ namespace EnduranceManager.SimHub.Replay
             m.Observe(2, true, new[] {1}, now.AddSeconds(3));
             Is(m.View(2, now.AddSeconds(3)).WindowVisible, "changement réaffiche le popup");
             m.Observe(1, true, new[] {1,2}, now);
-            Is(!m.View(1, now).Known, "entrées ambiguës");
+            Is(m.View(1, now).Position == 2, "entrées ambiguës (entre deux contacts) : dernière position gardée");
             m.Observe(1, true, new[] {13}, now);
-            Is(!m.View(1, now).Known, "position hors plage");
+            Is(m.View(1, now).Position == 2, "position hors plage ignorée");
             m.Observe(1, true, new[] {1}, now);
             m.Observe(1, false, new[] {1}, now);
             Is(!m.View(1, now).Known && m.View(1, now).WidgetId == null, "déconnexion efface le réglage actif");
             m.Observe(1, true, new[] {2}, now);
             Is(m.View(1, now).Label == "Volume radio", "reconnexion");
             m.Observe(1, true, new int[0], now);
-            Is(!m.View(1, now).Known, "aucune entrée active");
+            Is(m.View(1, now).Label == "Volume radio", "aucune entrée active (impulsion terminée) : dernière position gardée");
             m.Configure(1, new RotaryDefinition("Autre", new[] {"X","Y"}));
             Is(!m.View(1, now).Known, "reconfiguration invalide la position");
             m.Configure(4, null);
@@ -72,19 +72,70 @@ namespace EnduranceManager.SimHub.Replay
             inputs.Tick(p => p.EndsWith("B02") ? (object)"1" : false, now, stamp + step);
             Is(inputs.View(1, now).Label == "Radio", "position réelle suivante");
             inputs.Tick(p => p.EndsWith("B02") ? (object)true : null, now, stamp + 2 * step);
-            Is(!inputs.View(1, now).Known, "propriété manquante");
+            Is(inputs.View(1, now).Label == "Radio", "propriété manquante d'une autre position : la position active compte");
             inputs.Tick(p => true, now, stamp + 3 * step);
-            Is(!inputs.View(1, now).Known, "deux entrées actives");
+            Is(inputs.View(1, now).Label == "Radio", "deux entrées actives : dernière position gardée");
             inputs.Tick(p => 2, now, stamp + 4 * step);
-            Is(!inputs.View(1, now).Known, "valeur non booléenne");
+            Is(inputs.View(1, now).Label == "Radio", "valeur non booléenne : rien d'inventé");
             try { inputs.Configure(new[] {cfg,cfg}); Is(false, "doublon refusé"); } catch (ArgumentException) { }
             inputs.Tick(read, now, stamp + 5 * step);
             Is(inputs.View(1, now).Label == "TC" && inputs.View(2, now) == null, "config invalide ne change rien");
-            Is(!inputs.View(1, now.AddSeconds(1)).Known, "échantillon expiré lorsque SimHub ne rappelle plus le plugin");
+            Is(inputs.View(1, now.AddSeconds(1)).Known, "une seconde sans appel de SimHub : position gardée (plus d'expiration à 500 ms)");
+            Is(!inputs.View(1, now.AddSeconds(6)).Known, "SimHub ne rappelle plus le plugin depuis 5 s : position inconnue");
             inputs.Configure(null);
             int previousReads = reads;
             inputs.Tick(read, now, stamp + 6 * step);
             Is(reads == previousReads && inputs.View(1, now) == null, "désactivation");
+            // V4.8 : rotary à impulsions, à contact permanent, 12 positions, déconnexion, position inconnue au démarrage.
+            {
+                var pulse = new RotaryInputs();
+                var twelve = Enumerable.Range(1, 12).Select(i => new RotaryPositionConfig { Label = "F" + i, Input = RotaryInputs.Prefix + "Wheel_B" + i.ToString("00") }).ToArray();
+                pulse.Configure(new[] { new RotaryConfig { Name = "Multi", Positions = twelve } });
+                var t0 = DateTimeOffset.UtcNow; long s0 = System.Diagnostics.Stopwatch.GetTimestamp(); int k = 0;
+                void At(double sec, Func<string, object> r) => pulse.Tick(r, t0.AddSeconds(sec), s0 + (++k) * step);
+                Func<string, object> idle = p => false, none = p => null;
+                Func<string, object> on(int pos) => p => p.EndsWith("_B" + pos.ToString("00"));
+                At(0, idle);
+                Is(!pulse.View(1, t0).Known, "démarrage : aucune position inventée");
+                At(.1, on(7)); At(.15, idle); At(.6, idle); At(30, idle);
+                var v = pulse.View(1, t0.AddSeconds(30));
+                Is(v.Position == 7 && v.Label == "F7", "impulsion : position 7 gardée 30 s après le relâchement");
+                At(31, on(12)); At(31.05, idle);
+                Is(pulse.View(1, t0.AddSeconds(31.05)).Position == 12, "12 positions : la 12e");
+                At(32, p => p.EndsWith("_B11") || p.EndsWith("_B12"));
+                Is(pulse.View(1, t0.AddSeconds(32)).Position == 12, "contact permanent entre deux positions : pas de saut");
+                At(32.1, on(11));
+                Is(pulse.View(1, t0.AddSeconds(32.1)).Position == 11, "contact permanent : nouvelle position");
+                At(40, none); At(40.5, none);
+                Is(pulse.View(1, t0.AddSeconds(40.5)).Position == 11, "propriétés absentes moins d'une seconde : position gardée");
+                At(41.2, none);
+                Is(!pulse.View(1, t0.AddSeconds(41.2)).Known, "volant déconnecté (propriétés disparues) : position inconnue");
+                At(42, idle);
+                Is(!pulse.View(1, t0.AddSeconds(42)).Known, "reconnexion : rien d'inventé avant un vrai contact");
+                At(42.1, on(3));
+                Is(pulse.View(1, t0.AddSeconds(42.1)).Position == 3, "reconnexion : position réelle");
+                // SimHub that only exposes a property once pressed (null while idle, never false): null = not pressed.
+                var lazy = new RotaryInputs();
+                lazy.Configure(new[] { new RotaryConfig { Name = "R", Positions = twelve.Take(4).ToArray() } });
+                lazy.Tick(none, t0, s0 + 100 * step);
+                Is(!lazy.View(1, t0).Known, "propriétés jamais vues : inconnu");
+                lazy.Tick(p => p.EndsWith("_B02") ? (object)true : null, t0.AddSeconds(1), s0 + 101 * step);
+                lazy.Tick(none, t0.AddSeconds(5), s0 + 102 * step);
+                Is(lazy.View(1, t0.AddSeconds(5)).Position == 2, "propriétés nulles au repos : impulsion gardée");
+                // Partially learnt rotary: unmapped positions no longer make it unknown.
+                var part = new RotaryInputs();
+                var some = twelve.Select((p, i) => i < 6 ? p : new RotaryPositionConfig { Label = p.Label, Input = "" }).ToArray();
+                part.Configure(new[] { new RotaryConfig { Name = "P", Positions = some } });
+                part.Tick(on(5), t0, s0 + 200 * step);
+                Is(part.View(1, t0).Position == 5, "rotary appris en partie : les positions apprises marchent");
+                // Temporary window: only after a change, for its duration.
+                var tmp = new RotaryManager();
+                tmp.Configure(1, new RotaryDefinition("T", new[] {"A","B"}, mode: RotaryDisplayMode.Temporary, seconds: 2));
+                tmp.Observe(1, true, new[] {1}, t0);
+                tmp.Observe(1, true, new int[0], t0.AddSeconds(.2));
+                Is(tmp.View(1, t0.AddSeconds(1)).WindowVisible && !tmp.View(1, t0.AddSeconds(3)).WindowVisible && tmp.View(1, t0.AddSeconds(3)).Known,
+                    "fenêtre temporaire : 2 s après le changement, puis cachée ; la position reste connue pour le dash");
+            }
             var capture = new JoystickCapture();
             capture.Press("JoystickPlugin.GT_Neo_B01", now);
             Is(!capture.Pending, "aucune capture hors apprentissage");

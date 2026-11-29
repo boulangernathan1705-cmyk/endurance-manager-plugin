@@ -22,6 +22,8 @@ namespace EnduranceManager.SimHub
     public class Settings
     {
         public RotaryConfig[] Rotaries { get; set; } = new RotaryConfig[0];
+        // Race Dash: virtual RPM LEDs shown (off by default). Kept here, not only in the page, so it survives a port change.
+        public bool? RaceDashLeds { get; set; }
         public DisplayAssignment[] Displays { get; set; } = new DisplayAssignment[0];
         // The link code (the pilot's permanent key to the site). In memory only: written to SimHub's settings encrypted
         // for this Windows account (DPAPI, « CodeProtege »), never in clear any more (0.3.0, docs/securite-0.3.0.md).
@@ -531,7 +533,7 @@ namespace EnduranceManager.SimHub
                 if (Settings.MurX == x && Settings.MurY == y && Settings.MurW == w && Settings.MurH == h) return;
                 Settings.MurX = x; Settings.MurY = y; Settings.MurW = w; Settings.MurH = h;
                 this.SaveCommonSettings("GeneralSettings", Settings);
-            }, query => query == "raceDash=1" ? raceDash.Read() : query == "raceDashFast=1" ? raceDash.ReadMotion() : screenApi.State(query), body => screenApi.Act(body)) { Key = Settings.WallKey };
+            }, query => query == "raceDash=1" ? raceDash.Read() : query == "raceDashFast=1" ? raceDash.ReadMotion() : query == "raceDashPrefs=1" ? new { leds = Settings.RaceDashLeds } : screenApi.State(query), body => screenApi.Act(body)) { Key = Settings.WallKey };
         }
 
         // The profiles' popup on screen now, or null.
@@ -614,6 +616,15 @@ namespace EnduranceManager.SimHub
             try { this.SaveCommonSettings("GeneralSettings", Settings); }
             catch { Settings.Displays = previous; throw; }
             actions?.Sync();
+        }
+
+        public void SaveRaceDashLeds(bool on)
+        {
+            if (Settings.RaceDashLeds == on) return;
+            var previous = Settings.RaceDashLeds;
+            Settings.RaceDashLeds = on;
+            try { this.SaveCommonSettings("GeneralSettings", Settings); }
+            catch { Settings.RaceDashLeds = previous; throw; }
         }
 
         public void SaveRotaries(RotaryConfig[] requested)

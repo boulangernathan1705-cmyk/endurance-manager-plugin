@@ -27,14 +27,17 @@ namespace EnduranceManager.SimHub
         // A missing setting is not zero; zero is a valid level.
         static string Level(int value, int max) => max > 0 && value >= 0 && value <= max ? value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "—";
 
-        // The hybrid deployment map on LMU uses 0..10 (20 kW per step).
-        // The thermal map uses 0=Safety Car and 1=Race (LMU June/September 2024 release notes).
-        // Do not assign a label to an unrecognised map range.
+        // The hybrid map in kW comes from one place (CarIdentity.MapKw): LMH 0..10 = 0..200 kW, LMDh 0..5 = 0..50 kW.
+        // A hybrid stays hybrid when its motor state reads 0 for a moment (known model or LMDh). The thermal map uses
+        // 0=Safety Car and 1=Race (LMU June/September 2024 release notes). No label for an unrecognised map range.
         internal static string Cartography(Sample s)
         {
             if (s.MotorMapMax <= 0 || s.MotorMap < 0 || s.MotorMap > s.MotorMapMax) return "—";
-            if (s.MotorState > 0) return RaceDashFeed.MapText(s);
-            if (s.MotorMapMax >= 10 && s.MotorMap <= 10) return (s.MotorMap * 20).ToString(System.Globalization.CultureInfo.InvariantCulture) + " kW";
+            string cls = CarIdentity.Class(s);
+            bool? known = CarIdentity.KnownHybrid(s);
+            bool prototypeOrGt = cls == "GT3" || cls == "GTE" || cls == "LMP2" || cls == "LMP3";
+            bool hybrid = s.MotorState > 0 || known == true || cls == "LMDH" || (known != false && !prototypeOrGt && s.MotorMapMax >= 10);
+            if (hybrid && CarIdentity.MapKwText(CarIdentity.MapKw(cls, s.MotorMap, s.MotorMapMax)) is string kw) return kw;
             if (s.MotorMapMax <= 2 && s.MotorMap <= 1) return s.MotorMap == 0 ? "SAFETY CAR" : "COURSE";
             return Level(s.MotorMap, s.MotorMapMax);
         }

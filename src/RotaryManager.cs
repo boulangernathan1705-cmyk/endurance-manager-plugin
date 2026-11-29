@@ -82,8 +82,11 @@ namespace EnduranceManager.SimHub
             lock (gate) slots[i] = definition == null ? null : new Slot { Definition = definition };
         }
 
-        // Positions in the physical snapshot are one-based. Zero/multiple active inputs,
-        // unavailable device, or out-of-range input => unknown (never preserve a stale label).
+        // Positions in the physical snapshot are one-based.
+        // V4.8: a pulse rotary only holds its input for a few tens of milliseconds, a permanent one is briefly
+        // between two contacts. So zero or several active inputs HOLD the last position reliably seen; only a
+        // disconnected device (connected = false) or a new configuration makes it unknown. Exactly one valid
+        // active input is the only way to set a position: nothing is guessed at start-up.
         // Duplicate notifications of the same valid position do not restart a popup.
         public void Observe(int rotary, bool connected, IEnumerable<int> activePositions, DateTimeOffset now)
         {
@@ -92,19 +95,17 @@ namespace EnduranceManager.SimHub
             {
                 var slot = slots[i];
                 if (slot == null) return;
-                int? next = null;
-                if (connected && activePositions != null)
+                int? next = slot.Position;
+                if (!connected) next = null;
+                else if (activePositions != null)
                 {
+                    int? single = null; int count = 0;
                     foreach (var position in activePositions)
                     {
-                        if (position < 1 || position > slot.Definition.Count ||
-                            (next.HasValue && next.Value != position))
-                        {
-                            next = null;
-                            break;
-                        }
-                        next = position;
+                        if (position < 1 || position > slot.Definition.Count) { count = -1; break; }
+                        if (single != position) { single = position; count++; }
                     }
+                    if (count == 1) next = single;
                 }
                 if (slot.Position == next) return;
                 slot.Position = next;

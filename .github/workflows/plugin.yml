@@ -72,6 +72,17 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Tester l'écran du plugin dans le navigateur
         run: NODE_PATH="$RUNNER_TEMP/outils/node_modules" node tests/ecran-navigateur.mjs --photos "$RUNNER_TEMP/ecran"
+      - name: Tester le Race Dash dans le navigateur (géométrie, rotary, batterie, chrono, démo)
+        run: NODE_PATH="$RUNNER_TEMP/outils/node_modules" node tests/race-dash-navigateur.mjs --photos "$RUNNER_TEMP/ecran/race-dash"
+      - name: Benchmark du Race Dash, base de la PR contre la PR (indicatif)
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/benchmark"
+          git fetch --no-tags --depth=1 origin ${{ github.event.pull_request.base.sha }}
+          git show ${{ github.event.pull_request.base.sha }}:src/ecran/race-dash.html > "$RUNNER_TEMP/race-dash-avant.html"
+          NODE_PATH="$RUNNER_TEMP/outils/node_modules" node tests/race-dash-bench.mjs --avant "$RUNNER_TEMP/race-dash-avant.html" --secondes 15 --tours 2 | tee "$RUNNER_TEMP/benchmark/race-dash.txt"
+          cat "$RUNNER_TEMP/benchmark/race-dash.txt" >> "$GITHUB_STEP_SUMMARY"
       - name: Benchmark (rejeu et synthétique, indicatif)
         run: dotnet run --project tests/Benchmark -c Release -- --repetitions 1 --sortie "$RUNNER_TEMP/benchmark" --etiquette "ci-${GITHUB_SHA::7}"
       - uses: actions/upload-artifact@v4
@@ -80,6 +91,7 @@ jobs:
           name: ecran-et-benchmark-${{ github.sha }}
           path: |
             ${{ runner.temp }}/ecran/*.png
+            ${{ runner.temp }}/ecran/race-dash/*.png
             ${{ runner.temp }}/benchmark/*
           if-no-files-found: ignore
 

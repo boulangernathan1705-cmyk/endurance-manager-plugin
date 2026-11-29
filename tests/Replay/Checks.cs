@@ -36,7 +36,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & RaceDashTelemetry() & RaceDashConsumption() & RaceDashClock();
+            bool allOk = Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & RaceDashTelemetry() & RaceDashConsumption() & RaceDashClock() & RaceDashV48();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);
@@ -93,6 +93,101 @@ namespace EnduranceManager.SimHub.Replay
             Console.WriteLine(ok?"OK Race Dash chrono invalide et secteurs":"ÉCHEC Race Dash chrono");return ok;
         }
 
+        // V4.8 : la voiture (catégorie, hybride, électronique) ne dépend plus d'une trame ; kW centralisés ; chrono officiel en retard.
+        static bool RaceDashV48()
+        {
+            int errors = 0;
+            void Is(bool ok, string what) { if (!ok) { errors++; Console.WriteLine("ÉCHEC Race Dash V4.8 : " + what); } }
+            Wheel[] W() => Enumerable.Range(0,4).Select(i=>new Wheel { Temp=85, InnerIn=85, InnerMid=85, InnerOut=85, Wear=.9, Brake=500, Pressure=165 }).ToArray();
+            // Toyota GR010 as read on Nathan's PC (journal 29/11 23:43): class « Hyper », TC 7/11, map 3/10, no ABS, ARB.
+            var s = new Sample { Realtime=true, Car="Toyota GR010", Class="Hyper", Track="Paul Ricard", Driver="Nathan", Session=10, Id=7,
+                TC=7, TCMax=11, TCSlip=9, TCSlipMax=11, TCCut=6, TCCutMax=11, ABS=0, ABSMax=0, MotorMap=3, MotorMapMax=10,
+                Migration=0, MigrationMax=5, AntiSwayFront=1, AntiSwayFrontMax=5, AntiSwayRear=0, AntiSwayRearMax=5, RearBrakeBias=.481,
+                Battery=.902, MotorState=2, Energy=97, Fuel=67, FuelCapacity=110, Wheels=W(), Gear=4, EngineRpm=7000, EngineMaxRpm=8000, MaxGears=7, LapsDone=3, ET=500 };
+            var dash = new RaceDashFeed();
+            JObject Pub(Sample x) { dash.Publish(x,null,null,null,null,null,true); return JObject.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(dash.Read())); }
+            var a = Pub(s);
+            string Caps(JObject f) => string.Join(",", f["car"]["capabilities"].Select(x=>(string)x));
+            Is((string)a["car"]["cls"]=="LMH" && (bool)a["car"]["hybrid"], "Toyota : LMH hybride");
+            Is(Caps(a)=="tc,cut,slip,map,arbF,arbR,migration,bb", "Toyota : électronique " + Caps(a));
+            Is((string)a["elec"]["mapText"]=="60 kW" && (string)a["hyb"]["mapText"]=="60 kW" && (double?)a["elec"]["arbR"]==0, "Toyota : 3/10 = 60 kW, ARB AR 0 est une valeur");
+            Is(Math.Abs((double)a["hyb"]["soc"]-90.2)<.01 && (string)a["hyb"]["flow"]=="deploy", "Toyota : 90 % en décharge");
+            // Motor state 0 and ranges at 0 for a moment (telemetry hiccup): same car, same boxes, values « — ».
+            var hiccup = s; hiccup.MotorState=0; hiccup.MotorMapMax=0; hiccup.TCMax=0; hiccup.Battery=0; hiccup.ET=500.1;
+            var b = Pub(hiccup);
+            Is((bool)b["car"]["hybrid"] && Caps(b)==Caps(a) && b["hyb"].Type==JTokenType.Object, "Toyota état moteur 0 : reste hybride, mêmes cases");
+            Is(b["elec"]["tc"].Type==JTokenType.Null && b["elec"]["mapText"].Type==JTokenType.Null && b["hyb"]["soc"].Type==JTokenType.Null && (string)b["hyb"]["flow"]=="unknown",
+                "Toyota état moteur 0 : valeurs indisponibles, jamais 0 %");
+            Is(Telemetry.Cartography(hiccup)=="—" && Telemetry.Cartography(s)=="60 kW", "Stream Deck / Black Box : même conversion");
+            var stopped = s; stopped.MotorState=0; stopped.ET=500.2;
+            Is(Telemetry.Cartography(stopped)=="60 kW", "Stream Deck : Toyota moteur inactif = toujours 60 kW");
+            // Driver change keeps the car; garage then out again keeps the best lap of the session.
+            var bmw = new Sample { Realtime=true, Car="BMW M Hybrid V8", Class="Hyper", Track="Spa", Driver="A", Session=10, Id=1, MotorMap=3, MotorMapMax=5, MotorState=0, Wheels=W(), TCMax=11, TC=4, RearBrakeBias=.45, ET=10 };
+            Is(Telemetry.Cartography(bmw)=="30 kW" && CarIdentity.Class(bmw)=="LMDH", "BMW LMDh : 3/5 = 30 kW même moteur à 0");
+            var d2 = new RaceDashFeed(); d2.Publish(bmw,null,null,null,null,null,true);
+            var fb = JObject.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(d2.Read()));
+            Is((bool)fb["car"]["hybrid"] && (string)fb["elec"]["mapText"]=="30 kW", "BMW : hybride par son modèle");
+            // Thermal LMH, GT3, GTE, LMP2, LMP3.
+            var glick = new Sample { Car="Glickenhaus SCG 007", Class="Hyper", MotorMapMax=10, MotorMap=4 };
+            Is(CarIdentity.KnownHybrid(glick)==false && CarIdentity.Class(glick)=="LMH" && Telemetry.Cartography(glick)=="4", "LMH thermique : pas de kW");
+            var cc = new CarCapabilities();
+            cc.Observe(new Sample { Car="Ferrari 296 LMGT3", Class="GT3", TCMax=12, ABSMax=12, MotorMapMax=8, RearBrakeBias=.4 });
+            Is(!cc.Hybrid && !cc.Has("map") && cc.Has("abs") && cc.Has("tc"), "GT3 : ABS et TC, pas de case Carto");
+            cc.Observe(new Sample { Car="Aston Martin Vantage GTE", Class="GTE", TCMax=11, ABSMax=11, MotorMapMax=2, MotorMap=1 });
+            Is(!cc.Has("map") && cc.Cls=="GTE", "GTE : pas de case Carto");
+            cc.Observe(new Sample { Car="Oreca 07", Class="LMP2_ELMS", TCMax=11, MotorMapMax=1, MotorMap=1 });
+            Is(cc.Has("map") && cc.MapText(new Sample { MotorMap=1, MotorMapMax=1 })=="COURSE" && !cc.Has("abs"), "LMP2 : carto SC/COURSE, pas d'ABS");
+            cc.Observe(new Sample { Car="Ligier JS P325", Class="LMP3", TCMax=11, ABSMax=11 });
+            Is(cc.Cls=="LMP3" && cc.Has("abs") && !cc.Hybrid, "LMP3 : TC, ABS");
+            Is(CarIdentity.Class(new Sample { Car="Peugeot 9x8 2024", Class="Hyper" })=="LMH" && CarIdentity.KnownHybrid(new Sample { Car="Peugeot 9x8 2024" })==true
+                && CarIdentity.Class(new Sample { Car="Porsche 963", Class="Hyper" })=="LMDH" && CarIdentity.Class(new Sample { Car="Ferrari 499P Evo", Class="Hyper" })=="LMH", "versions de modèles");
+            Is(CarIdentity.MapKw("LMH",10,10)==200 && CarIdentity.MapKw("LMDH",5,5)==50 && CarIdentity.MapKw("LMDH",0,5)==0 && CarIdentity.MapKw("LMH",11,12)==null && CarIdentity.MapKw("GT3",3,8)==null, "kW : bornes");
+            // Clock: LMU counts the lap before writing its time. Never the previous lap's time.
+            var c = new RaceDashFeed.DashClock();
+            var t = new Sample { LapsDone=1, ET=100, IntoLap=0, Sector=1, LastLap=95 };
+            c.Update(t,null);
+            t.ET=150; t.IntoLap=50; t.Sector=2; c.Update(t,null);
+            t.ET=199.95; t.IntoLap=99.95; t.Sector=0; c.Update(t,null);
+            t.ET=200.05; t.IntoLap=.05; t.LapsDone=2; t.Sector=1; c.Update(t,null);            // LastLap still 95 (previous lap)
+            Is(c.Last.HasValue && Math.Abs(c.Last.Value-100)<.01 && c.LastApprox && c.Best==null, "tour compté avant son temps : mesuré « ≈ 100 », jamais 95");
+            t.ET=200.6; t.IntoLap=.6; t.LastLap=100.012; c.Update(t,null);                    // official arrives 0.5 s later
+            Is(c.Last==100.012 && !c.LastApprox && c.Best==100.012, "temps officiel reçu en retard : remplace le mesuré, devient le meilleur");
+            // invalid lap flag lingering after the line belongs to the old lap
+            t.ET=210; t.IntoLap=10; t.Invalid=true; c.Update(t,null);
+            t.ET=299.9; t.IntoLap=99.9; t.Invalid=true; c.Update(t,null);
+            t.ET=300.0; t.IntoLap=.05; t.LapsDone=3; t.LastLap=99.5; t.Invalid=true; c.Update(t,null);
+            Is(c.LastInvalid && c.Best==100.012, "tour invalide : chronométré, jamais meilleur");
+            t.ET=300.5; t.IntoLap=.5; t.Invalid=true; c.Update(t,null);
+            t.ET=302; t.IntoLap=2; t.Invalid=false; c.Update(t,null);
+            Is(!c.Invalid, "drapeau invalide resté après la ligne : le nouveau tour reste valide");
+            t.ET=399.9; t.IntoLap=99.9; c.Update(t,null);
+            t.ET=400.0; t.IntoLap=.05; t.LapsDone=4; t.LastLap=99.0; c.Update(t,null);
+            Is(!c.LastInvalid && c.Best==99.0 && c.BestBefore==100.012, "valide, invalide, valide : le meilleur suit les tours valides");
+            // A pit lap is never the best.
+            t.ET=405; t.IntoLap=5; t.InPits=true; c.Update(t,null);
+            t.ET=480; t.IntoLap=80; t.InPits=false; c.Update(t,null);
+            t.ET=480.1; t.IntoLap=.1; t.LapsDone=5; t.LastLap=80; c.Update(t,null);
+            Is(c.LastPit && c.Best==99.0, "tour des stands : jamais meilleur");
+            // Session restart resets.
+            t.ET=10; t.LapsDone=0; t.IntoLap=10; c.Update(t,null);
+            Is(c.Best==null && c.Completed==-1, "changement de séance : remise à zéro");
+            // Feed: summary measured then official for the same lap; garage keeps the session's best.
+            var feed = new RaceDashFeed();
+            var p = s; p.LapsDone=1; p.ET=100; p.IntoLap=0; p.Sector=1; p.LastLap=0; p.InPits=false;
+            JObject F(Sample x){ feed.Publish(x,null,null,null,null,null,false); return JObject.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(feed.Read())); }
+            F(p); p.ET=199.95; p.IntoLap=99.95; p.Sector=0; F(p);
+            p.ET=200.05; p.IntoLap=.05; p.LapsDone=2; p.Sector=1; var f1=F(p);
+            Is((bool?)f1["lapSummary"]?["approx"]==true && f1["lapSummary"]["d"].Type==JTokenType.Null, "résumé : mesuré sans écart");
+            p.ET=200.5; p.IntoLap=.5; p.LastLap=100.1; var f2=F(p);
+            Is((bool?)f2["lapSummary"]?["approx"]==false && (double?)f2["lapSummary"]["t"]==100.1 && (int?)f2["lapSummary"]["n"]==2, "résumé : officiel pour le même tour");
+            var garage = p; garage.Garage=true; feed.Publish(garage,null,null,null,null,null,false);
+            Is(Newtonsoft.Json.JsonConvert.SerializeObject(feed.Read()).Contains("\"nodata\":true"), "garage : pas de trame");
+            p.ET=260; p.IntoLap=60; var f3=F(p);
+            Is((double?)f3["times"]["best"]==100.1, "retour du garage : meilleur tour de la séance gardé");
+            Console.WriteLine(errors==0?"OK    Race Dash V4.8 : Toyota, capacités par catégorie, kW partagés, chrono officiel en retard":"ÉCHEC Race Dash V4.8 : "+errors);
+            return errors==0;
+        }
+
         static bool RaceDashTelemetry()
         {
             var dash = new RaceDashFeed();
@@ -101,7 +196,7 @@ namespace EnduranceManager.SimHub.Replay
                 RearBrakeBias=.46, Energy=60, Fuel=45, FuelCapacity=80, TrackLimitsSteps=3, LimitsPerPoint=2, LimitsPerPenalty=10,
                 Wheels=Enumerable.Range(0,4).Select(i=>new Wheel { Pressure=165, Temp=85, InnerIn=85, InnerMid=85, InnerOut=85, Wear=.9, Brake=500 }).ToArray() };
             var profile=JObject.Parse("{\"carId\":\"BMW M Hybrid V8\",\"ledColor\":[\"#FF0000FF\",\"#FF00FF00\",\"#00000000\",\"#FFFF0000\",\"#FFFFFF00\",\"#FF00FF00\"],\"redlineBlinkInterval\":100,\"emRedline2\":{\"1\":7800},\"ledRpm\":[{\"1\":[7635,6600,0,7428,6800,6600],\"2\":[7500,6100,6500,7200]}]}");
-            JObject Read(JObject p) { dash.Publish(s,null,null,null,null,null,true,p); return JObject.FromObject(dash.Read()); }
+            JObject Read(JObject p) { dash.Publish(s,null,null,null,null,null,true,p); return JObject.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(dash.Read())); }
             var a=Read(profile);
             bool ok=(double?)a["fast"]["maxRpm"]==7635 && (double?)a["fast"]["ledRpm"][2]==7428 && (double?)a["fast"]["ledRpm"][1]==0 && (double?)a["fast"]["ledRpm"][4]==6600 && (string)a["fast"]["ledColors"][1]=="transparent" && (string)a["fast"]["redlineColor"]=="#0000FF" && (int?)a["fast"]["blinkMs"]==100 && (double?)a["fast"]["redline2"]==7800 &&
                 (double?)a["elec"]["bb"]>53.9 && (double?)a["tyres"]["w"][0]["pressure"]==165 &&

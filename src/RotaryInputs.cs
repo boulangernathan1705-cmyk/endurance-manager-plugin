@@ -30,6 +30,13 @@ namespace EnduranceManager.SimHub
         long last;
         bool sampled;
         DateTimeOffset lastObservation;
+        // Per rotary and position: SimHub already answered « false » for this input (the device reports idle states).
+        bool[][] idleSeen = new bool[0][];
+        DateTimeOffset?[] lostSince = new DateTimeOffset?[0];
+        // A device whose idle inputs all vanish for this long is treated as disconnected (never a guessed position).
+        public static readonly TimeSpan DisconnectAfter = TimeSpan.FromSeconds(1);
+        // SimHub no longer calls DataUpdate for this long: the positions are no longer trusted.
+        public static readonly TimeSpan SilentAfter = TimeSpan.FromSeconds(5);
         // Validate the entire configuration before replacing it. Empty = no input reads.
         public void Configure(RotaryConfig[] next)
         {
@@ -42,6 +49,8 @@ namespace EnduranceManager.SimHub
                     manager.Configure(i + 1, i < definitions.Length ? definitions[i] : null);
                 config = copy;
                 sampled = false;
+                idleSeen = copy.Select(c => new bool[c.Positions.Length]).ToArray();
+                lostSince = new DateTimeOffset?[copy.Length];
             }
         }
 
@@ -78,6 +87,9 @@ namespace EnduranceManager.SimHub
             return s;
         }
 
+        // Reads only the mapped inputs. A position without an input simply cannot be detected; it no longer makes
+        // the whole rotary unknown. Missing properties (null) count as « not pressed » unless the same input already
+        // reported « false » before: then all of them vanishing means the device went away.
         public void Tick(Func<string, object> read, DateTimeOffset now, long stamp)
         {
             lock (gate)
@@ -90,20 +102,24 @@ namespace EnduranceManager.SimHub
                 for (int i = 0; i < config.Length; i++)
                 {
                     var active = new List<int>(2);
-                    bool complete = read != null;
                     var positions = config[i].Positions;
-                    for (int p = 0; complete && p < positions.Length; p++)
+                    int mapped = 0, missing = 0;
+                    bool vanished = false;
+                    for (int p = 0; read != null && p < positions.Length; p++)
                     {
-                        if (string.IsNullOrEmpty(positions[p].Input)) { complete = false; break; }
-                        try
-                        {
-                            bool? state = JoystickInput.Read(read, positions[p].Input);
-                            if (!state.HasValue) complete = false;
-                            else if (state.Value) active.Add(p + 1);
-                        }
-                        catch { complete = false; }
+                        if (string.IsNullOrEmpty(positions[p].Input)) continue;
+                        mapped++;
+                        bool? state;
+                        try { state = JoystickInput.Read(read, positions[p].Input); }
+                        catch { state = null; }
+                        if (!state.HasValue) { missing++; if (idleSeen[i][p]) vanished = true; continue; }
+                        if (state.Value) active.Add(p + 1); else idleSeen[i][p] = true;
                     }
-                    manager.Observe(i + 1, complete, active, now);
+                    bool lost = mapped == 0 || (missing == mapped && vanished);
+                    if (lost) { if (!lostSince[i].HasValue) lostSince[i] = now; }
+                    else lostSince[i] = null;
+                    bool connected = !(lost && (mapped == 0 || now - lostSince[i].Value >= DisconnectAfter));
+                    manager.Observe(i + 1, connected, lost ? null : active, now);
                 }
             }
         }
@@ -112,8 +128,8 @@ namespace EnduranceManager.SimHub
         {
             lock (gate)
             {
-                // If SimHub stops calling DataUpdate, do not show an old position indefinitely.
-                if (sampled && now - lastObservation > TimeSpan.FromMilliseconds(500))
+                // SimHub stopped calling DataUpdate for several seconds: do not keep showing an old position as live.
+                if (sampled && now - lastObservation > SilentAfter)
                     manager.Observe(slot, false, null, now);
                 return manager.View(slot, now);
             }

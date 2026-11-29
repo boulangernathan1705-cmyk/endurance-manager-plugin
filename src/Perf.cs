@@ -380,6 +380,10 @@ namespace EnduranceManager.SimHub
         public static string ScreenKind(string query)
         {
             query = query ?? "";
+            // Race Dash: its own lines (the frame at 10 Hz, the fast part at 30 Hz), comparable between two versions.
+            if (query == "raceDash=1") return "Race Dash · trame";
+            if (query == "raceDashFast=1") return "Race Dash · rapide";
+            if (query == "raceDashPrefs=1") return "Race Dash · préférences";
             string page = Query(query, "p") ?? "?";
             string ask = query.Contains("rows=1") ? "bb=1 avec la liste" : query.Contains("bb=1") ? "bb=1" : "léger";
             if (query.Contains("dash=1")) ask += " + dash=1";
