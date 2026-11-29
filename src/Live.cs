@@ -440,7 +440,7 @@ namespace EnduranceManager.SimHub
             public double Top, TrackSum, WetSum;
             public double[] Temps = new double[4], Brakes = new double[4];
             public int Count, TrackCount;
-            public bool Pit;
+            public bool Pit, Invalid;
             public LapTrace Trace = new LapTrace();
         }
 
@@ -495,6 +495,7 @@ namespace EnduranceManager.SimHub
                 expert = new ExpertState();
             }
             session.FuelCapacity = s.FuelCapacity;
+            if(s.LapsDone==lap.Start.LapsDone)lap.Invalid|=s.Invalid;
             if (s.Speed > lap.Top && !s.InPits) lap.Top = s.Speed;
             if (s.InPits) lap.Pit = true;
             else if (s.Speed > 60)
@@ -520,7 +521,7 @@ namespace EnduranceManager.SimHub
             var output = new LiveLap
             {
                 N = s.LapsDone, Time = Round(s.LastLap, 3), Top = Round(lap.Top, 1), Compound = s.FrontCompound, Rain = Round(s.Rain, 2),
-                AirTemp = Round(s.AirTemp, 1), Invalid = s.Invalid, Pit = lap.Pit, Setup = setup?.Invoke(), Light = light?.Invoke()
+                AirTemp = Round(s.AirTemp, 1), Invalid = lap.Invalid || last.Invalid, Pit = lap.Pit, Setup = setup?.Invoke(), Light = light?.Invoke()
             };
             // The three sectors, only when the game gave all of them for this lap.
             if (s.LastSector1 > 0 && s.LastSector2 > s.LastSector1 && s.LastLap > s.LastSector2)

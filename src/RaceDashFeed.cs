@@ -19,6 +19,7 @@ namespace EnduranceManager.SimHub
         double? lastLight;
         bool hasVe;
         BlackBoxPages.Laps splits = new BlackBoxPages.Laps();
+        DashClock chrono=new DashClock();
         double?[] sectorReference = new double?[3], lastSectorDelta = new double?[3];
         CourseView cv;
         PracticeView pv;
@@ -169,6 +170,69 @@ namespace EnduranceManager.SimHub
             Average(l=>l.Fuel,out result.Fuel,out result.FuelN,out result.FuelProvisional);
             return result;
         }
+        // Independent display clock. Never promotes a locally measured or invalid lap to official best.
+        internal sealed class DashClock
+        {
+            int lap=-1,sector=-1;
+            double elapsed,et,rawLast;
+            bool startSeen,pit;
+            public bool Invalid,LastInvalid,LastApprox,LastPit;
+            public int Completed=-1;
+            public double? Last,Best;
+            public double?[] Current=new double?[3],Previous=new double?[3];
+            public bool[] Approx=new bool[3],PreviousApprox=new bool[3];
+            public double? Elapsed=>Range(elapsed,0,3600);
+            public static double? Duration(double t)=>Range(t,.001,3600);
+            public void Update(Sample s,byte[] buffer)
+            {
+                int sec=s.Sector==0?3:s.Sector;
+                var cur=Range(s.IntoLap,0,3600);
+                if(lap<0||s.LapsDone<lap||s.ET+1<et)
+                {
+                    lap=s.LapsDone;sector=sec;elapsed=cur??0;et=s.ET;rawLast=s.LastLap;
+                    Invalid=s.Invalid;pit=s.InPits;startSeen=cur.HasValue&&cur.Value<=1;
+                    Last=Duration(s.LastLap);Best=null;Completed=-1;LastInvalid=LastApprox=LastPit=false;
+                    Current=new double?[3];Previous=new double?[3];Approx=new bool[3];PreviousApprox=new bool[3];
+                }
+                else if(s.LapsDone>lap)
+                {
+                    bool next=s.LapsDone==lap+1;
+                    var measured=next&&startSeen&&cur.HasValue&&s.ET>=et&&s.ET-et<=1?Duration(elapsed+s.ET-et-cur.Value):null;
+                    var official=Duration(s.LastLap);
+                    if(Invalid&&Math.Abs(s.LastLap-rawLast)<.00001)official=null;
+                    Last=official??measured;LastApprox=!official.HasValue&&measured.HasValue;LastInvalid=Invalid;LastPit=pit;Completed=s.LapsDone;
+                    Previous=next?(double?[])Current.Clone():new double?[3];PreviousApprox=next?(bool[])Approx.Clone():new bool[3];
+                    if(official.HasValue&&s.LastSector1>0&&s.LastSector2>s.LastSector1&&official.Value>s.LastSector2)
+                    {Previous=new double?[]{s.LastSector1,s.LastSector2-s.LastSector1,official.Value-s.LastSector2};PreviousApprox=new bool[3];}
+                    else if(Last.HasValue&&Previous[0].HasValue&&Previous[1].HasValue)
+                    {Previous[2]=Duration(Last.Value-Previous[0].Value-Previous[1].Value);PreviousApprox[2]=true;}
+                    if(official.HasValue&&!Invalid&&!pit&&(!Best.HasValue||official.Value<Best.Value))Best=official;
+                    lap=s.LapsDone;sector=sec;elapsed=cur??0;rawLast=s.LastLap;Invalid=s.Invalid;pit=s.InPits;
+                    startSeen=next&&cur.HasValue&&cur.Value<=2;Current=new double?[3];Approx=new bool[3];
+                }
+                else
+                {
+                    if(sec>sector&&sector>=1&&sector<=2&&cur.HasValue&&cur.Value>=elapsed)
+                    {
+                        double before=sector==1?0:Current[0]??double.NaN;
+                        if(!Current[sector-1].HasValue){Current[sector-1]=Duration(cur.Value-before);Approx[sector-1]=Current[sector-1].HasValue;}
+                    }
+                    sector=sec;elapsed=cur??elapsed;Invalid|=s.Invalid;pit|=s.InPits;
+                }
+                et=s.ET;
+                if(buffer==null||buffer.Length<LmuMemory.Size)return;
+                int n=Math.Min(LmuMemory.MaxVehicles,Math.Max(0,BitConverter.ToInt32(buffer,LmuMemory.ScoringInfo+104)));
+                for(int i=0;i<n;i++)
+                {
+                    int at=LmuMemory.VehScoring+i*LmuMemory.VehSize;
+                    if(BitConverter.ToInt32(buffer,at)!=s.Id)continue;
+                    double c1=BitConverter.ToDouble(buffer,at+176),c2=BitConverter.ToDouble(buffer,at+184);
+                    if(sec>=2&&Duration(c1).HasValue){Current[0]=c1;Approx[0]=false;}
+                    if(sec==3&&Duration(c1).HasValue&&Duration(c2-c1).HasValue){Current[1]=c2-c1;Approx[1]=false;}
+                    break;
+                }
+            }
+        }
         public void Publish(Sample s, LiveSession session, CourseView course, PracticeView practice, RotaryInputs rotary, RotaryConfig[] config, bool slow, JObject profile = null, byte[] buffer = null, double? predicted = null, string setup = null, GameApi.RegenReading regen = null, double? light = null)
         {
             if (s.Garage || !s.Realtime || s.Wheels == null || s.Wheels.Length != 4) { Clear(); return; }
@@ -180,7 +244,7 @@ namespace EnduranceManager.SimHub
             if (key != next)
             {
                 key = next; hasVe = false; cv = null; pv = null; lapSummary = null; completed = null;
-                splits = new BlackBoxPages.Laps(); sectorReference = new double?[3]; lastSectorDelta = new double?[3];
+                splits = new BlackBoxPages.Laps(); chrono=new DashClock(); sectorReference = new double?[3]; lastSectorDelta = new double?[3];
                 veAvg = fuelAvg = best = last = classBest = null; veN = fuelN = 0; lastInvalid = false;
                 night=false; lastLight=null; motion=null; veProvisional=fuelProvisional=false;
             }
@@ -189,7 +253,7 @@ namespace EnduranceManager.SimHub
             else { lastLight=null; night=false; }
             bool expectsVe = cls == "LMH" || cls == "LMDH" || cls == "GT3" || cls == "HYP" || cls.Contains("HYPER");
             bool showVe = hasVe || expectsVe;
-            if (buffer != null) splits.Update(buffer, s);
+            chrono.Update(s,buffer); last=chrono.Last;lastInvalid=chrono.LastInvalid;
             if (slow)
             {
                 cv = course; pv = practice;
@@ -198,12 +262,13 @@ namespace EnduranceManager.SimHub
                 var use=Consumption(laps,session?.Stops,driverFromLap,s.Wet,s.Rain);
                 veN=use.VeN; fuelN=use.FuelN; veAvg=use.Ve; fuelAvg=use.Fuel;
                 veProvisional=use.VeProvisional; fuelProvisional=use.FuelProvisional;
-                best = cv?.BestLap ?? (clean.Length > 0 ? Positive(clean.Min(l => l.Time)) : null);
+                best = clean.Length>0?Positive(clean.Min(l=>l.Time)):null;
+                if(chrono.Best.HasValue&&(!best.HasValue||chrono.Best.Value<best.Value))best=chrono.Best;
                 var reference = clean.Where(l => l.S1 > 0 && l.S2 > 0 && l.S3 > 0).OrderBy(l => l.Time).FirstOrDefault();
                 sectorReference = reference == null ? new double?[3] : new[] { reference.S1, reference.S2, reference.S3 };
                 var lap = laps.LastOrDefault();
-                last = Positive(s.LastLap); lastInvalid = lap != null && lap.N == s.LapsDone && lap.Invalid;
-                if (lap != null && lap.N == s.LapsDone && lap.Time > 0 && completed != lap.N)
+                if(chrono.Completed<0&&lap!=null&&lap.N==s.LapsDone&&lap.Invalid)lastInvalid=true;
+                if (lap != null && lap.N == s.LapsDone && lap.Time > 0 && completed != lap.N && !(chrono.LastApprox || (chrono.Completed==lap.N&&chrono.LastInvalid)))
                 {
                     completed = lap.N;
                     var priorRef = clean.Where(l => l.N < lap.N && l.S1 > 0 && l.S2 > 0 && l.S3 > 0).OrderBy(l => l.Time).FirstOrDefault();
@@ -216,6 +281,8 @@ namespace EnduranceManager.SimHub
                         veT = hasVe && targetVe ? pv?.Energy.TargetNumber : null, fuT = !hasVe && !targetVe ? pv?.Energy.TargetNumber : null, wrT = pv?.Wear.TargetNumber, fuelOnly = !hasVe };
                 }
             }
+            if(chrono.Best.HasValue&&(!best.HasValue||chrono.Best.Value<best.Value))best=chrono.Best;
+            if(chrono.Completed>=0&&chrono.Last.HasValue&&completed!=chrono.Completed){completed=chrono.Completed;lapSummary=new {n=completed,t=chrono.Last,inv=chrono.LastInvalid,pit=chrono.LastPit,approx=chrono.LastApprox};}
             bool hybrid = s.MotorState > 0;
             var max = new Dictionary<string, int> { ["tc"]=s.TCMax, ["cut"]=s.TCCutMax, ["slip"]=s.TCSlipMax, ["abs"]=s.ABSMax,
                 ["map"]=s.MotorMapMax, ["arbF"]=s.AntiSwayFrontMax, ["arbR"]=s.AntiSwayRearMax, ["migration"]=s.MigrationMax,
@@ -232,14 +299,17 @@ namespace EnduranceManager.SimHub
                 double? temp = w.Off ? null : Num(0.54*w.Temp+0.46*(w.InnerIn+w.InnerMid+w.InnerOut)/3);
                 return new { t=new[] {temp,temp,temp}, opt=Range(w.Optimal,40,150), wear=w.Off?null:Range(w.Wear*100,0,100), b=w.Off?null:Range(w.Brake,0,3000), pressure=w.Off?null:Range(w.Pressure,1,500), flat=w.Flat,off=w.Off };
             }).ToArray();
-            double? delta = best.HasValue && !s.InPits && !s.Invalid ? Range(s.DeltaBest,-60,60) : null;
-            double? est = delta.HasValue && predicted.HasValue && predicted.Value > 0 ? predicted : null;
+            double? delta = best.HasValue && !s.InPits ? Range(s.DeltaBest,-60,60) : null;
+            double? est = predicted.HasValue && predicted.Value > 0 ? predicted : null;
             double? rpm = Range(s.EngineRpm,0,25000);
             var rp=RpmFor(s,profile);
             int? sector = s.Sector == 1 ? 1 : s.Sector == 2 ? 2 : s.Sector == 0 ? 3 : (int?)null;
             var sectorDeltas = Enumerable.Range(0,3).Select(i=>{
-                double? d=s.InPits || s.Invalid ? null : sector == 1 ? lastSectorDelta[i] : splits.Current[i] - sectorReference[i];
-                return new { d, st=d.HasValue&&d.Value<-.0005?"pb":d.HasValue&&d.Value>.0005?"sl":null };
+                bool previous=sector==1&&chrono.Previous.Any(x=>x.HasValue);
+                double? t=previous?chrono.Previous[i]:chrono.Current[i];
+                double? d=previous?lastSectorDelta[i]:t-sectorReference[i];
+                bool inv=previous?chrono.LastInvalid:chrono.Invalid;
+                return new {t,d,inv,previous,approx=previous?chrono.PreviousApprox[i]:chrono.Approx[i],st=!inv&&d.HasValue&&d.Value<-.0005?"pb":!inv&&d.HasValue&&d.Value>.0005?"sl":null};
             }).ToArray();
             if (slow && buffer != null && buffer.Length >= LmuMemory.Size)
             {
@@ -280,10 +350,10 @@ namespace EnduranceManager.SimHub
                 sess=new {type,lap=(int)s.LapsDone+1,left=Range(s.SessionLeft,0,864000),clock,track=Num(s.TrackTemp),air=Num(s.AirTemp),wet,
                     tl=new {steps=tlPoints,per=tlPenalty},night,light=lastLight,driver=s.Driver??"",setup,position=cv?.PosOverall,classPosition=cv?.PosInClass},
                 rots,rotHl=(int?)null,hyb,elec,tyres=new {cmp=new[]{s.FrontCompound??"",string.IsNullOrEmpty(s.RearCompound)?s.FrontCompound??"":s.RearCompound},opt=(double?)null,sets=cv?.NewTyres,w=wheels},
-                times=new {best,last,abs=classBest,cur_s=sector,secs=sectorDeltas,lastInv=lastInvalid,inv=s.Invalid},
+                times=new {best,last,abs=classBest,cur_s=sector,secs=sectorDeltas,lastInv=lastInvalid,lastApprox=chrono.LastApprox,inv=chrono.Invalid},
                 stint,energy=new {ve=hasVe?Range(s.Energy,0,100):null,veAvg,veN,veProvisional,fuel=Range(s.Fuel,0,1000),fuelMax=Positive(s.FuelCapacity),fuelAvg,fuelN,fuelProvisional},
                 flags=new {blue=s.Flag==6,yellow=s.UnderYellow!=0,globalYellow=s.GamePhase==6,stopped=s.GamePhase==7,pen=s.OutstandingPenalties>0?"PÉNALITÉ":null,pitReq=Telemetry.PitRequestStateFromScoring(s.PitStateScoring)==1},
-                pit,fast=new {et=s.ET,spd=Range(s.Speed,0,500),gear=s.Gear,rpm,maxRpm=rp.redline,rp.engineMax,rp.ledRpm,rp.ledColors,rp.redlineColor,rp.blinkMs,rp.redline2,rp.redline2Color,rp.blink2Ms,rp.topGear,delta,cur=Positive(s.IntoLap),est,tcOn=s.TcOn,absOn=s.AbsOn},lapSummary
+                pit,fast=new {et=s.ET,spd=Range(s.Speed,0,500),gear=s.Gear,rpm,maxRpm=rp.redline,rp.engineMax,rp.ledRpm,rp.ledColors,rp.redlineColor,rp.blinkMs,rp.redline2,rp.redline2Color,rp.blink2Ms,rp.topGear,delta,cur=chrono.Elapsed,est,tcOn=s.TcOn,absOn=s.AbsOn},lapSummary
             }};
             motion=new Frame { At=DateTime.UtcNow,Data=new { sessionKey=key,fast=MotionData(s,rp) } };
         }

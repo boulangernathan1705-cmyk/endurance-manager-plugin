@@ -36,7 +36,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & RaceDashTelemetry() & RaceDashConsumption();
+            bool allOk = Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & RaceDashTelemetry() & RaceDashConsumption() & RaceDashClock();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);
@@ -74,6 +74,23 @@ namespace EnduranceManager.SimHub.Replay
             var d=RaceDashFeed.Consumption(laps,stops,0,.3,.3);ok &= d.Fuel==null;
             Console.WriteLine(ok?"OK Race Dash consommation : relais, météo, changement pilote":"ÉCHEC Race Dash consommation");
             return ok;
+        }
+
+        static bool RaceDashClock()
+        {
+            var c=new RaceDashFeed.DashClock();
+            var s=new Sample{LapsDone=1,ET=100,IntoLap=0,Sector=1};
+            c.Update(s,null);
+            s.ET=130;s.IntoLap=30;s.Sector=2;s.Invalid=true;c.Update(s,null);
+            bool ok=c.Invalid&&c.Current[0]==30;
+            s.ET=165;s.IntoLap=65;s.Sector=0;s.Invalid=false;c.Update(s,null);
+            ok &= c.Invalid&&c.Current[1]==35;
+            s.ET=199.9;s.IntoLap=99.9;c.Update(s,null);
+            s.ET=200.1;s.IntoLap=.1;s.LapsDone=2;s.Sector=1;s.LastLap=-1;c.Update(s,null);
+            ok &= c.LastInvalid&&c.LastApprox&&Math.Abs(c.Last.Value-100)<.001&&c.Best==null&&c.Previous[2].HasValue;
+            s.ET=300.1;s.IntoLap=.1;s.LapsDone=3;s.LastLap=100;s.LastSector1=30;s.LastSector2=65;c.Update(s,null);
+            ok &= !c.LastInvalid&&c.Best==100&&c.Previous[2]==35;
+            Console.WriteLine(ok?"OK Race Dash chrono invalide et secteurs":"ÉCHEC Race Dash chrono");return ok;
         }
 
         static bool RaceDashTelemetry()
