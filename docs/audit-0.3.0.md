@@ -119,3 +119,21 @@ Liste dans la PR du plugin ; ZIP « Test PR #N » dans les Releases (pré-versio
 **Prête pour les essais sur PC, pas pour la production.** Rien de BLOQUANT dans le code testable ici. Avant la
 production : sessions A à D réussies, clé de signature créée, PR du site fusionnée dans `dev`. La tenue sur 24 h reste
 à démontrer (session D, puis une vraie endurance).
+
+## Complément du 29/11/2026 : fiabiliser le benchmark
+
+Première mesure réelle sur le PC de Nathan (référence `tests/Benchmark/resultats/pc-nathan-reference-53c7e97.*`),
+SimHub ouvert sur un écran secondaire pendant la conduite.
+
+| Point | Classe |
+| --- | --- |
+| Lecture du jeu : P99 0,5 ms, ≈ 9,8 Hz | VALIDÉ (PC) — moteur inchangé |
+| `/etat` à 56 ms en moyenne | À TESTER SUR SIMHUB — cause non démontrée (plugin, SimHub, WebView2, fil graphique, LMU) |
+| Arrêt de la mesure qui ne figeait pas tout | CORRIGÉ (instantané unique, horloge monotone, contrôle) |
+| Centiles imprécis (< 0,25 ms, > 100 ms) | CORRIGÉ (±2 % de 1 µs à 60 s, contrôle) |
+| CPU, mémoire, GC, WebView2, fréquence, réseau, écran par page | CORRIGÉ (instrumentation, `docs/benchmark-0.3.0.md`) |
+| Images du partage sans limite dans un message rapide non envoyé | CORRIGÉ (60 au plus, les plus récentes ; contrôle `LiveQueues`) |
+| Doc qui annonçait un retour automatique après une DLL inattendue | CORRIGÉ (le retour est manuel, la doc le dit) |
+| Recharge au démarrage en piste | VÉRIFIÉ : « pas encore lue » jusqu'au prochain stand, jamais inventée ; lectures au stand seulement (≈ 42/h) |
+| Coût du plugin et origine des lenteurs | À TESTER SUR SIMHUB — benchmark comparatif A à I (`tests-manuels-0.3.0.md`) |
+| FPS et temps d'image | À TESTER SUR MATÉRIEL — PresentMon + `Analyser-FPS.ps1` |

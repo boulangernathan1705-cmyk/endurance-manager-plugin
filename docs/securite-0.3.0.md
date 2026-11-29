@@ -19,7 +19,8 @@ Un code de liaison venant d'un autre domaine pouvait donc faire installer n'impo
 - Refusé : autre produit, autre canal, signature fausse, clé inconnue, version plus ancienne ou égale (pas de retour en
   arrière par le serveur), DLL dont la taille ou l'empreinte diffère.
 - Vérifié avant l'écriture, relu après l'écriture, puis vérifié au redémarrage suivant (`attendu.json`, `Updater.Tidy`) :
-  une DLL qui ne correspond pas est remplacée par la précédente gardée dans `update\precedente\`.
+  une DLL qui ne correspond pas est **signalée** (page Mises à jour) et la précédente reste gardée dans
+  `update\precedente\` ; le retour se fait **à la main** (« Revenir à la version précédente »), jamais tout seul.
 - « Revenir à la version précédente » (page Mises à jour) remet cette copie, à la demande du pilote.
 - **Sans signature valable** (aujourd'hui : aucune clé de production créée), le plugin annonce la version mais ne
   l'installe pas tout seul : le pilote installe à la main (`Installer le plugin.cmd`). Aucun contournement.

@@ -72,4 +72,63 @@ croissance continue de la mémoire ou des poignées, aucune erreur dans le journ
 ## Hors sessions (une fois, Nathan)
 
 - Créer la clé de signature (`docs/publier.md`), puis vérifier sur une bêta qu'une mise à jour signée s'installe seule et
-  qu'une DLL modifiée à la main est refusée puis remplacée au redémarrage.
+  qu'une DLL modifiée à la main est signalée au redémarrage (page Mises à jour : « La DLL chargée n'est pas celle attendue ») ; le retour à la version précédente se fait à la main, avec le bouton.
+
+## Benchmark comparatif (29/11/2026) : d'où vient une lenteur ?
+
+But : savoir si un ralentissement vient d'Endurance Manager, de SimHub, de WebView2 ou de la concurrence avec LMU.
+Rien n'est optimisé avant ces mesures. Version : la bêta « Test PR #30 » la plus récente.
+
+### Avant chaque scénario
+
+- **Mêmes conditions** : mêmes modules, overlays, dashs, Stream Deck, partage, voiture, circuit, réglages graphiques,
+  fréquences d'écran et mode d'affichage de LMU. On ne change que la place ou la visibilité de SimHub.
+- **Chauffe** : 2 min en piste avant de lancer quoi que ce soit.
+- **Trois outils en même temps**, lancés après la chauffe et arrêtés ensemble :
+  1. Diagnostic › Mesure avancée : écrire le scénario (« A », « B »…) puis « Lancer la mesure ». À la fin :
+     « Arrêter », puis « Exporter JSON » et « Exporter CSV ».
+  2. PowerShell : `.\Mesurer-SimHub.ps1 -Scenario B -Minutes 10 -Chauffe 0` (dossier `tests\Benchmark\pc` du ZIP ou du
+     dépôt).
+  3. PresentMon (administrateur) : `PresentMon.exe --process_name "Le Mans Ultimate.exe" --output_file
+     "%USERPROFILE%\Documents\Endurance Manager\Benchmark\fps-B.csv" --timed 600 --terminate_after_timed`, puis
+     `.\Analyser-FPS.ps1 ...\fps-B.csv`.
+- Tout va dans `Documents\Endurance Manager\Benchmark` : m'envoyer les fichiers du scénario.
+
+### Partie 1 : place de l'interface
+
+| Test | Configuration | Durée |
+| --- | --- | --- |
+| A | LMU fermé, écran Endurance Manager visible | 5 min |
+| B | LMU en piste, Endurance Manager visible sur l'écran secondaire | 10 min |
+| C | LMU en piste, SimHub visible sur une autre page (pas Endurance Manager) | 10 min |
+| D | LMU en piste, fenêtre de SimHub réduite | 10 min |
+| E | LMU en piste, Endurance Manager visible sur l'écran principal si possible | 10 min |
+
+E est **exploratoire** : LMU perd souvent le focus ou change de rendu ; ses résultats restent à part.
+
+À relever (la Mesure avancée et les deux scripts le font) : CPU SimHub, CPU WebView2, mémoire, GC, FPS, temps
+d'image, fréquence de lecture, requêtes `/etat`, temps de `/etat`, attente du fil de SimHub (`9a`), temps de calcul
+du plugin. En C et D, **zéro requête `/etat` est normal** (l'écran n'est pas affiché ou la page est masquée) : ce
+n'est pas une latence nulle. La Mesure avancée dit si l'écran continue de lire fenêtre réduite (« /etat demandés
+fenêtre SimHub réduite »).
+
+### Partie 2 : coût du plugin
+
+| Test | Configuration | Durée |
+| --- | --- | --- |
+| F | SimHub sans Endurance Manager (renommer `EnduranceManager.SimHub.dll` en `.dll.off` dans le dossier de SimHub, SimHub fermé ; le remettre après) | 15 min |
+| G | Endurance Manager installé, tous les modules coupés | 15 min |
+| H | Utilisation normale du plugin | 30 min |
+| I | Tous les modules utiles allumés, endurance | 2 h minimum |
+
+En F, seul `Mesurer-SimHub.ps1` et PresentMon tournent (pas de plugin, pas de Mesure avancée). Mêmes autres plugins
+SimHub dans les quatre tests. Tes réglages ne bougent pas : renommer la DLL ne touche pas aux réglages du plugin.
+
+### Comment lire
+
+- Écart B − C ou B − D : coût de l'écran affiché (plugin + WebView2 + SimHub).
+- Écart G − F : coût du plugin chargé sans module ; H − F : en usage normal.
+- `/etat` lent avec `9a` (attente du fil de SimHub) élevé et `9b`/`9d` faibles : SimHub occupé, pas le plugin.
+- `/etat` lent avec `8e`/`8g`/`8n` (disque) élevé : lecture disque à optimiser.
+- `11 page · de la reconstruction à l'image suivante` élevé : rendu WebView2.
+- Retards de lecture (> 200 ms) ou fréquence < 9,5 Hz en piste : à regarder avec le CPU et les FPS du même moment.

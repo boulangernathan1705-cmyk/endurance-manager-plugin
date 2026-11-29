@@ -95,33 +95,66 @@ SimHub : 5,78 % du CPU, 585,6 Mo, 17 937 GC gen0 (relevé de Nathan, 846 s). Le 
 614,3 Mo et 12 462 GC : défaut de la mesure 0.3.0, l'arrêt figeait les parties mais pas la durée, le CPU, la mémoire
 ni le GC (corrigé, voir plus bas). Les deux relevés viennent de la même séance.
 
-Lecture : 4 098 lectures en 419 s = 9,8 Hz, P99 0,5 ms (objectif < 2 ms). **VALIDÉ (PC)**, le moteur n'est pas touché.
-Écran : au-dessus de l'objectif de 50 ms. **À REMESURER** avec la mesure détaillée ci-dessous.
+**Conditions** : la fenêtre principale de SimHub était ouverte sur un écran secondaire pendant que Nathan roulait
+(écran principal ultrawide 3440 × 1440 à 120 Hz, plusieurs écrans secondaires, dash 7 pouces, Stream Deck ;
+5800X3D, RX 6950 XT, 32 Go, Windows 11). Nathan a déjà vu des pertes de fluidité avec LMU, des overlays et plusieurs
+écrans.
 
-## Mesure avancée détaillée (après la référence)
+**Limites de cette mesure** (outil 0.3.0 `53c7e97`) :
+- CPU, mémoire et GC sont ceux de **SimHub entier** (tous ses plugins, dashs et écrans), pas du plugin.
+- Centiles par pas de 0,25 ms, et tout ce qui dépasse 100 ms dans une seule classe : « P99 0,25 ms » pour le partage
+  rapide alors que son maximum est 0,039 ms ; « P99 193,6 ms » pour `/etat` est en fait le maximum.
+- `/etat` mesurait tout : attente du fil de SimHub, disque, construction ; rien ne séparait les pages.
+- L'arrêt ne figeait pas la durée, le CPU, la mémoire ni le GC (d'où 419 s dans l'export et 846 s à l'écran).
+- Le temps passé en piste n'était pas mesuré : 9,8 Hz = 4 098 lectures / 419 s, approximation.
 
-Ce qui a changé dans `src/Perf.cs` (contrôle `PerfRules`, `tests/Replay/Consolidation.cs`) :
+Ce qu'on peut dire : la lecture du jeu est rapide (P99 0,5 ms, objectif < 2 ms). **Rien ne démontre** que les 56 ms
+de `/etat` viennent du plugin : ce peut être le plugin, SimHub, WebView2, l'attente du fil graphique ou la
+concurrence avec LMU. À mesurer avec le benchmark comparatif (`docs/tests-manuels-0.3.0.md`).
 
-- **Arrêt** : tout est figé (parties, compteurs, durée, CPU, mémoire, GC). La page et l'export montrent les mêmes chiffres.
-- **Histogramme** : classes géométriques de 1 µs à 60 s, 4 % de large (≈ 450 classes, 3,6 Ko par partie, mémoire fixe).
-  Précision ±2 % sur toute la plage : vérifiée à 0,015 ms et à 150–195 ms. Minimum et maximum exacts gardés.
-- **SimHub entier** : CPU (tous les cœurs et un cœur), GC gen0 / gen1 / gen2, mémoire privée au départ, moyenne,
-  maximum, à l'arrêt et en Mo/h, mémoire .NET, une valeur par minute dans l'export (24 h au plus).
-- **Plugin mesuré** : temps des parties extérieures (lecture du jeu + `/etat`) en ms par seconde et en part du temps CPU
-  de SimHub, et **CPU propre du fil de lecture** (lu dans Windows toutes les 10 s). L'écart avec le CPU de SimHub entier
-  est ce que font SimHub, ses dashs, ses autres plugins et FMT companion.
-- **Fréquence réelle** : intervalle entre deux lectures en piste (histogramme) et lectures par seconde en piste.
-- **Compteurs** : requêtes à l'API de LMU (en tout et par chemin), requêtes au site (par sorte), messages et octets du
-  partage, connexions au relais, octets de `/etat` et du mur. Les appels faits par FMT companion (DLL) ne sont pas comptés.
-- **Files** (toutes les 30 s) : séances et rapports en attente, connexions ouvertes de l'écran et du mur.
-- **Écran découpé** : `8 total` par sorte de page (léger, Commandes, Diagnostic, Stream Deck, Dashs), `8a` construire
-  l'état, `8b` JSON, `8c` envoi, puis `8d` à `8o` chaque morceau (liaison, disque des files, états, notes de version,
-  suivi, détection Stream Deck, mesure, dashs, valeurs Stream Deck, commandes FMT, sauvegardes, profils). Commandes
-  FMT : `9a` attente du fil de SimHub, `9b` lecture avec la liste, `9c` sans la liste.
+## Mesure avancée détaillée (29/11/2026, après la référence)
 
-Optimisations : seulement celles qui ont une cause trouvée. La liste des commandes FMT n'est relue que sur la page
-Commandes (`b810e84`) ; le dossier des rapports en attente était compté deux fois par lecture de l'écran (une seule
-maintenant). Le reste attend la prochaine mesure PC.
+Détail de l'outil et de sa précision : `tests/Benchmark/README.md` (section Mesure avancée). En résumé :
+
+- **Arrêt** : un seul instantané figé (horloge monotone), identique pour la page, le JSON et le CSV, tout de suite ou
+  dix minutes après. Start / Stop / State / Export / Reset sûrs en même temps (contrôle de concurrence).
+- **Centiles** : min, moyenne, P50, P90, P95, P99, max ; ±2 % de 1 µs à 60 s ; jamais hors du min / max mesurés.
+- **SimHub entier** : CPU moyen, P95, P99, max (échantillons de 5 s) et temps CPU total ; mémoire privée (début,
+  fin, min, moyenne, max, Mo/h), working set, mémoire .NET, fils, poignées ; GC 0/1/2, total, par minute ; tendance
+  minute par minute dans l'export.
+- **WebView2 de SimHub** : nombre de processus, CPU, mémoire privée.
+- **Plugin** : temps mesuré (pas du CPU) et CPU propre du fil de lecture (Windows).
+- **Télémétrie** : temps LMU fermé / menus / en piste / lecture coupée ; lectures principales et rapides ; fréquence
+  réelle sur le seul temps de lecture active (intervalles < 1 s) ; intervalles P50 à P99 ; retards > 200 ms (> 100 ms
+  mur regardé) et arrêts > 1 s. La pause de LMU n'est pas détectable de façon fiable : comptée « en piste ».
+- **Écran** : `/etat` par page et par sorte (léger, bb=1, bb=1 avec la liste, dash=1, deck=1, diagnostic détaillé) ;
+  réception, construction (`8d`–`8o` : liaison, disque des files, états, notes de version, suivi, détection Stream
+  Deck, mesure, dashs, valeurs Stream Deck, commandes FMT, sauvegardes, profils), JSON, envoi ; FMT : attente du fil
+  de SimHub (`9a`), exécution (`9b`/`9c`), liste des commandes et boutons du Control Mapper (`9d`), état LMU et
+  vérifications (`9e`) ; côté page : temps de rendu, reconstructions, temps jusqu'à l'image suivante (WebView2) ;
+  état de la fenêtre SimHub (premier plan, ouverte, réduite) et de l'écran du plugin (affiché ou non), requêtes faites
+  fenêtre réduite ou page masquée.
+- **Réseau** : API LMU, site, relais (voir README). Les deux comptes Cloudflare restent séparés : site (requêtes
+  « Site ») et relais (« Partage »). Octets utiles seulement : sans en-têtes HTTP/WebSocket ni chiffrement.
+- **Contexte** : scénario, version, voiture, circuit, séance, modules (et leurs changements avec l'heure). Aucun code
+  ni nom (texte passé par `Report.Clean`).
+
+### Coût de l'outil
+
+| Situation | Ce qui tourne | Coût |
+| --- | --- | --- |
+| Mesure coupée | une lecture de booléen par point de mesure | 0 octet alloué sur 100 000 appels (contrôle `PerfRules`) |
+| Mesure allumée, fenêtre fermée | minuteur 1 s, lecture du processus toutes les 5 s, WebView2 toutes les 10 s | affiché par l'outil : « Coût de la mesure » (ms/s) |
+| Allumée, écran visible | + `ui=` dans chaque `/etat` (temps de rendu) | idem |
+| Allumée, page Mesure avancée ouverte | + l'état de la mesure dans chaque `/etat` (partie `8j`) | idem, `8j` à part |
+
+Le coût n'a pas été mesuré sur le PC de Nathan : il le sera à la prochaine mesure (il est dans l'export).
+
+### Optimisations
+
+Aucune nouvelle. Déjà faites, avec une cause trouvée dans le code (pas encore confirmée par une mesure PC) : la liste
+des commandes FMT relue seulement sur la page Commandes (`b810e84`), le dossier des rapports compté une fois par
+lecture. Le reste attend les mesures A à I.
 
 ## Allocations par module (point 12)
 

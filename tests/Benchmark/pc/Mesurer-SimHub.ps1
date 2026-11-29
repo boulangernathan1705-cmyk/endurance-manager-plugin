@@ -2,6 +2,10 @@
   Mesure du plugin sur le vrai PC (SimHub, LMU, matériel) : scénarios B00 à B30 de docs/benchmark-0.3.0.md.
   Ne fait que lire les compteurs de Windows : aucun réglage n'est touché, rien n'est envoyé sur Internet.
 
+  Fonctionne avec ou sans Endurance Manager (scénario F : SimHub sans le plugin ; le résumé dit alors « plugin absent »).
+  Scénarios du benchmark comparatif (docs/tests-manuels-0.3.0.md) : A à E (place de l'interface), F à I (coût du plugin).
+  Avec les FPS : lancer PresentMon en même temps, puis .\Analyser-FPS.ps1 (même dossier).
+
   Utilisation (PowerShell, SimHub lancé) :
     .\Mesurer-SimHub.ps1 -Scenario B04 -Minutes 10
     .\Mesurer-SimHub.ps1 -Scenario B20 -Minutes 360 -Chauffe 5     (session longue : 6 h)
