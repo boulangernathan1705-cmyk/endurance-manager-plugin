@@ -99,7 +99,7 @@ const browser = await chromium.launch();
 const failures = [];
 const check = (ok, text) => { console.log((ok ? 'OK    ' : 'ÉCHEC ') + text); if (!ok) failures.push(text); };
 try {
-  const pages = ['home', 'relais', 'profils', 'bb', 'deck', 'rotary', 'displays', 'mur', 'memo', 'equipe', 'site', 'diagnostic', 'guide', 'dev', 'souci', 'maj'];
+  const pages = ['home', 'commands', 'team', 'settings', 'support', 'relais', 'profils', 'bb', 'deck', 'rotary', 'displays', 'mur', 'memo', 'equipe', 'site', 'diagnostic', 'guide', 'dev', 'souci', 'maj'];
   for (const width of [1280, 860]) {
     const page = await browser.newPage({ viewport: { width, height } });
     const errors = [];
@@ -121,6 +121,7 @@ try {
   await page.goto(at('home'));
   await page.waitForSelector('#main .page');
   // Setup: dash confirmed, deck steps « à refaire » (profile exported again since the import).
+  check(await page.locator('#nav .nv').count()===5,'navigation : cinq entrées principales');
   const home = await page.textContent('#main');
   check(/Affichage placé/.test(home) && /réimporte/.test(home) && /sur \d+ prêt/.test(home), 'accueil : suivi de configuration (confirmé, à refaire, progression)');
   // « C'est fait » goes to the plugin, once, even on a double click.
@@ -153,9 +154,10 @@ try {
   await page.goto(at('rotary'));
   await page.waitForSelector('[data-rot-count]');
   await page.selectOption('[data-rot-count]', '4');
-  check(await page.locator('[data-rot-size]').count() === 4, 'rotary : quatre sélecteurs');
+  check(await page.locator('[data-rot-open]').count()===4 && await page.locator('[data-rot-size]').count()===1, 'rotary : quatre sélecteurs, un seul éditeur ouvert');
   await page.selectOption('[data-rot-count]', '1');
   await page.selectOption('[data-rot-size="0"]', '2');
+  check(await page.locator('[data-rot-field="Label"]').count()===1 && !await page.locator('[data-rot-field="Input"]').isVisible(),'rotary : une position à la fois et saisie technique masquée');
   await page.fill('[data-rot-field="Label"][data-r="0"][data-p="0"]','Volume radio');
   await page.click('[data-rot-learn="0:0"]');
   await page.waitForSelector('[data-rot-use]', {timeout:5000});
@@ -167,9 +169,15 @@ try {
   current.rotary.config=[];
   // Display Manager: save a wall assignment and launch/close all via explicit actions.
   await page.goto(at('displays'));
+  await page.waitForSelector('[data-display-picker]');
+  check(await page.locator('[data-display-field="Monitor"]').count()===0,'affichages : aucun éditeur inutile avant ajout');
+  await page.click('[data-display-picker]');
+  await page.click('[data-display-add="wall"]');
   await page.waitForSelector('[data-display-field="Monitor"][data-tool="wall"]');
   await page.selectOption('[data-display-field="Monitor"][data-tool="wall"]','DISPLAY2');
   await page.check('[data-display-field="Auto"][data-tool="wall"]');
+  await page.click('[data-display-picker]');
+  await page.click('[data-display-add="rotary"]');
   await page.selectOption('[data-display-field="Monitor"][data-tool="rotary"]','DISPLAY1');
   await page.selectOption('[data-display-field="Corner"][data-tool="rotary"]','free');
   await page.locator('[data-display-field="X"][data-tool="rotary"]').fill('35');
@@ -184,6 +192,9 @@ try {
   const displaySave=actions.filter(a=>a.do==='displaySave').at(-1);
   check(displaySave?.config.some(a=>a.Tool==='wall'&&a.Monitor==='DISPLAY2'&&a.Auto),'écrans : affectation et démarrage auto enregistrés');
   check(displaySave?.config.some(a=>a.Tool==='rotary'&&a.Corner==='free'&&a.X===35&&a.Y===70&&a.Scale===125),'écrans : position libre et taille enregistrées');
+  check(await page.locator('[data-display-field="Monitor"]').count()===0,'affichages : détails repliés après sauvegarde');
+  await page.goto(at('home'));
+  await page.waitForSelector('[data-display-launch="all"]');
   await page.click('[data-display-launch="all"]');
   await page.waitForTimeout(500);
   await page.click('[data-display-close="all"]');
@@ -215,7 +226,7 @@ try {
     await page.setViewportSize({ width, height: 820 });
     await page.goto(at('diagnostic'));
     await page.waitForSelector('[data-perfopen]');
-    await page.evaluate(() => document.querySelectorAll('[data-perfopen], [data-perfopen] details').forEach((d) => { d.open = true; }));
+    await page.evaluate(() => document.querySelectorAll('[data-diag-advanced], [data-perfopen], [data-perfopen] details').forEach((d) => { d.open = true; }));
     await page.waitForTimeout(200);
     const perf = await page.evaluate(() => { const m = document.querySelector('main'); const t = document.querySelector('[data-perfopen]').textContent; return { wide: m.scrollWidth - m.clientWidth, t }; });
     check(perf.wide <= 1 && ['1. Résumé', '2. CPU et mémoire', '3. Télémétrie', '4. Interface', '5. Réseau', '6. Stabilité'].every((x) => perf.t.includes(x)) && /WebView2 de SimHub/.test(perf.t) && /Fil de lecture du plugin/.test(perf.t),
@@ -245,7 +256,7 @@ try {
   current = state({ perf: Object.assign({}, state().perf, { on: false, stoppedAt: '2026-11-28 21:21:00' }) });
   await page.goto(at('diagnostic'));
   await page.waitForSelector('[data-perfopen]');
-  await page.evaluate(() => { document.querySelector('[data-perfopen]').open = true; });
+  await page.evaluate(() => { document.querySelector('[data-diag-advanced]').open = true; document.querySelector('[data-perfopen]').open = true; });
   actions.length = 0;
   await page.click('[data-perfexport="csv"]'); await page.click('[data-perfexport="json"]');
   await page.click('[data-arm="perfReset"]');
