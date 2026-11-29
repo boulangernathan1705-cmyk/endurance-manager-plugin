@@ -25,8 +25,8 @@ return (async () => {
   assert.equal(calls.at(-1),'/etat'); assert.equal(S.bb.page.version,'test'); assert.equal(timers.at(-1),1500);
   let release;
   replies.push(()=>new Promise(resolve=>{release=()=>resolve({ok:true,json:async()=>state(true,data)});}));
-  const navigation=navigate('bb'); assert.equal(calls.at(-1),'/etat?bb=1'); assert.equal(UI.bbStale,true); assert.equal(S.bb.page.version,'test');
-  requestRefresh(); assert.equal(calls.filter(x=>x==='/etat?bb=1').length,2); release(); await navigation;
+  const navigation=navigate('bb'); assert.equal(calls.at(-1),'/etat?bb=1&rows=1'); assert.equal(UI.bbStale,true); assert.equal(S.bb.page.version,'test');
+  requestRefresh(); assert.equal(calls.filter(x=>x.startsWith('/etat?bb=1')).length,2); release(); await navigation;
   assert.equal(UI.bbStale,false); assert.equal(timers.at(-1),0,'one queued refresh');
   replies.push(state(true,{error:'technical error'})); await poll();
   assert.equal(UI.bbStale,true);assert.equal(S.bb.page.version,'test');assert.equal(UI.bbError,'technical error');

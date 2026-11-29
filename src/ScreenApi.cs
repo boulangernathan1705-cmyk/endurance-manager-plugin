@@ -94,7 +94,7 @@ namespace EnduranceManager.SimHub
                 laps = s.StintLaps,
                 dashboards = (query ?? "").Contains("dash=1") ? Dashes.Catalog() : null,
                 deckDiagnostic = (query ?? "").Contains("deckdiag=1") ? plugin.DeckDiagnostic() : null,
-                bb = new { running = plugin.Companion.Running, pending = s.CompanionOn != plugin.Companion.StartAttempted, status = plugin.Companion.Status, page = plugin.Companion.Running && (query ?? "").Contains("bb=1") ? plugin.CompanionPage.State() : null, buttons = Repartir.State(plugin) },
+                bb = new { running = plugin.Companion.Running, pending = s.CompanionOn != plugin.Companion.StartAttempted, status = plugin.Companion.Status, page = plugin.Companion.Running && (query ?? "").Contains("bb=1") ? plugin.CompanionPage.State((query ?? "").Contains("rows=1")) : null, buttons = Repartir.State(plugin) },
                 mur = new
                 {
                     running = server?.Running == true && s.Wall,

@@ -76,7 +76,10 @@ namespace EnduranceManager.SimHub
             ?? throw new ArgumentException("Commande inconnue : " + id);
 
         // ── What the page shows ─────────────────────────────────────────────────────────────────────────────────────
-        public object State()
+        // rows = false: the list of commands is taken from the last full reading (the Diagnostic and Stream Deck pages
+        // do not show it). Building it reads every command of FMT companion on SimHub's thread: measured at ~50 ms on
+        // Nathan's PC (Mesure avancée, 29/11/2026), every 1.5 s while one of these pages was open.
+        public object State(bool rows = true)
         {
             if (P == null) return null;
             // The page shows the pit menu FMT companion read: kept fresh while it is open.
@@ -85,7 +88,10 @@ namespace EnduranceManager.SimHub
             {
                 Read();
                 object state = null;
-                OnScreen(() => state = Build());
+                bool full = rows || Volatile.Read(ref lastRows) == null;
+                long perf = Perf.Begin();
+                OnScreen(() => state = Build(full));
+                Perf.End(full ? "9 commandes FMT, avec la liste (fil de SimHub)" : "9 commandes FMT, sans la liste (fil de SimHub)", perf);
                 return state;
             }
             catch (Exception e)
@@ -94,7 +100,10 @@ namespace EnduranceManager.SimHub
             }
         }
 
-        object Build()
+        // The last list built (Build), for the readings that do not need it fresh. Dropped after each action of the page.
+        List<object> lastRows;
+
+        object Build(bool full = true)
         {
             var p = P;
             var settings = Get(p, "Settings");
@@ -110,7 +119,8 @@ namespace EnduranceManager.SimHub
             var stateMethod = Kind("Preparer").GetMethod("State", Any);
             Func<int, string> roleOf = i => Text(Call(output, "OutputRole", i));
 
-            var rows = new List<object>();
+            var rows = full ? new List<object>() : Volatile.Read(ref lastRows);
+            if (full)
             foreach (var f in Functions())
             {
                 string id = Text(Get(f, "Id")), role = Text(Get(f, "Role"));
@@ -147,6 +157,7 @@ namespace EnduranceManager.SimHub
                 });
             }
 
+            if (full) Volatile.Write(ref lastRows, rows);
             var serviceState = Get(service, "State");
             bool connected = serviceState != null && (bool)Get(serviceState, "Connected");
             bool menu = serviceState != null && Get(serviceState, "Menu") != null;
@@ -210,6 +221,7 @@ namespace EnduranceManager.SimHub
         public object Act(string what, string id, bool on)
         {
             if (P == null) return new { ok = false, message = companion.Status };
+            Volatile.Write(ref lastRows, null);
             object answer = null;
             switch (what)
             {

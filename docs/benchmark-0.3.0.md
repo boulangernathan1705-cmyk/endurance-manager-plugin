@@ -78,6 +78,25 @@ locales de moins par heure de course en hybride.
 | Coût du diagnostic (journal coupé / allumé) | 0,08 / 1,15 µs par ligne | 0,06 / 1,10 µs | = | négligeable | VALIDÉ (synthétique) |
 | Coût de la Mesure avancée coupée | — | 0 octet alloué sur 100 000 appels | — | nul | VALIDÉ (contrôle `PerfRules`) |
 
+## Première mesure sur le PC de Nathan (29/11/2026, Mesure avancée, 7 min)
+
+0.3.0 (53c7e97), 16 cœurs, LMU en piste et au garage. SimHub : 7,8 % de CPU, 614 Mo.
+
+| Partie | Nombre | Moyenne | P99 | Max |
+| --- | --- | --- | --- | --- |
+| Lecture complète (en piste) | 3 142 | 0,12 ms | 0,5 ms | 11 ms |
+| Mémoire LMU | 4 098 | 0,05 ms | 0,25 ms | 6,9 ms |
+| Partage équipe (complet) | 314 | 0,11 ms | 1 ms | 4,7 ms |
+| Overlay relais | 314 | 0,06 ms | 0,25 ms | 6,2 ms |
+| **Écran du plugin (`/etat`)** | 266 | **56 ms** | **> 100 ms** | 194 ms |
+
+Lecture : 4 098 lectures en 419 s = 9,8 Hz, P99 sous l'objectif de 2 ms. VALIDÉ (PC).
+
+Écran : au-dessus de l'objectif de 50 ms. Cause trouvée dans le code : sur les pages Diagnostic, Stream Deck et
+Commandes, chaque lecture (toutes les 1,5 s) relisait toutes les commandes de FMT companion sur le fil de SimHub.
+Corrigé : la liste n'est relue que sur la page Commandes (et après une action) ; la Mesure avancée sépare maintenant
+« 9 commandes FMT, avec / sans la liste ». À REMESURER SUR SIMHUB.
+
 ## Mesures à faire sur le PC (non faites ici)
 
 Avec `Mesurer-SimHub.ps1` (CPU et mémoire de SimHub, poignées, fils, WebView2) et la Mesure avancée du plugin
