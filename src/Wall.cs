@@ -49,7 +49,7 @@ namespace EnduranceManager.SimHub
         public int[] Dents = new int[8];
         public bool WingOff, DamageAlert;
         // Energy (VE, or fuel for a car without) and fuel.
-        public string EnergyLabel, Energy, EnergyLast, EnergyAvg5, EnergyStint, EnergyLapsLeft, Fuel, FuelLast, FuelAvg5, FuelLapsLeft, Ratio;
+        public string EnergyLabel, Energy, EnergyLast, EnergyAvg5, EnergyStint, EnergyLapsLeft, Fuel, FuelLast, FuelAvg5, FuelStint, FuelLapsLeft, Ratio;
         public double? EnergyFill;
         public bool EnergyAlert;
         // Pace: last, best, 5-lap average, delta to best, sectors (last and best), optimal and predicted.
@@ -457,7 +457,7 @@ namespace EnduranceManager.SimHub
             double? lapsLeft = ve.HasValue && ve5 > 0 ? ve / ve5 : !ve.HasValue && fuel5 > 0 ? fuel / fuel5 : null;
             v.EnergyLapsLeft = N(lapsLeft, 1);
             v.EnergyAlert = lapsLeft.HasValue && lapsLeft < 2;
-            v.Fuel = U(fuel, 1, "L"); v.FuelLast = U(D(ours["lastFuel"]), 2, "L"); v.FuelAvg5 = U(fuel5, 2, "L");
+            v.Fuel = U(fuel, 1, "L"); v.FuelLast = U(D(ours["lastFuel"]), 2, "L"); v.FuelAvg5 = U(fuel5, 2, "L"); v.FuelStint = U(D(ours["stintFuel"]), 2, "L");
             v.FuelLapsLeft = N(fuel5 > 0 ? fuel / fuel5 : null, 1);
             v.Ratio = ve5 > 0 && fuel5 > 0 ? N(fuel5 / ve5, 3) : "—";
 
