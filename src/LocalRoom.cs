@@ -194,6 +194,11 @@ namespace EnduranceManager.SimHub
                     gaps[I(list[i], "id")] = gap;
                 }
             }
+            for (int i = 1; i < sorted.Count; i++) {
+                int id = I(sorted[i], "id");
+                if (!gaps.TryGetValue(id,out var gap)) gaps[id] = gap = new JObject();
+                Put(gap,sorted[i],sorted[0],"overallLead"); Put(gap,sorted[i],sorted[i-1],"overallAhead");
+            }
             return gaps;
         }
 
