@@ -216,7 +216,7 @@ namespace EnduranceManager.SimHub
                 if (double.IsNaN(d) || double.IsInfinity(d) || b[at + 507] != 0 || (sbyte)b[at + 103] != 0) continue;
                 cars.Add(new object[] { I32(b, at), R(d, 1), b[at + 198] != 0, b[at + 505] == 1, (sbyte)b[at + 102] });
             }
-            return new { track = s.Track, session = s.Session, et = s.ET, length, me = s.Id, dist = R(s.LapDist, 1), yellow = s.UnderYellow == 1, sectors = s.SectorFlags, cars };
+            return new { track = s.Track, session = s.Session, et = s.ET, length, me = s.Id, dist = R(s.LapDist, 1), yellow = s.UnderYellow == 1, sectors = s.SectorFlags, cars, inputs = new[] { R(s.Throttle * 100, 1), R(s.BrakePedal * 100, 1), R(s.Steer * 100, 1), R(s.Speed, 1) } };
         }
 
         // The game's API every 20 s for the cars' numbers (and once per track for its map).

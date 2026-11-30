@@ -79,11 +79,11 @@ namespace EnduranceManager.SimHub
             for (int i = 0; i < count; i++)
             {
                 int at = VehScoring + i * VehSize, id = I32(b, at);
-                if (!cars.TryGetValue(id, out var car)) cars[id] = car = new CarPit();
+                bool first = !cars.TryGetValue(id, out var car); if (first) cars[id] = car = new CarPit();
                 bool inLane = b[at + 198] != 0, garage = b[at + 507] != 0;
                 double vx = F64(b, at + 288), vy = F64(b, at + 296), vz = F64(b, at + 304);
                 double speed = Math.Sqrt(vx * vx + vy * vy + vz * vz);
-                if (inLane && !car.InLane) { car.InLane = true; car.EnterET = garage ? -1 : et; car.EntryLap = garage ? -1 : I16(b, at + 100) + 1; car.Stopped = false; car.StopStart = car.StopEnd = -1; }
+                if (inLane && !car.InLane) { car.InLane = true; car.EnterET = garage || first ? -1 : et; car.EntryLap = garage || first ? -1 : I16(b, at + 100) + 1; car.Stopped = false; car.StopStart = car.StopEnd = -1; }
                 else if (inLane)
                 {
                     if (speed < 0.3) { if (!car.Stopped) { car.Stopped = true; car.StopStart = et; } car.StopEnd = et; }
