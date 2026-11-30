@@ -31,7 +31,13 @@ namespace EnduranceManager.SimHub
         public volatile Line Player;
         public sealed class FieldFrame { public DateTime At; public JArray Rows; }
         public volatile FieldFrame WallField;
-        public JArray FreshWallField() { var f = WallField; return f != null && DateTime.UtcNow - f.At <= TimeSpan.FromSeconds(5) ? (JArray)f.Rows.DeepClone() : null; }
+        public JArray FreshWallField() {
+            var f = WallField;
+            if (f == null || DateTime.UtcNow-f.At > TimeSpan.FromSeconds(5)) return null;
+            var rows = f.Rows.OfType<JObject>().Where(car => (car["slotID"] ?? car["slotId"] ?? car["id"]) != null &&
+                (car["veFraction"]?.Type == JTokenType.Float || car["veFraction"]?.Type == JTokenType.Integer || car["fuelFraction"]?.Type == JTokenType.Float || car["fuelFraction"]?.Type == JTokenType.Integer)).ToList();
+            return rows.Count == 0 ? null : new JArray(rows.Select(car => new JObject { ["slotID"] = (car["slotID"] ?? car["slotId"] ?? car["id"]).DeepClone(), ["veFraction"] = car["veFraction"]?.DeepClone(), ["fuelFraction"] = car["fuelFraction"]?.DeepClone() }));
+        }
 
         // active: the game is running and the plugin is on. sample: where the first answer is kept, to know its format.
         public Standings(Func<bool> active, string sample)
