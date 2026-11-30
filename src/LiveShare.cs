@@ -180,6 +180,7 @@ namespace EnduranceManager.SimHub
             all["v"] = 2;
             all["me"] = JObject.FromObject(snap.Me);
             all["field"] = JArray.FromObject(snap.Field);
+            if (mapPoints != null && mapTrack == s.Track) all["map"] = JArray.FromObject(mapPoints);
             return all;
         }
 
@@ -201,7 +202,7 @@ namespace EnduranceManager.SimHub
         {
             int count = Math.Min(I32(b, ScoringInfo + 104), MaxVehicles);
             double length = F64(b, ScoringInfo + 88);
-            bool positions = site && mapShown;
+            bool positions = !site || mapShown;
             var field = new List<object[]>(count);
             // Each car's telemetry slot, by id: the compound it runs and its body damage (8 zones, 0 to 2 each), as the
             // game shows them on track. To check online: whether LMU fills them for the other drivers' cars.
