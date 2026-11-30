@@ -554,7 +554,15 @@ namespace EnduranceManager.SimHub.Replay
                 var differ = viaSite.Keys.Where(k => viaSite[k] != solo[k] && !Inputs.Any(k.Contains)).ToList();
                 r.Is(differ.Count == 0, "Mur solo différent du mur par le site : " + string.Join(", ", differ.Take(8).Select(k => $"{k} {solo[k]} au lieu de {viaSite[k]}")));
                 // The mur's page (WallServer.cs) answers /vue with this wall, as the window and a tablet read it.
-                var server = new WallServer(() => new { vue = run.Solo.View, profil = "Sec" }, (x, y, w, h) => { });
+                var local = run.Solo.View;
+                r.Is(local.FullStanding.Count(x => x.Us) == 1, "V7 : une seule voiture pilote dans le classement");
+                var own = local.FullStanding.FirstOrDefault(x => x.Us);
+                if (own != null && local.EnergyLabel != "CARBURANT" && local.EnergyFill.HasValue)
+                    r.Is(own.TankValue.HasValue && Math.Abs(own.TankValue.Value-local.EnergyFill.Value*100)<0.02, "V7 : VE pilote identique au bandeau");
+                r.Is(local.FullStanding.Where(x => !x.Us).All(x => !x.TankValue.HasValue), "V7 : aucune VE adversaire inventée sans API");
+                r.Is(local.FullStanding.All(x => x.Compounds.Length == 4), "V7 : quatre composés par voiture");
+                r.Is(Math.Abs(BlackBoxPages.TyreTemperature(55.7,37.3,37.3,37.3)-47.236)<0.01, "V7 : formule pneus Black Box");
+                var server = new WallServer(() => new { vue = local, profil = "Sec" }, (x, y, w, h) => { }, traffic: () => new { length = 1000, dist = 950, me = 17, cars = new[] { new[] { 17, 950 }, new[] { 24, 50 } } });
                 server.Start();
                 r.Is(server.Running, "Page du mur : serveur pas lancé (" + server.Error + ")");
                 if (server.Running)
@@ -568,6 +576,8 @@ namespace EnduranceManager.SimHub.Replay
                             r.Is((string)page["vue"]?["Track"] == f.Track, "Page du mur : circuit « " + (string)page["vue"]?["Track"] + " »");
                             r.Is((string)page["vue"]?["LastLap"] == lap, "Page du mur : dernier tour « " + (string)page["vue"]?["LastLap"] + " »");
                             r.Is((string)page["profil"] == "Sec", "Page du mur : profil absent");
+                            var traffic = JObject.Parse(http.GetStringAsync(server.LocalUrl + "traffic").GetAwaiter().GetResult());
+                            r.Is((int?)traffic["me"] == 17 && (traffic["cars"] as JArray)?.Count == 2, "V7 : flux trafic séparé");
                         }
                     }
                     catch (Exception e) { r.Is(false, "Page du mur : " + e.Message); }
