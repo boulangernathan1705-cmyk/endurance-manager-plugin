@@ -47,6 +47,8 @@ namespace EnduranceManager.SimHub
         int chrono;
         bool relative;
         bool? energy;
+        readonly VirtualEnergyTracker energyTracker = new VirtualEnergyTracker();
+        bool hasEnergy;
         int save;
         string elecChosen;
         int elecTop;
@@ -246,14 +248,14 @@ namespace EnduranceManager.SimHub
             var field = fresh ? Cars(b, s) : null;
             lock (gate)
             {
-                sample = s; view = v; game = forecast ?? game;
+                sample = s; hasEnergy = energyTracker.Observe(s); view = v; game = forecast ?? game;
                 if (field != null) { cars = field; carsET = et; carsStale = false; }
                 laps.Update(b, s);
             }
             if (!onRelative || fresh) Rebuild();
         }
 
-        bool HasEnergy => sample is Sample s && s.Energy > 0;
+        bool HasEnergy => hasEnergy;
 
         void Rebuild()
         {
@@ -572,8 +574,8 @@ namespace EnduranceManager.SimHub
             double lapTime = me.Estimate > 10 && me.Estimate < 3600 ? me.Estimate
                 : v?.LapTimeAvg10 > 0 ? v.LapTimeAvg10.Value : best ?? (v?.BestLap > 0 ? v.BestLap.Value : v?.LastLap > 0 ? v.LastLap.Value : 0);
             string Use(double? u) => u > 0 ? (ve ? u.Value.ToString("0.00", Inv) + "%" : u.Value.ToString("0.00", Inv) + "L") : "-";
-            string LapsOf(double? n) => n > 0 ? n.Value.ToString("0.0", Inv) : "-";
-            string Mins(double? n) => n > 0 && lapTime > 0 ? Math.Round(n.Value * lapTime / 60).ToString("0", Inv) + " mins" : "-";
+            string LapsOf(double? n) => n >= 0 ? n.Value.ToString("0.0", Inv) : "-";
+            string Mins(double? n) => n >= 0 && lapTime > 0 ? Math.Round(n.Value * lapTime / 60).ToString("0", Inv) + " mins" : "-";
             BlackBoxRow Line(string name, double? usage, double? n) => new BlackBoxRow { Nom = name, C1 = LapsOf(n), C2 = Mins(n), C3 = Use(usage) };
             double? Lasts(double? u) => u > 0 ? left / u : null;
 
@@ -589,7 +591,7 @@ namespace EnduranceManager.SimHub
                 double length = view?.TrackLength > 100 ? view.TrackLength.Value : 0;
                 double rest = length > 0 && s.LapDist > 0 ? Math.Max(0, 1 - s.LapDist / length) : 0;
                 double goal = whole + rest;
-                made[3] = Line("Objectif", left / whole, goal);
+                made[3] = Line("Objectif", whole > 0 ? left / whole : (double?)null, goal);
                 made[4] = Line(estimate < whole ? "Moyenne  ⚠" : "Moyenne", avg, estimate);
                 made[5] = Line(lastLaps < whole ? "Dernier  ⚠" : "Dernier", last, lastLaps);
             }

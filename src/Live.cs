@@ -73,6 +73,8 @@ namespace EnduranceManager.SimHub
         public int TC, TCMax, TCSlip, TCSlipMax, TCCut, TCCutMax, ABS, ABSMax, MotorMap, MotorMapMax, Migration, MigrationMax;
         public int AntiSwayFront, AntiSwayFrontMax, AntiSwayRear, AntiSwayRearMax, TrackLimitsSteps;
         public double RearBrakeBias, Battery, Regen, GapAhead, GapBehind, DeltaBest;
+        // Validated optional SimHub battery in percent (never overwrites raw LMU memory).
+        internal double? SimHubBattery;
         // Plugin 2.5, the rest of LMU's telemetry that LMU Drive reads: the aids at work right now, the limiters, the
         // wipers, lift and coast (the game's progress, 0 to 255), the hybrid (state of charge 0 to 1, the motor's and its
         // water's temperature °C, rpm, torque Nm, state 0 unavailable 1 off 2 drawing 3 regenerating), the last impact (game time and strength), the turbo (kPa) and the engine torque.

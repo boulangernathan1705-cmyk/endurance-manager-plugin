@@ -261,7 +261,36 @@ namespace EnduranceManager.SimHub.Replay
                 && probe[SimHubDiagnostics.Properties[2]] == null && probe[SimHubDiagnostics.Properties[3]] == null
                 && SimHubDiagnostics.Numeric(double.NaN) == null && SimHubDiagnostics.Numeric("invalid") == null
                 && SimHubDiagnostics.Numeric(false) == null && SimHubDiagnostics.Numeric("0") == 0;
-            Console.WriteLine((ok ? "OK    " : "ÉCHEC ") + "Batterie LMU et sondes SimHub : zéro, bornes, absence et exceptions");
+            var hybrid = new HybridTelemetry();
+            var now = new DateTime(2026, 11, 30, 12, 0, 0, DateTimeKind.Utc);
+            var live = new Sample { Car = "Toyota", Track = "Spa", Driver = "Pilote", MotorState = 2, Battery = .5, Energy = 75 };
+            var read = HybridTelemetry.Read(name => name == HybridTelemetry.BatteryProperty ? (object)50d : null, now);
+            hybrid.Apply(ref live, read, now);
+            for (int i = 1; i <= 3; i++)
+            {
+                live.ET++;
+                var at = now.AddMilliseconds(i * 250);
+                hybrid.Apply(ref live, new SimHubBatteryReading(at, 50), at);
+            }
+            live.Battery = double.NaN;
+            var fresh = now.AddSeconds(1);
+            hybrid.Apply(ref live, new SimHubBatteryReading(fresh, 45), fresh);
+            ok &= Telemetry.BatteryPercent(live) == 45 && Telemetry.BatterySource(live) == "SimHub.ERSBatteryPercent" && live.Energy == 75;
+            live.Battery = 0;
+            hybrid.Apply(ref live, new SimHubBatteryReading(fresh, 0), fresh);
+            ok &= Telemetry.BatteryPercent(live) == 0 && Telemetry.BatterySource(live) == "LMU_Data";
+            live.Battery = double.NaN;
+            hybrid.Apply(ref live, new SimHubBatteryReading(fresh, 45), fresh.AddSeconds(1));
+            ok &= Telemetry.BatteryPercent(live) == null;
+            live.Car = "Other"; hybrid.Apply(ref live, new SimHubBatteryReading(fresh, 45), fresh);
+            ok &= Telemetry.BatteryPercent(live) == null;
+            ok &= HybridTelemetry.Read(_ => -1, now) == null;
+            ok &= HybridTelemetry.Read(name => name == HybridTelemetry.BatteryProperty ? 50 : name.EndsWith("Stored") ? 1 : 100, now) == null;
+            var ve = new VirtualEnergyTracker();
+            live.Energy = 75; ok &= ve.Observe(live);
+            live.Energy = 0; ok &= ve.Observe(live);
+            live.Session++; ok &= !ve.Observe(live);
+            Console.WriteLine((ok ? "OK    " : "ÉCHEC ") + "Batterie LMU et SimHub : source validée, zéro, fraîcheur et isolation; VE à zéro");
             return ok;
         }
 
@@ -379,6 +408,9 @@ namespace EnduranceManager.SimHub.Replay
             pages.Turn(-1);
             Is((string)PV("BlackBox.1.Nom") == "◂ ▸  Virtual Energy" && (string)PV("BlackBox.1.Valeur") == "80%", "Carburant : Virtual Energy d'abord");
             Is((string)PV("BlackBox.4.Nom") == "Pousser" && (string)PV("BlackBox.4.C1") == "16.0" && (string)PV("BlackBox.4.C2") == "32 mins" && (string)PV("BlackBox.4.C3") == "5.00%", "Carburant : pousser");
+            car.Energy = 0; pages.Update(null, car, cv);
+            Is((string)PV("BlackBox.1.Valeur") == "0%" && (string)PV("BlackBox.4.C1") == "0.0", "VE vide : reste VE et autonomie zéro");
+            car.Energy = 80; pages.Update(null, car, cv);
             pages.Change(1);
             Is((string)PV("BlackBox.1.Nom") == "◂ ▸  Carburant" && (string)PV("BlackBox.1.Valeur") == "60.00L", "Carburant : − + passent au carburant");
             car.Battery = 0; pages.Update(null, car, cv);

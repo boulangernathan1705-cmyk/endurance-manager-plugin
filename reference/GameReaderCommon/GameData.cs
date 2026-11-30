@@ -3,5 +3,9 @@ namespace GameReaderCommon
 {
     public class GameData
     {
+        public bool GameRunning { get; set; }
+        public bool GameInMenu { get; set; }
+        public bool GamePaused { get; set; }
+        public string GameName { get; set; }
     }
 }

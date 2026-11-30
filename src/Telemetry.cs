@@ -24,8 +24,13 @@ namespace EnduranceManager.SimHub
         static double? R(double value, int digits) => double.IsNaN(value) || double.IsInfinity(value) ? (double?)null : Math.Round(value, digits, MidpointRounding.AwayFromZero);
 
         // Native LMU battery, not virtual energy. Zero is valid; invalid or absent is null.
+        internal static double? NativeBatteryPercent(Sample s, int digits = 1) =>
+            s.MotorState < 1 || s.MotorState > 3 || s.Battery < 0 || s.Battery > 1 ? null : R(s.Battery * 100, digits);
+
         internal static double? BatteryPercent(Sample s, int digits = 1) =>
-            s.MotorState == 0 || s.Battery < 0 || s.Battery > 1 ? null : R(s.Battery * 100, digits);
+            NativeBatteryPercent(s, digits) ?? (s.MotorState >= 1 && s.MotorState <= 3 && s.SimHubBattery >= 0 && s.SimHubBattery <= 100 ? R(s.SimHubBattery.Value, digits) : null);
+
+        internal static string BatterySource(Sample s) => NativeBatteryPercent(s).HasValue ? "LMU_Data" : BatteryPercent(s).HasValue ? "SimHub.ERSBatteryPercent" : null;
 
         // The selected electronics levels (not the intervention flags), for Stream Deck and other displays.
         // A missing setting is not zero; zero is a valid level.
@@ -98,6 +103,7 @@ namespace EnduranceManager.SimHub
                 ("Voiture.Turbo_kPa", s => R(s.Boost, 1)),
                 ("Voiture.Hybride.Etat", s => s.MotorState),
                 ("Voiture.Hybride.Charge_%", s => BatteryPercent(s)),
+                ("Voiture.Hybride.Source", s => BatterySource(s)),
                 ("Voiture.Hybride.Moteur_C", s => s.MotorState == 0 ? null : R(s.MotorTemp, 1)),
                 ("Voiture.Hybride.Eau_C", s => s.MotorState == 0 ? null : R(s.MotorWater, 1)),
                 ("Voiture.Hybride.Regime", s => s.MotorState == 0 ? null : R(s.MotorRpm, 0)),
