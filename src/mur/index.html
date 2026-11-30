@@ -20,11 +20,11 @@ const set=(id,markup)=>{const e=$(id);if(e.dataset.html!==markup){e.innerHTML=ma
 const txt=(id,s)=>{const e=$(id),x=String(val(s));if(e.textContent!==x)e.textContent=x;};
 let view='race', filter='class', range=0, last=null, seen=0, busy=false;
 const metric=(name,value)=>'<div class="metric"><span>'+esc(name)+'</span><strong>'+esc(val(value))+'</strong></div>';
-const setupName=s=>String(s||'').split(/[\\/]/).pop().replace(/\.(svm|json|setup)$/i,'').trim();
+const setupName=(s,car)=>{let name=String(s||'').split(/[\\/]/).pop().replace(/\.(svm|json|setup)$/i,'').trim();const model=String(car||'').trim();if(model&&name.toLowerCase().startsWith(model.toLowerCase())&&/^[\s_–—-]/.test(name.slice(model.length)))name=name.slice(model.length).replace(/^[\s_–—-]+/,'');return name;};
 function header(v,data){
 const facts=[['Session',v.Session],['Circuit',v.Track],['Piste / air',[v.TrackTemp,v.AirTemp].filter(Boolean).join(' / ')],['Tour',v.CurrentLap],['Position',v.Place],['Pilote actif',v.Driver]];
 set('headerFacts',facts.map(([k,x])=>'<div class="hfact"><span>'+esc(k)+'</span><b>'+esc(val(x))+'</b></div>').join(''));
-txt('setup',setupName(data.setup));txt('remaining',v.TimeLeft);txt('car',[v.Car,v.Class].filter(Boolean).join(' · '));
+txt('setup',setupName(data.setup,v.Car));txt('remaining',v.TimeLeft);txt('car',[v.Car,v.Class].filter(Boolean).join(' · '));
 txt('live',v.Live?'● LIVE':'● HORS LIGNE');$('live').classList.toggle('on',!!v.Live);$('dash').classList.toggle('offline',!v.Live);
 }
 function board(v){
@@ -34,16 +34,16 @@ const opts=[['all','Général'],['class','Ma catégorie'],...classes.map(c=>['c:
 set('filters',opts.map(([k,n])=>'<button data-filter="'+esc(k)+'" aria-pressed="'+(filter===k)+'">'+esc(n)+'</button>').join(''));
 const relative=filter==='relative', strategy=filter==='strategy', general=filter==='all';
 const selected=relative?(v.Relative||[]).filter(r=>r.Visible):rows.filter(r=>general||strategy||!all.length||(filter==='class'?r.ClassName===v.Class:r.ClassName===filter.slice(2)));
-const names=['P','N°','Pilote / voiture',relative?'Relatif':'GAP','INT','S1','S2','S3','LAST','MOY5','VE/FUEL','RELAIS','PIT','GOMME'];
+const names=['P','N°','Pilote / voiture',relative?'Relatif':'GAP','INT',strategy?'Conso T': 'S1',strategy?'Aut. est.':'S2',strategy?'BEST':'S3','LAST','MOY5','VE/FUEL','RELAIS','PIT','GOMME'];
 set('thead','<tr>'+names.map(n=>'<th>'+n+'</th>').join('')+'</tr>');
 const cell=x=>'<td>'+esc(val(x))+'</td>';
-set('board',selected.map(r=>'<tr class="'+(r.Us?'us':'')+'">'+cell(general?r.OverallPos:r.Pos)+'<td><span class="number" style="--cat:'+css(r.ClassColor)+'">'+esc(val(r.Num))+'</span></td><td>'+esc(val(r.Name))+'<small>'+esc(val(r.Car))+'</small></td>'+cell(relative?r.Gap:general?r.OverallGap:r.Leader)+cell(general?r.OverallAhead:r.Ahead)+cell(r.S1)+cell(r.S2)+cell(r.S3)+cell(r.Last)+cell(r.Avg5)+'<td><span class="tank">'+(r.TankValue!=null?'<i style="width:'+Math.max(0,Math.min(100,r.TankValue))+'%"></i>':'')+esc(val(r.Tank))+'</span></td>'+cell(r.Stint)+cell(r.Pit?'P '+r.Pit:r.StopCount)+cell(r.Tyres)+'</tr>').join('')||'<tr><td colspan="14">En attente de données de course</td></tr>');
+set('board',selected.map(r=>'<tr class="'+(r.Us?'us':'')+'">'+cell(general?r.OverallPos:r.Pos)+'<td><span class="number" style="--cat:'+css(r.ClassColor)+'">'+esc(val(r.Num))+'</span></td><td>'+esc(val(r.Name))+'<small>'+esc(val(r.Car))+'</small></td>'+cell(relative?r.Gap:general?r.OverallGap:r.Leader)+cell(general?r.OverallAhead:r.Ahead)+cell(strategy?fmt(r.UsePerLap,'%'):r.S1)+cell(strategy?fmt(r.UsePerLap>0&&r.TankValue!=null?r.TankValue/r.UsePerLap:null,'T'):r.S2)+cell(strategy?r.BestLap:r.S3)+cell(r.Last)+cell(r.Avg5)+'<td><span class="tank">'+(r.TankValue!=null?'<i style="width:'+Math.max(0,Math.min(100,r.TankValue))+'%"></i>':'')+esc(val(r.Tank))+'</span></td>'+cell(r.Stint)+cell(r.Pit?'P '+r.Pit:r.StopCount)+cell(r.Tyres)+'</tr>').join('')||'<tr><td colspan="14">En attente de données de course</td></tr>');
 }
 const temp=n=>n==null?'#94a3b8':n<60?'#60a5fa':n<75?'#22d3ee':n<=100?'#65d5a1':n<=110?'#facc15':'#f87171';
 function tyres(v){
 const ts=v.Tyres||[];set('tyres',Array.from({length:4},(_,i)=>{const t=ts[i]||{},left=num(t.LeftValue),tread=[t.In,t.Mid,t.Out].map(num).filter(n=>n!==null),mean=tread.length===3?Math.round(tread.reduce((a,b)=>a+b,0)/3):num(t.Carcass),tone=t.VeryWorn?'#ff3366':t.Worn?'#ff9100':'#e2e8f0';
 return '<div class="wheel '+(i%2?'right':'')+'"><svg viewBox="0 0 110 110"><circle cx="55" cy="55" r="44" stroke="#293344" stroke-width="8" fill="none"/>'+(left==null?'':'<circle cx="55" cy="55" r="44" stroke="'+tone+'" stroke-width="8" fill="none" stroke-dasharray="'+(276.46*Math.max(0,Math.min(100,left))/100)+' 276.46" transform="rotate(-90 55 55)"/>')+'<text x="55" y="54" text-anchor="middle" font-size="25" font-weight="700" fill="#fff">'+esc(left==null?'—':Math.round(left)+'%')+'</text><text x="55" y="78" text-anchor="middle" font-size="19" fill="#facc15">'+esc(val(t.Compound))+'</text></svg><div class="temps"><small>'+['AVG','AVD','ARG','ARD'][i]+'</small><strong style="color:'+temp(mean)+'">'+esc(mean==null?'—':mean+'°C')+'</strong><div class="brake"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M5 4L2 8V16L5 20"/></svg>'+esc(val(t.Brake))+'</div></div></div>';}).join(''));
-txt('damage',v.DamageAlert?'DÉGÂTS SIGNALÉS':'');
+$('damage').textContent=v.DamageAlert?'DÉGÂTS SIGNALÉS':'';
 }
 function map(v){
 const outline=(v.MapOutline||[]).filter(p=>Array.isArray(p)&&p.length>=2&&p.every(Number.isFinite)), cars=(v.FullStanding||[]).filter(r=>Number.isFinite(r.X)&&Number.isFinite(r.Z));
