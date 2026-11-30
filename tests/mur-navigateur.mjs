@@ -14,7 +14,7 @@ const make = (session=10, cls='Hypercar', ve=true) => ({ setup:'Spa_Endurance_V3
   Tyres:Array.from({length:4},()=>({LeftValue:87,GameTemp:89.2,GameBrake:480,GameCompound:'M',Wear5:'1.2 %'})), Dents:[0,1,0,0,0,0,0,0],DamageKnown:true,
   EnergyLabel:ve?'ÉNERGIE VIRTUELLE':'CARBURANT',Energy:ve?'24.8 %':'18.4 L',EnergyLast:ve?'4.12 %':'3.08 L',EnergyAvg5:ve?'4.20 %':'3.12 L',EnergyStint:ve?'4.18 %':'3.10 L',Fuel:'18.4 L',FuelLast:'3.08 L',FuelAvg5:'3.12 L',FuelStint:'3.10 L',FuelCapacity:75,VeNeeded:207,FuelNeeded:153,RemainingStops:2,SafeLaps:5,LapsLeft:'50',LimitThreshold:3,BestLap:'2:04.123',Avg5:'2:04.500',Speed:'246',Gear:'6',Throttle:87,Brake:0,Steer:-12
 }});
-let current=make();
+let current=make(), traffic=null, et=0;
 const browser=await chromium.launch({headless:true});
 try {
  const page=await browser.newPage({viewport:{width:1920,height:1080}});
@@ -22,7 +22,7 @@ try {
  await page.route('http://mur.test/**',async route=>{
   const p=new URL(route.request().url()).pathname;
   if(p==='/vue')return route.fulfill({json:current});
-  if(p==='/traffic')return route.fulfill({json:null});
+  if(p==='/traffic')return route.fulfill({json:traffic?{...traffic,et:++et*.1}:null});
   if(p==='/place')return route.fulfill({body:'OK'});
   const file=p==='/'?'index.html':p.slice(1);
   try{return route.fulfill({body:readFileSync(new URL(file,root)),contentType:file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css':file.endsWith('.woff2')?'font/woff2':'application/octet-stream'});}catch{return route.fulfill({status:404});}
@@ -34,14 +34,21 @@ try {
   const visible=[...document.querySelectorAll('#board tr')].filter(e=>e.getBoundingClientRect().bottom<=scroll.bottom+0.5).length;
   return {timing:dims('.timing'),strategy:dims('.strategy78'),electronics:dims('#electronicsPanel'),pit:dims('#pitPanel'),traffic:dims('.lanePanel'),relative:dims('#relativeBox').map((x,i)=>i?x+36+2:x),tyres:dims('#tyres'),energy:dims('#energy78'),inputs:dims('#cockpit>section:last-child'),visible,nav:getComputedStyle(document.querySelector('.tabs')).display,footer:!!document.querySelector('footer')};
  });
- assert.deepEqual(sizes.timing,[1430,530]);assert.deepEqual(sizes.strategy,[457,100]);assert.deepEqual(sizes.electronics,[457,198]);assert.deepEqual(sizes.pit,[457,214]);assert.deepEqual(sizes.traffic,[1896,174]);assert.deepEqual(sizes.inputs,[300,249]);assert.equal(sizes.nav,'none');assert.equal(sizes.footer,false);assert.ok(sizes.visible>=15,JSON.stringify(sizes));
+ assert.deepEqual(sizes.timing,[1430,546]);assert.deepEqual(sizes.strategy,[457,100]);assert.deepEqual(sizes.electronics,[457,206]);assert.deepEqual(sizes.pit,[457,222]);assert.deepEqual(sizes.traffic,[1896,174]);assert.deepEqual(sizes.inputs,[322,249]);assert.equal(sizes.nav,'none');assert.equal(sizes.footer,false);assert.ok(sizes.visible>=15,JSON.stringify(sizes));
  if(photos){mkdirSync(photos,{recursive:true});await page.screenshot({path:photos+'/mur-v78-course.png'});}
  await page.locator('[data-stop="1"]').click();assert.ok(await page.locator('#pitpop').isVisible());await page.keyboard.press('2');assert.ok(await page.locator('#fuel').isVisible());assert.ok(!(await page.locator('#race').isVisible()));await page.keyboard.press('1');assert.ok(await page.locator('#race').isVisible());
  for(const session of [0,5,10])for(const [cls,ve] of [['LMH',true],['LMDh',true],['Hypercar',true],['LMGT3',true],['LMP2',false],['LMP3',false],['GTE',false]]){
    current=make(session,cls,ve);await page.evaluate(d=>render(d),current);
    const v=await page.evaluate(()=>({headers:[...document.querySelectorAll('#thead th')].map(e=>e.textContent),wear:document.querySelectorAll('#tyres .wear').length,energy:document.querySelector('#energy78').textContent,ve:!!document.querySelector('#energy78 .ve'),strategy:document.querySelector('#context').textContent,counts:[...document.querySelectorAll('#board tr')].every(e=>e.cells.length===document.querySelectorAll('#thead th').length)}));
-   assert.equal(v.headers.includes('LIMITS'),session===10);if(session===10)assert.equal(v.headers.at(-1),'LIMITS');
+   assert.equal(v.headers.includes('LIMITES'),session===10);if(session===10)assert.equal(v.headers.at(-1),'LIMITES');
    assert.equal(v.wear>0,session===0);assert.equal(v.ve,ve);assert.equal(v.energy.includes('Moyenne relais'),session!==5);assert.ok(!v.energy.includes('Autonomie'));assert.equal(v.strategy.includes('Marge'),session===10);assert.ok(v.counts);
  }
+ current=make(10);current.vue.FullStanding[0].Car='BMW M Team WRT 2026 #15:WEC';current.vue.WallMenu[0].Text='100% 49 laps';await page.evaluate(d=>render(d),current);
+ assert.match(await page.locator('#board tr').first().textContent(),/BMW M Hybrid V8/);
+ assert.ok(!(await page.locator('#board tr').first().textContent()).includes('Team WRT'));
+ assert.ok(await page.locator('#electronicsBox .group').count()>0);assert.ok(await page.locator('#pitBox .group').count()>0);
+ traffic={track:'Spa-Francorchamps',session:10,length:7000,me:3,dist:1000,sector:0,sectors:[0,0,0],yellow:false,cars:[[3,1000,0,false,0],[1,1150,0,false,0],[2,900,1,false,0]],inputs:[72,19,-8,220]};
+ await page.waitForFunction(()=>document.querySelectorAll('.trafficItem').length===3&&document.querySelector('#inputStats').textContent.includes('72'));
+ assert.ok(await page.locator('.trafficItem.pit').count()===1);
  assert.deepEqual(errors,[]);console.log('Mur V7.8 : dimensions, '+sizes.visible+' lignes, navigation, infobulle et 21 configurations OK.');
 } finally {await browser.close();}
