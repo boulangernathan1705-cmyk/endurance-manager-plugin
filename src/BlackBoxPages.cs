@@ -224,7 +224,7 @@ namespace EnduranceManager.SimHub
             // « Disabled »; motor map 0 « Off », then 20 kW a step (10 is « 200kW »); regen from the memory, in kW (the garage
             // value was read only in the pits and stayed on 10). To check on other cars.
             double migration = (s.MigrationMax - s.Migration) * 0.5;
-            Add(s.MigrationMax > 0, "Migration", "Répartition des freins", migration > 0 ? migration.ToString("0.0", Inv) + "% F" : "Disabled", "Migration.Rearward", "Migration.Forward");
+            Add(s.MigrationMax > 0, "Migration", "Migration du freinage", migration > 0 ? migration.ToString("0.0", Inv) + "% F" : "Disabled", "Migration.Rearward", "Migration.Forward");
             Add(s.MotorMapMax > 0, "MotorMap", "Cartographie moteur", Telemetry.Cartography(s).Replace(" kW", "kW"), "MotorMap.Previous", "MotorMap.Next");
             string regen = s.Regen > 0 ? Math.Round(s.Regen).ToString("0", Inv) + "kW" : v?.RegenLevel is int level ? N(level) : "-";
             Add(s.MotorState != 0, "Regen", "Niveau de recharge", regen, "Regen.Previous", "Regen.Next");
@@ -239,12 +239,12 @@ namespace EnduranceManager.SimHub
         double carsET = double.NaN;
         volatile bool carsStale = true;
 
-        public void Update(byte[] b, Sample s, CourseView v, GameForecast forecast = null)
+        public void Update(byte[] b, Sample s, CourseView v, GameForecast forecast = null, bool wallRelative = false)
         {
             double et = b != null && b.Length >= ScoringInfo + 76 ? F64(b, ScoringInfo + 68) : double.NaN;
             // Relatif and Chrono (the faster driver, the cars ahead and behind) need the cars.
             bool onRelative = page == Relative || page == Timing;
-            bool fresh = onRelative && (carsStale || double.IsNaN(et) || et != carsET);
+            bool fresh = (onRelative || wallRelative) && (carsStale || double.IsNaN(et) || et != carsET);
             var field = fresh ? Cars(b, s) : null;
             lock (gate)
             {
@@ -254,6 +254,8 @@ namespace EnduranceManager.SimHub
             }
             if (!onRelative || fresh) Rebuild();
         }
+
+        public BlackBoxRow[] WallRelative() { lock (gate) { var made = Blank(); if (sample is Sample s) RelativeRows(made, s); return made; } }
 
         bool HasEnergy => hasEnergy;
 

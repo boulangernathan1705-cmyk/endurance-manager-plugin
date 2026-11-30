@@ -827,9 +827,9 @@ namespace EnduranceManager.SimHub
                             // off or a screen closed costs nothing. The team's code is looked at once a second.
                             bool blackBox = Settings.CompanionOn && blackBoxSeen.Now;
                             bool standsShown = blackBox && BlackBoxPages.Page == BlackBoxPages.Stands;
-                            bool course = (CourseOn && courseSeen.Now) || blackBox;
-                            courseWanted = course;
                             bool murLocal = Settings.Wall && wallSeen.Now;
+                            bool course = (CourseOn && courseSeen.Now) || blackBox || murLocal;
+                            courseWanted = course;
                             if (tick % 10 == 0) linked = Settings.Share && Link != null;
                             bool share = Settings.Share && linked;
                             long perfTick = Perf.Begin(), perfPart = perfTick;
@@ -856,11 +856,11 @@ namespace EnduranceManager.SimHub
                             // the race figures' modules are on or the car is shared with the team (they keep a history:
                             // not stopped with a screen).
                             perfPart = Perf.Begin();
-                            if (driving && (CourseOn || share)) try { Computed.Update(buffer, sample, recorder.Current); } catch (Exception e) { EnduranceManager.SimHub.Report.Error("Computed", e); }
+                            if (driving && (CourseOn || share || murLocal)) try { Computed.Update(buffer, sample, recorder.Current); } catch (Exception e) { EnduranceManager.SimHub.Report.Error("Computed", e); }
                             Perf.End("2 calculs (Computed)", perfPart);
                             // The wheel's black box pages (BlackBoxPages.cs), ten times a second while its dash is shown.
                             perfPart = Perf.Begin();
-                            if (driving && blackBox) try { BlackBoxPages.Update(buffer, sample, Course.View, api.Game); } catch (Exception e) { EnduranceManager.SimHub.Report.Error("BlackBox", e); }
+                            if (driving && (blackBox || murLocal)) try { BlackBoxPages.Update(buffer, sample, Course.View, api.Game, murLocal); } catch (Exception e) { EnduranceManager.SimHub.Report.Error("BlackBox", e); }
                             if (driving && blackBox) Perf.End("3 black box", perfPart);
                             GameState = driving ? "track" : "menu";
                             // Hybrid regen for the Stream Deck: read in the pits and just after the pit exit only (LMU does not
@@ -892,7 +892,7 @@ namespace EnduranceManager.SimHub
                             if (driving && murLocal) wallTraffic = LiveShare.LocalTraffic(buffer, sample);
                             else if (wallTraffic != null) wallTraffic = null;
                             if (driving && murLocal && tick % 10 == 0)
-                                try { var snap = live.Local(buffer, sample, recorder, api, Computed); if (snap != null) { var field = standings?.FreshWallField(); if (field != null) snap["wallLevels"] = field; wall.Local(snap, new object[] { Math.Round(sample.LapDist), Math.Round(sample.Speed, 1), Math.Round(sample.Throttle * 100), Math.Round(sample.BrakePedal * 100), Math.Round(sample.Steer * 100), sample.Gear }); } }
+                                try { var snap = live.Local(buffer, sample, recorder, api, Computed); if (snap != null) { var field = standings?.FreshWallField(); if (field != null) snap["wallLevels"] = field; snap["wallRelative"] = Newtonsoft.Json.Linq.JArray.FromObject(BlackBoxPages.WallRelative()); snap["wallSettings"] = Newtonsoft.Json.Linq.JArray.FromObject(BlackBoxPages.Settings(sample, Course.View)); snap["wallMenu"] = Newtonsoft.Json.Linq.JArray.FromObject(Menu.Items); snap["wallPitEstimate"] = Course.View.EstimateTotal.HasValue ? new Newtonsoft.Json.Linq.JValue(Course.View.EstimateTotal.Value) : Newtonsoft.Json.Linq.JValue.CreateNull(); snap["wallLimitThreshold"] = sample.LimitsPerPoint > 0 && sample.LimitsPerPenalty > 0 ? new Newtonsoft.Json.Linq.JValue((double)sample.LimitsPerPenalty / sample.LimitsPerPoint) : Newtonsoft.Json.Linq.JValue.CreateNull(); var pitLaps = new Newtonsoft.Json.Linq.JObject(); foreach (var car in (Newtonsoft.Json.Linq.JArray)snap["field"]) { int id = (int)car[0]; var pit = Computed.Pit(id); if (pit != null && pit.LastEntryLap >= 0) pitLaps[id.ToString()] = pit.LastEntryLap; } snap["wallPitLaps"] = pitLaps; wall.Local(snap, new object[] { Math.Round(sample.LapDist), Math.Round(sample.Speed, 1), Math.Round(sample.Throttle * 100), Math.Round(sample.BrakePedal * 100), Math.Round(sample.Steer * 100), sample.Gear }); } }
                                 catch (Exception e) { EnduranceManager.SimHub.Report.Error("Mur", e); }
                             else if (!driving && Settings.Wall && tick % 10 == 0) wall.Pause();
                             // The mur's inputs at each reading (10 a second), between the full updates.
