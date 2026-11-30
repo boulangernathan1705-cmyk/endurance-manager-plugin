@@ -77,7 +77,7 @@ namespace EnduranceManager.SimHub
 
         public class Tyre
         {
-            public string Left, In, Mid, Out, Tread, Carcass, Brake, Pressure, Wear5, Compound;
+            public string Left, In, Mid, Out, Tread, Carcass, Brake, Pressure, Wear5, Compound, GameCompound;
             public double? LeftValue, GameTemp, GameBrake;
             public bool Worn, VeryWorn, Flat, Off;
         }
@@ -344,7 +344,8 @@ namespace EnduranceManager.SimHub
                     if (codes[w/2*2] == codes[w/2*2+1] && label != "") row.Compounds[w] = label;
                     else if (codeNames.TryGetValue(key, out var labels) && labels.Count == 1) row.Compounds[w] = labels.First();
                 }
-                bool virtualEnergy = row.Us ? D(me["ve"]).HasValue : !(category ?? "").ToLowerInvariant().Contains("lmp2") && !(category ?? "").ToLowerInvariant().Contains("lmp3");
+                string categoryKey = (category ?? "").ToLowerInvariant();
+                bool virtualEnergy = row.Us ? D(me["ve"]).HasValue : categoryKey.Contains("hyper") || categoryKey.Contains("lmh") || categoryKey.Contains("lmdh") || categoryKey.Contains("gt3");
                 row.TankKind = virtualEnergy ? "VE" : "FUEL";
                 double? level = null;
                 if (row.Us) level = virtualEnergy ? D(me["ve"]) : D(me["capacity"]) > 0 ? D(me["fuel"])*100/D(me["capacity"]) : null;
@@ -429,7 +430,8 @@ namespace EnduranceManager.SimHub
                 var inner = w["inner"] as JArray;
                 if (!t.GameTemp.HasValue && !t.Off && D(w["carcass"]) is double carcass && D(inner?[0]) is double ii && D(inner?[1]) is double im && D(inner?[2]) is double io) t.GameTemp = BlackBoxPages.TyreTemperature(carcass,ii,im,io);
                 if (!t.GameBrake.HasValue) t.GameBrake = D(w["brake"]);
-                t.Compound = v.FullStanding.FirstOrDefault(r => r.Us)?.Compounds[i] ?? (S(V(mine,"wcmp")) == null ? Letter(compounds.Length > 1 && i >= 2 ? compounds[1] : compounds[0]) : null);
+                t.Compound = Letter(compounds.Length > 1 && i >= 2 ? compounds[1] : compounds[0]); // legacy dash contract
+                t.GameCompound = v.FullStanding.FirstOrDefault(r => r.Us)?.Compounds[i] ?? (S(V(mine,"wcmp")) == null ? t.Compound : null);
             }
             if (me["dents"] is JArray dents && dents.Count == 8) for (int i = 0; i < 8; i++) v.Dents[i] = (int)(D(dents[i]) ?? 0);
             v.WingOff = me["detached"]?.Type == JTokenType.Boolean && (bool)me["detached"];
