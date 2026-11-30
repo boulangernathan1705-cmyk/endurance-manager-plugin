@@ -34,7 +34,7 @@ try {
   const visible=[...document.querySelectorAll('#board tr')].filter(e=>e.getBoundingClientRect().bottom<=scroll.bottom+0.5).length;
   return {timing:dims('.timing'),strategy:dims('.strategy78'),electronics:dims('#electronicsPanel'),pit:dims('#pitPanel'),traffic:dims('.lanePanel'),relative:dims('#relativeBox').map((x,i)=>i?x+36+2:x),tyres:dims('#tyres'),energy:dims('#energy78'),inputs:dims('#cockpit>section:last-child'),visible,nav:getComputedStyle(document.querySelector('.tabs')).display,footer:!!document.querySelector('footer')};
  });
- assert.deepEqual(sizes.timing,[1430,546]);assert.deepEqual(sizes.strategy,[457,100]);assert.deepEqual(sizes.electronics,[457,206]);assert.deepEqual(sizes.pit,[457,222]);assert.deepEqual(sizes.traffic,[1896,174]);assert.deepEqual(sizes.inputs,[322,249]);assert.equal(sizes.nav,'none');assert.equal(sizes.footer,false);assert.ok(sizes.visible>=15,JSON.stringify(sizes));
+ assert.deepEqual(sizes.timing,[1430,546]);assert.deepEqual(sizes.strategy,[457,100]);assert.deepEqual(sizes.electronics,[457,206]);assert.deepEqual(sizes.pit,[457,222]);assert.deepEqual(sizes.traffic,[1896,150]);assert.deepEqual(sizes.inputs,[322,273]);assert.equal(sizes.nav,'none');assert.equal(sizes.footer,false);assert.ok(sizes.visible>=15,JSON.stringify(sizes));
  if(photos){mkdirSync(photos,{recursive:true});await page.screenshot({path:photos+'/mur-v78-course.png'});}
  await page.locator('[data-stop="1"]').click();assert.ok(await page.locator('#pitpop').isVisible());await page.keyboard.press('2');assert.ok(await page.locator('#fuel').isVisible());assert.ok(!(await page.locator('#race').isVisible()));await page.keyboard.press('1');assert.ok(await page.locator('#race').isVisible());
  for(const session of [0,5,10])for(const [cls,ve] of [['LMH',true],['LMDh',true],['Hypercar',true],['LMGT3',true],['LMP2',false],['LMP3',false],['GTE',false]]){
@@ -50,5 +50,22 @@ try {
  traffic={track:'Spa-Francorchamps',session:10,length:7000,me:3,dist:1000,sector:0,sectors:[0,0,0],yellow:false,cars:[[3,1000,0,false,0],[1,1150,0,false,0],[2,900,1,false,0]],inputs:[72,19,-8,220]};
  await page.waitForFunction(()=>document.querySelectorAll('.trafficItem').length===3&&document.querySelector('#inputStats').textContent.includes('72'));
  assert.ok(await page.locator('.trafficItem.pit').count()===1);
- assert.deepEqual(errors,[]);console.log('Mur V7.8 : dimensions, '+sizes.visible+' lignes, navigation, infobulle et 21 configurations OK.');
+ assert.equal(await page.locator('.lanePanel .heading').count(),0);
+ assert.equal(await page.locator('.road').evaluate(e=>e.offsetHeight),56);
+ const tops=await page.locator('.trafficItem').evaluateAll(nodes=>nodes.map(e=>({pit:e.classList.contains('pit'),top:e.offsetTop})));
+ assert.ok(tops.filter(x=>!x.pit).every(x=>x.top===27));assert.ok(tops.filter(x=>x.pit).every(x=>x.top===109));
+ // Une voiture très proche reste sur la même voie, même si son numéro est compacté.
+ traffic.cars=[[3,1000,0,false,0],[1,1001,0,false,0],[2,900,1,false,0]];
+ await page.waitForFunction(()=>document.querySelector('.trafficItem.crowded:not(.pit)'));
+ assert.equal(await page.locator('.trafficItem.crowded:not(.pit)').evaluate(e=>e.offsetTop),27);
+ assert.equal(await page.locator('.trafficItem.alt').count(),0);
+ traffic.cars=[[3,1000,0,false,0],[1,1800,0,false,0],[2,900,1,false,0]];
+ await page.waitForFunction(()=>!document.querySelector('.trafficItem.crowded:not(.pit)'));
+ assert.equal(await page.locator('.trafficItem:not(.pit):not(.us)').evaluate(e=>e.offsetTop),27);
+ const cycle=page.locator('#rangeCycle');
+ for(const label of ['±500 m','±1 km','±2 km','Tour complet']){await cycle.click();assert.equal(await cycle.textContent(),label);}
+ await cycle.click();assert.equal(await page.evaluate(()=>localStorage.getItem('pitwallRange')),'500');
+ await page.reload();await page.waitForFunction(()=>document.querySelector('#rangeCycle').textContent==='±500 m');
+ if(photos)await page.screenshot({path:photos+'/mur-v9-trafic.png'});
+ assert.deepEqual(errors,[]);console.log('Mur V9 : trafic fixe, zoom persistant, dimensions, '+sizes.visible+' lignes, navigation, infobulle et 21 configurations OK.');
 } finally {await browser.close();}
