@@ -611,6 +611,8 @@ namespace EnduranceManager.SimHub
         // One wheel as the game's page shows it (0 front left … 3 rear right): what is left of the tyre, its compound's
         // letter, pressure, temperature, brake temperature; « Crevé » or « Perdue » instead (drawn our way: never seen in
         // the game).
+        internal static double TyreTemperature(double carcass, double inner, double middle, double outer) => 0.54 * carcass + 0.46 * (inner + middle + outer) / 3;
+
         object Wheel(int i, string what)
         {
             if (!(sample is Sample s) || s.Wheels == null) return what == "Couleur" ? "#FFFFFFFF" : what == "GommeCouleur" ? "#FFFFD400" : what == "Reste" ? (object)0.0 : "";
@@ -626,7 +628,7 @@ namespace EnduranceManager.SimHub
                 // Read live on Nathan's PC (24/11, 00:19) while the game showed 47.0 / 41.6 / 42.6 / 40.4: carcass 55.7 /
                 // 48.9 / 50.0 / 47.0, inner layer 37.3 / 33.5 / 34.4 / 32.9. The game's figure is about half and half:
                 // 0.54 carcass + 0.46 inner layer gives 47.2 / 41.9 / 42.8 / 40.5 (and 39.9 on the first capture, 23/11).
-                case "Temp": return w.Off ? "-" : (0.54 * w.Temp + 0.46 * (w.InnerIn + w.InnerMid + w.InnerOut) / 3).ToString("0.0", Inv) + "°C";
+                case "Temp": return w.Off ? "-" : TyreTemperature(w.Temp, w.InnerIn, w.InnerMid, w.InnerOut).ToString("0.0", Inv) + "°C";
                 // What is left, 0 to 100, for the ring that wears round (BlackBoxDash.cs).
                 case "Reste": return w.Off ? 0.0 : Math.Round(w.Wear * 100, 1);
                 // The compound's colour, as the game's circles (Nathan's capture): soft white, medium yellow, hard red, wet
