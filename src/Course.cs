@@ -392,7 +392,7 @@ namespace EnduranceManager.SimHub
             view.TCText = Level(s.TC, s.TCMax); view.ABSText = Level(s.ABS, s.ABSMax); view.MotorMapText = Level(s.MotorMap, s.MotorMapMax);
             view.MigrationText = Level(s.Migration, s.MigrationMax);
             view.BrakeBiasFront = s.RearBrakeBias > 0 && s.RearBrakeBias < 1 ? R((1 - s.RearBrakeBias) * 100, 1) : null;
-            view.Battery = s.Battery > 0 ? R(s.Battery * 100, 1) : null;
+            view.Battery = Telemetry.BatteryPercent(s);
             view.Regen = R(s.Regen, 1);
             view.GapAhead = s.GapAhead > 0 ? R(s.GapAhead, 2) : null;
             view.GapBehind = s.GapBehind > 0 ? R(s.GapBehind, 2) : null;

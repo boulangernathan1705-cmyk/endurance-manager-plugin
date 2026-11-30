@@ -163,6 +163,9 @@ namespace EnduranceManager.SimHub
         public volatile string LastSession;
         // The last reading while driving (boxed: the dashboards read it on SimHub's thread), null otherwise.
         volatile object latest;
+        readonly HybridTelemetry hybridTelemetry = new HybridTelemetry();
+        volatile SimHubBatteryReading simHubBattery;
+        DateTime batteryProbeAt;
         // Local read-only diagnostic: same sample and garage value as the Stream Deck, no extra game API.
         internal object DeckDiagnostic()
         {
@@ -582,6 +585,20 @@ namespace EnduranceManager.SimHub
         public void DataUpdate(PluginManager pluginManager, ref GameData data)
         {
             Companion.DataUpdate(pluginManager, ref data);
+            // Sample SimHub only during a live LMU hybrid session; at most four times a second.
+            if (data == null || !data.GameRunning || data.GameInMenu || data.GamePaused ||
+                !string.Equals(data.GameName, "LMU", StringComparison.OrdinalIgnoreCase) ||
+                !(latest is Sample batteryCar) || batteryCar.MotorState < 1 || batteryCar.MotorState > 3)
+                simHubBattery = null;
+            else
+            {
+                var now = DateTime.UtcNow;
+                if ((now - batteryProbeAt).TotalMilliseconds >= 250)
+                {
+                    batteryProbeAt = now;
+                    simHubBattery = HybridTelemetry.Read(pluginManager.GetPropertyValue, now);
+                }
+            }
             if (RotaryCapture.Pending) RotaryCapture.Tick(pluginManager.GetPropertyValue, DateTimeOffset.UtcNow);
             if (Settings.Rotaries?.Length > 0)
             {
@@ -801,6 +818,7 @@ namespace EnduranceManager.SimHub
                     using (memory)
                     using (var view = memory.CreateViewAccessor(0, LmuMemory.Size, MemoryMappedFileAccess.Read))
                     {
+                        hybridTelemetry.Reset(); simHubBattery = null;
                         double lastEt = -1;
                         bool linked = false;
                         for (int misses = 0, frozen = 0, tick = 0; running && Reading && misses < 600; tick++)
@@ -826,6 +844,8 @@ namespace EnduranceManager.SimHub
                             frozen = ok && sample.Realtime && sample.ET == lastEt ? frozen + 1 : 0;
                             lastEt = sample.ET;
                             bool driving = ok && sample.Realtime && frozen < 50;
+                            if (driving) hybridTelemetry.Apply(ref sample, simHubBattery, DateTime.UtcNow);
+                            else { hybridTelemetry.Reset(); simHubBattery = null; }
                             var previousSession = recorder.Current;
                             recorder.Feed(sample, driving);
                             if (!ReferenceEquals(previousSession, recorder.Current)) sessionDestination = Link;
@@ -983,7 +1003,8 @@ namespace EnduranceManager.SimHub
             var view = wall.View;
             return new {
                 elapsed = SimHubDiagnostics.Numeric(s.ET), lap = s.LapsDone,
-                battery = Telemetry.BatteryPercent(s), ve = SimHubDiagnostics.Numeric(s.Energy),
+                battery = Telemetry.BatteryPercent(s), nativeBattery = Telemetry.NativeBatteryPercent(s),
+                batterySource = Telemetry.BatterySource(s), ve = SimHubDiagnostics.Numeric(s.Energy),
                 motor = s.MotorState, nativeAhead = SimHubDiagnostics.Numeric(s.GapAhead),
                 nativeBehind = SimHubDiagnostics.Numeric(s.GapBehind),
                 simhub = SimHubDiagnostics.Read(name => PluginManager?.GetPropertyValue(name)),

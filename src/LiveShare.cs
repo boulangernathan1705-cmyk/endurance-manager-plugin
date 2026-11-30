@@ -79,8 +79,7 @@ namespace EnduranceManager.SimHub
         // The time at each percent of the lap from the best lap driven, kept per car and track while SimHub runs:
         // the qualifying lap still serves in the race, and after a driver swap.
         readonly Dictionary<string, double[]> profiles = new Dictionary<string, double[]>();
-        string veCar;
-        bool hasEnergy;
+        readonly VirtualEnergyTracker energyTracker = new VirtualEnergyTracker();
 
         public LiveShare(Func<LinkCode> code)
         {
@@ -279,8 +278,7 @@ namespace EnduranceManager.SimHub
                 });
             }
             // A car without virtual energy (LMP2) shows its fuel instead: energy counts once the game gave some.
-            if (veCar != s.Car) { veCar = s.Car; hasEnergy = false; }
-            if (s.Energy > 0.01) hasEnergy = true;
+            bool hasEnergy = energyTracker.Observe(s);
             var session = recorder.Current;
             string profileKey = s.Track + "|" + s.Car;
             if (session?.Trace != null && length > 100)
