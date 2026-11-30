@@ -419,10 +419,10 @@ namespace EnduranceManager.SimHub
             double? safeVe = ve.HasValue && ve5 > 0 ? Math.Max(0, ve.Value - 2) / ve5 : null;
             double? safeFuel = fuel.HasValue && fuel5 > 0 ? Math.Max(0, fuel.Value - 1) / fuel5 : null;
             v.SafeLaps = safeVe.HasValue && safeFuel.HasValue ? Math.Min(safeVe.Value, safeFuel.Value) : safeVe ?? safeFuel;
-            var service = me["service"];
+            var service = me["service"] as JObject;
             v.EnergyRate = D(service?["energyRate"]); v.FuelRate = D(service?["fuelRate"]); v.ConnectTime = D(service?["connect"]); v.TyresTime = D(service?["tyres4"]);
             v.TyresAlong = service?["tyresAlong"]?.Type == JTokenType.Boolean && (bool)service["tyresAlong"];
-            var driveLosses = (me["stops"] as JArray)?.Select(x => D(x["drive"])).Where(x => x.HasValue && x.Value >= 0).Select(x => x.Value).OrderBy(x => x).ToArray();
+            var driveLosses = (me["stops"] as JArray)?.OfType<JObject>().Select(x => D(x["drive"])).Where(x => x.HasValue && x.Value >= 0).Select(x => x.Value).OrderBy(x => x).ToArray();
             if (driveLosses != null && driveLosses.Length > 0) v.PitDriveLoss = driveLosses[driveLosses.Length / 2];
             if (lapsToGo.HasValue && v.SafeLaps.HasValue) {
                 double? fullVe = ve.HasValue && ve5 > 0 ? 98 / ve5 : null;
