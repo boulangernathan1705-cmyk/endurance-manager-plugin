@@ -192,8 +192,27 @@ namespace EnduranceManager.SimHub
             all["v"] = 2;
             all["me"] = JObject.FromObject(snap.Me);
             all["field"] = JArray.FromObject(snap.Field);
-            if (mapPoints != null && mapTrack == s.Track) all["map"] = JArray.FromObject(mapPoints);
+            // Local wall uses the identical full-precision calculation as the black box.
+            all["wallTyreTemps"] = JArray.FromObject(s.Wheels.Select(w => w.Off ? (double?)null : R(BlackBoxPages.TyreTemperature(w.Temp, w.InnerIn, w.InnerMid, w.InnerOut), 1)).ToArray());
+            all["wallBrakeTemps"] = JArray.FromObject(s.Wheels.Select(w => R(w.Brake, 1)).ToArray());
             return all;
+        }
+
+        // Lightweight local traffic only; no room calculations, no network sharing.
+        public static object LocalTraffic(byte[] b, Sample s)
+        {
+            double length = F64(b, ScoringInfo + 88);
+            if (!(length > 0) || double.IsInfinity(length)) return null;
+            int count = Math.Max(0, Math.Min(I32(b, ScoringInfo + 104), MaxVehicles));
+            var cars = new List<object[]>(count);
+            for (int i = 0; i < count; i++)
+            {
+                int at = VehScoring + i * VehSize;
+                double d = F64(b, at + 104);
+                if (double.IsNaN(d) || double.IsInfinity(d) || b[at + 507] != 0 || (sbyte)b[at + 103] != 0) continue;
+                cars.Add(new object[] { I32(b, at), R(d, 1), b[at + 198] != 0, b[at + 505] == 1, (sbyte)b[at + 102] });
+            }
+            return new { track = s.Track, session = s.Session, et = s.ET, length, me = s.Id, dist = R(s.LapDist, 1), yellow = s.UnderYellow == 1, sectors = s.SectorFlags, cars };
         }
 
         // The game's API every 20 s for the cars' numbers (and once per track for its map).
@@ -214,7 +233,7 @@ namespace EnduranceManager.SimHub
         {
             int count = Math.Min(I32(b, ScoringInfo + 104), MaxVehicles);
             double length = F64(b, ScoringInfo + 88);
-            bool positions = !site || mapShown;
+            bool positions = site && mapShown;
             var field = new List<object[]>(count);
             // Each car's telemetry slot, by id: the compound it runs and its body damage (8 zones, 0 to 2 each), as the
             // game shows them on track. To check online: whether LMU fills them for the other drivers' cars.
