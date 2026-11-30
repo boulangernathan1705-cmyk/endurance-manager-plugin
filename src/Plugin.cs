@@ -208,6 +208,14 @@ namespace EnduranceManager.SimHub
                 this.AttachDelegate(key + "Known", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.Known == true);
                 this.AttachDelegate(key + "Visible", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.WindowVisible == true);
             }
+            this.AttachDelegate("BlackBox.RotaryCount", () => Rotary.BlackBoxCount);
+            for (int i = 0; i < 2; i++)
+            {
+                int index = i;
+                string key = "BlackBox.Rotary." + (index + 1) + ".";
+                this.AttachDelegate(key + "Label", () => Rotary.BlackBoxLabel(index, DateTimeOffset.UtcNow));
+                this.AttachDelegate(key + "Highlight", () => Rotary.BlackBoxView(index, DateTimeOffset.UtcNow)?.RecentlyChanged == true);
+            }
             // Each action belongs to a module: listed in SimHub only while its module is on (Actions.cs, SimHub 9.13.6+).
             actions = new Actions(this);
             EnduranceManager.SimHub.Report.Version = Updater.Current.ToString(3);

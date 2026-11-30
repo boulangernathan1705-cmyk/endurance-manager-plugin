@@ -18,6 +18,7 @@ namespace EnduranceManager.SimHub
         public string Name { get; set; }
         public RotaryDisplayMode Mode { get; set; }
         public int Seconds { get; set; } = 2;
+        public bool ShowInBlackBox { get; set; }
         public RotaryPositionConfig[] Positions { get; set; }
     }
 
@@ -66,8 +67,9 @@ namespace EnduranceManager.SimHub
                         throw new ArgumentException("Entrée joystick invalide ou déjà associée.");
                     positions.Add(new RotaryPositionConfig { Label = Text(p.Label, 80), Input = input, Widget = Text(p.Widget, 80) });
                 }
-                copy.Add(new RotaryConfig { Name = Text(c.Name, 80), Mode = c.Mode, Seconds = c.Seconds, Positions = positions.ToArray() });
+                copy.Add(new RotaryConfig { Name = Text(c.Name, 80), Mode = c.Mode, Seconds = c.Seconds, ShowInBlackBox = c.ShowInBlackBox, Positions = positions.ToArray() });
             }
+            if (copy.Count(c => c.ShowInBlackBox) > 2) throw new ArgumentException("Deux rotaries au maximum dans le bandeau de la Black Box.");
             return copy.ToArray();
         }
 
@@ -105,6 +107,36 @@ namespace EnduranceManager.SimHub
                     }
                     manager.Observe(i + 1, complete, active, now);
                 }
+            }
+        }
+
+        // Independent of native popup visibility. Pack the selected rotaries in their configured order.
+        public int BlackBoxCount
+        {
+            get { lock (gate) return config.Count(c => c.ShowInBlackBox); }
+        }
+
+        public RotaryView BlackBoxView(int index, DateTimeOffset now)
+        {
+            lock (gate)
+            {
+                if (index < 0 || index >= 2) return null;
+                for (int i = 0; i < config.Length; i++)
+                    if (config[i].ShowInBlackBox && index-- == 0) return View(i + 1, now);
+                return null;
+            }
+        }
+
+        public string BlackBoxLabel(int index, DateTimeOffset now)
+        {
+            lock (gate)
+            {
+                var view = BlackBoxView(index, now);
+                if (view == null) return "";
+                if (!view.Known) return "—";
+                int limit = BlackBoxCount == 1 ? 14 : 8;
+                var label = new System.Globalization.StringInfo(view.Label);
+                return label.LengthInTextElements <= limit ? view.Label : label.SubstringByTextElements(0, limit - 1) + "…";
             }
         }
 

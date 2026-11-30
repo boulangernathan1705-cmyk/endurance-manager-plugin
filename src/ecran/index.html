@@ -655,6 +655,7 @@ function rotaryPage(){
     ${field(sel,-1,'Name',current.Name,'Nom du sélecteur',80)}
     <div class="grid duo"><label>Nombre de positions<select class="field" data-rot-size="${sel}" ${busy?'disabled':''}>${Array.from({length:11},(_,j)=>choice(j+2,ps.length,j+2)).join('')}</select></label>
     <label>Affichage<select class="field" data-rot-field="Mode" data-r="${sel}" data-p="-1" ${busy?'disabled':''}>${['Permanent','Temporaire','Dashboard uniquement'].map((m,j)=>choice(j,current.Mode,m)).join('')}</select></label></div>
+    <label>Dans la Black Box<select class="field" data-rot-field="ShowInBlackBox" data-r="${sel}" data-p="-1" ${busy?'disabled':''}><option value="0" ${!current.ShowInBlackBox?'selected':''}>Non</option><option value="1" ${current.ShowInBlackBox?'selected':''} ${!current.ShowInBlackBox&&cfg.filter(c=>c.ShowInBlackBox).length>=2?'disabled':''}>Oui</option></select><span class="mut small">Nom de la position active, dans le bandeau supérieur de toutes les pages. Deux rotaries maximum ; privilégie les noms courts.</span></label>
     ${+current.Mode===1?`<label>Durée<select class="field" data-rot-field="Seconds" data-r="${sel}" data-p="-1" ${busy?'disabled':''}>${Array.from({length:10},(_,j)=>choice(j+1,current.Seconds,(j+1)+' s')).join('')}</select></label>`:''}
     <div class="grid two">${ps.map((v,j)=>`<button type="button" class="btn s" style="justify-content:flex-start;min-width:0;text-align:left;white-space:normal;overflow-wrap:anywhere;${j===pos?'border-color:var(--accent)':''}" data-rot-position="${j}"><span class="mut">${String(j+1).padStart(2,'0')}</span> <span style="flex:1">${esc(v.Label||'Position '+(j+1))}</span><span style="color:${v.Input?'var(--ok)':'var(--muted)'}">${v.Input?'✓':'—'}</span></button>`).join('')}</div>
     ${p?`<section class="card stack"><div class="cap">Position ${pos+1} sur ${ps.length}</div>${field(sel,pos,'Label',p.Label,'Nom affiché',80)}
@@ -684,7 +685,7 @@ function rotaryEdit(t){
   const c=rotaryDraft()[+t.dataset.r], p=+t.dataset.p, key=t.dataset.rotField;
   if(!c)return true;
   const target=p<0?c:c.Positions[p];
-  if(target)target[key]=['Mode','Seconds'].includes(key)?+t.value:t.value;
+  if(target)target[key]=key==='ShowInBlackBox'?t.value==='1':['Mode','Seconds'].includes(key)?+t.value:t.value;
   return true;
 }
 function newRotaryPosition(j){return {Label:'Position '+(j+1),Input:'',Widget:''};}

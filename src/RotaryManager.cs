@@ -51,14 +51,16 @@ namespace EnduranceManager.SimHub
         public string WidgetId { get; }
         public bool WindowVisible { get; }
         public bool Known => Position.HasValue;
+        public bool RecentlyChanged { get; }
 
-        internal RotaryView(RotaryDefinition definition, int? position, bool windowVisible)
+        internal RotaryView(RotaryDefinition definition, int? position, bool windowVisible, bool recentlyChanged)
         {
             Name = definition.Name;
             Position = position;
             Label = position.HasValue ? definition.LabelAt(position.Value) : null;
             WidgetId = position.HasValue ? definition.WidgetAt(position.Value) : null;
             WindowVisible = windowVisible && Known;
+            RecentlyChanged = recentlyChanged && Known;
         }
     }
 
@@ -123,7 +125,7 @@ namespace EnduranceManager.SimHub
                 var elapsed = now - slot.ChangedAt;
                 bool visible = mode == RotaryDisplayMode.Permanent ||
                     (mode == RotaryDisplayMode.Temporary && elapsed >= TimeSpan.Zero && elapsed < slot.Definition.Duration);
-                return new RotaryView(slot.Definition, slot.Position, visible);
+                return new RotaryView(slot.Definition, slot.Position, visible, elapsed >= TimeSpan.Zero && elapsed < TimeSpan.FromSeconds(2));
             }
         }
 

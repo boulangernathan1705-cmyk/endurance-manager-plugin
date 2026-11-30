@@ -81,7 +81,29 @@ namespace EnduranceManager.SimHub.Replay
             inputs.Tick(read, now, stamp + 5 * step);
             Is(inputs.View(1, now).Label == "TC" && inputs.View(2, now) == null, "config invalide ne change rien");
             Is(!inputs.View(1, now.AddSeconds(1)).Known, "échantillon expiré lorsque SimHub ne rappelle plus le plugin");
+            // Black Box selection is independent of window mode and has no stale state.
+            cfg.ShowInBlackBox = true;
+            cfg.Mode = RotaryDisplayMode.DashOnly;
+            inputs.Configure(new[] {cfg});
+            Is(inputs.BlackBoxCount == 1 && inputs.BlackBoxLabel(0, now) == "—", "bandeau sélectionné, position inconnue");
+            inputs.Tick(read, now, stamp + 6 * step);
+            Is(inputs.BlackBoxLabel(0, now) == "TC" && inputs.BlackBoxView(0, now).RecentlyChanged && !inputs.BlackBoxView(0, now).WindowVisible, "bandeau indépendant du mode fenêtre");
+            inputs.Tick(read, now.AddSeconds(2), stamp + 8 * step);
+            Is(inputs.BlackBoxLabel(0, now.AddSeconds(2)) == "TC" && !inputs.BlackBoxView(0, now.AddSeconds(2)).RecentlyChanged, "nom permanent, surlignage expiré");
+            Is(inputs.BlackBoxLabel(0, now.AddSeconds(3)) == "—", "bandeau stable si signal expiré");
+            var selected = Enumerable.Range(0, 4).Select(i => new RotaryConfig {
+                ShowInBlackBox = i == 1 || i == 3,
+                Positions = new[] { new RotaryPositionConfig { Label = "Fonction longue " + i, Input = RotaryInputs.Prefix + "B" + i + "A" }, new RotaryPositionConfig { Label = "B", Input = RotaryInputs.Prefix + "B" + i + "B" } }
+            }).ToArray();
+            inputs.Configure(selected);
+            inputs.Tick(p => p.EndsWith("A"), now, stamp + 9 * step);
+            Is(inputs.BlackBoxCount == 2 && inputs.BlackBoxView(0, now).Label == "Fonction longue 1" && inputs.BlackBoxView(1, now).Label == "Fonction longue 3", "deux rotaries choisis dans leur ordre");
+            Is(inputs.BlackBoxLabel(0, now) == "Fonctio…", "nom long compacté");
+            selected[0].ShowInBlackBox = true;
+            try { inputs.Configure(selected); Is(false, "troisième sélection refusée"); } catch (ArgumentException) { }
+            Is(inputs.BlackBoxCount == 2, "sélection précédente conservée");
             inputs.Configure(null);
+            Is(inputs.BlackBoxCount == 0 && inputs.BlackBoxLabel(0, now) == "", "bandeau absent sans rotary");
             int previousReads = reads;
             inputs.Tick(read, now, stamp + 6 * step);
             Is(reads == previousReads && inputs.View(1, now) == null, "désactivation");
