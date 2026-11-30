@@ -31,9 +31,9 @@ Chantier expérimental séparé de la stabilisation 0.3.0. Branche issue de la P
 - USB dédiés : étudier en priorité le moteur USB de SimHub (VoCore/USBD480). Vérifier les API réellement exposées et le cycle de vie ; ne pas inventer une méthode ni ouvrir le périphérique en parallèle. Si l'injection de notre rendu est impossible, étudier un conteneur Dash Studio compatible, sans nouveau pilote USB.
 - Le Wi-Fi et le partage site restent optionnels. Aucun trafic Cloudflare pour le cockpit local.
 
-## Race Dash (validé pour l'orientation, maquette à valider)
+## Race Dash (abandonné)
 
-Référence ergonomique : NeoSuperDash 1.6.1.3. Conserver les jauges inspirées de LMU, les cadres qui délimitent les groupes, la densité, les repères et les différents états ; identité Endurance Manager. Ne pas copier les ressources ou le code d'un autre produit sans autorisation. Inventorier les dépendances et les formules avant de proposer la maquette. Ne pas lancer une refonte graphique générique. Inventaire du ZIP : [race-dash-inventaire-neosuperdash.md](race-dash-inventaire-neosuperdash.md).
+Abandonné pour de bon le 30/11/2026 par Nathan : les pilotes ont déjà leurs dashs. Ne pas le reproposer.
 
 ## Validation
 
