@@ -313,13 +313,13 @@ namespace EnduranceManager.SimHub
                     ["bias"] = s.RearBrakeBias > 0 && s.RearBrakeBias < 1 ? R((1 - s.RearBrakeBias) * 100, 1) : null
                 },
                 ["limits"] = b[ScoringInfo + 352] > 0 ? R((double)s.TrackLimitsSteps / b[ScoringInfo + 352], 2) : null,
-                ["battery"] = s.Battery > 0 ? R(s.Battery * 100, 1) : null, ["regen"] = R(s.Regen, 1), ["delta"] = R(s.DeltaBest, 2),
+                ["battery"] = Telemetry.BatteryPercent(s), ["regen"] = R(s.Regen, 1), ["delta"] = R(s.DeltaBest, 2),
                 ["water"] = R(s.Water, 1), ["oil"] = R(s.Oil, 1),
                 // Plugin 2.5: the aids at work, limiters, wipers, lift and coast, the hybrid motor, the game's gaps to the
                 // cars ahead and behind (s), the last impact, the flag shown to us.
                 ["aids"] = new Dictionary<string, object> { ["abs"] = s.AbsOn, ["tc"] = s.TcOn, ["pitLimiter"] = s.PitLimiter, ["limiter"] = s.SpeedLimiter, ["wipers"] = s.Wipers, ["lights"] = s.Headlights },
                 ["liftCoast"] = s.LiftCoast,
-                ["motor"] = s.MotorState == 0 ? null : new Dictionary<string, object> { ["state"] = s.MotorState, ["temp"] = R(s.MotorTemp, 1), ["water"] = R(s.MotorWater, 1), ["rpm"] = R(s.MotorRpm, 0), ["torque"] = R(s.MotorTorque, 1), ["soc"] = s.Battery > 0 ? R(s.Battery * 100, 1) : null },
+                ["motor"] = s.MotorState == 0 ? null : new Dictionary<string, object> { ["state"] = s.MotorState, ["temp"] = R(s.MotorTemp, 1), ["water"] = R(s.MotorWater, 1), ["rpm"] = R(s.MotorRpm, 0), ["torque"] = R(s.MotorTorque, 1), ["soc"] = Telemetry.BatteryPercent(s) },
                 ["gaps"] = new[] { R(Math.Abs(s.GapAhead), 3), R(s.GapBehind, 3) },
                 ["impact"] = s.ImpactET > 0 ? new[] { R(s.ImpactET, 2), R(s.ImpactForce, 0) } : null,
                 ["flag"] = s.Flag, ["pitState"] = s.PitStateScoring,

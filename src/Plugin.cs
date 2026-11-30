@@ -958,6 +958,9 @@ namespace EnduranceManager.SimHub
             if (Settings.Share) EnduranceManager.SimHub.Report.State("partage", live.Status);
             if (Settings.Wall) EnduranceManager.SimHub.Report.State("mur", wall.Status);
             EnduranceManager.SimHub.Report.State("fmt companion", Companion.Status);
+            if (driving && tick % 100 == 0)
+                try { var data = CompatibilityDiagnostic(); if (data != null) EnduranceManager.SimHub.Report.Log("comparaison SimHub", Newtonsoft.Json.JsonConvert.SerializeObject(data)); }
+                catch (Exception e) { EnduranceManager.SimHub.Report.Error("Diagnostic SimHub", e); }
             if (driving && tick % 3000 == 0)
                 try
                 {
@@ -967,6 +970,23 @@ namespace EnduranceManager.SimHub
                     EnduranceManager.SimHub.Report.Figures(values);
                 }
                 catch (Exception e) { EnduranceManager.SimHub.Report.Error("Chiffres", e); }
+        }
+
+        // On demand (copy diagnostic) or in the existing opt-in development report only.
+        // The relative rows belong to the local wall when it is shown, not to the team's site feed.
+        internal object CompatibilityDiagnostic()
+        {
+            if (!(latest is Sample s) || GameState != "track") return null;
+            var view = wall.View;
+            return new {
+                elapsed = SimHubDiagnostics.Numeric(s.ET), lap = s.LapsDone,
+                battery = Telemetry.BatteryPercent(s), ve = SimHubDiagnostics.Numeric(s.Energy),
+                motor = s.MotorState, nativeAhead = SimHubDiagnostics.Numeric(s.GapAhead),
+                nativeBehind = SimHubDiagnostics.Numeric(s.GapBehind),
+                simhub = SimHubDiagnostics.Read(name => PluginManager?.GetPropertyValue(name)),
+                localRelative = Settings.Wall && wallSeen.Now && view.Live && wall.LastError == null
+                    ? view.Relative.Where(r => r.Visible).Select(r => new { r.Num, r.Pos, r.Gap, r.Pit, r.Up, r.Down }).ToArray() : null
+            };
         }
 
         // A SimHub property as text, null when it has none.

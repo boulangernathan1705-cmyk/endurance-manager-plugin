@@ -603,7 +603,7 @@ namespace EnduranceManager.SimHub
             // last lap's, else its forecast's.
             double? ratio = v?.MenuRatioNumber ?? v?.RatioLastLap ?? (game?.Fuel > 0 && game?.Energy > 0 ? game.Fuel / game.Energy : null);
             made[6] = ve ? new BlackBoxRow { Nom = "Ratio carburant", Valeur = ratio is double r ? r.ToString("0.00", Inv) : "-" }
-                : new BlackBoxRow { Nom = "Batterie", Valeur = s.MotorState != 0 && s.Battery > 0 ? (s.Battery * 100).ToString("0", Inv) + "%" : "-" };
+                : new BlackBoxRow { Nom = "Batterie", Valeur = Telemetry.BatteryPercent(s, 0) is double charge ? charge.ToString("0", Inv) + "%" : "-" };
         }
 
         // ── Pneus ───────────────────────────────────────────────────────────────────────────────────────────────────

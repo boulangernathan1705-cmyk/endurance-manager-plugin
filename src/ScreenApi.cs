@@ -412,6 +412,8 @@ namespace EnduranceManager.SimHub
                 "Recharge : " + (plugin.Game.DeckRegen is GameApi.RegenReading r ? "niveau " + r.Level + (r.AtPitExit ? " lu en sortie des stands à " : " lu au stand à ") + r.At.ToString("HH:mm:ss") : "pas encore lue"),
                 "Mise à jour : " + (plugin.Updater.Available?.ToString(3) ?? "aucune") + (plugin.Updater.CheckError != null ? " · " + plugin.Updater.CheckError : "") + (plugin.Updater.ManualOnly ? " · installation manuelle" : ""),
             };
+            try { var compatibility = plugin.CompatibilityDiagnostic(); if (compatibility != null) lines.Add("Comparaison SimHub : " + Newtonsoft.Json.JsonConvert.SerializeObject(compatibility)); }
+            catch { lines.Add("Comparaison SimHub : indisponible"); }
             if (Perf.StartedAt != null) lines.Add("Mesure avancée : " + Newtonsoft.Json.JsonConvert.SerializeObject(Perf.State()));
             return Report.Clean(string.Join("\r\n", lines));
         }

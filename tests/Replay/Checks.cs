@@ -36,7 +36,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run();
+            bool allOk = Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);
@@ -238,6 +238,33 @@ namespace EnduranceManager.SimHub.Replay
             return ok;
         }
 
+        static bool BatteryAndSimHubDiagnostics()
+        {
+            var property = Telemetry.Properties.Single(p => p.Name == "Voiture.Hybride.Charge_%").Get;
+            bool ok = true;
+            foreach (var test in new (int motor, double fraction, double? expected)[] {
+                (2, 0, 0), (2, .5, 50), (2, 1, 100), (2, .1234, 12.3),
+                (0, 0, null), (0, .5, null), (2, -.01, null), (2, 1.01, null),
+                (2, double.NaN, null), (2, double.PositiveInfinity, null), (2, double.NegativeInfinity, null)
+            })
+            {
+                var sample = new Sample { MotorState = test.motor, Battery = test.fraction, Energy = 75 };
+                ok &= Telemetry.BatteryPercent(sample) == test.expected
+                    && Equals(property(sample), test.expected) && sample.Energy == 75;
+            }
+            ok &= Telemetry.BatteryPercent(new Sample { MotorState = 2, Battery = 0 }, 0) == 0;
+            var probe = SimHubDiagnostics.Read(name => name == SimHubDiagnostics.Properties[0] ? (object)0d
+                : name == SimHubDiagnostics.Properties[1] ? TimeSpan.FromSeconds(2.5)
+                : name == SimHubDiagnostics.Properties[2] ? throw new InvalidOperationException() : null);
+            ok &= probe.Count == SimHubDiagnostics.Properties.Length
+                && probe[SimHubDiagnostics.Properties[0]] == 0 && probe[SimHubDiagnostics.Properties[1]] == 2.5
+                && probe[SimHubDiagnostics.Properties[2]] == null && probe[SimHubDiagnostics.Properties[3]] == null
+                && SimHubDiagnostics.Numeric(double.NaN) == null && SimHubDiagnostics.Numeric("invalid") == null
+                && SimHubDiagnostics.Numeric(false) == null && SimHubDiagnostics.Numeric("0") == 0;
+            Console.WriteLine((ok ? "OK    " : "ÉCHEC ") + "Batterie LMU et sondes SimHub : zéro, bornes, absence et exceptions");
+            return ok;
+        }
+
         // The profiles' FMT adapter must preserve null as success, not treat it as a missing companion.
         static bool ProfileCommands()
         {
@@ -354,6 +381,11 @@ namespace EnduranceManager.SimHub.Replay
             Is((string)PV("BlackBox.4.Nom") == "Pousser" && (string)PV("BlackBox.4.C1") == "16.0" && (string)PV("BlackBox.4.C2") == "32 mins" && (string)PV("BlackBox.4.C3") == "5.00%", "Carburant : pousser");
             pages.Change(1);
             Is((string)PV("BlackBox.1.Nom") == "◂ ▸  Carburant" && (string)PV("BlackBox.1.Valeur") == "60.00L", "Carburant : − + passent au carburant");
+            car.Battery = 0; pages.Update(null, car, cv);
+            Is((string)PV("BlackBox.7.Nom") == "Batterie" && (string)PV("BlackBox.7.Valeur") == "0%", "Batterie vide : zéro affiché");
+            car.Battery = double.NaN; pages.Update(null, car, cv);
+            Is((string)PV("BlackBox.7.Valeur") == "-", "Batterie invalide : tiret");
+            car.Battery = 0.5; pages.Update(null, car, cv);
             pages.Move(-1);
             Is((string)PV("BlackBox.2.Valeur") == "+1 Tours  ▴▾" && (string)PV("BlackBox.4.Nom") == "Objectif" && (string)PV("BlackBox.4.C1") == "21.0", "Carburant : ▲ un tour de plus à sauver");
             Is((string)PV("BlackBox.5.Nom") == "Moyenne  ⚠", "Carburant : estimation trop courte signalée");
