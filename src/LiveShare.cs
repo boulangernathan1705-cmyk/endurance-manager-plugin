@@ -71,6 +71,8 @@ namespace EnduranceManager.SimHub
         Dictionary<string, double> usage = new Dictionary<string, double>();
         DateTime numbersAt;
         int reading;
+        sealed class LocalLevels { public string Track; public int Session; public DateTime At; public JArray Rows; }
+        volatile LocalLevels localLevels;
         // The track's outline from the game (watch/trackmap), once per track, kept when it matches the car's position.
         string mapTrack;
         List<double[]> mapPoints, mapRaw;
@@ -187,24 +189,47 @@ namespace EnduranceManager.SimHub
         {
             if (s.Control < 0 || s.Control > 1) return null;
             var snap = Build(b, s, recorder, api, computed, false);
-            if (read) Numbers(s);
+            if (read) Numbers(s, false);
             var all = JObject.FromObject(snap.Top);
             all["v"] = 2;
             all["me"] = JObject.FromObject(snap.Me);
             all["field"] = JArray.FromObject(snap.Field);
+            // Local wall uses the identical full-precision calculation as the black box.
+            all["wallTyreTemps"] = JArray.FromObject(s.Wheels.Select(w => w.Off ? (double?)null : R(BlackBoxPages.TyreTemperature(w.Temp, w.InnerIn, w.InnerMid, w.InnerOut), 1)).ToArray());
+            all["wallBrakeTemps"] = JArray.FromObject(s.Wheels.Select(w => R(w.Brake, 1)).ToArray());
+            all["me"]["underYellow"] = s.UnderYellow;
+            var levels = localLevels;
+            if (levels != null && levels.Track == s.Track && levels.Session == s.Session && DateTime.UtcNow-levels.At <= TimeSpan.FromSeconds(25)) all["wallLevels"] = levels.Rows.DeepClone();
             return all;
         }
 
+        // Lightweight local traffic only; no room calculations, no network sharing.
+        public static object LocalTraffic(byte[] b, Sample s)
+        {
+            double length = F64(b, ScoringInfo + 88);
+            if (!(length > 0) || double.IsInfinity(length)) return null;
+            int count = Math.Max(0, Math.Min(I32(b, ScoringInfo + 104), MaxVehicles));
+            var cars = new List<object[]>(count);
+            for (int i = 0; i < count; i++)
+            {
+                int at = VehScoring + i * VehSize;
+                double d = F64(b, at + 104);
+                if (double.IsNaN(d) || double.IsInfinity(d) || b[at + 507] != 0 || (sbyte)b[at + 103] != 0) continue;
+                cars.Add(new object[] { I32(b, at), R(d, 1), b[at + 198] != 0, b[at + 505] == 1, (sbyte)b[at + 102] });
+            }
+            return new { track = s.Track, session = s.Session, et = s.ET, length, me = s.Id, dist = R(s.LapDist, 1), yellow = s.UnderYellow == 1, sectors = s.SectorFlags, cars };
+        }
+
         // The game's API every 20 s for the cars' numbers (and once per track for its map).
-        void Numbers(Sample s)
+        void Numbers(Sample s, bool wantMap = true)
         {
             if (DateTime.Now - numbersAt > TimeSpan.FromSeconds(20) && Interlocked.Exchange(ref reading, 1) == 0)
             {
                 numbersAt = DateTime.Now;
-                string track = s.Track;
+                string track = s.Track; int session = s.Session;
                 double x = s.X, z = s.Z;
                 bool onTrack = !s.InPits && s.Speed > 50;
-                ThreadPool.QueueUserWorkItem(_ => { try { ReadGame(track, x, z, onTrack); } catch { } finally { reading = 0; } });
+                ThreadPool.QueueUserWorkItem(_ => { try { ReadGame(track, session, x, z, onTrack, wantMap); } catch { } finally { reading = 0; } });
             }
         }
 
@@ -312,13 +337,13 @@ namespace EnduranceManager.SimHub
                     ["bias"] = s.RearBrakeBias > 0 && s.RearBrakeBias < 1 ? R((1 - s.RearBrakeBias) * 100, 1) : null
                 },
                 ["limits"] = b[ScoringInfo + 352] > 0 ? R((double)s.TrackLimitsSteps / b[ScoringInfo + 352], 2) : null,
-                ["battery"] = s.Battery > 0 ? R(s.Battery * 100, 1) : null, ["regen"] = R(s.Regen, 1), ["delta"] = R(s.DeltaBest, 2),
+                ["battery"] = Telemetry.BatteryPercent(s), ["regen"] = R(s.Regen, 1), ["delta"] = R(s.DeltaBest, 2),
                 ["water"] = R(s.Water, 1), ["oil"] = R(s.Oil, 1),
                 // Plugin 2.5: the aids at work, limiters, wipers, lift and coast, the hybrid motor, the game's gaps to the
                 // cars ahead and behind (s), the last impact, the flag shown to us.
                 ["aids"] = new Dictionary<string, object> { ["abs"] = s.AbsOn, ["tc"] = s.TcOn, ["pitLimiter"] = s.PitLimiter, ["limiter"] = s.SpeedLimiter, ["wipers"] = s.Wipers, ["lights"] = s.Headlights },
                 ["liftCoast"] = s.LiftCoast,
-                ["motor"] = s.MotorState == 0 ? null : new Dictionary<string, object> { ["state"] = s.MotorState, ["temp"] = R(s.MotorTemp, 1), ["water"] = R(s.MotorWater, 1), ["rpm"] = R(s.MotorRpm, 0), ["torque"] = R(s.MotorTorque, 1), ["soc"] = s.Battery > 0 ? R(s.Battery * 100, 1) : null },
+                ["motor"] = s.MotorState == 0 ? null : new Dictionary<string, object> { ["state"] = s.MotorState, ["temp"] = R(s.MotorTemp, 1), ["water"] = R(s.MotorWater, 1), ["rpm"] = R(s.MotorRpm, 0), ["torque"] = R(s.MotorTorque, 1), ["soc"] = Telemetry.BatteryPercent(s) },
                 ["gaps"] = new[] { R(Math.Abs(s.GapAhead), 3), R(s.GapBehind, 3) },
                 ["impact"] = s.ImpactET > 0 ? new[] { R(s.ImpactET, 2), R(s.ImpactForce, 0) } : null,
                 ["flag"] = s.Flag, ["pitState"] = s.PitStateScoring,
@@ -496,7 +521,7 @@ namespace EnduranceManager.SimHub
         }
 
         // The game's standings for the car numbers, every driver's last lap from the strategy screen, and its map of the track once per track.
-        void ReadGame(string track, double x, double z, bool onTrack)
+        void ReadGame(string track, int session, double x, double z, bool onTrack, bool wantMap)
         {
             var standings = Get(client, "watch/standings");
             var list = standings as JArray ?? standings?.Children<JProperty>().Select(p => p.Value).OfType<JArray>().FirstOrDefault();
@@ -510,6 +535,8 @@ namespace EnduranceManager.SimHub
                     if (slot.HasValue && number != null && number.Type != JTokenType.Null && number.ToString().Trim() != "") found[(int)slot.Value] = number.ToString().Trim();
                 }
                 if (found.Count > 0) numbers = found;
+                var levelRows = new JArray(list.OfType<JObject>().Where(car => Value(car["slotID"] ?? car["slotId"] ?? car["id"]).HasValue).Select(car => new JObject { ["slotID"] = (car["slotID"] ?? car["slotId"] ?? car["id"]).DeepClone(), ["veFraction"] = car["veFraction"]?.DeepClone(), ["fuelFraction"] = car["fuelFraction"]?.DeepClone() }));
+                localLevels = new LocalLevels { Track = track, Session = session, At = DateTime.UtcNow, Rows = levelRows };
             }
             var levels = Get(client, "strategy/usage") as JObject;
             if (levels != null)
@@ -527,6 +554,7 @@ namespace EnduranceManager.SimHub
                 }
                 usage = found;
             }
+            if (!wantMap) return;
             if (mapTrack != track) { mapTrack = track; mapRaw = null; mapPoints = null; }
             if (mapRaw == null && mapPoints == null)
             {

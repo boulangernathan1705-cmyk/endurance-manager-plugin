@@ -29,6 +29,15 @@ namespace EnduranceManager.SimHub
             public DateTime ReceivedUtc;
         }
         public volatile Line Player;
+        public sealed class FieldFrame { public DateTime At; public JArray Rows; }
+        public volatile FieldFrame WallField;
+        public JArray FreshWallField() {
+            var f = WallField;
+            if (f == null || DateTime.UtcNow-f.At > TimeSpan.FromSeconds(5)) return null;
+            var rows = f.Rows.OfType<JObject>().Where(car => (car["slotID"] ?? car["slotId"] ?? car["id"]) != null &&
+                (car["veFraction"]?.Type == JTokenType.Float || car["veFraction"]?.Type == JTokenType.Integer || car["fuelFraction"]?.Type == JTokenType.Float || car["fuelFraction"]?.Type == JTokenType.Integer)).ToList();
+            return rows.Count == 0 ? null : new JArray(rows.Select(car => new JObject { ["slotID"] = (car["slotID"] ?? car["slotId"] ?? car["id"]).DeepClone(), ["veFraction"] = car["veFraction"]?.DeepClone(), ["fuelFraction"] = car["fuelFraction"]?.DeepClone() }));
+        }
 
         // active: the game is running and the plugin is on. sample: where the first answer is kept, to know its format.
         public Standings(Func<bool> active, string sample)
@@ -67,7 +76,7 @@ namespace EnduranceManager.SimHub
 
         void Sleep(int seconds) { for (int i = 0; running && i < seconds * 10; i++) Thread.Sleep(100); }
 
-        void Clear() => Player = null;
+        void Clear() { Player = null; WallField = null; }
 
         void Listen()
         {
@@ -108,7 +117,9 @@ namespace EnduranceManager.SimHub
                 if (sample != null && !File.Exists(sample)) File.WriteAllText(sample, text);
             }
             catch { }
-            var me = (JObject.Parse(text)["body"] as JArray)?.OfType<JObject>().FirstOrDefault(car => (bool?)car["player"] == true);
+            var field = JObject.Parse(text)["body"] as JArray;
+            var me = field?.OfType<JObject>().FirstOrDefault(car => (bool?)car["player"] == true);
+            WallField = field == null ? null : new FieldFrame { At = DateTime.UtcNow, Rows = field };
             if (me == null) { Clear(); return; }
             Player = new Line
             {

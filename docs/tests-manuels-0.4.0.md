@@ -31,3 +31,14 @@ Sur une même voiture/séance et des conditions identiques : reprendre la Mesure
 Transmettre le diagnostic général, l'inventaire USB, les exports et les anomalies (étape, attendu, obtenu). La compatibilité USB dédiée n'est pas livrée : ces métadonnées permettront de choisir une voie supportée sans ouvrir le périphérique en parallèle de SimHub. Les anciens dashs et overlays restent dans Dash Studio.
 
 Validation de la 0.4.0 technique : CI verte sur code livré, A à J conformes sur le matériel disponible, aucune régression, et traitement explicite des limitations détectées. K est une collecte, pas une validation du rendu USB. Ne pas fusionner vers la PR #30 ; après sa livraison, réconcilier les derniers correctifs et retarget vers main avant toute éventuelle publication.
+
+
+## Compatibilité SimHub 9.13.9 (30/11/2026) — Pit Wall V6
+
+- Installer le ZIP de la PR #38 correspondant au dernier SHA validé. La version reste 0.4.0.
+- Avec les vraies DLL de SimHub 9.13.9, compiler avec `-p:UseSimHubFacade=false` et le chemin SimHub réel ; ApiCheck et la CI ne prouvent pas à eux seuls la compatibilité runtime.
+- Toyota/Peugeot (LMH), BMW (LMDh) et GT3 : comparer charge batterie, VE et réglages natifs ; vérifier zéro, valeurs manquantes et absence de batterie sur non-hybride. Aucun changement de lecture mémoire, de recharge, de commande ou du contrat réseau.
+- Ouvrir le mur local et, en piste, copier le diagnostic (page Diagnostic) ; le rapport de développement existant, uniquement s'il est activé, journalise aussi les sondes toutes les 10 s environ. Les valeurs restent des observations ; propriété absente/illisible = null, jamais un zéro inventé. Aucun appel supplémentaire au jeu.
+- Comparer les valeurs avec et sans « Use micro sectors » dans les paramètres SimHub, sur mêmes voiture/circuit/session. Vérifier même voiture cible, position et signe avant de comparer les écarts : le relatif piste EM et le classement SimHub peuvent désigner des voitures différentes. Inclure trafic multiclasse, passage de ligne, retardataires, entrées/sorties des stands. Les noms de propriétés tracker sont des sondes candidates ; vérifier leur existence et leur unité dans SimHub, aucune substitution automatique.
+- Vérifier les actions du Stream Deck (carburant, phares, essuie-glaces, stands), Control Mapper et rotaries sans réimporter les profils. Vérifier les horaires et la reprise après déconnexion. L'heure JavaScript SimHub n'est pas utilisée par ces chemins.
+- Les propriétés externes et variantes Dash Studio ne sont pas utilisées : SDK installé à étudier séparément ; aucun Race Dash ajouté.

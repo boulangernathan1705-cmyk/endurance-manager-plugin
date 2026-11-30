@@ -25,6 +25,7 @@ namespace EnduranceManager.SimHub
     {
         public const int FirstPort = 8686;
         readonly Func<object> view;
+        readonly Func<object> traffic;
         readonly Action<int, int, int, int> placed;
         readonly Func<string, object> state;
         readonly Func<string, object> act;
@@ -37,9 +38,10 @@ namespace EnduranceManager.SimHub
 
         // view: what /vue answers (the wall and the active profile); placed: the window's place and size, from this PC.
         // state, act: the plugin's screen (ScreenApi), on this PC only; state gets the query (« bb=1 »: the page of FMT companion).
-        public WallServer(Func<object> view, Action<int, int, int, int> placed, Func<string, object> state = null, Func<string, object> act = null)
+        public WallServer(Func<object> view, Action<int, int, int, int> placed, Func<string, object> state = null, Func<string, object> act = null, Func<object> traffic = null)
         {
             this.view = view;
+            this.traffic = traffic;
             this.placed = placed;
             this.state = state;
             this.act = act;
@@ -235,6 +237,11 @@ namespace EnduranceManager.SimHub
                         var json = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(view()));
                         Send(stream, 200, "application/json; charset=utf-8", json, cookie);
                         if (perfVue != 0) { Perf.End(local ? "10 mur · /vue (ce PC)" : "10 mur · /vue (tablette)", perfVue); Perf.Count("Mur · octets de /vue", json.Length); }
+                    }
+                    else if (path == "traffic" && traffic != null)
+                    {
+                        var json = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(traffic()));
+                        Send(stream, 200, "application/json; charset=utf-8", json, cookie);
                     }
                     else if (path == "place")
                     {

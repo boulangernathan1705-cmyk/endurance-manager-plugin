@@ -153,6 +153,7 @@ namespace EnduranceManager.SimHub
         public Computed Computed { get; } = new Computed();
         // The game's live standings (penalties by kind, finish status) and Lovely's track and car files.
         Standings standings;
+        volatile object wallTraffic;
         readonly PenaltyTracker penalties = new PenaltyTracker();
         Lovely lovely;
         string home;
@@ -268,7 +269,7 @@ namespace EnduranceManager.SimHub
             foreach (var (name, get) in WallProperties.All) this.AttachDelegate(name, () => { wallSeen.Seen(); return get(wall.View); });
             lovely = new Lovely(home);
             // The game's live standings are for the race figures only: listened to while they are wanted.
-            standings = new Standings(() => Reading && (courseWanted || Settings.CompanionOn) && GameState == "track", Path.Combine(home, "api", "ws-LiveStandings.json"));
+            standings = new Standings(() => Reading && (courseWanted || Settings.CompanionOn || (Settings.Wall && wallSeen.Now)) && GameState == "track", Path.Combine(home, "api", "ws-LiveStandings.json"));
             standings.Start();
             Profiles = new Profiles(Path.GetDirectoryName(home), () => latest is Sample s ? s : (Sample?)null, () => PluginManager ?? pluginManager, () => Settings.Profiles);
             // One action per profile place, to map to a wheel button in SimHub (Contrôles et événements): a short press
@@ -539,12 +540,12 @@ namespace EnduranceManager.SimHub
         void MakeServer()
         {
             screenApi = new ScreenApi(this);
-            wallServer = new WallServer(() => { wallSeen.Seen(); return new { vue = wall.View, profil = Settings.Profiles ? Profiles?.Active : null }; }, (x, y, w, h) =>
+            wallServer = new WallServer(() => { wallSeen.Seen(); return new { vue = wall.View, setup = api?.Setup, profil = Settings.Profiles ? Profiles?.Active : null }; }, (x, y, w, h) =>
             {
                 if (Settings.MurX == x && Settings.MurY == y && Settings.MurW == w && Settings.MurH == h) return;
                 Settings.MurX = x; Settings.MurY = y; Settings.MurW = w; Settings.MurH = h;
                 this.SaveCommonSettings("GeneralSettings", Settings);
-            }, query => screenApi.State(query), body => screenApi.Act(body)) { Key = Settings.WallKey };
+            }, query => screenApi.State(query), body => screenApi.Act(body), () => { wallSeen.Seen(); return wallTraffic; }) { Key = Settings.WallKey };
         }
 
         // The profiles' popup on screen now, or null.
@@ -868,8 +869,10 @@ namespace EnduranceManager.SimHub
                             // Once a second, the race figures for the dashboards; the pit menu every 2 s, read aside.
                             // Once a second, the mur des stands on this PC (solo, Wall.cs), while it is shown: our own
                             // snapshot, nothing sent.
+                            if (driving && murLocal) wallTraffic = LiveShare.LocalTraffic(buffer, sample);
+                            else if (wallTraffic != null) wallTraffic = null;
                             if (driving && murLocal && tick % 10 == 0)
-                                try { var snap = live.Local(buffer, sample, recorder, api, Computed); if (snap != null) wall.Local(snap, new object[] { Math.Round(sample.LapDist), Math.Round(sample.Speed, 1), Math.Round(sample.Throttle * 100), Math.Round(sample.BrakePedal * 100), Math.Round(sample.Steer * 100), sample.Gear }); }
+                                try { var snap = live.Local(buffer, sample, recorder, api, Computed); if (snap != null) { var field = standings?.FreshWallField(); if (field != null) snap["wallLevels"] = field; wall.Local(snap, new object[] { Math.Round(sample.LapDist), Math.Round(sample.Speed, 1), Math.Round(sample.Throttle * 100), Math.Round(sample.BrakePedal * 100), Math.Round(sample.Steer * 100), sample.Gear }); } }
                                 catch (Exception e) { EnduranceManager.SimHub.Report.Error("Mur", e); }
                             else if (!driving && Settings.Wall && tick % 10 == 0) wall.Pause();
                             // The mur's inputs at each reading (10 a second), between the full updates.
@@ -958,6 +961,9 @@ namespace EnduranceManager.SimHub
             if (Settings.Share) EnduranceManager.SimHub.Report.State("partage", live.Status);
             if (Settings.Wall) EnduranceManager.SimHub.Report.State("mur", wall.Status);
             EnduranceManager.SimHub.Report.State("fmt companion", Companion.Status);
+            if (driving && tick % 100 == 0)
+                try { var data = CompatibilityDiagnostic(); if (data != null) EnduranceManager.SimHub.Report.Log("comparaison SimHub", Newtonsoft.Json.JsonConvert.SerializeObject(data)); }
+                catch (Exception e) { EnduranceManager.SimHub.Report.Error("Diagnostic SimHub", e); }
             if (driving && tick % 3000 == 0)
                 try
                 {
@@ -967,6 +973,23 @@ namespace EnduranceManager.SimHub
                     EnduranceManager.SimHub.Report.Figures(values);
                 }
                 catch (Exception e) { EnduranceManager.SimHub.Report.Error("Chiffres", e); }
+        }
+
+        // On demand (copy diagnostic) or in the existing opt-in development report only.
+        // The relative rows belong to the local wall when it is shown, not to the team's site feed.
+        internal object CompatibilityDiagnostic()
+        {
+            if (!(latest is Sample s) || GameState != "track") return null;
+            var view = wall.View;
+            return new {
+                elapsed = SimHubDiagnostics.Numeric(s.ET), lap = s.LapsDone,
+                battery = Telemetry.BatteryPercent(s), ve = SimHubDiagnostics.Numeric(s.Energy),
+                motor = s.MotorState, nativeAhead = SimHubDiagnostics.Numeric(s.GapAhead),
+                nativeBehind = SimHubDiagnostics.Numeric(s.GapBehind),
+                simhub = SimHubDiagnostics.Read(name => PluginManager?.GetPropertyValue(name)),
+                localRelative = Settings.Wall && wallSeen.Now && view.Live && wall.LastError == null
+                    ? view.Relative.Where(r => r.Visible).Select(r => new { r.Num, r.Pos, r.Gap, r.Pit, r.Up, r.Down }).ToArray() : null
+            };
         }
 
         // A SimHub property as text, null when it has none.
