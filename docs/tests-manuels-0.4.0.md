@@ -1,6 +1,6 @@
 # Essai consolidé cockpit 0.4.0 — PR #32
 
-Périmètre : plugin technique, hors nouveau Race Dash (chantier séparé). Installer uniquement le ZIP de test de la PR #32 après réussite de la CI sur le dernier commit. La 0.3.0 reste une branche distincte ; pas de fusion ni de publication officielle.
+Périmètre : plugin technique. Installer uniquement le ZIP de test de la PR #32 après réussite de la CI sur le dernier commit. La 0.3.0 reste une branche distincte ; pas de fusion ni de publication officielle.
 
 ## Préparation
 
@@ -30,7 +30,7 @@ Sur une même voiture/séance et des conditions identiques : reprendre la Mesure
 
 Transmettre le diagnostic général, l'inventaire USB, les exports et les anomalies (étape, attendu, obtenu). La compatibilité USB dédiée n'est pas livrée : ces métadonnées permettront de choisir une voie supportée sans ouvrir le périphérique en parallèle de SimHub. Les anciens dashs et overlays restent dans Dash Studio.
 
-Validation de la 0.4.0 technique : CI verte sur code livré, A à J conformes sur le matériel disponible, aucune régression, et traitement explicite des limitations détectées. K est une collecte, pas une validation du rendu USB. Le Race Dash est hors périmètre. Ne pas fusionner vers la PR #30 ; après sa livraison, réconcilier les derniers correctifs et retarget vers main avant toute éventuelle publication.
+Validation de la 0.4.0 technique : CI verte sur code livré, A à J conformes sur le matériel disponible, aucune régression, et traitement explicite des limitations détectées. K est une collecte, pas une validation du rendu USB. Ne pas fusionner vers la PR #30 ; après sa livraison, réconcilier les derniers correctifs et retarget vers main avant toute éventuelle publication.
 
 
 ## Compatibilité SimHub 9.13.9 (30/11/2026) — Pit Wall V6
