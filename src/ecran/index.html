@@ -125,7 +125,7 @@ details label span{min-width:0}
 .empty{color:var(--muted);text-align:center;padding:30px}
 /* Black box sur boutons (FMT companion's screen in this page, maquettes/black-box-boutons/). */
 .pill.warn{color:var(--warn);background:rgba(231,182,83,.13)}
-.tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line2);padding-bottom:10px}
+.section-tabs{margin-bottom:16px;max-width:1180px}.tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line2);padding-bottom:10px}
 .tab{min-height:36px;padding:0 14px;border-radius:8px;border:1px solid transparent;background:transparent;color:#dce6e3;font-weight:700;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
 .tab[aria-selected="true"]{background:linear-gradient(180deg,#1f5f64,#17484d);border-color:rgba(91,213,218,.72);color:#eaffff}
 .tab small{font-weight:400;color:var(--muted)}
@@ -192,6 +192,8 @@ table.perf th{color:var(--muted);font-weight:700}
 'use strict';
 // ── Icons (stroke, currentColor) ─────────────────────────────────────────────────────────────────────────────────
 const ICON = {
+  displays: '<rect x="2" y="3" width="20" height="13" rx="1"/><path d="M8 21h8M12 16v5"/>',
+  rotary: '<circle cx="12" cy="12" r="9"/><path d="M12 12l4-5M12 1v2M21 12h2M12 21v2M1 12h2"/>',
   deck: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16M3 9h18M3 15h18"/>',
   site: '<path d="M9 15l6-6M8 16l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0M16 8l2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0" transform="translate(2 2) scale(.83)"/>',
   diagnostic: '<circle cx="12" cy="12" r="9"/><path d="M4 12h4l2-5 4 10 2-5h4"/>',
@@ -220,6 +222,14 @@ const MOD = {
   dev: { name: 'Aide au développement', line: 'Facultatif, aide à corriger le plugin.', group: 'Avec mon équipe', n: '03' },
 };
 const SOLO = ['relais', 'profils', 'bb', 'mur'], TEAM = ['memo', 'equipe', 'dev'];
+const NAV = [
+  {key:'home',label:'Accueil',pages:[['home','Accueil']]},
+  {key:'displays',label:'Affichages',pages:[['displays','Mes affichages'],['relais','Dashs & overlays'],['mur','Tablette & secours']]},
+  {key:'bb',label:'Commandes',pages:[['commands','Mes commandes'],['bb','Volant & Black Box'],['profils','Profils voiture'],['deck','Stream Deck'],['rotary','Rotaries']]},
+  {key:'site',label:'Mon équipe',pages:[['team','Mon équipe'],['site','Connexion'],['memo','Fiches mémo'],['equipe','Partage en direct']]},
+  {key:'maj',label:'Paramètres',pages:[['settings','Modules'],['maj','Mises à jour'],['support','Assistance'],['diagnostic','Diagnostic'],['guide','Guide'],['dev','Développement'],['souci','Signaler un souci']]}
+];
+const sectionOf = page => NAV.find(n=>n.pages.some(([key])=>key===page)) || NAV[0];
 
 // ── State ────────────────────────────────────────────────────────────────────────────────────────────────────────
 let S = null, last = '';
@@ -245,6 +255,7 @@ function requestRefresh() {
   if (!document.hidden) return poll(); else pollTimer = setTimeout(poll, 1500);
 }
 function navigate(page) {
+  if(UI.page==='rotary' && page!=='rotary' && UI.rotLearn){UI.rotLearn=null;act({do:'rotaryCancel'},true);}
   const wasCommands = wantsCommands();
   UI.page = page; save('page', page); $('main').scrollTop = 0;
   if (!wasCommands && wantsCommands()) UI.bbStale = !!bbCache;
@@ -382,7 +393,7 @@ async function poll() {
   const prefetch = !WIN && !bbPrefetched && !!S?.bb?.running;
   const askBB = wantsCommands() || prefetch;
   const askDash = !WIN && requestedPage === 'relais';
-  const query = [askBB ? 'bb=1' : '', askBB && requestedPage === 'bb' ? 'rows=1' : '', askDash ? 'dash=1' : '', !WIN && requestedPage === 'diagnostic' ? 'deckdiag=1&perf=1' : '', !WIN && requestedPage === 'deck' ? 'deck=1' : '', !WIN ? uiQuery() : ''].filter(Boolean).join('&');
+  const query = [askBB ? 'bb=1' : '', askBB && requestedPage === 'bb' ? 'rows=1' : '', askDash ? 'dash=1' : '', !WIN && ['home','displays'].includes(requestedPage) ? 'displays=1' : '', !WIN && ['rotary','commands'].includes(requestedPage) ? 'rotary=1' : '', !WIN && requestedPage === 'diagnostic' ? 'deckdiag=1&perf=1' : '', !WIN && requestedPage === 'deck' ? 'deck=1' : '', !WIN ? uiQuery() : ''].filter(Boolean).join('&');
   const seq = actSeq;
   try {
     const next = await fetchJson('/etat' + (query ? '?' + query : ''), { headers: { 'X-EM': '1' } }, POLL_MS);
@@ -428,9 +439,9 @@ async function poll() {
 
 // One action of a kind at a time (a double click sends it once); never sent again by itself after a timeout: the pilot
 // checks the result first (an action may have been done even without an answer).
-const LONG = ['bbPrepare', 'bbUndo', 'cleanup', 'zero', 'restore', 'update', 'rollback', 'signal', 'diagCopy', 'perfExport'];
+const LONG = ['bbPrepare', 'bbUndo', 'cleanup', 'zero', 'restore', 'update', 'rollback', 'signal', 'diagCopy', 'perfExport', 'usbDisplayProbe'];
 async function act(body, quiet) {
-  const key = [body.do, body.i, body.id, body.key, body.format].filter((x) => x !== undefined).join(':');
+  const key = [body.do, body.i, body.id, body.key, body.format, body.tool].filter((x) => x !== undefined).join(':');
   if (acting.has(key)) return { ok: false, busy: true };
   acting.add(key); actSeq++;
   try {
@@ -493,13 +504,30 @@ function renderWin() {
 
 // ── Menu ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 function renderNav() {
-  const item = (k, name, dot) => `<button type="button" class="nv" data-go="${k}" aria-label="${esc(name)}" ${UI.page === k ? 'aria-current="page"' : ''}>${svg(k)}<span class="lb">${esc(name)}</span>${dot ? `<span class="dot${S.modules[k] ? ' on' : ''}"></span>` : ''}</button>`;
-  const markup = item('home', 'Accueil')
-    + '<div class="grp">Mon cockpit</div><div class="sep"></div>' + SOLO.map((k) => item(k, MOD[k].name, true)).join('') + item('deck', 'Stream Deck')
-    + '<div class="grp">Mon équipe</div><div class="sep"></div>' + item('site', 'Connexion au site') + TEAM.filter(k => k !== 'dev').map((k) => item(k, MOD[k].name, true)).join('')
-    + '<div class="grp">Assistance</div><div class="sep"></div>' + item('diagnostic', 'Diagnostic et aide') + item('guide', 'Guide') + item('dev', 'Aide au développement', true) + item('souci', 'Signaler un souci') + item('maj', 'Mises à jour' + (S.update ? ' · nouvelle version' : ''))
-    + `<div class="ver">Endurance Manager ${esc(S.build)}</div>`;
-  const nav=$('nav'); if(nav._emHtml !== markup) { const focus=document.activeElement; const key=focus && nav.contains(focus) ? focus.dataset.go : null; nav.innerHTML=markup; nav._emHtml=markup; if(key) { const next=Array.from(nav.querySelectorAll('button')).find(x=>x.dataset.go===key); if(next) next.focus({preventScroll:true}); } }
+  const active=sectionOf(UI.page);
+  const markup=NAV.map(n=>{
+    const target=({bb:'commands',site:'team',maj:'settings'})[n.key]||n.key;
+    return `<button type="button" class="nv" data-go="${target}" aria-label="${esc(n.label)}" ${active===n?'aria-current="page"':''}>${svg(n.key)}<span class="lb">${esc(n.label)}</span>${n.key==='maj'&&S.update?'<span class="dot on"></span>':''}</button>`;
+  }).join('')+`<div class="ver">Endurance Manager ${esc(S.build)}</div>`;
+  const nav=$('nav'); if(nav._emHtml!==markup){const focus=document.activeElement;const key=focus&&nav.contains(focus)?focus.dataset.go:null;nav.innerHTML=markup;nav._emHtml=markup;if(key){const next=Array.from(nav.querySelectorAll('button')).find(x=>x.dataset.go===key);if(next)next.focus({preventScroll:true});}}
+}
+function sectionTabs(){
+  const n=sectionOf(UI.page);
+  if(n.key==='home')return '';
+  const visible=n.key==='maj'?n.pages.filter(([k])=>['settings','maj','support'].includes(k)||k===UI.page):n.pages;
+  return '<div class="tabs section-tabs" aria-label="'+esc(n.label)+'">'+visible.map(([k,name])=>'<button type="button" class="tab" data-go="'+k+'" '+(UI.page===k?'aria-selected="true"':'aria-selected="false"')+'>'+esc(name)+'</button>').join('')+'</div>';
+}
+function cockpitButtons(){
+  const d=S.displays, busy=UI.offline;
+  const ready=d?.tools?.some(t=>t.available&&d.config.some(a=>a.Tool===t.id&&a.Monitor));
+  const running=d?.tools?.some(t=>t.wanted||t.running);
+  return '<div class="btns"><button type="button" class="btn p" data-display-launch="all" '+(busy||!ready||UI.displayDraft?'disabled':'')+'>Lancer mon cockpit</button><button type="button" class="btn" data-display-close="all" '+(busy||!running?'disabled':'')+'>Tout fermer</button></div>';
+}
+function hubTile(page,name,desc,status){
+  return '<button type="button" class="tile" data-go="'+page+'"><span class="top"><b>'+esc(name)+'</b>'+(status?'<span class="pill">'+esc(status)+'</span>':'')+'</span><span class="mut small">'+esc(desc)+'</span></button>';
+}
+function moduleRows(keys){
+  return keys.map(k=>'<div class="row"><div class="t"><b>'+esc(MOD[k].name)+'</b><div class="mut small">'+esc(MOD[k].line)+'</div></div>'+sw(k)+'</div>').join('');
 }
 
 // ── Pages ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -609,46 +637,155 @@ ${k.deck ? '' : `<section class="card" style="display:flex;align-items:center;ga
 <section class="card stack"><h2>4. Tester dans LMU</h2><p class="mut">Au garage, essaie une commande simple, les valeurs dynamiques et les touches de profil.</p>${confirm('deckTested', 'J’ai essayé les touches dans LMU')}</section>
 <section class="card stack"><h2>Besoin d’aide ?</h2><details><summary>Mes touches affichent SH</summary><p class="mut">Vérifie que SimHub tourne et que Dynamic Button est installé. Ouvre Edit in SimHub. N’ajoute pas d’icône fixe : elle masque le rendu dynamique.</p></details><details><summary>Mon profil n’apparaît pas</summary><p class="mut">Ouvre le dossier exporté, importe le fichier .streamDeckProfile dans Stream Deck, puis vérifie la liste des profils.</p></details><details><summary>Mes touches ne réagissent pas</summary><p class="mut">Vérifie le moteur de commandes, le Control Mapper et la préparation LMU sur la page Commandes volant.</p></details><details><summary>Une touche affiche « — »</summary><p class="mut">LMU ne donne pas cette valeur pour cette voiture ou à ce moment (moteur coupé, voiture sans hybride). Le plugin n’invente jamais une valeur : « — » n’est pas 0.</p></details><details><summary>La recharge (regen) ne change pas en piste</summary><p class="mut">LMU met la recharge à jour au stand et en sortie des stands seulement. La touche montre la dernière valeur lue, avec son moment dans Diagnostic et aide.</p></details></section></div>`;
 }
+function rotaryPage(){
+  if(!S.rotary)return '<div class="page">'+plain('Commandes','Rotaries','Chargement…')+'</div>';
+  const cfg=UI.rotDraft||S.rotary.config||[], busy=UI.rotSaving||UI.offline;
+  const choice=(v,current,label)=>`<option value="${v}"${+v===+current?' selected':''}>${esc(label)}</option>`;
+  const field=(i,p,key,value,label,max)=>`<label class="mut small">${esc(label)}<input class="field" maxlength="${max}" data-rot-field="${key}" data-r="${i}" data-p="${p}" value="${esc(value??'')}" ${busy?'disabled':''}></label>`;
+  const sel=Number.isInteger(UI.rotSelected)&&UI.rotSelected>=0&&UI.rotSelected<cfg.length?UI.rotSelected:-1;
+  const current=cfg[sel], ps=current?.Positions||[], pos=Math.min(UI.rotPosition||0,Math.max(0,ps.length-1)), p=ps[pos];
+  const rows=cfg.map((c,i)=>{
+    const st=UI.offline?null:S.rotary.states?.[i], n=(c.Positions||[]).filter(p=>p.Input).length;
+    return `<button class="tile" type="button" data-rot-open="${i}" aria-expanded="${sel===i}"><span class="top"><b>${esc(c.Name||'Rotary '+(i+1))}</b><span class="pill${n===c.Positions.length?' on':''}">${n}/${c.Positions.length}</span></span><span class="mut small">${st?.Known?'Actif : '+esc(st.Label):'Position non confirmée'}${UI.rotDraft?' · état enregistré':''}</span></button>`;
+  }).join('');
+  return `<div class="page">${plain('Commandes','Mes rotaries','Affiche le nom de la fonction sélectionnée, sans modifier tes boutons.')}
+    <section class="card stack"><div class="row"><div class="t"><b>Sélecteurs utilisés</b><div class="mut small">Configure jusqu’à quatre rotaries.</div></div><select class="field" style="width:auto" aria-label="Nombre de rotaries" data-rot-count ${busy?'disabled':''}>${Array.from({length:5},(_,i)=>choice(i,cfg.length,i)).join('')}</select></div>
+    <div class="grid two">${rows}</div>${cfg.length<4?`<div><button type="button" class="btn ${!cfg.length?'p':''}" data-rot-add ${busy?'disabled':''}>Ajouter un rotary</button></div>`:''}</section>
+    ${current?`<section class="card stack"><h2>${esc(current.Name||'Rotary '+(sel+1))}</h2>
+    ${field(sel,-1,'Name',current.Name,'Nom du sélecteur',80)}
+    <div class="grid duo"><label>Nombre de positions<select class="field" data-rot-size="${sel}" ${busy?'disabled':''}>${Array.from({length:11},(_,j)=>choice(j+2,ps.length,j+2)).join('')}</select></label>
+    <label>Affichage<select class="field" data-rot-field="Mode" data-r="${sel}" data-p="-1" ${busy?'disabled':''}>${['Permanent','Temporaire','Dashboard uniquement'].map((m,j)=>choice(j,current.Mode,m)).join('')}</select></label></div>
+    <label>Dans la Black Box<select class="field" data-rot-field="ShowInBlackBox" data-r="${sel}" data-p="-1" ${busy?'disabled':''}><option value="0" ${!current.ShowInBlackBox?'selected':''}>Non</option><option value="1" ${current.ShowInBlackBox?'selected':''} ${!current.ShowInBlackBox&&cfg.filter(c=>c.ShowInBlackBox).length>=2?'disabled':''}>Oui</option></select><span class="mut small">Nom de la position active, dans le bandeau supérieur de toutes les pages. Deux rotaries maximum ; privilégie les noms courts.</span></label>
+    ${+current.Mode===1?`<label>Durée<select class="field" data-rot-field="Seconds" data-r="${sel}" data-p="-1" ${busy?'disabled':''}>${Array.from({length:10},(_,j)=>choice(j+1,current.Seconds,(j+1)+' s')).join('')}</select></label>`:''}
+    <div class="grid two">${ps.map((v,j)=>`<button type="button" class="btn s" style="justify-content:flex-start;min-width:0;text-align:left;white-space:normal;overflow-wrap:anywhere;${j===pos?'border-color:var(--accent)':''}" data-rot-position="${j}"><span class="mut">${String(j+1).padStart(2,'0')}</span> <span style="flex:1">${esc(v.Label||'Position '+(j+1))}</span><span style="color:${v.Input?'var(--ok)':'var(--muted)'}">${v.Input?'✓':'—'}</span></button>`).join('')}</div>
+    ${p?`<section class="card stack"><div class="cap">Position ${pos+1} sur ${ps.length}</div>${field(sel,pos,'Label',p.Label,'Nom affiché',80)}
+    ${rotaryLearnButtons(sel,pos)}
+    <div class="btns"><button type="button" class="btn s" data-rot-position="${pos-1}" ${pos===0?'disabled':''}>Précédente</button><button type="button" class="btn s" data-rot-position="${pos+1}" ${pos===ps.length-1?'disabled':''}>Suivante</button></div>
+    <details data-rot-advanced ${UI.rotAdvanced?'open':''}><summary>Réglages avancés de cette position</summary><div class="stack">${field(sel,pos,'Input',p.Input,'Propriété SimHub (saisie manuelle)',250)}${field(sel,pos,'Widget',p.Widget,'Identifiant du widget (facultatif)',80)}</div></details></section>`:''}</section>`:''}
+    ${UI.rotDraft?`<section class="card"><div class="btns"><button type="button" class="btn p" data-rot-save ${busy?'disabled':''}>Enregistrer</button><button type="button" class="btn" data-rot-cancel ${UI.rotSaving?'disabled':''}>Annuler</button></div></section>`:''}
+    <div><button type="button" class="btn s" data-go="displays">Placer mes afficheurs</button></div></div>`;
+}
+
+function rotaryLearnButtons(i,j){
+  const c=S.rotary?.capture, target=UI.rotLearn;
+  const mine=target && target.i===i && target.j===j;
+  if(!mine)return '<button type="button" class="btn s" data-rot-learn="'+i+':'+j+'" '+(!S.rotary?.captureAvailable||UI.offline||UI.rotSaving?'disabled':'')+'>Apprendre</button>';
+  const matching=c && c.ticket===target.ticket;
+  const ready=matching && !!c.property;
+  return '<div class="btns">'+(ready?'<button type="button" class="btn p s" data-rot-use>Utiliser cette entrée</button><span class="mut small">Entrée détectée</span>':matching&&!c.armed?'<span class="mut small">Délai dépassé, réessaie.</span>':'<span class="mut small">Tourne le rotary sur cette position et laisse-le en place.</span>')+
+    '<button type="button" class="btn s" data-rot-stop>Annuler</button></div>';
+}
+
+function rotaryDraft(){
+  if(!UI.rotDraft)UI.rotDraft=JSON.parse(JSON.stringify(S.rotary?.config||[]));
+  return UI.rotDraft;
+}
+function rotaryEdit(t){
+  if(t.dataset.rotField===undefined || UI.rotSaving)return false;
+  const c=rotaryDraft()[+t.dataset.r], p=+t.dataset.p, key=t.dataset.rotField;
+  if(!c)return true;
+  const target=p<0?c:c.Positions[p];
+  if(target)target[key]=key==='ShowInBlackBox'?t.value==='1':['Mode','Seconds'].includes(key)?+t.value:t.value;
+  return true;
+}
+function newRotaryPosition(j){return {Label:'Position '+(j+1),Input:'',Widget:''};}
+
+
+function displayPage(){
+  const d=S.displays;
+  if(!d)return '<div class="page">'+plain('Mon cockpit','Gestionnaire d’écrans','Gestionnaire Windows indisponible ou en cours de chargement.')+'</div>';
+  const cfg=UI.displayDraft||d.config||[], busy=UI.offline||UI.displaySaving;
+  const labels={wall:'Mur des stands',rotary:'Rotaries regroupés',rotary1:'Rotary 1',rotary2:'Rotary 2',rotary3:'Rotary 3',rotary4:'Rotary 4'};
+  const group=cfg.find(a=>a.Tool==='rotary')?.Monitor;
+  const separate=cfg.some(a=>a.Tool!=='rotary'&&a.Tool.startsWith('rotary')&&a.Monitor);
+  const options=(a)=>'<option value="">Non affecté</option>'+d.monitors.map(m=>'<option value="'+esc(m.id)+'" '+(m.id===a.Monitor?'selected':'')+'>'+esc('Écran '+m.number+' · '+m.width+' × '+m.height+(m.primary?' · principal':''))+'</option>').join('')+(a.Monitor&&!d.monitors.some(m=>m.id===a.Monitor)?'<option selected value="'+esc(a.Monitor)+'">Écran absent</option>':'');
+  const tiles=d.monitors.map(m=>'<div class="card stack" style="gap:4px;text-align:center"><b style="font-size:24px">'+m.number+'</b><span>'+m.width+' × '+m.height+'</span><span class="mut small">'+(m.primary?'Principal':'Secondaire')+'</span></div>').join('');
+  const rows=d.tools.filter(t=>cfg.some(a=>a.Tool===t.id&&a.Monitor)||UI.displayAdd===t.id||UI.displayOpen===t.id).map(t=>{
+    const a=cfg.find(x=>x.Tool===t.id)||{Tool:t.id,Monitor:'',Auto:false,Corner:'topRight'};
+    const conflict=t.id==='rotary'?separate:t.id!=='wall'&&!!group;
+    const saved=d.config.find(x=>x.Tool===t.id);
+    const state=t.error?esc(t.error):t.running?'Actif':t.wanted?'En attente / masqué':t.available?'Arrêté':'Module désactivé';
+    const editing=UI.displayOpen===t.id;
+    const mon=d.monitors.find(m=>m.id===a.Monitor);
+    const top='<section class="card stack"><div class="row" style="padding:0;border:0"><div class="t"><h2>'+esc(labels[t.id]||t.id)+'</h2><span class="mut small">'+state+' · '+(mon?'Écran '+mon.number:a.Monitor?'Écran absent':'Non affecté')+'</span></div><button type="button" class="btn s" data-display-open="'+t.id+'" aria-expanded="'+editing+'">'+(editing?'Réduire':'Configurer')+'</button></div>';
+    const controls='<div class="btns">'+(t.wanted||t.running?'<button type="button" class="btn s" data-display-close="'+t.id+'" '+(busy?'disabled':'')+'>Fermer</button>':'<button type="button" class="btn s" data-display-launch="'+t.id+'" '+(busy||UI.displayDraft||!t.available||!saved?.Monitor?'disabled':'')+'>Lancer</button>')+'</div>';
+    if(!editing)return top+controls+'</section>';
+    return top+
+      '<label class="mut small">Écran<select class="field" data-display-field="Monitor" data-tool="'+t.id+'" '+(busy||conflict?'disabled':'')+'>'+options(a)+'</select></label>'+
+      (t.id==='wall'?'<span class="mut small">Plein écran sans bordure · clics traversants</span>':'<label class="mut small">Emplacement<select class="field" data-display-field="Corner" data-tool="'+t.id+'" '+(busy||conflict?'disabled':'')+'>'+[['topLeft','Haut gauche'],['topRight','Haut droite'],['bottomLeft','Bas gauche'],['bottomRight','Bas droite'],['free','Placement libre']].map(([v,n])=>'<option value="'+v+'" '+(a.Corner===v?'selected':'')+'>'+n+'</option>').join('')+'</select></label>')+
+      (t.id==='wall'?'':displayPlacement(a,busy||conflict))+
+      '<label><input type="checkbox" data-display-field="Auto" data-tool="'+t.id+'" '+(a.Auto?'checked ':'')+(busy||!a.Monitor||conflict?'disabled':'')+'> Au démarrage de SimHub</label>'+
+      controls+'</section>';
+  }).join('');
+  const candidates=d.tools.filter(t=>t.available&&!cfg.some(a=>a.Tool===t.id&&a.Monitor)&&UI.displayAdd!==t.id&&!(t.id==='rotary'?separate:t.id!=='wall'&&!!group));
+  const add=UI.displayPicker?'<section class="card stack"><h2>Ajouter un affichage</h2>'+ (candidates.map(t=>'<button type="button" class="btn" data-display-add="'+t.id+'">'+esc(labels[t.id])+'</button>').join('')||'<p class="mut small">Aucun autre affichage natif disponible. Active un outil ci-dessous ou retire une affectation existante.</p>')+'<button type="button" class="btn s" data-display-picker>Annuler</button></section>':'<div><button class="btn" type="button" data-display-picker '+(busy?'disabled':'')+'>+ Ajouter un affichage</button></div>';
+  return '<div class="page">'+plain('Mon cockpit','Mes affichages','Lance et organise tes affichages depuis un seul endroit.')+
+    '<section class="card stack">'+cockpitButtons()+'<div class="mut small">Pour les fenêtres natives Endurance Manager. Les dashs USB dédiés et les anciens overlays restent gérés dans SimHub.</div></section>'+
+    '<details class="card" data-display-monitors '+(UI.displayMonitors?'open':'')+'><summary>Mes écrans · '+d.monitors.length+' détecté(s)</summary><div class="stack" style="margin-top:12px"><div class="grid g3">'+tiles+'</div><div><button type="button" class="btn" data-display-identify '+(busy?'disabled':'')+'>Identifier les écrans</button></div><p class="mut small">Évite de choisir l’écran de LMU pour le mur plein écran.</p></div></details>'+
+    
+    '<div class="stack">'+(rows||'<p class="mut">Aucun affichage natif configuré.</p>')+'</div>'+add+
+    (UI.displayDraft?'<section class="card stack"><div class="btns"><button class="btn p" type="button" data-display-save '+(busy?'disabled':'')+'>Enregistrer</button><button type="button" class="btn" data-display-cancel '+(busy?'disabled':'')+'>Annuler</button></div></section>':'')+
+    '<details class="card" data-display-extra '+(UI.displayExtra?'open':'')+'><summary>Autres outils d’affichage</summary><div style="margin-top:12px">'+moduleRows(['mur','relais'])+'<div class="btns"><button class="btn s" data-go="rotary">Configurer les rotaries</button><button class="btn s" data-go="relais">Dashs &amp; overlays SimHub</button><button class="btn s" data-go="mur">Tablette et secours navigateur</button></div></div></details></div>';
+}
+function displayPlacement(a,disabled){
+  const range=(field,label,min,max,value)=>'<label class="mut small">'+label+' · '+value+' %<input style="width:100%;accent-color:var(--accent)" type="range" min="'+min+'" max="'+max+'" step="1" value="'+value+'" data-display-field="'+field+'" data-tool="'+a.Tool+'" '+(disabled?'disabled':'')+'></label>';
+  return (a.Corner==='free'?range('X','Horizontal',0,100,a.X??100)+range('Y','Vertical',0,100,a.Y??0):'')+
+    range('Scale','Taille',50,200,a.Scale??100)+
+    '<button type="button" class="btn s" data-display-preview="'+a.Tool+'" '+(disabled||!a.Monitor||S.game.state==='ok'?'disabled':'')+'>Voir sur l’écran · 5 s</button>';
+}
+function displayEdit(t){
+  if(!t.dataset.displayField)return false;
+  if(!S.displays||UI.displaySaving)return true;
+  if(!UI.displayDraft)UI.displayDraft=JSON.parse(JSON.stringify(S.displays.config||[]));
+  const id=t.dataset.tool;
+  let a=UI.displayDraft.find(x=>x.Tool===id);
+  if(!a){a={Tool:id,Monitor:'',Auto:false,Corner:'topRight'};UI.displayDraft.push(a);}
+  a[t.dataset.displayField]=t.type==='checkbox'?t.checked:t.type==='range'?+t.value:t.value;
+  if(!a.Monitor)a.Auto=false;
+  return true;
+}
+
 const PAGES = {
+  displays: displayPage,
+  rotary: rotaryPage,
   deck: deckPage,
   site() { const s = S.site; return `<div class="page">${plain('Mon équipe','Connexion au site','Facultatif : les outils personnels fonctionnent sans compte.')}${stateCard('Site de l’équipe',esc(s.detail),s.state,s.title)}<section class="card stack"><h2>Associer mon compte</h2><p class="mut">Sur le site, ouvre Fiches combo → Relier SimHub → Créer mon code, puis reviens ici. Le code enregistré ne confirme pas encore la connexion.</p><div class="btns"><button class="btn p" data-site="/fiches-combo.html">Ouvrir le site</button><button class="btn" data-act="paste">Coller mon code</button></div><p class="mut small">Active uniquement les partages souhaités dans Télémétrie Mémo ou Partage en direct.</p>${s.linked ? '<div class="btns"><button class="btn s" data-act="linkCheck">Vérifier maintenant</button></div>' : ''}</section>${syncCard()}</div>`; },
   diagnostic() { const b=S.bb||{}, g=b.page; return `<div class="page">${plain('Assistance','Diagnostic et aide','Les états vérifiés par le plugin, sans supposer que tes périphériques fonctionnent.') }<section class="card stack">${health('Plugin', UI.offline ? 'Données figées' : 'Chargé', S.build + (S.commit ? ' · ' + S.commit : ''))}${health('LMU',S.game.title,S.game.detail)}${health('Site',S.site.title,S.site.detail)}${health('Moteur de commandes (FMT Companion)', b.pending ? 'Redémarrage requis' : b.running ? 'Démarré' : 'Arrêté',(b.status||'') + (g?.version ? ' · version ' + g.version : '') + (UI.bbError ? ' · ' + UI.bbError : ''))}${health('Control Mapper',!UI.bbStale && !UI.offline && g?.mapper?.ready ? 'Accessible' : 'À vérifier',g?.mapper?.status||'Active les commandes si nécessaire')}${health('Mur des stands',S.mur.running?'Serveur démarré':S.modules.mur?'À vérifier':'Désactivé',S.mur.status)}${health('Stream Deck', S.setup?.deckTested && !S.setup.deckTested.stale ? 'Essayé le ' + S.setup.deckTested.at : 'À confirmer sur le matériel', 'L’export ne confirme pas l’import ou le fonctionnement des touches.')}${health('Mises à jour', 'Canal ' + (S.upd.channel || 'stable'), S.upd.checkError || (S.update ? 'Version ' + S.update + ' disponible.' : S.upd.checkedOk ? 'À jour.' : 'Vérification…'))}${UI.lastError ? health('Dernière erreur','À vérifier',UI.lastError) : ''}
-  <div class="btns"><button class="btn p s" type="button" data-act="diagCopy">Copier mon diagnostic</button><span class="mut small" style="align-self:center">Sans ton code, ton nom ni tes dossiers.</span></div></section>${syncCard()}${S.deckDiagnostic ? `<section class="card stack"><h2>Valeurs Stream Deck · LMU</h2><p class="mut small">Compare ces données avec le MFD en changeant les réglages dans le jeu, voiture en piste. Le réglage garage n’est pas confirmé en temps réel.</p>${health('Demande stand',S.deckDiagnostic.pitRequest === 1 ? 'ON' : S.deckDiagnostic.pitRequest === 0 ? 'OFF' : '—','Scoring brut : ' + String(S.deckDiagnostic.pitRaw ?? '—') + ' · -1 : joueur non identifié ; 0–4 : état LMU ; autre : inconnu')}${health('Essuie-glaces · état brut',String(S.deckDiagnostic.wiper ?? '—'),'0 OFF · 1 AUTO · 2 LENT · 3 RAPIDE')}${health('Recharge · dernière valeur connue',String(S.deckDiagnostic.garageLevel ?? '—'),(S.deckDiagnostic.garageText || '') + (S.deckDiagnostic.regenSource ? ' · ' + S.deckDiagnostic.regenSource : ' · pas encore lue') + '. ' + (S.deckDiagnostic.regenNote || ''))}${health('mRegen · valeur brute mémoire',S.deckDiagnostic.rawRegen == null ? '—' : String(S.deckDiagnostic.rawRegen)+' kW','Ne pas confondre avec le niveau sélectionné.')}${health('Moteur hybride',String(S.deckDiagnostic.motorState ?? '—'),'0 absent · 1 inactif · 2 propulsion · 3 régénération')}</section>` : ''}${perfCard()}<div class="btns"><button class="btn p" data-go="deck">Aide Stream Deck</button><button class="btn" data-go="souci">Signaler un souci</button><button class="btn" data-go="guide">Guide</button></div></div>`; },
+  <div class="btns"><button class="btn p s" type="button" data-act="diagCopy">Copier mon diagnostic</button><span class="mut small" style="align-self:center">Sans ton code, ton nom ni tes dossiers.</span></div></section><details class="card" data-diag-advanced ${UI.diagAdvanced?'open':''}><summary>Informations techniques et performances</summary><div class="stack" style="margin-top:12px">${syncCard()}${S.deckDiagnostic ? `<section class="card stack"><h2>Valeurs Stream Deck · LMU</h2><p class="mut small">Compare ces données avec le MFD en changeant les réglages dans le jeu, voiture en piste. Le réglage garage n’est pas confirmé en temps réel.</p>${health('Demande stand',S.deckDiagnostic.pitRequest === 1 ? 'ON' : S.deckDiagnostic.pitRequest === 0 ? 'OFF' : '—','Scoring brut : ' + String(S.deckDiagnostic.pitRaw ?? '—') + ' · -1 : joueur non identifié ; 0–4 : état LMU ; autre : inconnu')}${health('Essuie-glaces · état brut',String(S.deckDiagnostic.wiper ?? '—'),'0 OFF · 1 AUTO · 2 LENT · 3 RAPIDE')}${health('Recharge · dernière valeur connue',String(S.deckDiagnostic.garageLevel ?? '—'),(S.deckDiagnostic.garageText || '') + (S.deckDiagnostic.regenSource ? ' · ' + S.deckDiagnostic.regenSource : ' · pas encore lue') + '. ' + (S.deckDiagnostic.regenNote || ''))}${health('mRegen · valeur brute mémoire',S.deckDiagnostic.rawRegen == null ? '—' : String(S.deckDiagnostic.rawRegen)+' kW','Ne pas confondre avec le niveau sélectionné.')}${health('Moteur hybride',String(S.deckDiagnostic.motorState ?? '—'),'0 absent · 1 inactif · 2 propulsion · 3 régénération')}</section>` : ''}${perfCard()}<div><button type="button" class="btn s" data-act="usbDisplayProbe" ${UI.offline||S.game.state==='ok'?'disabled':''}>Copier le diagnostic USB SimHub</button></div></div></details><div class="btns"><button class="btn p" data-go="deck">Aide Stream Deck</button><button class="btn" data-go="souci">Signaler un souci</button><button class="btn" data-go="guide">Guide</button></div></div>`; },
   home() {
-    const p = S.profiles || {}, site = S.site, game = S.game;
-    const shareRow = (key, badge, label, tipText) => `<div class="row"><div class="t"><div class="tipw"><b>${MOD[key].name}</b><span class="pill${badge === 'Équipe' ? ' team' : ''}">${badge}</span>${tip('share-' + key, label, tipText)}</div>
-      <div class="mut small">${esc(MOD[key].line)}</div></div>${sw(key)}</div>`;
-    return `<div class="page">
-      <div class="head"><div><div class="eb">SimHub · Le Mans Ultimate</div><h1>Accueil</h1></div><button type="button" class="btn s" data-guide>Refaire le guide</button></div>
-      ${S.update ? stateCard('Nouvelle version ' + S.update, 'Tu as la ' + esc(S.version) + '.', 'wait', 'Disponible', '<button type="button" class="btn p s" data-go="maj">Mettre à jour</button>') : ''}
-      <div class="grid g3">
-        ${stateCard('SimHub', 'Plugin ' + esc(S.version), 'ok', 'Chargé')}
-        ${stateCard('Le Mans Ultimate', esc(game.detail), game.state, game.title)}
-        ${stateCard('Site de l’équipe', esc(site.detail) + (site.linked ? ' · <button type="button" class="link" data-act="paste">Changer</button>' : ''), site.state, site.title,
-          '<button type="button" class="btn s" data-go="site">Connexion</button>')}
-      </div>
-      <section class="card stack"><h2>Mon cockpit · prochaines étapes</h2>${taskList()}<div class="btns"><button class="btn s" data-go="deck">Stream Deck</button><button class="btn s" data-go="diagnostic">Diagnostic et aide</button></div></section>
-      <div class="grid duo">
-        <section class="card"><h2>Mes données et le partage</h2>
-          ${shareRow('mur', 'Ce PC', 'À quoi sert le mur des stands', 'Le mur s’affiche dans une fenêtre sur ce PC, ou sur une tablette du même wifi. <b>Rien ne part sur Internet.</b>')}
-          ${shareRow('equipe', 'Équipe', 'À quoi sert le mur des stands équipages', 'Ta voiture part sur le site <b>une fois par seconde</b>, en essais et en course. Seuls tes coéquipiers la voient, sur la page Mur des stands du site.')}
-          ${shareRow('memo', 'Équipe', 'À quoi sert Télémétrie Mémo', 'À la fin de chaque séance, tes tours (temps, énergie, pneus) partent sur le site. Ils remplissent <b>la fiche circuit + voiture</b> de l’équipe.')}
-        </section>
-        <section class="card stack">
-          <div><div class="cap">Voiture en cours</div><h2 style="font-size:21px;margin-top:6px">${esc(p.car || 'Aucune voiture')}</h2>
-            <div style="color:var(--warn);font-weight:700">${esc(game.state === 'ok' ? 'En piste' : p.car ? 'Dernière voiture vue' : 'Lance LMU et roule')}</div></div>
-          <div>
-            <div class="kv"><span>Profil en place</span><b style="color:var(--accent)">${esc(p.active || '—')}</b></div>
-            <div class="kv"><span>Tours par relais</span><b>${S.laps}</b></div>
-            <div class="kv"><span>Piste humide</span><b>${p.wet != null ? p.wet + ' %' : '—'}</b></div>
-          </div>
-          <button type="button" class="btn p" data-act="wall" ${S.modules.mur ? '' : 'disabled'}>Ouvrir le mur</button>
-        </section>
-      </div>
-      <div><h2 class="sec">Mes modules</h2><div class="grid g4">
-        ${[...SOLO, ...TEAM].map((k) => `<button type="button" class="tile" data-go="${k}"><span class="top"><b>${MOD[k].name}</b><span class="pill${S.modules[k] ? ' on' : ''}">${k === 'relais' ? (S.modules[k] ? 'Relais activé' : 'Relais coupé') : S.modules[k] ? '✓ Activé' : 'Coupé'}</span></span><span class="mut small">${esc(MOD[k].line)}</span></button>`).join('')}
-      </div></div>
-    </div>`;
+    const game=S.game,site=S.site,d=S.displays, tasks=setupTasks(), pending=tasks.filter(t=>t.state!=='done');
+    const configured=d?.config?.filter(a=>a.Monitor&&d.tools.some(t=>t.id===a.Tool&&t.available))||[];
+    const active=d?.tools?.filter(t=>t.wanted||t.running).length||0;
+    return `<div class="page">${plain('SimHub · Le Mans Ultimate','Accueil','Prépare ton cockpit et roule.')}
+      ${S.update?stateCard('Nouvelle version '+S.update,'Une mise à jour est disponible.','wait','Disponible','<button class="btn s" data-go="maj">Voir</button>'):''}
+      <section class="card stack"><div class="row"><div class="t"><h2>Mon cockpit</h2><p class="mut">${configured.length} affichage(s) natif(s) configuré(s) · ${active} lancé(s)</p></div><span class="pill${UI.offline?'':' on'}">${UI.offline?'Hors ligne':'Plugin chargé'}</span></div>
+      ${configured.length?cockpitButtons():'<div><button class="btn p" data-go="displays">Configurer mes affichages</button></div>'}
+      <p class="mut small">Les affichages Dash Studio restent gérés par SimHub.</p></section>
+      <div class="grid duo">${stateCard('Le Mans Ultimate',esc(game.detail),game.state,game.title)}${stateCard('Mon équipe',site.state==='ok'?'Compte associé et vérifié.':'Le site est facultatif.',site.state,site.title,'<button class="btn s" data-go="team">Mon équipe</button>')}</div>
+      ${pending.length?`<section class="card stack"><h2>À terminer · ${pending.length}</h2><div class="mut small">Les étapes utiles à ton cockpit.</div>${taskList()}</section>`:''}
+      ${S.guideFinished?'':'<div><button class="btn" data-guide>Reprendre le guide</button></div>'}
+      </div>`;
+  },
+  commands() {
+    return '<div class="page">'+plain('Mon cockpit','Commandes','Configure seulement les outils que tu utilises.')+'<div class="grid two">'+
+      hubTile('bb','Volant & Black Box','Associer et tester les commandes.',S.modules.bb?'Activé':'Non activé')+
+      hubTile('profils','Profils voiture','Mémoriser et appliquer tes réglages.',S.modules.profils?'Activé':'Non activé')+
+      hubTile('deck','Stream Deck','Installer et essayer le profil Racing.',S.setup?.deckTested&&!S.setup.deckTested.stale?'Essayé':'')+
+      hubTile('rotary','Rotaries','Nommer les fonctions de tes sélecteurs.',(S.rotary?.config?.length||0)+' configuré(s)')+'</div></div>';
+  },
+  team() {
+    return '<div class="page">'+plain('Mon équipe','Mon équipe','Les outils locaux fonctionnent sans compte.')+
+      stateCard('Connexion au site',esc(S.site.detail),S.site.state,S.site.title,'<button class="btn s" data-go="site">Gérer la connexion</button>')+
+      '<section class="card stack"><h2>Mes partages</h2>'+moduleRows(['memo','equipe'])+'</section><div class="grid two">'+
+      hubTile('memo','Fiches mémo','Consulter les séances et ouvrir les fiches.')+hubTile('equipe','Partage en direct','Voir ce que reçoit ton équipe.')+'</div></div>';
+  },
+  settings() {
+    return '<div class="page">'+plain('Paramètres','Mes modules','Active uniquement ce dont tu as besoin.')+
+      '<section class="card"><h2>Mon cockpit</h2>'+moduleRows(SOLO)+'</section><section class="card"><h2>Mon équipe</h2>'+moduleRows(['memo','equipe'])+'</section>'+
+      '<div class="grid two">'+hubTile('support','Assistance','Guide, diagnostic et signalement.')+hubTile('maj','Mises à jour','Version et canal de mise à jour.')+'</div></div>';
+  },
+  support() {
+    return '<div class="page">'+plain('Paramètres','Assistance','Une aide quand tu en as besoin.')+'<div class="grid two">'+hubTile('guide','Guide','Reprendre la configuration ou ouvrir l’ancien écran.')+hubTile('diagnostic','Diagnostic','Vérifier le fonctionnement et copier les informations utiles.')+hubTile('souci','Signaler un souci','Envoyer un retour.')+hubTile('dev','Développement','Journal et enregistrement de séance.')+'</div></div>';
   },
 
   relais() {
@@ -672,14 +809,14 @@ const PAGES = {
         <div class="tabs" role="tablist">${[['all','Tous'],['dash','Dashs'],['overlay','Overlays']].map(([k,n]) => `<button type="button" class="tab" role="tab" aria-selected="${filter === k}" data-dashfilter="${k}">${n}</button>`).join('')}</div>
         ${shown.map(row).join('')}
         <div class="btns"><button type="button" class="btn p" data-act="dashStudio">Ouvrir Dash Studio</button><button type="button" class="btn" data-act="dashInstall" ${S.game.state === 'ok' ? 'disabled' : ''}>Installer / mettre à jour</button><button type="button" class="btn" data-act="dashFolder">Dossier des dashs</button></div>
-        <p class="mut small">Aperçus dessinés depuis les vrais dashs, avec des valeurs d’exemple. Le lancement, le placement et l’édition restent dans Dash Studio. Tes dashs personnalisés ne sont pas remplacés.</p>
+        <p class="mut small">Aperçus dessinés depuis les vrais dashs, avec des valeurs d’exemple. Pour ces affichages, le lancement et le placement restent dans Dash Studio. Tes dashs personnalisés ne sont pas remplacés.</p>
       </section>
       <section class="card"><div class="row" style="border-top:0"><div class="t"><b>Overlay relais</b><div class="mut small">Temps, énergie et usure après chaque tour.</div></div>${sw('relais', 'Activer l’overlay relais')}</div></section>
       <div class="grid duo">
         <section class="card stack"><div class="tipw"><h2>Tours par relais</h2>${tip('laps', 'À quoi sert le nombre de tours', `Il donne l’énergie à tenir par tour : 100 % ÷ ${S.laps} tours = <b>${per} %</b>. En roulant : boutons A (+1) et B (−1) des dashs, ou les actions ToursParRelaisPlus et ToursParRelaisMoins.`)}</div>
           <div class="stepper"><button type="button" class="btn" style="width:44px;padding:0" aria-label="Un tour de moins" data-laps="-1">−</button><span class="n">${S.laps}</span>
           <button type="button" class="btn" style="width:44px;padding:0" aria-label="Un tour de plus" data-laps="1">+</button><span class="mut">Énergie à tenir : <b style="color:var(--accent)">${per} %</b> par tour</span></div></section>
-        <section class="card stack"><h2>Mur des stands</h2><p class="mut">Le mur reste un affichage indépendant, sur ce PC ou une tablette.</p><div class="btns"><button type="button" class="btn" data-go="mur">Gérer le mur</button></div><p class="mut small">Les overlays sont visibles en essais et en course, avec LMU en mode fenêtré sans bordure.</p></section>
+        
       </div></div>`;
   },
 
@@ -724,7 +861,7 @@ const PAGES = {
     const stale = !!UI.bbStale || UI.offline;
     const unavailable = UI.bbError || g?.error;
     const top = `<div class="page">${head('bb', '', 'Le menu des stands, la voiture, les caméras et le poste sur ton volant ou ton Stream Deck.')}
-      <div class="btns"><button type="button" class="btn s" data-go="relais">Voir dans Dashs &amp; Overlays</button><button type="button" class="btn s" data-go="profils">Profils voiture</button></div>
+      
       ${b.pending ? stateCard('Au prochain lancement de SimHub', S.modules.bb ? 'Le module démarre quand SimHub redémarre.' : 'Le module s’arrête quand SimHub redémarre.', 'wait', 'En attente') : ''}
       ${S.modules.bb && !b.running && !b.pending ? stateCard('Commandes indisponibles', 'Ouvre le diagnostic pour identifier le problème.', 'bad', 'À corriger') : ''}`;
     if (!b.running) return top + `<p class="mut small">${b.pending ? 'Redémarre SimHub pour appliquer ce réglage.' : S.modules.bb ? 'Le moteur de commandes ne répond pas. Consulte le diagnostic.' : 'Active le module pour utiliser tes commandes.'}</p>${S.modules.bb ? '<button class="btn s" data-go="diagnostic">Diagnostic et aide</button>' : ''}</div>`;
@@ -777,7 +914,7 @@ const PAGES = {
     const show = (u) => esc(String(u || '').replace(/^http:\/\//, '').replace(/\/$/, ''));
     return `<div class="page">${head('mur', '', 'Ta voiture et la course, sur un 2e écran ou une tablette.')}
       <div class="grid duo">
-        <section class="card stack"><h2>Sur ce PC</h2><p class="mut">Une fenêtre à poser où tu veux, à la taille que tu veux. Elle se rouvre au même endroit.</p>
+        <section class="card stack"><h2>Sur ce PC</h2><p class="mut">Plein écran natif dans le gestionnaire, ou ancienne fenêtre navigateur en secours.</p><button class="btn p" data-go="displays">Gestionnaire d’écrans</button>
           <div class="btns"><button type="button" class="btn p" data-act="wall" ${S.modules.mur ? '' : 'disabled'}>Ouvrir le mur</button><button type="button" class="btn" data-act="wallFull" ${S.modules.mur ? '' : 'disabled'}>Plein écran</button></div>
           ${m.local ? `<div class="kv"><span>Adresse sur ce PC</span><b>${show(m.local)}</b></div>` : ''}
           <p class="mut small">${esc(m.status)}</p></section>
@@ -934,7 +1071,7 @@ function renderNow() {
   renderNav();
   // Never redrawn under the pilot's typing.
   const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && document.activeElement.type !== 'checkbox';
-  if (!typing) { const main=$('main'); const output=(UI.offline ? '<p class="note" role="alert">Le plugin ne répond plus : les informations affichées peuvent être anciennes.</p>' : '') + PAGES[UI.page](); if (main._emHtml !== output) { const focus=document.activeElement; const key=focus && main.contains(focus) ? JSON.stringify(focus.dataset) : null; main.innerHTML=output; main._emHtml=output; if (S.perf && S.perf.on) { UIM.b++; const t1 = performance.now(); requestAnimationFrame(() => { if (UIM.f.length < 20) UIM.f.push(fix(performance.now() - t1)); }); } if (key && key !== '{}') { const next=Array.from(main.querySelectorAll('button,input,select')).find(x=>JSON.stringify(x.dataset)===key); if(next) next.focus({preventScroll:true}); } } }
+  if (!typing) { const main=$('main'); const output=(UI.offline ? '<p class="note" role="alert">Le plugin ne répond plus : les informations affichées peuvent être anciennes.</p>' : '') + sectionTabs() + PAGES[UI.page](); if (main._emHtml !== output) { const focus=document.activeElement; const key=focus && main.contains(focus) ? JSON.stringify(focus.dataset) : null; main.innerHTML=output; main._emHtml=output; if (S.perf && S.perf.on) { UIM.b++; const t1 = performance.now(); requestAnimationFrame(() => { if (UIM.f.length < 20) UIM.f.push(fix(performance.now() - t1)); }); } if (key && key !== '{}') { const next=Array.from(main.querySelectorAll('button,input,select')).find(x=>JSON.stringify(x.dataset)===key); if(next) next.focus({preventScroll:true}); } } }
   renderGuide();
 }
 
@@ -960,6 +1097,52 @@ document.addEventListener('click', async (e) => {
   if (d.go) { if (UI.guide) { UI.guide = false; act({ do: UI.step === 3 ? 'guideDone' : 'guideLater' }, true); } if (d.commandmode) UI.commandMode = 'commands'; navigate(d.go); return; }
   if (d.dashfilter) { UI.dashFilter = d.dashfilter; render(); return; }
   if (d.commandmode) { UI.commandMode = 'commands'; if (d.commandmode === 'deck') navigate('deck'); else render(); return; }
+  if(d.rotOpen!==undefined||d.rotPosition!==undefined||d.rotAdd!==undefined){
+    if(UI.rotSaving)return;
+    if(UI.rotLearn){UI.rotLearn=null;act({do:'rotaryCancel'},true);}
+    if(d.rotAdd!==undefined){const a=rotaryDraft();if(a.length<4){a.push({Name:'Rotary '+(a.length+1),Mode:0,Seconds:2,Positions:Array.from({length:12},(_,j)=>newRotaryPosition(j))});UI.rotSelected=a.length-1;UI.rotPosition=0;}}
+    else if(d.rotOpen!==undefined){UI.rotSelected=UI.rotSelected===+d.rotOpen?-1:+d.rotOpen;UI.rotPosition=0;}
+    else {UI.rotPosition=Math.max(0,+d.rotPosition);}
+    UI.rotAdvanced=false;render();return;
+  }
+  if(d.rotLearn!==undefined){
+    if(UI.offline||UI.rotSaving||!S.rotary?.captureAvailable)return;
+    const [i,j]=d.rotLearn.split(':').map(Number);
+    rotaryDraft();
+    const a=await act({do:'rotaryLearn'});
+    if(a.ok){UI.rotLearn={i,j,ticket:a.ticket};render();}
+    return;
+  }
+  if(d.rotUse!==undefined){
+    const l=UI.rotLearn,c=S.rotary?.capture;
+    if(l && c?.ticket===l.ticket && c.property && rotaryDraft()[l.i]?.Positions[l.j]){
+      rotaryDraft()[l.i].Positions[l.j].Input=c.property;
+      UI.rotLearn=null;
+      act({do:'rotaryCancel'},true);render();
+    }
+    return;
+  }
+  if(d.rotStop!==undefined){UI.rotLearn=null;act({do:'rotaryCancel'},true);render();return;}
+  if (d.rotSave !== undefined) {
+    if(UI.rotSaving||UI.offline)return;
+    UI.rotLearn=null;
+    UI.rotSaving=true;
+    const config=rotaryDraft(); render();
+    const answer=await act({do:'rotarySave',config});
+    UI.rotSaving=false;
+    if(answer.ok){if(S.rotary)S.rotary.config=JSON.parse(JSON.stringify(config));UI.rotDraft=null;}
+    render(); return;
+  }
+  if(d.rotCancel !== undefined){UI.rotDraft=null;UI.rotLearn=null;UI.rotSelected=-1;UI.rotPosition=0;act({do:'rotaryCancel'},true);render();return;}
+  if(d.displayPicker!==undefined){UI.displayPicker=!UI.displayPicker;render();return;}
+  if(d.displayAdd!==undefined){UI.displayAdd=d.displayAdd;UI.displayOpen=d.displayAdd;UI.displayPicker=false;render();return;}
+  if(d.displayOpen!==undefined){UI.displayOpen=UI.displayOpen===d.displayOpen?null:d.displayOpen;if(UI.displayAdd===d.displayOpen)UI.displayAdd=null;render();return;}
+  if(d.displaySave!==undefined){if(UI.displaySaving||UI.offline||!UI.displayDraft)return; UI.displaySaving=true;const config=UI.displayDraft;render();const a=await act({do:'displaySave',config});UI.displaySaving=false;if(a.ok){if(S.displays)S.displays.config=config;UI.displayDraft=null;UI.displayAdd=null;UI.displayOpen=null;}render();return;}
+  if(d.displayCancel!==undefined){UI.displayDraft=null;UI.displayAdd=null;UI.displayOpen=null;render();return;}
+  if(d.displayPreview!==undefined){const assignment=(UI.displayDraft||S.displays?.config||[]).find(a=>a.Tool===d.displayPreview);if(assignment)act({do:'displayPreview',assignment});return;}
+  if(d.displayIdentify!==undefined){act({do:'displayIdentify'});return;}
+  if(d.displayLaunch!==undefined){act({do:'displayLaunch',tool:d.displayLaunch});return;}
+  if(d.displayClose!==undefined){act({do:'displayClose',tool:d.displayClose});return;}
   if (d.module) { const previous=S.modules[d.module]; S.modules[d.module] = !previous; render(); const result=await act({ do: 'module', key: d.module, on: !previous }); if (!result.ok) { S.modules[d.module]=previous; render(); } return; }
   if (d.laps) { S.laps = Math.max(1, Math.min(60, S.laps + +d.laps)); render(); act({ do: 'laps', value: S.laps }, true); return; }
   if (d.cleanup !== undefined) { if (!UI.cleanArm) { UI.cleanArm = true; render(); return; } UI.cleanArm = false; render(); act({ do: 'cleanup' }); return; }
@@ -994,6 +1177,10 @@ document.addEventListener('click', async (e) => {
 });
 document.addEventListener('change', (e) => {
   const t = e.target;
+  if(displayEdit(t)){t.blur();render();return;}
+  if(t.dataset.rotCount!==undefined){if(UI.rotLearn){UI.rotLearn=null;act({do:'rotaryCancel'},true);}const a=rotaryDraft(),n=+t.value;while(a.length<n)a.push({Name:'Rotary '+(a.length+1),Mode:0,Seconds:2,Positions:Array.from({length:12},(_,j)=>newRotaryPosition(j))});a.length=n;UI.rotSelected=n?Math.min(Math.max(0,UI.rotSelected??0),n-1):-1;UI.rotPosition=0;t.blur();render();return;}
+  if(t.dataset.rotSize!==undefined){if(UI.rotLearn){UI.rotLearn=null;act({do:'rotaryCancel'},true);}const ps=rotaryDraft()[+t.dataset.rotSize].Positions,n=+t.value;while(ps.length<n)ps.push(newRotaryPosition(ps.length));ps.length=n;UI.rotPosition=Math.min(UI.rotPosition||0,n-1);t.blur();render();return;}
+  if(rotaryEdit(t)){if(t.tagName==='SELECT'){t.blur();render();}return;}
   if (t.dataset && t.dataset.rename !== undefined) act({ do: 'rename', i: +t.dataset.rename, name: t.value }, true);
   if (t.dataset && t.dataset.ptrack !== undefined) { act({ do: 'track', track: t.value }, true); t.blur(); }
 });
@@ -1004,10 +1191,14 @@ document.addEventListener('keydown', (e) => {
 // Left the field: the next reading redraws (never at once, the click that left it must reach its button).
 document.addEventListener('focusout', () => { last = ''; });
 document.addEventListener('input', (e) => {
+  if(rotaryEdit(e.target))return;
   if (e.target.id === 'note') UI.note = e.target.value;
   if (e.target.id === 'bbq') { UI.bbq = e.target.value; const l = $('bblist'); if (l && S.bb.page && S.bb.page.rows) l.innerHTML = bbList(S.bb.page.rows); }
 });
+document.addEventListener('toggle', (e) => { if(e.target.dataset?.displayMonitors!==undefined)UI.displayMonitors=e.target.open;if(e.target.dataset?.displayExtra!==undefined)UI.displayExtra=e.target.open; },true);
+document.addEventListener('toggle', (e) => { if (e.target.dataset && e.target.dataset.rotAdvanced !== undefined) UI.rotAdvanced=e.target.open; }, true);
 document.addEventListener('toggle', (e) => { if (e.target.dataset && e.target.dataset.bbmore !== undefined) UI.bbMore = e.target.open; }, true);
+document.addEventListener('toggle', (e) => { if(e.target.dataset?.diagAdvanced!==undefined)UI.diagAdvanced=e.target.open; },true);
 document.addEventListener('toggle', (e) => { if (e.target.dataset && e.target.dataset.perfopen !== undefined) UI.perfOpen = e.target.open; }, true);
 // « Prochain arrêt » stays open across the screen's refreshes (each poll rebuilds the page).
 document.addEventListener('toggle', (e) => { const i = e.target.dataset && e.target.dataset.pitopen; if (i !== undefined) { UI.pitOpen = UI.pitOpen || {}; UI.pitOpen[i] = e.target.open; } }, true);

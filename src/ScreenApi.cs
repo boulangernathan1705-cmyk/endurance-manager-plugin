@@ -121,6 +121,8 @@ namespace EnduranceManager.SimHub
                 modules = new { relais = s.Overlays, profils = s.Profiles, bb = s.CompanionOn, mur = s.Wall, memo = s.Enabled, equipe = s.Share, dev = s.Report },
                 laps = s.StintLaps,
                 dashboards,
+                displays = query.Contains("displays=1") ? plugin.Displays?.State() : null,
+                rotary = (query ?? "").Contains("rotary=1") ? new { config = s.Rotaries ?? new RotaryConfig[0], captureAvailable = plugin.RotaryCaptureAvailable, capture = plugin.RotaryCapture.View(DateTimeOffset.UtcNow), states = Enumerable.Range(1, RotaryDefinition.MaxRotaries).Select(i => plugin.Rotary.View(i, DateTimeOffset.UtcNow)).ToArray() } : null,
                 deckDiagnostic,
                 bb = new { running = plugin.Companion.Running, pending = s.CompanionOn != plugin.Companion.StartAttempted, status = plugin.Companion.Status, page = bbPage, buttons },
                 mur = new
@@ -219,6 +221,17 @@ namespace EnduranceManager.SimHub
                 switch (what)
                 {
                     case "module": return Module((string)a["key"], on);
+                    case "rotaryLearn":
+                        if (!plugin.RotaryCaptureAvailable) return new { ok = false, message = "Capture SimHub indisponible. Utilise la saisie manuelle." };
+                        return new { ok = true, ticket = plugin.RotaryCapture.Start(DateTimeOffset.UtcNow) };
+                    case "rotaryCancel":
+                        plugin.RotaryCapture.Cancel(); return Ok();
+                    case "rotarySave":
+                        if (!(a["config"] is JArray list) || list.Count > RotaryDefinition.MaxRotaries) return new { ok = false, message = "Configuration rotary invalide." };
+                        var rotary = list.ToObject<RotaryConfig[]>();
+                        rotary = RotaryInputs.Copy(rotary);
+                        plugin.SaveRotaries(rotary);
+                        return Ok("Configuration rotary enregistrée.");
                     case "laps": plugin.SetStintLaps((int?)a["value"] ?? plugin.Settings.StintLaps); return Ok();
                     case "paste": { string said = null; OnScreen(() => said = Paste(false)); return new { ok = said == null, message = said ?? "Code enregistré. Vérification auprès du site en cours…" }; }
                     case "linkCheck": plugin.LinkCheck?.Changed(plugin.Link); return Ok("Vérification relancée.");
@@ -237,6 +250,30 @@ namespace EnduranceManager.SimHub
                         }
                     case "later": UpdateWindow.Close(); return Ok();
                     case "see": plugin.See((string)a["page"] ?? "home"); return Ok();
+                    case "displaySave":
+                        if (plugin.Displays == null) return new { ok = false, message = "Gestionnaire Windows indisponible." };
+                        if (!(a["config"] is JArray displayList) || displayList.Count > DisplayManager.Tools.Length) return new { ok = false, message = "Affectations invalides." };
+                        plugin.Displays.Configure(displayList.ToObject<DisplayAssignment[]>());
+                        return Ok("Affichages enregistrés.");
+                    case "displayLaunch":
+                        if (plugin.Displays == null) return new { ok = false, message = "Gestionnaire Windows indisponible." };
+                        plugin.Displays.Launch((string)a["tool"]); return Ok();
+                    case "displayClose":
+                        if (plugin.Displays == null) return new { ok = false, message = "Gestionnaire Windows indisponible." };
+                        plugin.Displays.Close((string)a["tool"]); return Ok();
+                    case "usbDisplayProbe":
+                        if (plugin.GameState == "track") return new { ok = false, message = "Diagnostic USB : attends d’être hors piste." };
+                        var usbReport = UsbDisplayProbe.Collect();
+                        OnScreen(() => Clipboard.SetText(usbReport));
+                        return Ok("Inventaire USB copié. Tu peux le transmettre pour vérifier les interfaces SimHub.");
+                    case "displayPreview":
+                        if (plugin.Displays == null) return new { ok = false, message = "Gestionnaire Windows indisponible." };
+                        if (plugin.GameState == "track") return new { ok = false, message = "Place les fenêtres hors piste." };
+                        if (!(a["assignment"] is JObject placement)) return new { ok = false, message = "Placement invalide." };
+                        plugin.Displays.Preview(placement.ToObject<DisplayAssignment>()); return Ok("Aperçu pendant 5 secondes.");
+                    case "displayIdentify":
+                        if (plugin.Displays == null) return new { ok = false, message = "Gestionnaire Windows indisponible." };
+                        plugin.Displays.Identify(); return Ok();
                     case "wall": plugin.OpenWall(on); return Ok();
                     case "wallKey":
                         plugin.SetModule(x => x.WallKey = WallServer.NewKey());

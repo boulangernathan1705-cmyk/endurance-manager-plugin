@@ -69,3 +69,13 @@ Lecture immédiate à la navigation, une seule requête locale en vol, précharg
 - Une action irréversible demande un 2e clic (`armed()`), jamais une boîte de dialogue du navigateur.
 - Test : `tests/ecran-navigateur.mjs`. Les confirmations Stream Deck « limitées à la session » (paragraphe du 28/11
   ci-dessus) sont remplacées par ce suivi.
+
+
+## Refonte de simplicité 0.4.0 (29/11/2026)
+
+- Navigation principale réduite à cinq destinations : Accueil, Affichages, Commandes, Mon équipe, Paramètres. Les anciennes pages, identifiants et liens restent accessibles comme sous-pages. Pas de changement des actions serveur, moteurs de commandes, télémétrie ou formats site.
+- Accueil : état du cockpit, lancement/fermeture des fenêtres natives, état du jeu et du compte, suivi de configuration uniquement s'il reste des étapes. Ne pas prétendre que Dash Studio est piloté par le gestionnaire natif.
+- Affichages : liste des affectations existantes ; ajout depuis les outils disponibles ; détails ouverts sur demande, moniteurs et outils annexes repliés. QR tablette, catalogue et secours restent dans la rubrique Affichages. Les fenêtres USB dédiées et anciens dashs restent gérés dans SimHub.
+- Commandes : vue d'ensemble, sous-pages volant/Black Box, profils, Stream Deck et rotaries. Rotary : un sélecteur et une position édités à la fois ; les chemins SimHub et widgets sont repliés dans les options avancées. Apprentissage confirmé explicitement et annulation à la sortie. Sauvegarde explicite conservée.
+- Mon équipe : liaison et partage facultatifs. Paramètres : modules, mises à jour, assistance ; diagnostic USB et benchmark dans les informations techniques repliées. Les outils d'assistance et de secours ne sont pas supprimés.
+- Tests navigateur des anciennes et nouvelles routes, menu à cinq entrées, configuration repliée, capture rotary et placement natif, lancement depuis l'accueil. Validation matérielle et parcours par des pilotes novices restent à réaliser.

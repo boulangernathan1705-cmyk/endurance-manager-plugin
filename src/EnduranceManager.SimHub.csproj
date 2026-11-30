@@ -7,7 +7,7 @@
     <UseWPF Condition="'$(OS)' == 'Windows_NT'">true</UseWPF>
     <AssemblyName>EnduranceManager.SimHub</AssemblyName>
     <!-- The plugin's version: raised for each new build given to the pilots (docs/publier.md). -->
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
     <!-- The commit in the build's identity (2.6.0+sha, shown « 2.6.0 (abc1234) » on the plugin's screen). -->
     <SourceRevisionId Condition="'$(GITHUB_SHA)' != ''">$(GITHUB_SHA)</SourceRevisionId>
     <RootNamespace>EnduranceManager.SimHub</RootNamespace>
@@ -38,6 +38,7 @@
     <Reference Include="System.Net.Http" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
     <!-- DPAPI (ProtectedData): the link code is kept encrypted for the Windows account in SimHub's settings. -->
     <Reference Include="System.Security" />
   </ItemGroup>

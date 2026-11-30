@@ -21,6 +21,8 @@ namespace EnduranceManager.SimHub
 {
     public class Settings
     {
+        public RotaryConfig[] Rotaries { get; set; } = new RotaryConfig[0];
+        public DisplayAssignment[] Displays { get; set; } = new DisplayAssignment[0];
         // The link code (the pilot's permanent key to the site). In memory only: written to SimHub's settings encrypted
         // for this Windows account (DPAPI, « CodeProtege »), never in clear any more (0.3.0, docs/securite-0.3.0.md).
         [Newtonsoft.Json.JsonIgnore]
@@ -85,6 +87,12 @@ namespace EnduranceManager.SimHub
     public class EnduranceManagerPlugin : IPlugin, IDataPlugin, IWPFSettingsV2
     {
         public Settings Settings;
+        public RotaryInputs Rotary { get; } = new RotaryInputs();
+        public DisplayManager Displays { get; private set; }
+        public JoystickCapture RotaryCapture { get; } = new JoystickCapture();
+        System.Reflection.EventInfo rotaryPressEvent;
+        Delegate rotaryPressHandler;
+        public bool RotaryCaptureAvailable => rotaryPressHandler != null;
         public PluginManager PluginManager { get; set; }
         public ImageSource PictureIcon => Icon;
 
@@ -186,6 +194,28 @@ namespace EnduranceManager.SimHub
             Settings = this.ReadCommonSettings("GeneralSettings", () => new Settings { Enabled = false, Share = false });
             // Written back at once: a code read in clear from an older version goes encrypted (Settings.Code, DPAPI).
             this.SaveCommonSettings("GeneralSettings", Settings);
+            ListenRotaryInput(pluginManager);
+            try { Rotary.Configure(Settings.Rotaries); }
+            catch (Exception e) { Settings.Rotaries = new RotaryConfig[0]; EnduranceManager.SimHub.Report.Error("Rotary configuration", e); }
+            for (int i = 1; i <= RotaryDefinition.MaxRotaries; i++)
+            {
+                int slot = i;
+                string key = "Rotary." + slot + ".";
+                this.AttachDelegate(key + "Name", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.Name);
+                this.AttachDelegate(key + "Label", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.Label);
+                this.AttachDelegate(key + "Position", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.Position);
+                this.AttachDelegate(key + "Widget", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.WidgetId);
+                this.AttachDelegate(key + "Known", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.Known == true);
+                this.AttachDelegate(key + "Visible", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.WindowVisible == true);
+            }
+            this.AttachDelegate("BlackBox.RotaryCount", () => Rotary.BlackBoxCount);
+            for (int i = 0; i < 2; i++)
+            {
+                int index = i;
+                string key = "BlackBox.Rotary." + (index + 1) + ".";
+                this.AttachDelegate(key + "Label", () => Rotary.BlackBoxLabel(index, DateTimeOffset.UtcNow));
+                this.AttachDelegate(key + "Highlight", () => Rotary.BlackBoxView(index, DateTimeOffset.UtcNow)?.RecentlyChanged == true);
+            }
             // Each action belongs to a module: listed in SimHub only while its module is on (Actions.cs, SimHub 9.13.6+).
             actions = new Actions(this);
             EnduranceManager.SimHub.Report.Version = Updater.Current.ToString(3);
@@ -224,6 +254,17 @@ namespace EnduranceManager.SimHub
             if (string.IsNullOrEmpty(Settings.WallKey)) { Settings.WallKey = WallServer.NewKey(); this.SaveCommonSettings("GeneralSettings", Settings); }
             MakeServer();
             wallServer.Start(Settings.Wall);
+            var displayDispatcher = System.Windows.Application.Current?.Dispatcher;
+            try {
+                // Retire uniquement l'affectation de l'ancien Race Dash lors du retour à la version cockpit.
+                var previousDisplays = Settings.Displays;
+                bool retiredRaceDash = previousDisplays?.Any(a => a?.Tool == "raceDash") == true;
+                Settings.Displays = DisplayManager.Validate(retiredRaceDash
+                    ? previousDisplays.Where(a => a?.Tool != "raceDash").ToArray()
+                    : previousDisplays);
+                if (retiredRaceDash) this.SaveCommonSettings("GeneralSettings", Settings);
+                if (displayDispatcher != null) Displays = new DisplayManager(this, displayDispatcher);
+            } catch (Exception e) { Settings.Displays = new DisplayAssignment[0]; EnduranceManager.SimHub.Report.Error("Configuration écrans", e); }
             foreach (var (name, get) in WallProperties.All) this.AttachDelegate(name, () => { wallSeen.Seen(); return get(wall.View); });
             lovely = new Lovely(home);
             // The game's live standings are for the race figures only: listened to while they are wanted.
@@ -333,6 +374,8 @@ namespace EnduranceManager.SimHub
             this.AttachDelegate("Essais.ToursParRelais", () => Settings.StintLaps);
             actions.Add("ToursParRelaisPlus", () => Settings.Overlays, (manager, button) => SetStintLaps(Settings.StintLaps + 1));
             actions.Add("ToursParRelaisMoins", () => Settings.Overlays, (manager, button) => SetStintLaps(Settings.StintLaps - 1));
+            actions.Add("CockpitLancer", () => Settings.Displays?.Any(a => !string.IsNullOrEmpty(a.Monitor)) == true, (manager, button) => CockpitAction(true));
+            actions.Add("CockpitFermer", () => Settings.Displays?.Any(a => !string.IsNullOrEmpty(a.Monitor)) == true, (manager, button) => CockpitAction(false));
             actions.Sync();
             // The dashes' own buttons A and B, that pilots already have on their wheel, do the same while the overlays show
             // (practice or race, car on track): A one lap more, B one lap less.
@@ -405,6 +448,7 @@ namespace EnduranceManager.SimHub
             // Updates (Update.cs, UpdateWindow.cs): looked for at the start then every hour, shown in a small window.
             Updater.Tidy(home);
             updateTimer = new Timer(_ => UpdateTick(), null, 8000, 30000);
+            Displays?.AutoStart();
         }
 
         Timer updateTimer;
@@ -461,6 +505,7 @@ namespace EnduranceManager.SimHub
         public void Preview(Settings settings)
         {
             Settings = settings;
+            try { Rotary.Configure(Settings.Rotaries); } catch { }
             home = Path.Combine(Path.GetTempPath(), "EnduranceManagerPreview");
             Directory.CreateDirectory(home);
             uploader = new Uploader(home);
@@ -510,6 +555,10 @@ namespace EnduranceManager.SimHub
 
         public void End(PluginManager pluginManager)
         {
+            try { Displays?.Stop(); } catch (Exception e) { EnduranceManager.SimHub.Report.Error("Fermeture affichages", e); }
+            RotaryCapture.Cancel();
+            try { if (rotaryPressHandler != null) rotaryPressEvent?.RemoveEventHandler(pluginManager, rotaryPressHandler); } catch { }
+            rotaryPressHandler = null;
             running = false;
             updateTimer?.Dispose();
             try { popup?.Stop(); } catch { }
@@ -529,7 +578,67 @@ namespace EnduranceManager.SimHub
 
         // SimHub calls this sixty times a second; the plugin reads the game on its own thread, ten times a second (our car
         // thirty times while a teammate watches the wall).
-        public void DataUpdate(PluginManager pluginManager, ref GameData data) => Companion.DataUpdate(pluginManager, ref data);
+        public void DataUpdate(PluginManager pluginManager, ref GameData data)
+        {
+            Companion.DataUpdate(pluginManager, ref data);
+            if (RotaryCapture.Pending) RotaryCapture.Tick(pluginManager.GetPropertyValue, DateTimeOffset.UtcNow);
+            if (Settings.Rotaries?.Length > 0)
+            {
+                long started = Perf.Begin();
+                try { Rotary.Tick(pluginManager.GetPropertyValue, DateTimeOffset.UtcNow, System.Diagnostics.Stopwatch.GetTimestamp()); }
+                finally { Perf.End("Rotary · lecture des entrées SimHub", started); }
+            }
+        }
+
+        // Reuse the existing SimHub InputPressed event signature (BlackBoxRoles.cs).
+        // Do not consume an input or subscribe to Control Mapper output roles.
+        void ListenRotaryInput(PluginManager manager)
+        {
+            try
+            {
+                rotaryPressEvent = manager.GetType().GetEvent("InputPressed");
+                if (rotaryPressEvent == null) return;
+                var method = GetType().GetMethod(nameof(OnRotaryPress), System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                var handler = Delegate.CreateDelegate(rotaryPressEvent.EventHandlerType, this, method);
+                rotaryPressEvent.AddEventHandler(manager, handler);
+                rotaryPressHandler = handler;
+            }
+            catch (Exception e) { EnduranceManager.SimHub.Report.Error("Rotary input", e); }
+        }
+
+        bool OnRotaryPress(string input)
+        {
+            if (RotaryCapture.Pending) RotaryCapture.Press(input, DateTimeOffset.UtcNow);
+            return false;
+        }
+
+        void CockpitAction(bool launch)
+        {
+            System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() => {
+                try { if (launch) Displays?.Launch("all"); else Displays?.Close("all"); }
+                catch (Exception e) { EnduranceManager.SimHub.Report.Error("Commande cockpit", e); }
+            }));
+        }
+
+        public void SaveDisplays(DisplayAssignment[] requested)
+        {
+            var previous = Settings.Displays;
+            Settings.Displays = DisplayManager.Validate(requested);
+            try { this.SaveCommonSettings("GeneralSettings", Settings); }
+            catch { Settings.Displays = previous; throw; }
+            actions?.Sync();
+        }
+
+        public void SaveRotaries(RotaryConfig[] requested)
+        {
+            var next = RotaryInputs.Copy(requested);
+            var previous = Settings.Rotaries;
+            Settings.Rotaries = next;
+            try { this.SaveCommonSettings("GeneralSettings", Settings); }
+            catch { Settings.Rotaries = previous; throw; }
+            Rotary.Configure(next);
+            RotaryCapture.Cancel();
+        }
 
         // The screen SimHub shows (Guide.cs): the page src/ecran/ when WebView2 is there, else the WPF screen.
         public Shell Shell;
@@ -607,7 +716,7 @@ namespace EnduranceManager.SimHub
         {
             Settings.Wall = on;
             // Off: the page leaves the network but stays on this PC for the plugin's screen.
-            if (!on) wall.Clear();
+            if (!on) { Displays?.Close("wall"); wall.Clear(); }
             wallServer?.Start(on);
             this.SaveCommonSettings("GeneralSettings", Settings);
         }

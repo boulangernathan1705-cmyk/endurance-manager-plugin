@@ -36,7 +36,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & RacingDeckCommands() & Consolidation.RunAll();
+            bool allOk = Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);
@@ -225,6 +225,9 @@ namespace EnduranceManager.SimHub.Replay
             pitMemory.I32(LmuMemory.ScoringInfo + 104, LmuMemory.MaxVehicles + 1);
             ok &= LmuMemory.DeckPitScoring(pitMemory.B) == -1;
             ok &= Telemetry.Cartography(new Sample { MotorMap = 10, MotorMapMax = 10 }) == "200 kW"
+                && Telemetry.Cartography(new Sample { MotorMap = 0, MotorMapMax = 5, MotorState = 1 }) == "0 kW"
+                && Telemetry.Cartography(new Sample { MotorMap = 3, MotorMapMax = 5, MotorState = 2 }) == "30 kW"
+                && Telemetry.Cartography(new Sample { MotorMap = 5, MotorMapMax = 5, MotorState = 3 }) == "50 kW"
                 && Telemetry.Cartography(new Sample { MotorMap = 0, MotorMapMax = 1 }) == "SAFETY CAR"
                 && Telemetry.Cartography(new Sample { MotorMap = 1, MotorMapMax = 1 }) == "COURSE";
             ok &= FmtCompanion.StopGoDisplay.Laps("YES (3)") == 3

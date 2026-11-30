@@ -1,79 +1,19 @@
 {
-  "version": "0.3.0",
+  "version": "0.4.0",
   "changes": [
     {
       "type": "nouveau",
-      "text": "Accueil : suivi de configuration gardé dans le plugin (prêt, à faire, à refaire), étapes Stream Deck seulement si tu en as un.",
+      "text": "Version de développement : Rotary Manager expérimental, jusqu’à quatre sélecteurs et apprentissage des positions. Fenêtres et essais matériels encore à faire.",
+      "page": "home"
+    },
+    {
+      "type": "nouveau",
+      "text": "Gestionnaire d’écrans expérimental : mur natif plein écran, fenêtres rotary séparées ou groupées et lancement du cockpit.",
       "page": "home"
     },
     {
       "type": "mieux",
-      "text": "Connexion au site vraiment vérifiée auprès du site : connecté, injoignable, code retiré ou accès refusé.",
-      "page": "site"
-    },
-    {
-      "type": "mieux",
-      "text": "Mises à jour signées, canal stable ou bêta, retour à la version précédente.",
-      "page": "maj"
-    },
-    {
-      "type": "nouveau",
-      "text": "Mur des stands : QR code pour la tablette, avec une clé que les autres appareils du wifi n'ont pas.",
-      "page": "mur"
-    },
-    {
-      "type": "mieux",
-      "text": "Recharge (regen) : dernière valeur lue au stand ou en sortie des stands, avec son heure.",
-      "page": "diagnostic"
-    },
-    {
-      "type": "nouveau",
-      "text": "Diagnostic : « Copier mon diagnostic » sans ton code ni ton nom, et mesure des performances sur ton PC.",
-      "page": "diagnostic"
-    },
-    {
-      "type": "mieux",
-      "text": "Profils voiture : résultat de chaque application (en entier, en partie, non appliqué) et enregistrement sans perte.",
-      "page": "profils"
-    },
-    {
-      "type": "mieux",
-      "text": "Commandes : filtres « À configurer » et « Sans bouton associé ».",
-      "page": "bb"
-    },
-    {
-      "type": "mieux",
-      "text": "Application des profils accélérée : impulsions FMT de 60 ms et lecture des réglages toutes les 60 ms.",
-      "page": "profils"
-    },
-    {
-      "type": "mieux",
-      "text": "Les commandes manuelles de la Black Box conservent leur fonctionnement.",
-      "page": "bb"
-    },
-    {
-      "type": "mieux",
-      "text": "Stream Deck : valeurs électroniques en direct issues du plugin (TC, ABS, cartographie et autres réglages).",
-      "page": "bb"
-    },
-    {
-      "type": "mieux",
-      "text": "Cartographie : puissance électrique ou mode Course/Safety Car suivant les réglages disponibles ; profil Stream Deck Racing et pénalités.",
-      "page": "bb"
-    },
-    {
-      "type": "mieux",
-      "text": "Pénalités : tours restants depuis le menu LMU quand disponibles ; estimation sur trois tours clairement signalée en secours. Identité Racing et logo Discord.",
-      "page": "bb"
-    },
-    {
-      "type": "corrige",
-      "text": "Mémo : séances conservées par liaison, envoi confirmé avant suppression locale.",
-      "page": "memo"
-    },
-    {
-      "type": "nouveau",
-      "text": "Centre cockpit : catalogue Dashs & Overlays et commandes regroupées avec Stream Deck.",
+      "text": "Placement libre des rotaries : position horizontale et verticale, taille et aperçu de cinq secondes sur le moniteur choisi.",
       "page": "home"
     }
   ]

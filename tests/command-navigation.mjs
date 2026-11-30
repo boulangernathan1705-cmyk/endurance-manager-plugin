@@ -18,11 +18,11 @@ return (async () => {
   const state = (running, page=null) => ({bb:{running,page},guideDone:true});
   const data = {rows:[{id:'a'}],version:'test'};
   replies.push(state(true)); await poll();
-  assert.equal(calls[0],'/etat','initial lightweight request'); assert.equal(timers.at(-1),0,'schedule one prefetch');
+  assert.equal(calls[0],'/etat?displays=1','initial home request: display state only'); assert.equal(timers.at(-1),0,'schedule one prefetch');
   replies.push(state(true,data)); await poll();
-  assert.equal(calls.at(-1),'/etat?bb=1'); assert.equal(bbCache.version,'test');
+  assert.equal(calls.at(-1),'/etat?bb=1&displays=1','one command prefetch alongside home display state'); assert.equal(bbCache.version,'test');
   replies.push(state(true)); await poll();
-  assert.equal(calls.at(-1),'/etat'); assert.equal(S.bb.page.version,'test'); assert.equal(timers.at(-1),1500);
+  assert.equal(calls.at(-1),'/etat?displays=1','home returns to display-only polling'); assert.equal(S.bb.page.version,'test'); assert.equal(timers.at(-1),1500);
   let release;
   replies.push(()=>new Promise(resolve=>{release=()=>resolve({ok:true,json:async()=>state(true,data)});}));
   const navigation=navigate('bb'); assert.equal(calls.at(-1),'/etat?bb=1&rows=1'); assert.equal(UI.bbStale,true); assert.equal(S.bb.page.version,'test');
@@ -33,6 +33,11 @@ return (async () => {
   replies.push(state(true,data)); await poll();assert.equal(UI.bbStale,false);assert.equal(UI.bbError,'');
   replies.push(new Error('offline'));await poll();assert.equal(UI.offline,true);assert.equal(UI.bbStale,true);
   replies.push(state(false)); await poll();assert.equal(bbCache,null);assert.equal(UI.offline,false);assert.equal(UI.bbStale,false);
+  // The new top-level destinations must not request unrelated diagnostics or command rows.
+  replies.push(state(false)); await navigate('commands'); assert.equal(calls.at(-1),'/etat?rotary=1');
+  replies.push(state(false)); await navigate('displays'); assert.equal(calls.at(-1),'/etat?displays=1');
+  replies.push(state(false)); await navigate('team'); assert.equal(calls.at(-1),'/etat');
+  replies.push(state(false)); await navigate('settings'); assert.equal(calls.at(-1),'/etat');
   assert.ok(renders>0);
 })()`);
 await run(assert);
