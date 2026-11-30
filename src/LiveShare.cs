@@ -535,8 +535,8 @@ namespace EnduranceManager.SimHub
                     if (slot.HasValue && number != null && number.Type != JTokenType.Null && number.ToString().Trim() != "") found[(int)slot.Value] = number.ToString().Trim();
                 }
                 if (found.Count > 0) numbers = found;
-                var levels = new JArray(list.OfType<JObject>().Where(car => Value(car["slotID"] ?? car["slotId"] ?? car["id"]).HasValue).Select(car => new JObject { ["slotID"] = (car["slotID"] ?? car["slotId"] ?? car["id"]).DeepClone(), ["veFraction"] = car["veFraction"]?.DeepClone(), ["fuelFraction"] = car["fuelFraction"]?.DeepClone() }));
-                localLevels = new LocalLevels { Track = track, Session = session, At = DateTime.UtcNow, Rows = levels };
+                var levelRows = new JArray(list.OfType<JObject>().Where(car => Value(car["slotID"] ?? car["slotId"] ?? car["id"]).HasValue).Select(car => new JObject { ["slotID"] = (car["slotID"] ?? car["slotId"] ?? car["id"]).DeepClone(), ["veFraction"] = car["veFraction"]?.DeepClone(), ["fuelFraction"] = car["fuelFraction"]?.DeepClone() }));
+                localLevels = new LocalLevels { Track = track, Session = session, At = DateTime.UtcNow, Rows = levelRows };
             }
             var levels = Get(client, "strategy/usage") as JObject;
             if (levels != null)
