@@ -34,6 +34,36 @@ namespace EnduranceManager.SimHub.Replay
             static string Show(double? x) => x.HasValue ? x.Value.ToString("0.###", CultureInfo.InvariantCulture) : "rien";
         }
 
+        static bool SessionReviewProperties()
+        {
+            var review = new SessionReview();
+            var session = new LiveSession();
+            var properties = SessionReview.Properties.ToDictionary(p => p.Name, p => p.Get);
+            object V(string name) => properties[name](review.View);
+            var s = new Sample { ET = 20, ImpactET = 19, ImpactForce = 50, TC = 1, TCMax = 10, Wipers = 0 };
+            review.Update(s, session);
+            bool ok = Equals(V("Bilan.Incidents.NombreChocsObserves"), 0)
+                && V("Bilan.DernierTour.Temps_s") == null && V("Bilan.Electronique.DernierChangement.Nom") == null;
+            session.Laps.Add(new LiveLap { N = 2, Time = 120, Fuel = 3, Energy = 4, Wear = new[] { 1.0, 0, 2, 3 } });
+            session.Stops.Add(new LiveStop { Lap = 1, Lane = 55, Stationary = 40 });
+            s.ET = 21; s.ImpactET = 21; s.ImpactForce = 120; s.TC = 2; s.LapDist = 300; s.LapsDone = 2;
+            review.Update(s, session); review.Update(s, session);
+            ok &= Equals(V("Bilan.Incidents.NombreChocsObserves"), 1)
+                && Equals(V("Bilan.Incidents.Choc1.IntensiteBrute"), 120.0)
+                && Equals(V("Bilan.DernierTour.Temps_s"), 120.0)
+                && Equals(V("Bilan.DernierArret.TempsImmobilise_s"), 40.0)
+                && Equals(V("Bilan.Electronique.DernierChangement.NouveauNiveau"), 2)
+                && V("Bilan.DernierTour.Pneus.AVD.UsureMesuree_Pct") == null;
+            for (int i = 0; i < 10; i++) { s.ET += 1; s.ImpactET = s.ET; review.Update(s, session); }
+            ok &= Equals(V("Bilan.Incidents.NombreChocsObserves"), 11) && review.View.Impacts.Length == 8;
+            review.Update(null, session); s.ET += 2; s.ImpactET = s.ET; review.Update(s, session);
+            ok &= Equals(V("Bilan.Incidents.NombreChocsObserves"), 11);
+            review.Update(s, new LiveSession());
+            ok &= Equals(V("Bilan.Incidents.NombreChocsObserves"), 0) && V("Bilan.DernierTour.Temps_s") == null;
+            Console.WriteLine(ok ? "OK bilan local de session" : "ÉCHEC bilan local de session");
+            return ok;
+        }
+
         static bool PluginPropertyCatalogue()
         {
             var names = PluginPropertyNames.All;
@@ -41,7 +71,7 @@ namespace EnduranceManager.SimHub.Replay
                 .Concat(Course.Properties.Select(p => p.Name))
                 .Concat(WallProperties.All.Select(p => p.Name))
                 .Concat(new BlackBoxPages(new BlackBox()).Properties().Select(p => p.name))
-                .Concat(names.Keys).Concat(names.Values).ToArray();
+                .Concat(SessionReview.Properties.Select(p => p.Name)).Concat(names.Keys).Concat(names.Values).ToArray();
             bool ok = names.Count == 150
                 && all.Distinct(StringComparer.OrdinalIgnoreCase).Count() == all.Length
                 && names["Rotary.4.Position"] == "Commandes.Rotaries.Rotary4.Position"
@@ -117,7 +147,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run();
+            bool allOk = SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);

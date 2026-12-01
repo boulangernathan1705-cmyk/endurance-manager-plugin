@@ -151,6 +151,7 @@ namespace EnduranceManager.SimHub
         public CompanionPage CompanionPage => companionPage ?? (companionPage = new CompanionPage(Companion));
         // Our own calculations after LMU Drive's ideas (Computed.cs): pit timing and out-laps per car, optimal and predicted lap.
         public Computed Computed { get; } = new Computed();
+        readonly SessionReview review = new SessionReview();
         // The game's live standings (penalties by kind, finish status) and Lovely's track and car files.
         Standings standings;
         volatile object wallTraffic;
@@ -415,6 +416,7 @@ namespace EnduranceManager.SimHub
             AttachNamedProperty("Ecrans", () => string.Join(", ", new[] { courseSeen.Now ? "chiffres" : null, blackBoxSeen.Now ? "black box" : null, wallSeen.Now ? "mur" : null }.Where(x => x != null)));
             // What LMU Drive reads of the car and the session (Telemetry.cs, plugin 2.5), from the last reading.
             foreach (var (name, get) in Telemetry.Properties) this.AttachDelegate(name, () => latest is Sample s ? get(s) : null);
+            foreach (var (name, get) in SessionReview.Properties) this.AttachDelegate(name, () => latest is Sample ? get(review.View) : null);
             AttachNamedProperty("StreamDeck.PitRequestState", () => Telemetry.PitRequestStateFromScoring(deckPitScoring));
             AttachNamedProperty("StreamDeck.PitScoringRaw", () => deckPitScoring);
             AttachNamedProperty("StreamDeck.WiperState", () => latest is Sample s && s.Wipers >= 0 && s.Wipers <= 3 ? s.Wipers : -1);
@@ -857,6 +859,7 @@ namespace EnduranceManager.SimHub
                             var previousSession = recorder.Current;
                             recorder.Feed(sample, driving);
                             if (!ReferenceEquals(previousSession, recorder.Current)) sessionDestination = Link;
+                            review.Update(driving ? (Sample?)sample : null, recorder.Current);
                             latest = driving ? (object)sample : null;
                             deckPitScoring = LmuMemory.DeckPitScoring(buffer);
                             if (ok && Settings.Profiles) Profiles.Seen(sample);
