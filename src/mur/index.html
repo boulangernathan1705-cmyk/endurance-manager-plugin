@@ -244,6 +244,8 @@
 .trafficItem.pit{top:123px}
 .trafficItem.us:not(.pit) .tag{font-size:17px;outline:1px solid #cffafe}
 /* Mur pilote — trafic lisible par classe et bandeau électronique horizontal. */
+/* Dix lignes complètes malgré le bandeau inférieur, contrôlé dans Chromium. */
+.timing td{height:38px;line-height:18px}.timing td small{line-height:15px}.timing .pilotline{line-height:18px}.timing .compound4,.timing table.wideTyres .compound4{width:18px;height:18px;line-height:15px}.timing .compounds4,.timing table.wideTyres .compounds4{grid-template-columns:repeat(2,18px)}
 .wall:not(.fuelMode){grid-template-rows:60px 499px 150px 273px 38px}
 .wall.fuelMode #electronicsPanel{display:none}
 .right{grid-template-rows:104px minmax(0,1fr)}
