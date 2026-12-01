@@ -145,7 +145,7 @@
 .track .marker span{top:-15px;font-size:12px}
 .trafficItem{top:49px}
 .trafficItem.laneAbove{top:19px}
-.trafficItem.laneBelow{top:79px}
+.trafficItem.laneBelow{top:85px}
 .trafficItem .tag{top:0;padding:1px 5px;font-size:15px;line-height:17px}
 .trafficItem .distance{top:19px;font-size:12px;line-height:12px}
 .trafficItem.us .tag{top:0;font-size:18px;line-height:19px}
@@ -165,6 +165,9 @@
 .state.stop{background:transparent}
 .timing th:last-child,.timing td:last-child{padding-right:10px}
 .carLabel{color:#94a3b8}
+.timing table.wideTyres .compounds4{grid-template-columns:repeat(4,22px);gap:3px}
+.timing table.wideTyres .compound4{width:22px;height:22px;font-size:14px;line-height:19px}
+.timing .pitstate{margin:0 6px 0 0;color:#09111a;background:#facc15;border-color:#facc15;font-weight:700}
 </style></head>
 <body class="pw-body"><main id="dash" class="wall offline">
 <header class="panel header"><div class="brand" aria-label="FMT">FMT</div><div id="headerFacts" style="display:flex;gap:26px;align-items:center"></div><div class="hfact setupfact"><span>Setup</span><b id="setup">—</b><small id="car" class="carLabel"></small></div><div id="live" class="live">● HORS LIGNE</div><b id="remaining" class="remaining mono">—</b></header>
@@ -206,20 +209,19 @@ set('filters',opts.map(([k,n])=>'<button data-filter="'+esc(k)+'" aria-pressed="
 const relative=filter==='relative', strategy=filter==='strategy', general=filter==='all';
 let selected=relative?(v.Relative||[]).filter(r=>r.Visible).map(r=>({...r,...rows.find(x=>x.Num===r.Num&&x.Name===r.Name),Gap:r.Gap})):rows.filter(r=>general||strategy||!all.length||(filter==='class'?r.ClassName===v.Class:r.ClassName===filter.slice(2)));if(relative){const me=rows.find(r=>r.Us);if(me)selected.splice(Math.min(3,selected.length),0,me);}
 if(!race&&!relative)selected=selected.slice().sort((a,b)=>(a.BestSeconds>0?a.BestSeconds:Infinity)-(b.BestSeconds>0?b.BestSeconds:Infinity));
-const labels=race?['P','N°','Pilote / voiture','ÉCART P1','SUR MOI','DERNIER',strategy?'CONSO T':'MEILLEUR',strategy?'AUT. EST.':'MOY 5T','VE/CARB.','RELAIS','ARRÊTS','GOMMES','DÉG.','LIMITES']:['P','N°','Pilote / voiture','ÉCART P1','MEILLEUR','S1','S2','S3','DERNIER','TOURS','VE/CARB.','MOY 5T','STANDS','GOMMES'];
-const widths=race?[3,5,23,7,7,8,8,8,7,5,4,5,4,6]:[3,5,24,7,8,6,6,6,8,4,7,7,4,5];
+$('board').closest('table').classList.toggle('wideTyres',!race);const labels=race?['P','N°','Pilote / voiture','ÉCART P1','SUR MOI','DERNIER',strategy?'CONSO T':'MEILLEUR',strategy?'AUT. EST.':'MOY 5T','VE/CARB.','RELAIS','ARRÊTS','GOMMES','DÉG.','LIMITES']:['P','N°','Pilote / voiture','ÉCART P1','MEILLEUR','S1','S2','S3','DERNIER','TOURS','VE/CARB.','MOY 5T','GOMMES'];
+const widths=race?[3,5,23,7,7,8,8,8,7,5,4,5,4,6]:[3,5,24,7,8,6,6,6,8,4,7,7,9];
 const cg=$('thead').parentElement.querySelector('colgroup');const cols=widths.map(n=>'<col style="width:'+n+'%">').join('');if(cg.dataset.html!==cols){cg.innerHTML=cols;cg.dataset.html=cols;}
 set('thead','<tr>'+labels.map(n=>'<th>'+n+'</th>').join('')+'</tr>');
 const cell=(x,cls='')=>'<td class="'+cls+'">'+esc(val(x))+'</td>';
 const sectorBest=[0,1,2].map(i=>Math.min(Infinity,...selected.map(r=>num(r['BestS'+(i+1)])).filter(x=>x!=null&&x>0)));
 const sector=(r,i)=>{const n=num(r['S'+(i+1)]),best=num(r['BestS'+(i+1)]);return cell(r['S'+(i+1)],n!=null&&Math.abs(n-sectorBest[i])<.0005?'sectorPurple':n!=null&&best!=null&&Math.abs(n-best)<.0005?'sectorGreen':'');};
 const tyres4=r=>'<td><span class="compounds4">'+Array.from({length:4},(_,i)=>{const g=r.Compounds?.[i];return '<span class="compound4" style="--g:'+compoundColor(g)+'">'+esc(g||'?')+'</span>';}).join('')+'</span></td>';
-const pit=r=>r.Pit?(r.Pit==='GARAGE'?'G':r.Pit.startsWith('SORTIE')?'S':'P'):'—';
 const tank=r=>'<td><span class="tank" title="'+esc(r.TankKind||'')+'">'+(r.TankValue!=null?'<i style="width:'+Math.max(0,Math.min(100,r.TankValue))+'%"></i>':'')+esc(val(r.Tank))+'</span></td>';
-const identity=r=>'<td title="'+esc(displayCar(r.Model||r.Car,r.ClassName))+'"><div class="pilotline"><span class="pilotname">'+esc(val(r.Name))+'</span>'+(r.Pit?'<span class="state">'+esc(r.Pit==='AUX STANDS'?'PIT'+(r.PitElapsed!=null?' · '+fmt(r.PitElapsed,'s'):''):r.Pit)+'</span>':'')+(race&&r.Penalty?'<span class="state">'+esc(r.Penalty)+'</span>':'')+(r.PitLap!=null&&r.PitBox!=null?'<button type="button" class="state stop" data-stop="'+esc(r.Id)+'" aria-label="Détails du dernier arrêt">T'+esc(r.PitLap)+' · '+esc(fmt(r.PitBox,'s'))+'</button>':'')+'</div><small>'+esc(val(displayCar(r.Model||r.Car,r.ClassName)))+'</small></td>';
+const identity=r=>'<td title="'+esc(displayCar(r.Model||r.Car,r.ClassName))+'"><div class="pilotline">'+(r.Pit?'<span class="state pitstate">'+esc(r.Pit==='AUX STANDS'?'PIT'+(r.PitElapsed!=null?' · '+fmt(r.PitElapsed,'s'):''):r.Pit)+'</span>':'')+'<span class="pilotname">'+esc(val(r.Name))+'</span>'+(race&&r.Penalty?'<span class="state">'+esc(r.Penalty)+'</span>':'')+(r.PitLap!=null&&r.PitBox!=null?'<button type="button" class="state stop" data-stop="'+esc(r.Id)+'" aria-label="Détails du dernier arrêt">T'+esc(r.PitLap)+' · '+esc(fmt(r.PitBox,'s'))+'</button>':'')+'</div><small>'+esc(val(displayCar(r.Model||r.Car,r.ClassName)))+'</small></td>';
 const limits=r=>{const x=r.Limits,t=v.LimitThreshold;return '<td style="color:'+(x!=null&&t>0&&x>=t-1?'#facc15':'inherit')+'">'+esc(x!=null&&t>0?String(x)+'/'+String(t):'—')+'</td>';};
 const damage=r=>'<td title="'+esc(r.Damage==null?'Donnée indisponible':'Indice carrosserie '+r.Damage)+'">'+(r.Damage>0?'<span class="damageIcon" style="color:'+(r.Damage>=50?'#ef4444':r.Damage>=25?'#f97316':'#facc15')+'">◆</span>':'—')+'</td>';
-setBoard(selected.map(r=>'<tr data-id="'+esc(r.Id||r.Num)+'" class="'+(r.Us?'us':'')+'">'+cell(general||strategy?r.OverallPos:r.Pos)+'<td><span class="number" style="--cat:'+css(r.ClassColor)+'">'+esc(val(r.Num))+'</span></td>'+identity(r)+cell(general||strategy?r.OverallGap:r.Leader)+(race?cell(r.SelfGap)+cell(r.Last)+(strategy?cell(fmt(r.TankKind==='VE'?r.UsePerLap:null,'%'))+cell(fmt(r.TankKind==='VE'&&r.UsePerLap>0&&r.TankValue!=null?r.TankValue/r.UsePerLap:null,'T')):cell(r.BestLap)+cell(r.Avg5))+tank(r)+cell(r.Stint)+cell(r.StopCount)+tyres4(r)+damage(r)+limits(r):cell(r.BestLap)+sector(r,0)+sector(r,1)+sector(r,2)+cell(r.Last)+cell(r.Completed)+tank(r)+cell(r.Avg5)+cell(r.Pit?pit(r):'—')+tyres4(r))+'</tr>').join('')||'<tr><td colspan="'+labels.length+'">En attente de données</td></tr>');
+setBoard(selected.map(r=>'<tr data-id="'+esc(r.Id||r.Num)+'" class="'+(r.Us?'us':'')+'">'+cell(general||strategy?r.OverallPos:r.Pos)+'<td><span class="number" style="--cat:'+css(r.ClassColor)+'">'+esc(val(r.Num))+'</span></td>'+identity(r)+cell(general||strategy?r.OverallGap:r.Leader)+(race?cell(r.SelfGap)+cell(r.Last)+(strategy?cell(fmt(r.TankKind==='VE'?r.UsePerLap:null,'%'))+cell(fmt(r.TankKind==='VE'&&r.UsePerLap>0&&r.TankValue!=null?r.TankValue/r.UsePerLap:null,'T')):cell(r.BestLap)+cell(r.Avg5))+tank(r)+cell(r.Stint)+cell(r.StopCount)+tyres4(r)+damage(r)+limits(r):cell(r.BestLap)+sector(r,0)+sector(r,1)+sector(r,2)+cell(r.Last)+cell(r.Completed)+tank(r)+cell(r.Avg5)+tyres4(r))+'</tr>').join('')||'<tr><td colspan="'+labels.length+'">En attente de données</td></tr>');
 }
 
 const temp=n=>n==null?'#94a3b8':n<60?'#60a5fa':n<75?'#22d3ee':n<=100?'#65d5a1':n<=110?'#facc15':'#f87171';
@@ -244,10 +246,9 @@ set('context',entries.map(([k,x])=>metric(k,x)).join(''));
 // Fixed, keyed DOM markers; smooth interpolation of real samples, no extrapolation after loss.
 const trafficNodes=new Map(), markerNodes=new Map(), histories=new Map();
 let traffic=null,trafficAt=0,trafficKey='',lastEt=null,boundaries=[],hazards=[],ownSamples=[],playEt=null,frameAt=0,laneWidth=0;
-const categoryLanes=new Map();let activeCategory='';
 const pitEdges={entry:[],exit:[]};
 const wrap=(x,l)=>((x+l/2)%l+l)%l-l/2, mod=(x,l)=>((x%l)+l)%l;
-function clearTraffic(){for(const x of trafficNodes.values())x.el.remove();trafficNodes.clear();for(const x of markerNodes.values())x.remove();markerNodes.clear();histories.clear();traffic=null;lastEt=null;boundaries=[];hazards=[];ownSamples=[];playEt=null;frameAt=0;categoryLanes.clear();activeCategory='';pitEdges.entry.length=pitEdges.exit.length=0;for(const id of ['pitRoad0','pitRoad1'])$(id).hidden=true;$('pitUnmapped').hidden=false;inputHistory=[];$('yellowNotice').textContent='';$('yellowBand').hidden=true;}
+function clearTraffic(){for(const x of trafficNodes.values())x.el.remove();trafficNodes.clear();for(const x of markerNodes.values())x.remove();markerNodes.clear();histories.clear();traffic=null;lastEt=null;boundaries=[];hazards=[];ownSamples=[];playEt=null;frameAt=0;pitEdges.entry.length=pitEdges.exit.length=0;for(const id of ['pitRoad0','pitRoad1'])$(id).hidden=true;$('pitUnmapped').hidden=false;inputHistory=[];$('yellowNotice').textContent='';$('yellowBand').hidden=true;}
 // Positions absolues rendues sur la même horloge de jeu. Aucun saut au bouclage.
 function appendSample(samples,et,d,pit){samples.push({et,d,pit:!!pit});while(samples.length>2&&et-samples[0].et>1.5)samples.shift();}
 function sampleAt(samples,t,l,extrapolate=false){
@@ -256,14 +257,6 @@ function sampleAt(samples,t,l,extrapolate=false){
  for(let i=1;i<samples.length;i++){const a=samples[i-1],b=samples[i];if(t>b.et)continue;const dt=b.et-a.et,delta=wrap(b.d-a.d,l);if(!(dt>0)||dt>.5||Math.abs(delta)>140*dt+8)return mod(t<b.et?a.d:b.d,l);return mod(a.d+delta*(t-a.et)/dt,l);}
  const b=samples[samples.length-1],a=samples[samples.length-2];if(!extrapolate||!a||a.pit!==b.pit)return mod(b.d,l);
  const dt=b.et-a.et,delta=wrap(b.d-a.d,l);return mod(b.d+(dt>0&&dt<=.35&&Math.abs(delta)<=140*dt+2?delta/dt*Math.min(.08,Math.max(0,t-b.et)):0),l);
-}
-function categoryKey(value){const s=String(value||'').toUpperCase();return /HYPER|LMH|LMDH|^HY$/.test(s)?'HY':/GT3|GTE/.test(s)?'GT':s;}
-function categoryLane(value,own,active){
- const key=categoryKey(value),current=categoryKey(active);
- if(current!==activeCategory){categoryLanes.clear();activeCategory=current;}
- if(own||!key||key===current)return 0;
- if(!categoryLanes.has(key))categoryLanes.set(key,categoryLanes.size%2===0?-1:1);
- return categoryLanes.get(key);
 }
 // Les transitions inPits donnent uniquement une estimation de la projection de la voie.
 function observePitEdge(a,b,l){
@@ -286,23 +279,27 @@ function renderPitRoad(l,ownDist,extent,px){
  $('pitUnmapped').hidden=!!pit;
 }
 function updateBoundaries(v){const l=v.TrackLength;if(traffic&&(traffic.track!==v.Track||traffic.session!==v.SessionCode))return;if(!(l>0)||v.LineAt==null)return;boundaries=[[0,'DÉPART / ARRIVÉE','finish']];for(const [x,label] of [[v.Sector1At,'S2'],[v.Sector2At,'S3']])if(x!=null)boundaries.push([mod((x-v.LineAt)*l,l),label,'']);}
+// One scoring interval (200 ms) plus the 100 ms polling: the drawn time always sits between two real samples.
+const RENDER_DELAY=.3;
 function ingestTraffic(f){
 if(!f||!(f.length>0)||f.dist==null){clearTraffic();return;}
 const key=f.track+'|'+f.session+'|'+f.me+'|'+f.length;
 if(key!==trafficKey||lastEt!=null&&(f.et<lastEt-.1||f.et-lastEt>1)){clearTraffic();trafficKey=key;boundaries=[[0,'DÉPART / ARRIVÉE','finish']];if(last?.vue?.Track===f.track&&last.vue.SessionCode===f.session)updateBoundaries(last.vue);}
-if(!Number.isFinite(f.et)||lastEt!=null&&f.et<=lastEt)return;trafficAt=performance.now();if(Array.isArray(f.inputs)){inputHistory.push([trafficAt,f.inputs[0],f.inputs[1]]);inputHistory=inputHistory.filter(x=>trafficAt-x[0]<=10000);if(last?.vue?.Live)updateInputs({...last.vue,Throttle:f.inputs[0],Brake:f.inputs[1],Steer:f.inputs[2],Speed:f.inputs[3]});}
-appendSample(ownSamples,f.et,f.dist,false);if(playEt==null)playEt=f.et-.18;lastEt=f.et;traffic=f;
+if(Array.isArray(f.inputs)){const at=performance.now();inputHistory.push([at,f.inputs[0],f.inputs[1]]);inputHistory=inputHistory.filter(x=>at-x[0]<=10000);if(last?.vue?.Live)updateInputs({...last.vue,Throttle:f.inputs[0],Brake:f.inputs[1],Steer:f.inputs[2],Speed:f.inputs[3]});}
+// Positions: one sample per scoring update (game clock, 5 Hz); a repeated time is the same snapshot.
+if(!Number.isFinite(f.et)||lastEt!=null&&f.et<=lastEt)return;trafficAt=performance.now();
+appendSample(ownSamples,f.et,f.dist,false);if(playEt==null)playEt=f.et-RENDER_DELAY;lastEt=f.et;traffic=f;
 const l=f.length, meta=new Map((last?.vue?.FullStanding||[]).map(r=>[String(r.Id),r])), seenIds=new Set(), now=performance.now(), candidates=[];
-for(const [id,d,pit,yellow,sector] of f.cars||[]){
+for(const [id,d,pit,yellow,sector,gameSpeed] of f.cars||[]){
 if(!Number.isFinite(d))continue;const sid=String(id),r=meta.get(sid);if(!r&&id!==f.me)continue;seenIds.add(sid);
-const own=id===f.me,target=own?0:wrap(d-f.dist,l),lane=categoryLane(r?.ClassName,own,last?.vue?.Class);
+const own=id===f.me,target=own?0:wrap(d-f.dist,l);
 let o=trafficNodes.get(sid);
 if(!o){const el=document.createElement('div');el.className='trafficItem';el.dataset.id=sid;el.innerHTML='<span class="tag"></span><span class="distance"></span>';$('lane').append(el);o={el,tag:el.firstChild,distanceEl:el.lastChild,samples:[],own,pit,id};trafficNodes.set(sid,o);}
 const prior=o.samples[o.samples.length-1];appendSample(o.samples,f.et,d,pit);observePitEdge(prior,o.samples[o.samples.length-1],l);
-o.own=own;o.pit=!!pit;o.lane=lane;const color=own?'#22d3ee':css(r?.ClassColor),tag=(pit?'P ':'')+String(r?.Num||'—').replace(/^#/,'');
+o.own=own;o.pit=!!pit;const color=own?'#22d3ee':css(r?.ClassColor),tag=(pit?'P ':'')+String(r?.Num||'—').replace(/^#/,'');
 if(o.color!==color){o.color=color;o.el.style.setProperty('--cat',color);}if(o.tag.textContent!==tag)o.tag.textContent=tag;o.tagWidth=own?46:Math.max(30,10+tag.length*9);
 let history=histories.get(sid)||[];history.push([f.et,d]);while(history.length>1&&f.et-history[0][0]>1.4)history.shift();histories.set(sid,history);
-const old=history[0],dt=f.et-old[0],speed=dt>=.8?Math.abs(wrap(d-old[1],l))/dt*3.6:null;
+const old=history[0],dt=f.et-old[0],speed=Number.isFinite(gameSpeed)?gameSpeed:dt>=.8?Math.abs(wrap(d-old[1],l))/dt*3.6:null;
 // Localisation is an estimate, never a game flag location. A slow on-track car must itself report yellow.
 const hazard=!own&&!pit&&yellow&&speed!=null&&speed<35&&(f.sectors||[]).some(x=>x===1);
 o.hazard=hazard;if(hazard)candidates.push({id:sid,d,relative:target});
@@ -315,23 +312,31 @@ function animateTraffic(now){
 requestAnimationFrame(animateTraffic);if(document.hidden)return;paintInputs(now);
 if(!traffic||now-trafficAt>1500||!last?.vue?.Live){if(traffic)clearTraffic();return;}
 const f=traffic,l=f.length,extent=range?Math.min(l/2,range):l/2,w=laneWidth||(laneWidth=$('lane').clientWidth),half=w/2-24,px=d=>w/2+d/extent*half;
-const age=(now-trafficAt)/1000,target=f.et+Math.min(.10,Math.max(0,age))-.18,elapsed=frameAt?Math.min(.05,Math.max(0,(now-frameAt)/1000)):0;frameAt=now;
+const age=(now-trafficAt)/1000,target=f.et+Math.min(RENDER_DELAY,Math.max(0,age))-RENDER_DELAY,elapsed=frameAt?Math.min(.05,Math.max(0,(now-frameAt)/1000)):0;frameAt=now;
 if(playEt==null||Math.abs(target-playEt)>.6)playEt=target;
 else playEt=Math.min(f.et+.08,playEt+elapsed*Math.max(0,Math.min(1.25,1+(target-playEt)*3)));
 const extrapolate=age<.3,ownDist=sampleAt(ownSamples,playEt,l,extrapolate);
 if(ownDist==null)return;renderPitRoad(l,ownDist,extent,px);
 const positions=[];for(const o of trafficNodes.values()){const absolute=sampleAt(o.samples,playEt,l,extrapolate),d=o.own?0:wrap(absolute-ownDist,l);if(Math.abs(d)>extent){if(!o.el.hidden)o.el.hidden=true;continue;}if(o.el.hidden)o.el.hidden=false;positions.push({o,d,x:px(d)});}
-// Priorité stable : notre voiture, incidents, puis proximité. Aucun changement de hauteur pour une collision.
+// Priorité stable : notre voiture, incidents, puis proximité. Une seule ligne pour toutes les catégories :
+// une étiquette qui chevauche passe au-dessus, puis au-dessous (quinconce), le point reste à sa vraie distance.
 positions.sort((a,b)=>Number(b.o.own)-Number(a.o.own)||Number(!!b.o.hazard)-Number(!!a.o.hazard)||Math.abs(a.d)-Math.abs(b.d)||String(a.o.id).localeCompare(String(b.o.id)));
-const occupied=[[],[],[],[]],distances=[[],[],[],[]];
+const rows=[[],[],[],[]],distances=[];
 for(const {o,d,x} of positions){
- const lane=o.pit?3:o.lane+1,tagWidth=o.tagWidth,left=x-tagWidth/2,right=x+tagWidth/2,pad=o.crowded?8:4;
- const crowded=!o.own&&occupied[lane].some(([lo,hi])=>left<hi+pad&&right>lo-pad);o.crowded=crowded;
- if(!crowded)occupied[lane].push([left,right]);
+ const left=x-o.tagWidth/2,right=x+o.tagWidth/2,free=(row,pad)=>!rows[row].some(([lo,hi])=>left<hi+pad&&right>lo-pad);
+ let row=0,crowded=false;
+ if(o.pit){row=3;crowded=!free(3,4);}
+ else if(!o.own){
+  // Retour sur la ligne seulement avec un peu de marge, pour ne pas sautiller à la limite.
+  const order=[[0,o.row>0?14:4],[o.row,4],[1,4],[2,4]].filter(([r])=>r>=0&&r<3);
+  const pick=order.find(([r,pad])=>free(r,pad));
+  if(pick)row=pick[0];else crowded=true;
+ }
+ o.row=row;o.crowded=crowded;if(!crowded)rows[row].push([left,right]);
  const label=o.own?'VOUS':Math.round(Math.abs(d))+' m',dw=Math.max(36,label.length*8),dl=x-dw/2,dr=x+dw/2;
- const hideDistance=o.pit||crowded||(!o.own&&distances[lane].some(([lo,hi])=>dl<hi+4&&dr>lo-4));
- if(!hideDistance)distances[lane].push([dl,dr]);
- const cls='trafficItem'+(o.own?' us':'')+(o.pit?' pit':o.lane<0?' laneAbove':o.lane>0?' laneBelow':'')+(crowded?' crowded':'')+(hideDistance?' clustered':'')+(o.hazard?' hazard':'');
+ const hideDistance=o.pit||crowded||row!==0||(!o.own&&distances.some(([lo,hi])=>dl<hi+4&&dr>lo-4));
+ if(!hideDistance)distances.push([dl,dr]);
+ const cls='trafficItem'+(o.own?' us':'')+(o.pit?' pit':row===1?' laneAbove':row===2?' laneBelow':'')+(crowded?' crowded':'')+(hideDistance?' clustered':'')+(o.hazard?' hazard':'');
  if(o.el.className!==cls)o.el.className=cls;
  o.el.style.transform='translate3d('+x.toFixed(2)+'px,0,0)';
  if(o.distanceEl.textContent!==label&&(!o.labelAt||now-o.labelAt>=100)){o.distanceEl.textContent=label;o.labelAt=now;}

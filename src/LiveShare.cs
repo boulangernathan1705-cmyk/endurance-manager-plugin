@@ -209,14 +209,23 @@ namespace EnduranceManager.SimHub
             if (!(length > 0) || double.IsInfinity(length)) return null;
             int count = Math.Max(0, Math.Min(I32(b, ScoringInfo + 104), MaxVehicles));
             var cars = new List<object[]>(count);
+            double? own = null;
             for (int i = 0; i < count; i++)
             {
                 int at = VehScoring + i * VehSize;
                 double d = F64(b, at + 104);
                 if (double.IsNaN(d) || double.IsInfinity(d) || b[at + 507] != 0 || (sbyte)b[at + 103] != 0) continue;
-                cars.Add(new object[] { I32(b, at), R(d, 1), b[at + 198] != 0, b[at + 505] == 1, (sbyte)b[at + 102] });
+                // mLocalVel (+288, 3 doubles, m/s): the game's own speed of every car, equal to the REST API's.
+                double vx = F64(b, at + 288), vy = F64(b, at + 296), vz = F64(b, at + 304), v = Math.Sqrt(vx * vx + vy * vy + vz * vz) * 3.6;
+                int id = I32(b, at);
+                if (id == s.Id) own = d;
+                cars.Add(new object[] { id, R(d, 1), b[at + 198] != 0, b[at + 505] == 1, (sbyte)b[at + 102], double.IsNaN(v) || double.IsInfinity(v) ? (double?)null : R(v, 1) });
             }
-            return new { track = s.Track, session = s.Session, et = s.ET, length, me = s.Id, dist = R(s.LapDist, 1), yellow = s.UnderYellow == 1, sectors = s.SectorFlags, cars, inputs = new[] { R(s.Throttle * 100, 1), R(s.BrakePedal * 100, 1), R(s.Steer * 100, 1), R(s.Speed, 1) } };
+            // Positions come from the scoring block (5 Hz): they carry its clock mCurrentET, never the 100 Hz telemetry
+            // clock, so a frame whose positions did not move keeps the same time and the page skips it.
+            double et = F64(b, ScoringInfo + 68);
+            if (double.IsNaN(et) || double.IsInfinity(et)) return null;
+            return new { track = s.Track, session = s.Session, et = R(et, 3), length, me = s.Id, dist = R(own ?? s.LapDist, 1), yellow = s.UnderYellow == 1, sectors = s.SectorFlags, cars, inputs = new[] { R(s.Throttle * 100, 1), R(s.BrakePedal * 100, 1), R(s.Steer * 100, 1), R(s.Speed, 1) } };
         }
 
         // The game's API every 20 s for the cars' numbers (and once per track for its map).

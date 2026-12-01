@@ -357,7 +357,7 @@ namespace EnduranceManager.SimHub
                 row.TankKind = virtualEnergy ? "VE" : "FUEL";
                 double? level = null;
                 if (row.Us) level = virtualEnergy ? D(me["ve"]) : D(me["capacity"]) > 0 ? D(me["fuel"])*100/D(me["capacity"]) : null;
-                else if (levels.TryGetValue(id,out var entry)) { double? fraction = D(entry[virtualEnergy ? "veFraction" : "fuelFraction"]); if (fraction > 0 && fraction <= 1) level = fraction*100; }
+                else if (levels.TryGetValue(id,out var entry)) { double? fraction = D(entry[virtualEnergy ? "veFraction" : "fuelFraction"]); if (fraction > 0 && fraction <= 1) level = fraction*100; else if (fraction > 1 && fraction <= 100) level = fraction; }
                 row.TankValue = level >= 0 && level <= 100 ? level : null; row.Tank = U(row.TankValue,0,"%");
                 row.Pit = PitText(car, out row.PitColor);
                 return row;

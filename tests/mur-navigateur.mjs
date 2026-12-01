@@ -47,7 +47,7 @@ try {
  assert.match(await page.locator('#board tr').first().textContent(),/BMW M Hybrid V8/);
  assert.ok(!(await page.locator('#board tr').first().textContent()).includes('Team WRT'));
  assert.ok(await page.locator('#electronicsBox .group').count()>0);assert.ok(await page.locator('#pitBox .group').count()>0);
- traffic={track:'Spa-Francorchamps',session:10,length:7000,me:3,dist:1000,sector:0,sectors:[0,0,0],yellow:false,cars:[[3,1000,0,false,0],[1,1150,0,false,0],[2,900,1,false,0]],inputs:[72,19,-8,220]};
+ traffic={track:'Spa-Francorchamps',session:10,length:7000,me:3,dist:1000,sector:0,sectors:[0,0,0],yellow:false,cars:[[3,1000,0,false,0],[1,1400,0,false,0],[2,900,1,false,0]],inputs:[72,19,-8,220]};
  await page.waitForFunction(()=>document.querySelectorAll('.trafficItem').length===3&&document.querySelector('#inputStats').textContent.includes('72'));
  assert.ok(await page.locator('.trafficItem.pit').count()===1);
  assert.equal(await page.locator('.lanePanel .heading').count(),0);
@@ -56,20 +56,22 @@ try {
  assert.ok(await page.locator('#pitUnmapped').isVisible());
  const tops=await page.locator('.trafficItem').evaluateAll(nodes=>nodes.map(e=>({pit:e.classList.contains('pit'),top:e.offsetTop})));
  assert.ok(tops.filter(x=>!x.pit).every(x=>x.top===49));assert.ok(tops.filter(x=>x.pit).every(x=>x.top===113));
- // Une voiture très proche reste sur la même voie, même si son numéro est compacté.
+ // Une seule ligne : une voiture collée à la nôtre passe au-dessus (quinconce), sans être compactée.
  traffic.cars=[[3,1000,0,false,0],[1,1001,0,false,0],[2,900,1,false,0]];
- await page.waitForFunction(()=>document.querySelector('.trafficItem.crowded:not(.pit)'));
- assert.equal(await page.locator('.trafficItem.crowded:not(.pit)').evaluate(e=>e.offsetTop),49);
- assert.equal(await page.locator('.trafficItem.alt').count(),0);
- traffic.cars=[[3,1000,0,false,0],[1,1800,0,false,0],[2,900,1,false,0]];
- await page.waitForFunction(()=>!document.querySelector('.trafficItem.crowded:not(.pit)'));
- assert.equal(await page.locator('.trafficItem:not(.pit):not(.us)').evaluate(e=>e.offsetTop),49);
- // Catégories adverses sur deux niveaux stables.
- current.vue.FullStanding[4].ClassName='LMGT3';current.vue.FullStanding[5].ClassName='LMP2';await page.evaluate(d=>render(d),current);
- traffic.cars.push([4,1500,0,false,0],[5,2200,0,false,0]);
- await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="4"].laneAbove')&&document.querySelector('.trafficItem[data-id="5"].laneBelow'));
- const classTops=await page.locator('.trafficItem[data-id="4"],.trafficItem[data-id="5"]').evaluateAll(es=>es.map(e=>e.offsetTop).sort((a,b)=>a-b));
- assert.deepEqual(classTops,[19,79]);
+ await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="1"].laneAbove'));
+ assert.equal(await page.locator('.trafficItem[data-id="1"]').evaluate(e=>e.offsetTop),19);
+ assert.equal(await page.locator('.trafficItem.crowded:not(.pit)').count(),0);
+ // Une troisième voiture au même endroit passe au-dessous.
+ current.vue.FullStanding[4].ClassName='LMGT3';await page.evaluate(d=>render(d),current);
+ traffic.cars=[[3,1000,0,false,0],[1,1001,0,false,0],[4,1002,0,false,0],[2,900,1,false,0]];
+ await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="4"].laneBelow'));
+ assert.equal(await page.locator('.trafficItem[data-id="4"]').evaluate(e=>e.offsetTop),85);
+ // Écartées, elles reviennent sur la ligne, quelle que soit leur catégorie.
+ current.vue.FullStanding[5].ClassName='LMP2';await page.evaluate(d=>render(d),current);
+ traffic.cars=[[3,1000,0,false,0],[1,1800,0,false,0],[2,900,1,false,0],[4,1500,0,false,0],[5,2200,0,false,0]];
+ await page.waitForFunction(()=>document.querySelectorAll('.trafficItem.laneAbove,.trafficItem.laneBelow').length===0&&document.querySelector('.trafficItem[data-id="5"]'));
+ const lineTops=await page.locator('.trafficItem:not(.pit)').evaluateAll(es=>es.map(e=>e.offsetTop));
+ assert.ok(lineTops.every(t=>t===49));
  // Bouclage du tour et bornes estimées après deux observations concordantes.
  const checks=await page.evaluate(()=>{
    const s=[{et:1,d:6990,pit:false},{et:1.2,d:10,pit:false}];
