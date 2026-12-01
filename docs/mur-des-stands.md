@@ -65,8 +65,8 @@ Pour chaque voiture : gomme par roue (mémoire LMU, roue de télémétrie à t+8
 - Cadres fixes 1920 × 1080; classement lisible depuis le cockpit : lignes 42 px, noms 21 px, modèles 15 px, gommes 17 px, colonnes conservées. Pneumatiques et relatif agrandis sans changer les sources LMU / Black Box. Le prochain arrêt affiche les quatre roues séparément si disponibles et compacte les réglages identiques; défilement de secours pour les données exceptionnellement longues.
 - Trafic local : même flux /traffic 10 Hz. Positions absolues interpolées au même instant du jeu avec réserve de 180 ms, correction graduelle d'horloge, extrapolation bornée à 80 ms, arrêt sur données périmées, calcul circulaire du tour. Catégorie pilote au milieu, autres niveaux stables. Distances rafraîchies au plus à 10 Hz.
 - La voie des stands n'occupe plus artificiellement tout le tour. À défaut de bornes officielles confirmées, les transitions inPits cohérentes donnent des bornes **estimées** après deux observations concordantes par borne. Projection circulaire et clipping au zoom. Aucune bande si les bornes sont inconnues. L'estimation ne mesure pas la longueur physique de la voie. Les sources officielles LMU/SimHub pour stands et drapeaux restent à auditer et valider en jeu; pas de changement de la logique de drapeaux.
-- Mur pilote (01/12/2026, décidé avec Nathan) : trafic sur **une seule ligne** pour toutes les catégories (la couleur dit la
-  catégorie), étiquettes en quinconce au-dessus puis au-dessous quand elles se touchent. Stands : la mesure LMU (entrée +
+- Mur pilote (01/12/2026, décidé avec Nathan) : trafic : notre catégorie en carrés avec la position de classe, les autres en petits ronds
+  juste au-dessus (voir `pit-wall-foundation.md`). Stands : la mesure LMU (entrée +
   dernier stand + 25 m) est tracée tout de suite en pointillés (« STANDS EST. »), puis en trait plein une fois confirmée par
   les passages ; la voie confirmée est gardée par circuit dans `Documents\Endurance Manager\Stands.json` (route `/pits`,
   `PitMemory.cs`) et relue à la séance suivante. Classement : 10 lignes, les 3 premiers puis 3 devant nous, nous et 3 derrière.

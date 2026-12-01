@@ -61,7 +61,7 @@ try {
  assert.match(await page.locator('.suspensionMark[data-corner="AVG"] title').textContent(),/29.6 %/);
  assert.match(await page.locator('.suspensionMark[data-corner="ARG"] title').textContent(),/indisponible/);
  assert.equal(await page.locator('.damageCar span').count(),0);
- assert.ok(await page.locator('#electronicsBox .group').count()>0);assert.ok(await page.locator('#pitBox .group').count()>0);
+ assert.equal(await page.locator('#electronicsBox .line').count(),current.vue.WallSettings.length);assert.ok(await page.locator('#electronicsBox .group').count()>0);assert.equal(await page.locator('#electronicsPanel').evaluate(e=>e.parentElement.className),'right');assert.ok(await page.locator('#pitBox .group').count()>0);
  traffic={track:'Spa-Francorchamps',session:10,length:7000,me:3,dist:1000,sector:0,sectors:[0,0,0],yellow:false,cars:[[3,1000,0,false,0],[1,1400,0,false,0],[2,900,1,false,0]],inputs:[72,19,-8,220]};
  await page.waitForFunction(()=>document.querySelectorAll('.trafficItem').length===3&&document.querySelector('#inputStats').textContent.includes('72'));
  // Fast relative must update without changing the slower vue snapshot, and survive a slow redraw.
@@ -82,17 +82,24 @@ try {
  assert.equal(await page.locator('.pitRoad:visible').count(),0);
  assert.ok(await page.locator('#pitUnmapped').isVisible());
  const tops=await page.locator('.trafficItem').evaluateAll(nodes=>nodes.map(e=>({pit:e.classList.contains('pit'),top:e.offsetTop})));
- assert.ok(tops.filter(x=>!x.pit).every(x=>x.top===60));assert.ok(tops.filter(x=>x.pit).every(x=>x.top===123));
- // Une seule ligne pour toutes les catégories : une étiquette qui en touche une autre passe au-dessus, puis au-dessous.
+ assert.ok(tops.filter(x=>!x.pit).every(x=>x.top===65));assert.ok(tops.filter(x=>x.pit).every(x=>x.top===123));
+ // Own class shows class position in squares; others are dots on a single upper line.
  traffic.cars=[[3,1000,0,false,0],[1,1001,0,false,0],[2,900,1,false,0]];
- await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="1"].laneAbove'));
+ await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="1"].crowded'));
  current.vue.FullStanding[4].ClassName='LMGT3';current.vue.FullStanding[5].ClassName='LMP2';await page.evaluate(d=>render(d),current);
  traffic.cars=[[3,1000,0,false,0],[1,1001,0,false,0],[4,1002,0,false,0],[5,1003,0,false,0],[2,900,1,false,0]];
  await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="4"]')&&document.querySelector('.trafficItem[data-id="5"]'));
  const classTops=await page.locator('.trafficItem:not(.pit)').evaluateAll(es=>Object.fromEntries(es.map(e=>[e.dataset.id,e.offsetTop])));
- assert.ok(classTops['1']<classTops['3']&&classTops['3']<classTops['4'],JSON.stringify(classTops));
- assert.equal(await page.locator('.trafficItem.crowded:not(.pit)').count(),1);
- assert.equal(await page.locator('.classLane').count(),0);
+ assert.equal(classTops['3'],65);assert.equal(classTops['1'],89);assert.equal(classTops['5'],43);assert.equal(classTops['4'],43);
+ assert.equal(await page.locator('.classLane').count(),1);
+ assert.equal(await page.locator('.trafficItem[data-id="3"] .tag').textContent(),'4');
+ assert.equal(await page.locator('.trafficItem[data-id="4"] .tag').textContent(),'');
+ assert.equal(await page.locator('.trafficItem[data-id="5"] .tag').textContent(),'');
+ // In GT3, the fastest class leader is identified, own class P1 remains a square.
+ current.vue.Class='LMGT3';current.vue.FullStanding[3].ClassName='LMGT3';current.vue.FullStanding[4].Pos='P1';traffic.cars=[[3,1000,0,false,0],[4,2000,0,false,0],[0,2500,0,false,0],[1,3000,0,false,0]];await page.evaluate(d=>render(d),current);
+ await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="0"].leader'));
+ assert.equal(await page.locator('.trafficItem[data-id="0"] .tag').textContent(),'1');assert.equal(await page.locator('.trafficItem[data-id="4"] .tag').textContent(),'1');assert.equal(await page.locator('.trafficItem[data-id="4"].other').count(),0);assert.equal(await page.locator('.trafficItem[data-id="1"] .tag').textContent(),'');
+ current.vue.Class='Hypercar';current.vue.FullStanding[3].ClassName='Hypercar';current.vue.FullStanding[4].Pos='P5';traffic.cars=[[3,1000,0,false,0],[1,1001,0,false,0],[4,1002,0,false,0],[5,1003,0,false,0],[2,900,1,false,0]];await page.evaluate(d=>render(d),current);
  // Mixed category view: one value per car and explicit energy type.
  current.vue.FullStanding[5].TankKind='FUEL';await page.evaluate(d=>render(d),current);await page.locator('[data-filter="all"]').click();
  assert.ok((await page.locator('#thead').textContent()).includes('NIVEAU'));
