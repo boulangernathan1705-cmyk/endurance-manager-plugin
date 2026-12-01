@@ -296,6 +296,11 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 #electronicsBox .line span,#electronicsBox .line b{white-space:nowrap;overflow-wrap:normal}
 #electronicsBox .line span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 #electronicsBox .line b{flex:none;max-width:none}
+/* Une ligne sur deux plus claire, comme le Classement. */
+#electronicsBox .line{padding:1px 4px;border-radius:2px}
+#electronicsBox .group .line:nth-of-type(odd){background:#1b2533}
+#electronicsBox .group:has(>.line:nth-of-type(4)) .line{background:none}
+#electronicsBox .group:has(>.line:nth-of-type(4)) .line:is(:nth-of-type(3n+1),:nth-of-type(3n)){background:#1b2533}
 .cockpit .wheel .brake{white-space:nowrap}
 .cockpit .damageCar span{font-size:12px}
 .track .pitRoad:before{left:5px;white-space:nowrap;font-size:12px}
@@ -750,7 +755,9 @@ function renderRelative(rows){
 function cockpit(v){
 renderRelative(fastRelative(v)??v.WallRelative);
 const groups=[['Traction',[]],['Freinage',[]],['Châssis',[]],['Moteur / hybride',[]]];for(const r of v.WallSettings||[]){const k=String(r.Key),n=String(r.Name),idx=/^TC/i.test(k)?0:/ABS|Bias|Mig|Frein/i.test(k+' '+n)?1:/ARB|sway|châssis/i.test(k+' '+n)?2:3;// Noms exacts du menu Électronique de LMU.
-const label={TC:'Contrôle de traction',TC2:'TC Power cut',TCSlip:'TC Slip angle',Bias:'Répartition des freins',FrontARB:'ARB avant',RearARB:'ARB arrière',MotorMap:'Cartographie moteur'}[k]||n;groups[idx][1].push([k,label,r.Value]);}grouped('electronicsBox',groups);
+const full={TC:'Contrôle de traction',TC2:'TC Power cut',TCSlip:'TC Slip angle',Bias:'Répartition',FrontARB:'ARB avant',RearARB:'ARB arrière',MotorMap:'Cartographie moteur'}[k]||n;
+// Deux noms du jeu trop longs à côté de leur valeur : raccourcis (Nathan).
+const label={'Répartition des freins':'Répartition','Niveau de recharge':'Recharge'}[full]||full;groups[idx][1].push([k,label,r.Value]);}grouped('electronicsBox',groups);
 const raw=(v.WallMenu||[]).filter(r=>r.Name&&r.Text), menu=[];
 const get=k=>raw.find(r=>r.Name===k),push=(k,label)=>{const a=get(k);if(a)menu.push([k,label,a.Text]);},pair=(a,b,label)=>{const x=get(a),y=get(b);if(x||y)menu.push([a+'|'+b,label,x&&y&&x.Text===y.Text?x.Text:[x?.Text||'—',y?.Text||'—'].join(' / ')]);};
 push('VIRTUAL ENERGY','Énergie virt.');push('FUEL RATIO','Ratio carburant');push('FUEL','Ravitaillement');if(['FL TIRE','FR TIRE','RL TIRE','RR TIRE'].some(k=>get(k))){push('FL TIRE','AVG');push('FR TIRE','AVD');push('RL TIRE','ARG');push('RR TIRE','ARD');}else push('TIRES','Pneus');push('DAMAGE','Réparations');push('R WING','Aileron');push('GRILLE','Grilles');pair('F BRAKE DUCT','R BRAKE DUCT','Ducts AV / AR');push('REPLACE BRAKES','Freins');if(raceMode(v))push('DRIVER','Pilote');
