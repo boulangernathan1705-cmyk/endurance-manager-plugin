@@ -34,7 +34,7 @@ try {
   const visible=[...document.querySelectorAll('#board tr')].filter(e=>e.getBoundingClientRect().bottom<=scroll.bottom+0.5).length;
   return {timing:dims('.timing'),strategy:dims('.strategy78'),electronics:dims('#electronicsPanel'),pit:dims('#pitPanel'),traffic:dims('.lanePanel'),relative:dims('#relativeBox').map((x,i)=>i?x+36+2:x),tyres:dims('#tyres'),energy:dims('#energy78'),inputs:dims('#cockpit>section:last-child'),visible,nav:getComputedStyle(document.querySelector('.tabs')).display,footer:!!document.querySelector('footer')};
  });
- assert.deepEqual(sizes.timing,[1430,499]);assert.deepEqual(sizes.strategy,[457,104]);assert.deepEqual(sizes.electronics,[1896,38]);assert.deepEqual(sizes.pit,[457,386]);assert.deepEqual(sizes.traffic,[1896,150]);assert.deepEqual(sizes.inputs,[457,273]);assert.equal(sizes.nav,'none');assert.equal(sizes.footer,false);assert.ok(sizes.visible>=10,JSON.stringify(sizes));
+ assert.deepEqual(sizes.timing,[1430,546]);assert.deepEqual(sizes.strategy,[457,104]);assert.deepEqual(sizes.electronics,[457,206]);assert.deepEqual(sizes.pit,[457,218]);assert.deepEqual(sizes.traffic,[1896,150]);assert.deepEqual(sizes.inputs,[457,273]);assert.equal(sizes.nav,'none');assert.equal(sizes.footer,false);assert.ok(sizes.visible>=10,JSON.stringify(sizes));
  if(photos){mkdirSync(photos,{recursive:true});await page.screenshot({path:photos+'/mur-v78-course.png'});}
  await page.locator('[data-stop="1"]').click();assert.ok(await page.locator('#pitpop').isVisible());await page.keyboard.press('2');assert.ok(await page.locator('#fuel').isVisible());assert.ok(!(await page.locator('#race').isVisible()));await page.keyboard.press('1');assert.ok(await page.locator('#race').isVisible());
  for(const session of [0,5,10])for(const [cls,ve] of [['LMH',true],['LMDh',true],['Hypercar',true],['LMGT3',true],['LMP2',false],['LMP3',false],['GTE',false]]){
@@ -57,11 +57,11 @@ try {
  assert.equal(await page.locator('.damageCar [data-dent]').count(),8);
  assert.equal(await page.locator('.damageCar [data-dent="1"] title').textContent(),'Avant gauche');
  assert.equal(await page.locator('.damageCar [data-dent="1"]').getAttribute('fill'),'#facc15');
- assert.equal(await page.locator('.suspensionMark').count(),4);assert.equal(await page.locator('.suspensionMark path').count(),4);
+ assert.equal(await page.locator('.suspensionMark').count(),4);assert.equal(await page.locator('.suspensionMark rect').count(),4);
  assert.match(await page.locator('.suspensionMark[data-corner="AVG"] title').textContent(),/29.6 %/);
  assert.match(await page.locator('.suspensionMark[data-corner="ARG"] title').textContent(),/indisponible/);
  assert.equal(await page.locator('.damageCar span').count(),0);
- assert.equal(await page.locator('#electronicsBox .line').count(),current.vue.WallSettings.length);assert.equal(await page.locator('#electronicsBox').evaluate(e=>getComputedStyle(e).flexDirection),'row');assert.ok(await page.locator('#pitBox .group').count()>0);
+ assert.equal(await page.locator('#electronicsBox .line').count(),current.vue.WallSettings.length);assert.ok(await page.locator('#electronicsBox .group').count()>0);assert.equal(await page.locator('#electronicsPanel').evaluate(e=>e.parentElement.className),'right');assert.ok(await page.locator('#pitBox .group').count()>0);
  traffic={track:'Spa-Francorchamps',session:10,length:7000,me:3,dist:1000,sector:0,sectors:[0,0,0],yellow:false,cars:[[3,1000,0,false,0],[1,1400,0,false,0],[2,900,1,false,0]],inputs:[72,19,-8,220]};
  await page.waitForFunction(()=>document.querySelectorAll('.trafficItem').length===3&&document.querySelector('#inputStats').textContent.includes('72'));
  // Fast relative must update without changing the slower vue snapshot, and survive a slow redraw.
