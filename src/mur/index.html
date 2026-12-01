@@ -232,8 +232,9 @@ return '<div style="grid-column:'+(i%2?3:1)+';grid-row:'+(i<2?1:2)+'" class="whe
 $('damage').textContent=v.DamageAlert?'DÉGÂTS SIGNALÉS':'';
 }
 // mDentSeverity[8] de LMU : zone 0 = avant (vérifié en jeu le 01/12), puis le tour de la voiture.
-// DENT_CLOCKWISE : sens du tour (avant, avant droit, droite…) à confirmer par un choc arrière gauche.
-const DENT_CLOCKWISE=true;
+// Sens vérifié en jeu (comparé aux zones TeamLINQ de Lovely) : 1 avant gauche, 2 gauche, 3 arrière gauche, 5 arrière droit,
+// 6 droite, 7 avant droit. DENT_CLOCKWISE=false place la zone i à l'emplacement (8-i)%8 du dessin.
+const DENT_CLOCKWISE=false;
 const DENT_SPOTS=[[30,3,30,5],[63,4,10,10],[71,54,5,36],[63,126,10,10],[30,132,30,5],[17,126,10,10],[14,54,5,36],[17,4,10,10]];
 const DENT_NAMES=['Avant','Avant droit','Droite','Arrière droit','Arrière','Arrière gauche','Gauche','Avant gauche'];
 function damageCar(v){const d=v.Dents||[],c=i=>!v.DamageKnown?'#475569':d[i]>=2?'#ef4444':d[i]>0?'#facc15':'#526073';return '<div class="damageCar"><svg viewBox="0 0 90 146"><g fill="#273445" stroke="#718096"><rect x="7" y="23" width="13" height="27" rx="3"/><rect x="70" y="23" width="13" height="27" rx="3"/><rect x="7" y="93" width="13" height="27" rx="3"/><rect x="70" y="93" width="13" height="27" rx="3"/><rect x="22" y="10" width="46" height="120" rx="15"/><rect x="33" y="43" width="24" height="49" rx="8" fill="#10161e"/></g>'+Array.from({length:8},(_,i)=>{const spot=DENT_CLOCKWISE?i:(8-i)%8,[x,y,w,h]=DENT_SPOTS[spot];return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="2" fill="'+c(i)+'"><title>'+DENT_NAMES[spot]+' (zone '+i+')</title></rect>';}).join('')+'<rect x="18" y="140" width="54" height="4" rx="1" fill="'+(v.WingOff?'#ef4444':'#526073')+'"/></svg><span>DÉGÂTS · zones LMU</span></div>';}
