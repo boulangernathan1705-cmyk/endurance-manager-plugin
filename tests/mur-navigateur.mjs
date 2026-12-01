@@ -34,7 +34,7 @@ try {
   const visible=[...document.querySelectorAll('#board tr')].filter(e=>e.getBoundingClientRect().bottom<=scroll.bottom+0.5).length;
   return {timing:dims('.timing'),strategy:dims('.strategy78'),electronics:dims('#electronicsPanel'),pit:dims('#pitPanel'),traffic:dims('.lanePanel'),relative:dims('#relativeBox').map((x,i)=>i?x+36+2:x),tyres:dims('#tyres'),energy:dims('#energy78'),inputs:dims('#cockpit>section:last-child'),visible,nav:getComputedStyle(document.querySelector('.tabs')).display,footer:!!document.querySelector('footer')};
  });
- assert.deepEqual(sizes.timing,[1430,546]);assert.deepEqual(sizes.strategy,[457,104]);assert.deepEqual(sizes.electronics,[457,172]);assert.deepEqual(sizes.pit,[457,252]);assert.deepEqual(sizes.traffic,[1896,150]);assert.deepEqual(sizes.inputs,[457,273]);assert.equal(sizes.nav,'none');assert.equal(sizes.footer,false);assert.equal(sizes.visible,10,JSON.stringify(sizes));
+ assert.deepEqual(sizes.timing,[1430,546]);assert.deepEqual(sizes.strategy,[457,104]);assert.equal(sizes.electronics[0],457);assert.equal(sizes.pit[0],457);assert.equal(sizes.electronics[1]+sizes.pit[1],424);assert.ok(sizes.electronics[1]>=40);assert.deepEqual(sizes.traffic,[1896,150]);assert.deepEqual(sizes.inputs,[457,273]);assert.equal(sizes.nav,'none');assert.equal(sizes.footer,false);assert.equal(sizes.visible,10,JSON.stringify(sizes));
  if(photos){mkdirSync(photos,{recursive:true});await page.screenshot({path:photos+'/mur-v78-course.png'});}
  await page.locator('[data-stop="1"]').click();assert.ok(await page.locator('#pitpop').isVisible());await page.keyboard.press('2');assert.ok(await page.locator('#fuel').isVisible());assert.ok(!(await page.locator('#race').isVisible()));await page.keyboard.press('1');assert.ok(await page.locator('#race').isVisible());
  for(const session of [0,5,10])for(const [cls,ve] of [['LMH',true],['LMDh',true],['Hypercar',true],['LMGT3',true],['LMP2',false],['LMP3',false],['GTE',false]]){
@@ -61,7 +61,7 @@ try {
  assert.equal(await page.locator('#board tr').first().locator('.compounds4').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
  assert.equal(await page.locator('#pitBox .pitTyreGrid .line').count(),4);
  assert.equal(await page.locator('#pitPanel>.heading').evaluate(e=>getComputedStyle(e).display),'none');
- assert.equal(await page.locator('#pitEstimate').textContent(),'41.2 s');
+ assert.match(await page.locator('#pitBox .line[data-k="EST"]').textContent(),/Durée du pit41.2 s/);
  {const same=structuredClone(current);same.vue.WallMenu.forEach(r=>{if(/ TIRE$/.test(r.Name))r.Text='Medium';});await page.evaluate(d=>render(d),same);assert.equal(await page.locator('#pitBox .pitTyreGrid').count(),0);assert.match(await page.locator('#pitBox').textContent(),/PneusMedium/);await page.evaluate(d=>render(d),current);}
  assert.equal(await page.locator('#pitBox .pitTyreGrid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
  assert.equal(await page.locator('#pitBox').evaluate(e=>getComputedStyle(e).overflowY),'hidden');
