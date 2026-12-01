@@ -167,6 +167,7 @@
 .carLabel{color:#94a3b8}
 .timing table.wideTyres .compounds4{grid-template-columns:repeat(4,22px);gap:3px}
 .timing table.wideTyres .compound4{width:22px;height:22px;font-size:14px;line-height:19px}
+.track .pitRoad.official:before{content:"STANDS"}
 .timing .pitstate{margin:0 6px 0 0;color:#09111a;background:#facc15;border-color:#facc15;font-weight:700}
 </style></head>
 <body class="pw-body"><main id="dash" class="wall offline">
@@ -271,11 +272,22 @@ function edgeEstimate(values,l){
  if(best.length<2||best.length*2<=values.length)return null;
  return mod(best[0]+best.reduce((sum,x)=>sum+wrap(x-best[0],l),0)/best.length,l);
 }
-function pitSpan(l){const entry=edgeEstimate(pitEdges.entry,l),exit=edgeEstimate(pitEdges.exit,l);if(entry==null||exit==null)return null;const span=mod(exit-entry,l);return span>5&&span<l/2?{entry,span}:null;}
+// Entrée officielle du jeu (GetGameState.PitEntryDist) et dernier box (mPitLapDist) quand on les a ; la sortie observée
+// prolonge la bande si elle est plus loin. Sans entrée officielle : estimation par les passages inPits seulement.
+function pitSpan(l){
+ const official=traffic?.pit,observedExit=edgeEstimate(pitEdges.exit,l);
+ if(official&&Number.isFinite(official.entry)){
+  const entry=official.entry,boxes=Number.isFinite(official.boxes)?official.boxes+25:null,toExit=observedExit!=null?mod(observedExit-entry,l):null;
+  const span=Math.max(boxes??0,toExit!=null&&toExit<l/2?toExit:0);
+  return span>5?{entry,span,official:true}:null;
+ }
+ const entry=edgeEstimate(pitEdges.entry,l);if(entry==null||observedExit==null)return null;const span=mod(observedExit-entry,l);return span>5&&span<l/2?{entry,span}:null;
+}
 function renderPitRoad(l,ownDist,extent,px){
  const pit=pitSpan(l),parts=[];
  if(pit){const start=wrap(pit.entry-ownDist,l);for(const shift of [-l,0,l]){const a=Math.max(-extent,start+shift),b=Math.min(extent,start+shift+pit.span);if(b>a)parts.push([a,b]);}}
  for(let i=0;i<2;i++){const el=$('pitRoad'+i),part=parts[i];el.hidden=!part;if(part){el.style.left=px(part[0]).toFixed(2)+'px';el.style.width=Math.max(1,px(part[1])-px(part[0])).toFixed(2)+'px';}}
+ for(let i=0;i<2;i++)$('pitRoad'+i).classList.toggle('official',!!pit?.official);
  $('pitUnmapped').hidden=!!pit;
 }
 function updateBoundaries(v){const l=v.TrackLength;if(traffic&&(traffic.track!==v.Track||traffic.session!==v.SessionCode))return;if(!(l>0)||v.LineAt==null)return;boundaries=[[0,'DÉPART / ARRIVÉE','finish']];for(const [x,label] of [[v.Sector1At,'S2'],[v.Sector2At,'S3']])if(x!=null)boundaries.push([mod((x-v.LineAt)*l,l),label,'']);}

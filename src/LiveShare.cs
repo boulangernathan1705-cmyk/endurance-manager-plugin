@@ -95,6 +95,7 @@ namespace EnduranceManager.SimHub
         }
 
         static double F64(byte[] b, int at) => BitConverter.ToDouble(b, at);
+        static float F32(byte[] b, int at) => BitConverter.ToSingle(b, at);
         static int I32(byte[] b, int at) => BitConverter.ToInt32(b, at);
         static short I16(byte[] b, int at) => BitConverter.ToInt16(b, at);
         static string Text(byte[] b, int at, int size)
@@ -203,16 +204,22 @@ namespace EnduranceManager.SimHub
         }
 
         // Lightweight local traffic only; no room calculations, no network sharing.
-        public static object LocalTraffic(byte[] b, Sample s)
+        // pitEntry: the game's official start of the pit lane (REST GetGameState.PitEntryDist), null when unknown.
+        public static object LocalTraffic(byte[] b, Sample s, double? pitEntry = null)
         {
             double length = F64(b, ScoringInfo + 88);
             if (!(length > 0) || double.IsInfinity(length)) return null;
             int count = Math.Max(0, Math.Min(I32(b, ScoringInfo + 104), MaxVehicles));
             var cars = new List<object[]>(count);
-            double? own = null;
+            double? own = null, farthestBox = null;
+            bool entryKnown = pitEntry >= 0 && pitEntry < length;
             for (int i = 0; i < count; i++)
             {
                 int at = VehScoring + i * VehSize;
+                // mPitLapDist (+524, float): where each car's own pit box is along the lap. The farthest box after the
+                // official entry gives the official length of the box area.
+                double box = F32(b, at + 524);
+                if (entryKnown && box > 0 && box < length) { double from = ((box - pitEntry.Value) % length + length) % length; if (from < length / 2 && (farthestBox == null || from > farthestBox)) farthestBox = from; }
                 double d = F64(b, at + 104);
                 if (double.IsNaN(d) || double.IsInfinity(d) || b[at + 507] != 0 || (sbyte)b[at + 103] != 0) continue;
                 // mLocalVel (+288, 3 doubles, m/s): the game's own speed of every car, equal to the REST API's.
@@ -225,7 +232,8 @@ namespace EnduranceManager.SimHub
             // clock, so a frame whose positions did not move keeps the same time and the page skips it.
             double et = F64(b, ScoringInfo + 68);
             if (double.IsNaN(et) || double.IsInfinity(et)) return null;
-            return new { track = s.Track, session = s.Session, et = R(et, 3), length, me = s.Id, dist = R(own ?? s.LapDist, 1), yellow = s.UnderYellow == 1, sectors = s.SectorFlags, cars, inputs = new[] { R(s.Throttle * 100, 1), R(s.BrakePedal * 100, 1), R(s.Steer * 100, 1), R(s.Speed, 1) } };
+            var pit = entryKnown ? new { entry = R(pitEntry.Value, 1), boxes = farthestBox.HasValue ? R(farthestBox.Value, 1) : (double?)null } : null;
+            return new { track = s.Track, session = s.Session, et = R(et, 3), length, me = s.Id, dist = R(own ?? s.LapDist, 1), pit, yellow = s.UnderYellow == 1, sectors = s.SectorFlags, cars, inputs = new[] { R(s.Throttle * 100, 1), R(s.BrakePedal * 100, 1), R(s.Steer * 100, 1), R(s.Speed, 1) } };
         }
 
         // The game's API every 20 s for the cars' numbers (and once per track for its map).

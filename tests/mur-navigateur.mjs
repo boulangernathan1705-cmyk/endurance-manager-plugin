@@ -80,9 +80,12 @@ try {
    pitEdges.entry.push(6802);pitEdges.exit.push(252);const confirmed=pitSpan(7000);
    renderPitRoad(7000,0,3500,d=>930+d/3500*906);
    const width=[...document.querySelectorAll('.pitRoad')].filter(e=>!e.hidden).reduce((sum,e)=>sum+e.offsetWidth,0);
-   return {midpoint,stale,unconfirmed,confirmed,width};
+   const saved=traffic;traffic={...saved,pit:{entry:6800,boxes:300}};const official=pitSpan(7000);traffic={...saved,pit:{entry:6800,boxes:null}};const noBoxes=pitSpan(7000);traffic=saved;
+   return {midpoint,stale,unconfirmed,confirmed,width,official,noBoxes};
  });
  assert.ok(Math.min(checks.midpoint,7000-checks.midpoint)<.01);assert.equal(checks.stale,10);assert.equal(checks.unconfirmed,null);assert.ok(Math.abs(checks.confirmed.span-450)<1);assert.ok(checks.width>0&&checks.width<300);
+ // Entrée officielle : la bande va jusqu'au dernier box (+25 m) ou jusqu'à la sortie observée si elle est plus loin.
+ assert.equal(checks.official.entry,6800);assert.ok(checks.official.official);assert.ok(Math.abs(checks.official.span-451)<1);assert.ok(Math.abs(checks.noBoxes.span-451)<1);
  const cycle=page.locator('#rangeCycle');
  for(const label of ['±500 m','±1 km','±2 km','Tour complet']){await cycle.click();assert.equal(await cycle.textContent(),label);}
  await cycle.click();assert.equal(await page.evaluate(()=>localStorage.getItem('pitwallRange')),'500');
