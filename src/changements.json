@@ -1,19 +1,9 @@
 {
-  "version": "0.4.2",
+  "version": "0.4.3",
   "changes": [
     {
-      "type": "mieux",
-      "text": "Mur des stands : Classement plus grand, cadres du bas sans titre et plus grands.",
-      "page": "home"
-    },
-    {
       "type": "corrige",
-      "text": "Mur des stands : la durée du pit compte le passage dans la voie, pas seulement l’arrêt.",
-      "page": "home"
-    },
-    {
-      "type": "corrige",
-      "text": "Mur des stands : l’entrée et la sortie des stands suivent les passages vus en piste, plus le repère du jeu qui tombait trop tard.",
+      "text": "Mur des stands : les traits du limiteur sont placés là où le jeu met la voiture aux stands, et les bretelles d’entrée et de sortie sont dessinées avant et après.",
       "page": "home"
     }
   ]
