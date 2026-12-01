@@ -453,7 +453,9 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 .track .pitRoad{background:none;border:0;opacity:0}
 .track .pitRoad:before{content:none}
 #pitSvg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:1}
-#pitSvg .pitEdge{fill:none;stroke:#facc15;stroke-width:2}
+#pitSvg .pitEdge{fill:none;stroke:#cbd5e1aa;stroke-width:1.5}
+#pitSvg .pitLimit{fill:none;stroke:#facc15;stroke-width:2}
+#pitSvg .provisional .pitLimit{stroke-dasharray:6 4}
 #pitSvg .provisional .pitEdge{stroke-dasharray:6 4}
 .trafficItem:not(.pit){top:51px}
 .trafficItem.crowded:not(.pit):not(.other){top:75px}
@@ -655,7 +657,7 @@ const PIT={road:94,top:112,bottom:132,carRoad:51,carPit:112};
 const pitLaneNodes=[];
 function drawPitLane(parts,provisional){
  const svg=$('pitSvg'),ns='http://www.w3.org/2000/svg';
- while(pitLaneNodes.length<parts.length){const g=document.createElementNS(ns,'g');g.innerHTML='<path class="pitFill" fill="url(#pitAsphalt)"/><path class="pitEdge"/><path class="pitEdge"/><rect class="pitHatch" width="6" fill="url(#pitHatch)"/><rect class="pitHatch" width="6" fill="url(#pitHatch)"/>';svg.append(g);pitLaneNodes.push(g);}
+ while(pitLaneNodes.length<parts.length){const g=document.createElementNS(ns,'g');g.innerHTML='<path class="pitFill" fill="url(#pitAsphalt)"/><path class="pitEdge"/><path class="pitEdge"/><rect class="pitHatch" width="6" fill="url(#pitHatch)"/><rect class="pitHatch" width="6" fill="url(#pitHatch)"/><path class="pitLimit"/>';svg.append(g);pitLaneNodes.push(g);}
  const out=[];
  pitLaneNodes.forEach((g,i)=>{const p=parts[i];g.style.display=p?'':'none';if(!p)return;
   const {xa,xb}=p,R=PIT.road,T=PIT.top,B=PIT.bottom,c=Math.max(8,Math.min(56,(xb-xa)/3));
@@ -663,10 +665,11 @@ function drawPitLane(parts,provisional){
   const outer=`M${ea} ${R} C${ea+c*.57} ${R} ${ea+c*.57} ${B} ${ea+c} ${B} L${eb-c} ${B} C${eb-c*.57} ${B} ${eb-c*.57} ${R} ${eb} ${R}`;
   const i0=ea+c*.7,i1=eb-c*.7;
   const inner=`M${i0} ${R} C${i0+c*.25} ${R} ${i0+c*.25} ${T} ${i0+c*.4} ${T} L${i1-c*.4} ${T} C${i1-c*.25} ${T} ${i1-c*.25} ${R} ${i1} ${R}`;
-  const [fill,e1,e2,h1,h2]=g.children;
+  const [fill,e1,e2,h1,h2,limit]=g.children;
   fill.setAttribute('d',outer+` L${i1} ${R} C${i1-c*.25} ${R} ${i1-c*.25} ${T} ${i1-c*.4} ${T} L${i0+c*.4} ${T} C${i0+c*.25} ${T} ${i0+c*.25} ${R} ${i0} ${R} Z`);
   e1.setAttribute('d',outer);e2.setAttribute('d',inner);g.classList.toggle('provisional',provisional);
   for(const [h,x,show] of [[h1,ea+c+2,p.entry],[h2,eb-c-8,p.exit]]){h.style.display=show?'':'none';h.setAttribute('x',x);h.setAttribute('y',T+1);h.setAttribute('height',B-T-2);}
+  const l0=p.entry?ea+c+2:ea+c,l1=p.exit?eb-c-2:eb-c;limit.setAttribute('d',l1>l0?`M${l0} ${T} L${l1} ${T} M${l0} ${B} L${l1} ${B}`:'');
   out.push({ea,eb,c,entry:p.entry,exit:p.exit});
  });
  return out;
