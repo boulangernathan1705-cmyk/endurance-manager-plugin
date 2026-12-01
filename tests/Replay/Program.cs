@@ -67,6 +67,24 @@ namespace EnduranceManager.SimHub.Replay
                     File.WriteAllText(Path.Combine(args[1], "Black box.valeurs.json"), boxValues.ToString());
                     return 0;
                 }
+                if (args.Length >= 2 && args[0] == "mur-replay")
+                {
+                    double start = args.Length > 2 ? double.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) : 0;
+                    double seconds = args.Length > 3 ? double.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture) : 20;
+                    if (double.IsNaN(start) || double.IsInfinity(start) || start < 0 || double.IsNaN(seconds) || seconds < 5 || seconds > 60)
+                        throw new ArgumentException("mur-replay <f.emrec|fixture.json> [début >= 0] [durée 5 à 60 s]");
+                    bool fixture = Path.GetExtension(args[1]).Equals(".json", StringComparison.OrdinalIgnoreCase);
+                    string tape = args[1]; ServiceTimes service = null;
+                    if (fixture)
+                    {
+                        var f = Fixture.Load(tape); service = f.Service?.ToObject<ServiceTimes>();
+                        tape = Path.Combine(out_, f.File + ".emrec"); Synth.Write(f, tape);
+                    }
+                    var run = Replayer.Run(tape, service, out_, wallStart: start, wallSeconds: seconds, wallSource: fixture ? "fixture-reconstituee" : "enregistrement-emrec");
+                    foreach (var e in run.Errors.Take(20)) Console.WriteLine(e);
+                    Console.WriteLine("Mur visuel : " + Path.Combine(out_, "mur-replay.json"));
+                    return run.Errors.Count == 0 ? 0 : 1;
+                }
                 if (args.Length >= 2 && args[0] == "rejouer")
                 {
                     var run = Replayer.Run(args[1], null, out_);

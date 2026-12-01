@@ -27,3 +27,6 @@ Ce guide s'adresse à ChatGPT, Claude, GitHub Copilot et tout autre agent autori
 ## Autre dépôt
 
 Le site possède sa propre base commune et sa branche `dev` : [app-endurance-manager](https://github.com/boulangernathan1705-cmyk/app-endurance-manager). Ses règles ne remplacent pas celles du plugin. Aucun tableau obligatoire, bot, orchestration, tâche de fond ou abonnement supplémentaire.
+
+## Cas du mur des stands — 01/12/2026
+Avant une modification du mur, lire [pit-wall-foundation.md](pit-wall-foundation.md). Utiliser la PR #41 comme référence de développement V9.1 pendant la consolidation, exception temporaire à la règle de départ sur main, validée par le pilote. Pas de nouvelle branche empilée, ni de retouche graphique sans demande. Vérifier la source et le contrat de chaque donnée, rejouer la situation sur le vrai HTML, puis mesurer et comparer avant le test réel. Une CI verte ne vaut pas validation LMU. Le mur équipages conserve son chantier séparé.

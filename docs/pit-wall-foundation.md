@@ -1,0 +1,49 @@
+# Pit Wall Foundation — 01/12/2026
+
+## Référence et périmètre
+- Stable : main reste inchangée. Référence de développement : PR #41, branche feature/mur-pilote-v8, état V9.1 épinglé à 8ac1f0055ed35757ba94db8b0ed19c29d8af65c9 avant ce chantier. Les parents #32 / #38 / #39 / #40 font partie de cette référence. #37 est obsolète.
+- Continuer dans #41, sans ouvrir une nouvelle chaîne ni fusionner main. Avant une consolidation de publication, vérifier les diffs cumulés, la CI, les ZIP et les branches parents, puis accord pilote. Ne pas supprimer les branches tant que leurs acquis ne sont pas préservés.
+- Mur équipages : site PR #950 séparée, aucune modification visuelle, aucune baisse de fréquence, aucun changement de relais ou contrat. Un benchmark réel doit précéder sa mise en production.
+- Aucun changement graphique V9.1 dans ce lot. Cadres 1920 × 1080 fixes, taille des textes et placement validés conservés. Le mur pilote reste autonome, pour la lecture instantanée ; le mur équipages sert à observer et analyser.
+
+## Contrat des données (état des sources dans le code)
+| Donnée | Source / chemin | Unité | Cadence locale | État / indisponibilité |
+| --- | --- | --- | --- | --- |
+| Classement, écarts, chronos | mémoire scoring → LiveShare.Build → LocalRoom → Wall.Make | s / tours | vue ~1 Hz, lecture navigateur 2 Hz | calcul existant, préserver les écarts par classe, pas de zéro inventé |
+| Trafic | LiveShare.LocalTraffic, distance absolue du scoring | m, ET en s | 10 Hz | interpolation commune V9.1, périmé après 1,5 s ; validation multijoueur requise |
+| Pneus pilote | LiveShare.Local → wallTyreTemps, BlackBoxPages.TyreTemperature ; Wall.Make fallback même formule | °C, usure restante % | vue ~1 Hz | code partagé vérifié, comparaison en jeu requise |
+| Freins | wallBrakeTemps / roue mémoire | °C | vue ~1 Hz | source LMU, valeur absente reste absente |
+| Gommes | télémétrie roue / scoring, GameCompound et Compounds | type par roue | vue ~1 Hz | disponibilité des adversaires à confirmer en ligne |
+| Relatif | Plugin → BlackBoxPages.WallRelative | écart affiché par Black Box | vue ~1 Hz | même source, les enregistrements existants ne garantissent pas toutes ses propriétés |
+| Réglages | BlackBoxPages.Settings, moteur de commandes existant | selon réglage, kW pour recharge si confirmé | vue ~1 Hz | ne pas inventer de valeur ; capacités LMH/LMDh/GT3 distinctes |
+| Menu des stands | Menu.Items (LMU), Course.View.EstimateTotal | choix, s | vue ~1 Hz, lecture menu ~2 s | estimateur du jeu/calcul existant, manque possible au replay |
+| Dégâts / limites | Wall.Make : me.dents, me.limits, wallLevels | zones / points | vue ~1 Hz | zones visuelles et adversaires non confirmés ; inconnue ≠ zéro |
+| Carburant / VE | mémoire LMU → Computed / Course / Wall | L / %, par tour | vue ~1 Hz | ne pas confondre VE et batterie, préserver zéro valide |
+| Batterie | lecture LMU et secours SimHub de #39 | % | selon source | vérifier provenance et cohérence en vrai SimHub |
+| Entrées | LocalTraffic inputs et Wall.Inputs | %, km/h, rapport | 10 Hz | source LMU, pas de valeur simulée dans le produit |
+| Drapeaux jaunes | LocalTraffic.sectors, underYellow, flag véhicule ; watch/standings comme piste d'audit | état/secteur | 10 Hz pour flux local | position d'incident estimée, pas de localisation officielle validée |
+| Voie des stands | transitions inPits, pitSpan V9.1 ; watch/trackmap à examiner | m projetés | 10 Hz | deux observations concordantes par borne ; inconnue : pas de bande. Ce n'est pas la longueur physique officielle |
+
+Source détaillée : [api-lmu.md](api-lmu.md), [mur-des-stands.md](mur-des-stands.md), code aux chemins ci-dessus. Toute nouvelle donnée : identifier le champ, unité, cadence, source primaire et secours, fraîcheur, valeur manquante, preuve et test avant d'ajouter un cadre. Réutiliser les moteurs existants plutôt que dupliquer les calculs.
+
+## Laboratoire de rejeu visuel
+Le code de production ne change pas. Le mode opt-in du projet tests/Replay exporte un extrait borné (5–60 secondes, maximum 1200 lectures), avec les vraies sorties Wall et LocalTraffic. La vue est sérialisée immédiatement toutes les dix lectures ; le trafic à chaque lecture. L'extrait commence à la première vue live à partir du décalage demandé. Le script Chromium sert le vrai src/mur/index.html et répond aux routes /vue et /traffic au rythme de l'enregistrement. Le navigateur n'accède à aucun site réel. Les tests synthétiques du mur restent en place.
+
+Commandes depuis le dépôt GitHub dans un environnement de développement (pas les anciennes copies PC) :
+
+    REPLAY_OUT=/tmp/em-replay dotnet run --project tests/Replay -c Release -- mur-replay <fixture.json-ou-enregistrement.emrec> 0 20
+    NODE_PATH=<outils>/node_modules node tests/mur-replay.mjs /tmp/em-replay/mur-replay.json /tmp/em-visuel
+
+Ajouter --show au second appel pour voir le vrai écran pendant le rejeu (nécessite un environnement graphique). Sur Windows choisir -f net48 ou -f net8.0 et renseigner REPLAY_OUT selon le shell. Les enregistrements privés restent locaux ; la CI utilise une fixture déjà présente et ne publie que captures et mesures, pas l'export brut. Les fixtures sont des séances réelles reconstituées avec trafic synthétique ; un .emrec garde les champs réellement enregistrés mais ne recrée pas toutes les réponses asynchrones SimHub/WS/Black Box. Ne pas présenter ces champs manquants comme des erreurs de production ou comme des données validées.
+
+## Mesures et critères
+- CI : images début/fin, erreurs JS, voitures rendues, intervalles requestAnimationFrame (p50/p95/p99/max, FPS indicatifs, >33/50 ms), long tasks, intervalles polling vue et trafic. Aucune promesse de 60 FPS à partir d'une machine CI partagée.
+- Réel : même PC, même circuit, même session, mêmes réglages graphiques et mêmes fenêtres. Comparer mur fermé/ouvert local puis équipages, au moins 3 répétitions de 2 minutes et une session longue ; relever FPS et 1% lows LMU, CPU/mémoire SimHub et navigateur, cadence et latence du flux, p95/p99 du rendu. Utiliser les outils existants de benchmark et mesure avancée, ne pas ajouter de service ou secret.
+- Scénarios obligatoires avant publication : essais, qualifs, course multicatégorie, dépassements, passage ligne, stands entrée/arrêt/sortie, drapeau jaune, perte/reprise du flux, pneus/dégâts, changement séance/pilote. Séparer preuve réelle, fixture reconstituée et simulation d'interface.
+- Acceptation : aucun recul fonctionnel ou de lisibilité, données inconnues affichées comme telles, absence d'erreur, charge et saccades pas pires que la référence mesurée. Cible 60 FPS sur écran 60 Hz ; seuils quantifiés à fixer après baseline PC, pas avant.
+
+## Reste à faire
+1. CI de #41 verte, puis essai du ZIP V9.1 + foundation sur LMU/SimHub.
+2. Enregistrer des extraits de chaque scénario manquant et conserver des résultats comparables. Mesurer les deux murs en conditions réelles.
+3. Auditer drapeaux et géométrie des stands en lecture seule : vérifier type/coordonnées de watch/trackmap, distance dans le tour, flags exacts ; aucune source officielle présumée. Ne pas changer le rendu avant preuve.
+4. Consolider la chaîne des branches vers une seule PR de publication sur main lorsque les essais sont terminés ; pas de fusion automatique. Ne pas rouvrir de refonte graphique.

@@ -36,7 +36,7 @@ namespace EnduranceManager.SimHub.Replay
 
     public static class Replayer
     {
-        public static Run Run(string path, ServiceTimes service, string outDir, string name = null)
+        public static Run Run(string path, ServiceTimes service, string outDir, string name = null, double wallStart = 0, double wallSeconds = 0, string wallSource = null)
         {
             var run = new Run();
             name = name ?? Path.GetFileNameWithoutExtension(path);
@@ -53,6 +53,9 @@ namespace EnduranceManager.SimHub.Replay
             var buffer = new byte[LmuMemory.Size];
             double lastEt = -1;
             int frozen = 0, tick = 0;
+            // Optional, bounded visual replay; normal replay and production are unchanged.
+            var wallFrames = wallSeconds > 0 ? new List<JObject>() : null;
+            double? captureStart = null;
             void Guard(string what, Action action)
             {
                 try { action(); }
@@ -102,6 +105,20 @@ namespace EnduranceManager.SimHub.Replay
                         if (run.Computed.MicroOptimal.HasValue) run.MicroOptimal = run.Computed.MicroOptimal;
                         if (run.Computed.Optimal.HasValue) run.Optimal = run.Computed.Optimal;
                     }
+                    if (wallFrames != null && clock >= wallStart)
+                    {
+                        if (!captureStart.HasValue && driving && run.Solo.View.Live) captureStart = clock;
+                        if (captureStart.HasValue && clock - captureStart.Value <= wallSeconds && wallFrames.Count < 1200)
+                            Guard("Mur replay visuel", () =>
+                            {
+                                if (!driving && tick % 10 == 0) run.Solo.Pause();
+                                var traffic = driving ? LiveShare.LocalTraffic(buffer, s) : null;
+                                var frame = new JObject { ["at"] = Math.Round((clock - captureStart.Value) * 1000), ["traffic"] = traffic == null ? JValue.CreateNull() : JToken.FromObject(traffic) };
+                                if (wallFrames.Count == 0 || tick % 10 == 0)
+                                    frame["view"] = JObject.FromObject(new { vue = run.Solo.View, setup = api.Setup });
+                                wallFrames.Add(frame);
+                            });
+                    }
                     // The game's API, read when the plugin would read it (here at once, from the recording).
                     if (driving && s.InPits && s.Speed < 1 && tick % 300 == 0) Guard("LmuApi.Read", () => api.Read(s.FrontCompound));
                     if (driving && tick % 20 == 5) Guard("PitMenu.Read", () => menu.Read());
@@ -122,6 +139,11 @@ namespace EnduranceManager.SimHub.Replay
             File.WriteAllText(run.DashFile, JsonConvert.SerializeObject(run.Dash, Formatting.Indented));
             File.WriteAllText(Path.Combine(outDir, name + ".sessions.json"), JsonConvert.SerializeObject(run.Sessions.Select(x => { var copy = JObject.FromObject(x); copy.Remove("trace"); return copy; }), Formatting.Indented));
             File.WriteAllLines(Path.Combine(outDir, name + ".plugin.jsonl"), run.Messages.Select(m => JsonConvert.SerializeObject(new { at = m.At, message = m.Message })));
+            if (wallFrames != null)
+            {
+                if (wallFrames.Count < 2) throw new InvalidDataException("Aucune séquence de mur en piste à cet instant.");
+                File.WriteAllText(Path.Combine(outDir, "mur-replay.json"), JsonConvert.SerializeObject(new { version = 1, source = wallSource, startSeconds = captureStart, frames = wallFrames }));
+            }
             return run;
         }
 

@@ -72,8 +72,14 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Tester l'écran du plugin dans le navigateur
         run: NODE_PATH="$RUNNER_TEMP/outils/node_modules" node tests/ecran-navigateur.mjs --photos "$RUNNER_TEMP/ecran"
-      - name: Tester le mur pilote V7.8 dans Chromium
+      - name: Tester le mur pilote dans Chromium
         run: NODE_PATH="$RUNNER_TEMP/outils/node_modules" node tests/mur-navigateur.mjs --photos "$RUNNER_TEMP/ecran"
+      - name: Rejouer le vrai écran du mur (fixture reconstituée)
+        run: |
+          fixture=$(find tests/Replay/fixtures -name '*.json' -print -quit)
+          test -n "$fixture"
+          REPLAY_OUT="$RUNNER_TEMP/mur-replay" dotnet run --project tests/Replay -c Release -- mur-replay "$fixture" 0 15
+          NODE_PATH="$RUNNER_TEMP/outils/node_modules" node tests/mur-replay.mjs "$RUNNER_TEMP/mur-replay/mur-replay.json" "$RUNNER_TEMP/ecran"
       - name: Benchmark (rejeu et synthétique, indicatif)
         run: dotnet run --project tests/Benchmark -c Release -- --repetitions 1 --sortie "$RUNNER_TEMP/benchmark" --etiquette "ci-${GITHUB_SHA::7}"
       - uses: actions/upload-artifact@v4
@@ -82,6 +88,7 @@ jobs:
           name: ecran-et-benchmark-${{ github.sha }}
           path: |
             ${{ runner.temp }}/ecran/*.png
+            ${{ runner.temp }}/ecran/mur-replay-mesures.json
             ${{ runner.temp }}/benchmark/*
           if-no-files-found: ignore
 

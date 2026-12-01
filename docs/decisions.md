@@ -90,3 +90,6 @@ Ce que Nathan a décidé, avec la date. Les idées refusées ne sont pas à repr
 
 - Priorité à la lecture depuis le cockpit : agrandir les noms, chronos, gommes, lignes du classement, pneus et relatif, conserver les cadres fixes et toutes les colonnes. Défilement vertical du classement pour grandes grilles.
 - Trafic : catégorie du pilote au milieu, autres catégories sur niveaux stables, stands distincts et limités à leur portion sur le tour (remplace le choix de ligne unique). À défaut de bornes officielles, tracer uniquement une projection estimée explicitement signalée. Drapeaux jaunes : rechercher les sources officielles LMU/SimHub, distinguer incident estimé et drapeau officiel avant validation technique.
+
+## 01/12/2026 — Pit Wall Foundation
+Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphique. Consolider les acquis avant publication. Mêmes sources et règles de calcul pour les deux murs, interfaces distinctes, cadres fixes du pilote, pas de modification visuelle du mur équipages. Référentiel et procédure de validation : [pit-wall-foundation.md](pit-wall-foundation.md).
