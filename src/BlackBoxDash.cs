@@ -193,7 +193,7 @@ namespace EnduranceManager.SimHub
                     try
                     {
                         var body = new StringContent(menu.ToString(Formatting.None), Encoding.UTF8, "application/json");
-                        client.PostAsync(LoadUrl, body).GetAwaiter().GetResult().EnsureSuccessStatusCode();
+                        Perf.Api(LoadUrl); client.PostAsync(LoadUrl, body).GetAwaiter().GetResult().EnsureSuccessStatusCode();
                     }
                     catch { Say("Le jeu ne répond pas"); lock (gate) { wanted = null; writing = 0; holdUntil = DateTime.MinValue; } break; }
                     lock (gate) { sent = v; basis = menu; }
@@ -331,12 +331,24 @@ namespace EnduranceManager.SimHub
             {
                 Rect("Fond", 0, 0, Width, Height, Panel),
                 Rect("Barre", 0, 0, Width, Header, Bar),
-                Text("Titre", Pad, 0, 380, Header, 23, P("Page"), White, 0),
+                Text("Titre", Pad, 0, 380, Header, 23, P("Page"), White, 0, P("RotaryCount") + " == 0"),
+                Text("TitreCompact", Pad, 0, 184, Header, 21, P("Page"), White, 0, P("RotaryCount") + " > 0"),
                 // A change that did not go through: a short word in place of the icons, for 3 s.
                 Text("Message", 390, 0, Width - 390 - Pad, Header, 18, P("Message"), Red, 2, message),
                 // Nothing to show (menu not read, nobody driving): one line instead of an empty page.
                 Text("Attente", Pad, Header, Width - 2 * Pad, row, 26, P("Attente"), Label, 0, P("Attente") + " != ''")
             };
+            // Stable header positions, independent of the current page and native rotary window mode.
+            string count = P("RotaryCount"), one = count + " == 1", two = count + " == 2";
+            void RotaryChip(string name, int index, double x, double w, double size, string visible)
+            {
+                string at = "Rotary." + index + ".";
+                items.Add(Rect(name + "Fond", x, 5, w, 35, $"if({P(at + "Highlight")}, '{Red}', '#FF343945')", visible, 4));
+                items.Add(Text(name + "Nom", x + 3, 5, w - 6, 35, size, P(at + "Label"), White, 1, visible));
+            }
+            RotaryChip("RotaryUnique", 1, 205, 188, 20, one);
+            RotaryChip("RotaryPremier", 1, 205, 91, 16, two);
+            RotaryChip("RotarySecond", 2, 302, 91, 16, two);
             for (int k = 0; k < Icons.Length; k++)
             {
                 if (svg)

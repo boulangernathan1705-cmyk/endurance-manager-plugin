@@ -23,20 +23,37 @@ namespace EnduranceManager.SimHub
         static List<object[]> lines = new List<object[]>();
         static readonly Dictionary<string, string> states = new Dictionary<string, string>();
         static readonly Dictionary<string, int> errors = new Dictionary<string, int>();
-        static readonly HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        static HttpClient client = new HttpClient(new Perf.SiteHandler(null)) { Timeout = TimeSpan.FromSeconds(30) };
         static DateTime opened = DateTime.Now;
 
-        public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Endurance Manager", "Retours");
+        // Tests set their own folder.
+        public static string FolderOverride;
+        public static string Folder => FolderOverride ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Endurance Manager", "Retours");
+        // The client the reports go through (tests: a pretend site).
+        public static HttpMessageHandler Transport { set => client = new HttpClient(new Perf.SiteHandler(value)) { Timeout = TimeSpan.FromSeconds(30) }; }
         static string Waiting => Path.Combine(Folder, "a envoyer");
         static string Sent => Path.Combine(Folder, "envoyes");
         public static string LastSent { get; private set; }
 
         static double Clock => Math.Round((DateTime.Now - opened).TotalSeconds, 1);
 
+        // Keys, link codes, relay passes and the Windows user name never go into a report (0.3.0).
+        static readonly System.Text.RegularExpressions.Regex Secrets = new System.Text.RegularExpressions.Regex(
+            @"EMCOMBO1 \S+ \S+ EMCOMBO1|(?<=[?&]pass=)[^&\s""']+|(?<=Bearer )\S+|\b[a-fA-F0-9]{64}\b|(?<=\\Users\\)[^\\/:*?""<>|\s]+|(?<=/Users/)[^/\s]+",
+            System.Text.RegularExpressions.RegexOptions.Compiled);
+        public static string Clean(string text) => string.IsNullOrEmpty(text) ? text : Secrets.Replace(text, m =>
+            m.Value.StartsWith("EMCOMBO1") ? "[code de liaison]" : m.Value.Length == 64 ? "[jeton]" : m.Value == Environment.UserName || m.Index > 0 && (text[m.Index - 1] == '\\' || text[m.Index - 1] == '/') ? "[pilote]" : "[masqué]");
+
+        // The link reports belong to (its QueueId), set by the plugin: a report written now goes to that link only.
+        public static Func<LinkCode> Destination = () => null;
+        // Called with the site's answer to each report sent (LinkCheck.Heard).
+        public static Action<LinkCode, System.Net.HttpStatusCode, string> Heard;
+
         // One line: when (seconds since the journal opened), what, and the text.
         public static void Log(string what, string text)
         {
             if (!On) return;
+            text = Clean(text);
             lock (gate)
             {
                 lines.Add(new object[] { Clock, DateTime.Now.ToString("HH:mm:ss"), what, text });
@@ -107,36 +124,115 @@ namespace EnduranceManager.SimHub
             return taken;
         }
 
+        static string Queue(LinkCode code) => Path.Combine(Waiting, code?.QueueId ?? "sans-liaison");
+        static string RefusedFolder => Path.Combine(Folder, "refuses");
+        const int MaxWaiting = 200, MaxKept = 100, Days = 30;
+
+        // Written aside then renamed (never read half written), in the folder of the link of the moment.
         static void Write(string kind, string note, object data)
         {
             try
             {
-                Directory.CreateDirectory(Waiting);
-                string file = Path.Combine(Waiting, $"{DateTime.Now:yyyy-MM-dd HH-mm-ss} {kind}.json");
-                File.WriteAllText(file, JsonConvert.SerializeObject(new { kind, version = Version, note = note ?? "", data }, Formatting.Indented));
+                string queue = Queue(Destination?.Invoke());
+                Directory.CreateDirectory(queue);
+                string file = Path.Combine(queue, $"{DateTime.Now:yyyy-MM-dd HH-mm-ss} {kind} {Guid.NewGuid().ToString("N").Substring(0, 6)}.json");
+                File.WriteAllText(file + ".tmp", Clean(JsonConvert.SerializeObject(new { kind, version = Version, note = note ?? "", data }, Formatting.Indented)));
+                File.Move(file + ".tmp", file);
+                Trim(queue, MaxWaiting);
             }
             catch { }
         }
 
-        public static int WaitingCount
+        // At most max files in a folder (the oldest go first), and none older than 30 days.
+        static void Trim(string folder, int max)
         {
-            get { try { return Directory.Exists(Waiting) ? Directory.GetFiles(Waiting, "*.json").Length : 0; } catch { return 0; } }
+            try
+            {
+                if (!Directory.Exists(folder)) return;
+                var files = Directory.GetFiles(folder, "*.json").OrderBy(x => x, StringComparer.Ordinal).ToList();
+                foreach (var old in files.Take(Math.Max(0, files.Count - max)).Concat(files.Where(x => File.GetLastWriteTime(x) < DateTime.Now.AddDays(-Days))).Distinct())
+                {
+                    File.Delete(old);
+                    if (File.Exists(old + ".txt")) File.Delete(old + ".txt");
+                }
+            }
+            catch { }
         }
 
-        // The files waiting, to the site (module Site on and linked), oldest first; sent ones kept aside a month.
+        // Reports from before 0.3.0 (directly in « a envoyer »): their link is unknown, so they are never sent; kept
+        // aside 30 days, visible and deletable.
+        public static void Migrate()
+        {
+            try
+            {
+                if (!Directory.Exists(Waiting)) return;
+                var loose = Directory.GetFiles(Waiting, "*.json");
+                if (loose.Length == 0) return;
+                string unbound = Queue(null);
+                Directory.CreateDirectory(unbound);
+                foreach (var file in loose) File.Move(file, Path.Combine(unbound, Path.GetFileName(file)));
+            }
+            catch { }
+        }
+
+        public static int WaitingCount => Count(Queue(Destination?.Invoke()));
+        // Reports kept for another link or none: never sent with this one.
+        public static int HeldCount
+        {
+            get
+            {
+                try
+                {
+                    string current = Queue(Destination?.Invoke());
+                    return Directory.Exists(Waiting) ? Directory.GetDirectories(Waiting).Where(d => d != current).Sum(Count) : 0;
+                }
+                catch { return 0; }
+            }
+        }
+        public static int RefusedCount => Count(RefusedFolder);
+        public static string LastRefusal { get; private set; }
+        static int Count(string folder) { try { return Directory.Exists(folder) ? Directory.GetFiles(folder, "*.json").Length : 0; } catch { return 0; } }
+
+        // « Supprimer mes rapports »: everything written by the module on this PC goes (waiting, refused, sent).
+        public static void DeleteAll()
+        {
+            lock (gate) { lines.Clear(); errors.Clear(); }
+            foreach (var folder in new[] { Waiting, Sent, RefusedFolder })
+                try { if (Directory.Exists(folder)) Directory.Delete(folder, true); } catch { }
+            LastRefusal = null;
+        }
+
+        // The files waiting for this link, to its site, oldest first; only while the module is on. Sent ones are kept
+        // 30 days; refused ones (400, 413) aside with the reason, at most 100, 30 days.
         public static void SendAll(LinkCode code)
         {
-            if (code == null || !Directory.Exists(Waiting)) return;
-            foreach (var file in Directory.GetFiles(Waiting, "*.json").OrderBy(x => x))
+            if (!On || code == null) return;
+            string queue = Queue(code);
+            if (!Directory.Exists(queue)) return;
+            foreach (var file in Directory.GetFiles(queue, "*.json").OrderBy(x => x, StringComparer.Ordinal))
             {
                 try
                 {
                     var request = new HttpRequestMessage(HttpMethod.Post, code.Origin + "/api/combos/plugin/report")
                     { Content = new StringContent(File.ReadAllText(file), Encoding.UTF8, "application/json") };
                     request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", code.Token);
+                    using (request)
                     using (var response = client.SendAsync(request).GetAwaiter().GetResult())
                     {
-                        if ((int)response.StatusCode == 400 || (int)response.StatusCode == 413) { File.Delete(file); continue; }
+                        int status = (int)response.StatusCode;
+                        string reason = null;
+                        try { reason = (string)Newtonsoft.Json.Linq.JObject.Parse(response.Content.ReadAsStringAsync().GetAwaiter().GetResult())["error"]; } catch { }
+                        Heard?.Invoke(code, response.StatusCode, reason);
+                        if (status == 400 || status == 413)
+                        {
+                            Directory.CreateDirectory(RefusedFolder);
+                            string target = Path.Combine(RefusedFolder, Path.GetFileName(file));
+                            File.Move(file, target);
+                            LastRefusal = DateTime.Now.ToString("dd/MM HH:mm") + " · erreur " + status + (reason == null ? "" : " : " + reason);
+                            File.WriteAllText(target + ".txt", LastRefusal);
+                            Trim(RefusedFolder, MaxKept);
+                            continue;
+                        }
                         if (!response.IsSuccessStatusCode) return;
                     }
                     Directory.CreateDirectory(Sent);
@@ -145,7 +241,7 @@ namespace EnduranceManager.SimHub
                 }
                 catch { return; }
             }
-            try { foreach (var old in Directory.GetFiles(Sent, "*.json").Where(x => File.GetCreationTime(x) < DateTime.Now.AddDays(-30))) File.Delete(old); } catch { }
+            Trim(Sent, MaxKept);
         }
     }
 }

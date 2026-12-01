@@ -29,3 +29,53 @@ crème, petits titres or, fond à motif circuit, 4 bandes sous le bandeau, bouto
   un PowerShell caché le relance. Plus d'installeur en fenêtre noire.
 - **Photos** : `tests/Preview` les fait avec Edge sans fenêtre (`#profils`, `#guide:1`… ouvrent une page).
 - **Non vérifié sur un vrai PC** : présence de WebView2 dans le dossier de SimHub, rendu dans l'onglet du plugin.
+
+
+## Centre cockpit (27/11/2026, étape 1)
+
+- Les identifiants de pages et réglages `relais`, `bb`, `profils`, `mur` restent compatibles avec les anciennes versions et les liens de mise à jour.
+- Dashs & Overlays : catalogue des trois affichages actifs, état de présence sur disque, installation via le mécanisme existant et accès au dossier DashTemplates. Le raccourci Dash Studio est tenté par réflexion et indique explicitement si indisponible. Aucune commande de lancement/arrêt de dashboard inventée. Le switch relais ne commande que le moteur de calcul des overlays.
+- Commandes & Black box : les commandes, associations lues, tests et préparation LMU restent inchangés ; onglet Stream Deck distinct avec export du profil Racing embarqué, raccourcis vers les profils et le catalogue Dashs & Overlays. Depuis la fiche du dash Black box, « Configurer les boutons » ouvre l’onglet Commandes. Control Mapper demeure la source des associations. Aucun mapping parallèle.
+- Le mur personnel et le partage équipe gardent leur moteur et leurs pages, sans modification du rendu.
+- Suite après validation et inventaire des API réelles de SimHub : lancement/arrêt/écran des dashs, capture/édition de liaison via Control Mapper (y compris Fn, rotary, conflits), sans modifier les mécanismes de commandes validés ; audit spécifique du mur séparément. Garder le secours WPF fonctionnel ; cette étape modifie seulement la page web et les nouveaux accès de gestion des dashs.
+
+
+## Parcours pilote novice (28/11/2026)
+
+- Guide orienté objectifs, récapitulatif des étapes plutôt que promesse de disponibilité. Accueil avec prochaines étapes, pages Connexion au site, Stream Deck et Diagnostic. Les confirmations Stream Deck sont manuelles et limitées à la session ; aucun changement des touches, profils exportés, rôles ou moteurs.
+- État site : code enregistré distinct de connexion confirmée. Nouvelles installations (fabrique de paramètres) : partage et Mémo désactivés ; les paramètres existants sont relus sans migration forcée. Maintenance des associations repliée par défaut, hors parcours normal.
+- Les erreurs d’action restent visibles jusqu’à fermeture ; lecture interrompue signalée, rendu évité si contenu identique. Vérifier en vrai SimHub les transitions, focus, guide et import ; pas d’API native supplémentaire.
+- Restent à réaliser/valider : vérification matérielle des commandes, aperçus réels des dashs, QR du mur, historique des synchronisations, parité de l’ancien écran WPF et tests de migration sur installation réelle.
+
+### Navigation des commandes (28/11/2026)
+
+Lecture immédiate à la navigation, une seule requête locale en vol, préchargement ponctuel lorsque le moteur est démarré. Cache en mémoire de la session WebView : un état léger ne l’efface pas ; arrêt moteur l’invalide. Les données précédentes restent visibles, mais les actions sont désactivées pendant la vérification ou en cas d’erreur. Les noms FMT des rôles Control Mapper restent inchangés ; le nom du moteur et ses détails sont réservés au diagnostic. Aucun changement au moteur ni au profil Stream Deck. Mesurer le délai réel dans SimHub.
+
+
+## Consolidation 0.3.0 (28/11/2026)
+
+- **Suivi de configuration** (Accueil) : `setupTasks()` mêle ce que le plugin voit seul (moteur de commandes, profil
+  mémorisé, serveur du mur, connexion vérifiée) et ce que le pilote confirme (« C'est fait »). Les confirmations sont dans
+  les réglages du plugin (`Settings.Setup`, `Setup.cs`), plus dans la WebView : « date|contexte ». Le Stream Deck n'a
+  d'étapes que si le pilote dit en avoir un ; ses confirmations deviennent « à refaire » si le profil Racing est exporté
+  à nouveau (empreinte du fichier). « Repartir de zéro » et « Retirer » effacent la confirmation des boutons.
+- **Guide** : « Plus tard » = fermé pour ce lancement de SimHub (`guideLater`, en mémoire) ; « Terminer » = `GuideDone`.
+- **Requêtes** : `fetchJson` avec AbortController (`/etat` 4 s, actions 12 s, longues 60 s) ; une lecture partie avant un
+  clic est ignorée (`actSeq`) ; une action d'un genre à la fois ; jamais renvoyée seule après un délai.
+- **Pages** : Commandes (filtres), Stream Deck (`deck=1` : `DeckCheck`, versions et extension lues sur le PC), Dashs
+  (aperçus `src/ecran/dashs/`), Profils (résultat), Mur (adresse locale et réseau, QR dessiné par la page, nouvelle clé),
+  Connexion au site et Diagnostic (envois, « Copier mon diagnostic » nettoyé par `Report.Clean`, Mesure avancée
+  `perf=1`), Mises à jour (canal, installation manuelle, retour arrière).
+- Une action irréversible demande un 2e clic (`armed()`), jamais une boîte de dialogue du navigateur.
+- Test : `tests/ecran-navigateur.mjs`. Les confirmations Stream Deck « limitées à la session » (paragraphe du 28/11
+  ci-dessus) sont remplacées par ce suivi.
+
+
+## Refonte de simplicité 0.4.0 (29/11/2026)
+
+- Navigation principale réduite à cinq destinations : Accueil, Affichages, Commandes, Mon équipe, Paramètres. Les anciennes pages, identifiants et liens restent accessibles comme sous-pages. Pas de changement des actions serveur, moteurs de commandes, télémétrie ou formats site.
+- Accueil : état du cockpit, lancement/fermeture des fenêtres natives, état du jeu et du compte, suivi de configuration uniquement s'il reste des étapes. Ne pas prétendre que Dash Studio est piloté par le gestionnaire natif.
+- Affichages : liste des affectations existantes ; ajout depuis les outils disponibles ; détails ouverts sur demande, moniteurs et outils annexes repliés. QR tablette, catalogue et secours restent dans la rubrique Affichages. Les fenêtres USB dédiées et anciens dashs restent gérés dans SimHub.
+- Commandes : vue d'ensemble, sous-pages volant/Black Box, profils, Stream Deck et rotaries. Rotary : un sélecteur et une position édités à la fois ; les chemins SimHub et widgets sont repliés dans les options avancées. Apprentissage confirmé explicitement et annulation à la sortie. Sauvegarde explicite conservée.
+- Mon équipe : liaison et partage facultatifs. Paramètres : modules, mises à jour, assistance ; diagnostic USB et benchmark dans les informations techniques repliées. Les outils d'assistance et de secours ne sont pas supprimés.
+- Tests navigateur des anciennes et nouvelles routes, menu à cinq entrées, configuration repliée, capture rotary et placement natif, lancement depuis l'accueil. Validation matérielle et parcours par des pilotes novices restent à réaliser.

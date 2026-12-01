@@ -43,8 +43,58 @@ jobs:
             if [ "$state" != "OPEN" ]; then gh release delete "$tag" --cleanup-tag --yes && echo "$tag retirée"; fi
           done
 
+  # L'écran du plugin dans un vrai navigateur (tests/ecran-navigateur.mjs) et le benchmark synthétique et de rejeu
+  # (tests/Benchmark) : sur Linux, à côté de la compilation Windows. Les temps des machines partagées de GitHub varient :
+  # le benchmark ici est indicatif (comparer deux mesures de la même machine, docs/benchmark-0.3.0.md).
+  ecran:
+    name: écran dans le navigateur et benchmark
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      DOTNET_NOLOGO: 'true'
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Outils du test navigateur (hors dépôt)
+        run: |
+          mkdir -p "$RUNNER_TEMP/outils" && cd "$RUNNER_TEMP/outils"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1.49.1 jsqr@1.4.0 pngjs@7.0.0
+          npx playwright install --with-deps chromium
+      - name: Tester l'écran du plugin dans le navigateur
+        run: NODE_PATH="$RUNNER_TEMP/outils/node_modules" node tests/ecran-navigateur.mjs --photos "$RUNNER_TEMP/ecran"
+      - name: Tester le mur pilote dans Chromium
+        run: NODE_PATH="$RUNNER_TEMP/outils/node_modules" node tests/mur-navigateur.mjs --photos "$RUNNER_TEMP/ecran"
+      - name: Rejouer le vrai écran du mur (fixture reconstituée)
+        run: |
+          fixture=$(find tests/Replay/fixtures -name '*.json' -print -quit)
+          test -n "$fixture"
+          REPLAY_OUT="$RUNNER_TEMP/mur-replay" dotnet run --project tests/Replay -c Release -- mur-replay "$fixture" 0 15
+          NODE_PATH="$RUNNER_TEMP/outils/node_modules" node tests/mur-replay.mjs "$RUNNER_TEMP/mur-replay/mur-replay.json" "$RUNNER_TEMP/ecran"
+      - name: Benchmark (rejeu et synthétique, indicatif)
+        run: dotnet run --project tests/Benchmark -c Release -- --repetitions 1 --sortie "$RUNNER_TEMP/benchmark" --etiquette "ci-${GITHUB_SHA::7}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ecran-et-benchmark-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/ecran/*.png
+            ${{ runner.temp }}/ecran/mur-replay-mesures.json
+            ${{ runner.temp }}/benchmark/*
+          if-no-files-found: ignore
+
   plugin:
     name: compilation et rejeu
+    needs: streamdeck
     if: github.event.action != 'closed'
     runs-on: windows-latest
     timeout-minutes: 20
@@ -81,8 +131,36 @@ jobs:
         with:
           node-version: '22.13.0'
 
+      - name: Tester la navigation des commandes
+        run: node tests/command-navigation.mjs
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: streamdeck-profile-${{ github.sha }}
+          path: streamdeck
+
       - name: Compiler le plugin (façade SimHub)
         run: dotnet build src/EnduranceManager.SimHub.csproj -c Release -p:UseSimHubFacade=true
+
+      - name: Vérifier le profil Racing embarqué dans le ZIP de test
+        run: |
+          $plugin = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Resolve-Path 'src/bin/Release/EnduranceManager.SimHub.dll').Path))
+          $fmtResource = $plugin.GetManifestResourceStream('fmt/FMTCompanion.dll')
+          if ($null -eq $fmtResource) { throw 'FMT companion absent de la DLL du plugin.' }
+          $fmtBytes = [IO.MemoryStream]::new()
+          $fmtResource.CopyTo($fmtBytes)
+          $fmtResource.Dispose()
+          $fmt = [Reflection.Assembly]::Load($fmtBytes.ToArray())
+          $fmtBytes.Dispose()
+          $profile = $fmt.GetManifestResourceStream('Endurance Manager Racing.streamDeckProfile')
+          if ($null -eq $profile) { throw 'Profil Racing absent de la DLL du plugin.' }
+          try {
+            $actual = (Get-FileHash -InputStream $profile -Algorithm SHA256).Hash
+            $expected = (Get-FileHash -LiteralPath 'streamdeck/Endurance Manager FMT.streamDeckProfile' -Algorithm SHA256).Hash
+            if ($actual -ne $expected) { throw 'Le profil Racing embarqué diffère du profil Stream Deck du dépôt.' }
+          } finally {
+            $profile.Dispose()
+          }
 
       - name: Vérifier l'API SimHub utilisée
         run: dotnet run --project reference/ApiCheck -c Release -- src/bin/Release/EnduranceManager.SimHub.dll
@@ -105,6 +183,16 @@ jobs:
       - name: Photos de l'écran du plugin (guide et onglets, thème du site)
         run: dotnet run --project tests/Preview -c Release -- "$env:GITHUB_WORKSPACE\apercus"
 
+      - name: Scripts du benchmark lisibles par Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $bad = 0
+          foreach ($f in Get-ChildItem tests/Benchmark/pc/*.ps1) {
+            $errors = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errors)
+            foreach ($e in $errors) { "::error file=$($f.Name)::ligne $($e.Extent.StartLineNumber) : $($e.Message)"; $bad++ }
+          }
+          if ($bad) { exit 1 }
+
       - name: Préparer le zip
         id: zip
         run: |
@@ -112,15 +200,29 @@ jobs:
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           New-Item -ItemType Directory -Force zip | Out-Null
           Copy-Item src/bin/Release/EnduranceManager.SimHub.dll, "src/bin/Release/Installer le plugin.cmd", "src/bin/Release/Convertir un dash NeoRed.ps1" zip/
+          # Zips de test des PR : le benchmark en un double-clic (tests/Benchmark/pc), jamais dans une version publiée.
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { New-Item -ItemType Directory -Force zip/Benchmark | Out-Null; Copy-Item tests/Benchmark/pc/*.ps1, "tests/Benchmark/pc/Lancer le benchmark.cmd" zip/Benchmark/ }
           # plugin.json for the site's update folder (/downloads/simhub/v0/, docs/publier.md): version, size, fingerprint
           # and « Ce qui change » from src/changements.json, which must be written for this very version.
           $notes = Get-Content src/changements.json -Raw -Encoding UTF8 | ConvertFrom-Json
           if ($notes.version -ne $version) { "::error::src/changements.json est pour la $($notes.version), le plugin est en $version : écrire ses changements."; exit 1 }
           $dll = Get-Item zip/EnduranceManager.SimHub.dll
           [ordered]@{ version = $version; size = $dll.Length; sha256 = (Get-FileHash $dll -Algorithm SHA256).Hash; changes = @($notes.changes) } | ConvertTo-Json -Depth 5 | Set-Content zip/plugin.json -Encoding UTF8
+          # The payload of the signed manifest (UpdateTrust.cs): signed on main only, by the step below.
+          [ordered]@{ product = 'EnduranceManager.SimHub'; channel = 'stable'; version = $version; size = $dll.Length; sha256 = (Get-FileHash $dll -Algorithm SHA256).Hash; commit = $env:GITHUB_SHA; changes = @($notes.changes) } | ConvertTo-Json -Depth 5 -Compress | Set-Content manifeste-payload.json -Encoding UTF8
           Compress-Archive -Path zip/* -DestinationPath "plugin-endurance-manager-$version.zip" -Force
           "### Plugin $version" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           "Zip prêt à essayer : « plugin-endurance-manager-$version » dans Artifacts, plus bas sur cette page." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      # Signed manifest (docs/securite-0.3.0.md): only on main, with the secret UPDATE_SIGNING_KEY that never leaves
+      # GitHub. Without it the Release goes out unsigned and installed plugins say to update by hand.
+      - name: Signer le manifeste de mise à jour
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          if (-not $env:UPDATE_SIGNING_KEY) { "::warning::Secret UPDATE_SIGNING_KEY absent : pas de manifeste signé, mise à jour à la main pour les pilotes (docs/publier.md)."; exit 0 }
+          ./tools/signature/sign.ps1 -Payload manifeste-payload.json -Out zip/manifeste.json
 
       - name: Joindre le zip
         uses: actions/upload-artifact@v4
@@ -153,7 +255,7 @@ jobs:
       # Une PR : son zip en pré-version « pr-N » (remplacée à chaque envoi, supprimée à la fermeture de la PR), pour
       # l'essayer depuis Releases sans fouiller dans Actions. Jamais « latest » : les pilotes ne la voient pas.
       - name: Publier le zip de test de la PR
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'fix/memo-session-sync'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.zip.outputs.version }}
@@ -178,7 +280,9 @@ jobs:
         run: |
           gh release view "v$env:VERSION" *> $null
           if ($LASTEXITCODE -eq 0) { "v$env:VERSION existe déjà : rien à publier (monter <Version> pour une nouvelle)."; exit 0 }
-          gh release create "v$env:VERSION" "plugin-endurance-manager-$env:VERSION.zip" zip/plugin.json --target $env:GITHUB_SHA --title "Plugin $env:VERSION" --generate-notes
+          $assets = @("plugin-endurance-manager-$env:VERSION.zip", 'zip/plugin.json')
+          if (Test-Path zip/manifeste.json) { $assets += 'zip/manifeste.json' }
+          gh release create "v$env:VERSION" @assets --target $env:GITHUB_SHA --title "Plugin $env:VERSION" --generate-notes
           exit $LASTEXITCODE
 
       # Une version nouvelle sur main : la PR du site qui la sert aux plugins installés (docs/publier.md). Remplace
@@ -210,6 +314,7 @@ jobs:
           $to = "connectors/simhub-plugin/v0"
           New-Item -ItemType Directory -Force $to | Out-Null
           Copy-Item "$root/zip/EnduranceManager.SimHub.dll", "$root/zip/plugin.json" $to -Force
+          if (Test-Path "$root/zip/manifeste.json") { Copy-Item "$root/zip/manifeste.json" $to -Force }
           Copy-Item "$root/zip/Installer le plugin.cmd" "$to/installer.cmd" -Force
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -248,3 +353,99 @@ jobs:
           if ($LASTEXITCODE -eq 0) { "Photos inchangées."; exit 0 }
           git commit -m "Photos de l'écran du plugin [skip ci]"
           git push origin "HEAD:refs/heads/$env:HEAD_REF"
+
+  streamdeck:
+    name: Générer et vérifier le profil Stream Deck
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install cairosvg pillow
+      - name: Générer le profil et son aperçu
+        run: python streamdeck/build.py
+      - name: Vérifier les dix valeurs électroniques
+        run: |
+          python - <<'PY'
+          import base64, json, zipfile
+          from pathlib import Path
+          expected = {'TC','CoupureTC','GlisseTC','ABS','Carto','Migration','AntiroulisAV','AntiroulisAR','Repartition'}
+          with zipfile.ZipFile('streamdeck/Endurance Manager FMT.streamDeckProfile') as z:
+              assert z.testzip() is None
+              root_path, = (name for name in z.namelist()
+                            if name.startswith('Profiles/') and name.count('/') == 2 and name.endswith('/manifest.json'))
+              root = json.loads(z.read(root_path))
+              assert root['Version'] == '3.0', root['Version']
+              for page_id in [root['Pages']['Current'], root['Pages']['Default'], *root['Pages']['Pages']]:
+                  assert str(Path(root_path).parent / 'Profiles' / page_id.upper() / 'manifest.json') in z.namelist(), page_id
+              values = set()
+              pit_key_checked = False
+              regen_key_checked = False
+              wiper_key_checked = False
+              for name in z.namelist():
+                  if not name.endswith('manifest.json'):
+                      continue
+                  manifest = json.loads(z.read(name))
+                  for controller in manifest.get('Controllers', []):
+                      for action in (controller.get('Actions') or {}).values():
+                          states = action.get('Settings', {}).get('StreamDeckButtonSetting', {}).get('States', [])
+                          if action.get('Name') == 'demande-stand':
+                              assert len(states) == 3
+                              assert all(not s.get('RichLabel') for s in states)
+                              assert states[0]['OnPress']['ControlMapperRoleName'] == "FMT - Voiture - Demande d'arrêt"
+                              for s, label in zip(states, ['—', 'ON', 'OFF']):
+                                  svg = base64.b64decode(s['ButtonRenderer']['IconStyle']['Image']).decode()
+                                  assert '>' + label + '</text>' in svg
+                              assert states[1]['IsEnabledExpression']['Expression'] == '[EnduranceManagerPlugin.StreamDeck.PitRequestState] = 1'
+                              assert states[2]['IsEnabledExpression']['Expression'] == '[EnduranceManagerPlugin.StreamDeck.PitRequestState] = 0'
+                              pit_key_checked = True
+                          if action.get('Name') == 'wipers':
+                              assert len(states) == 5
+                              assert states[0]['OnPress']['ControlMapperRoleName'] == 'FMT - Voiture - Essuie-glace'
+                              assert all(not s.get('RichLabel') for s in states)
+                              for s, label in zip(states, ['—', 'AUTO', 'OFF', 'LENT', 'RAPIDE']):
+                                  svg = base64.b64decode(s['ButtonRenderer']['IconStyle']['Image']).decode()
+                                  assert '>' + label + '</text>' in svg
+                              for s, code in zip(states[1:], [1, 0, 2, 3]):
+                                  assert s['IsEnabledExpression']['Expression'] == f'[EnduranceManagerPlugin.StreamDeck.WiperState] = {code}'
+                              wiper_key_checked = True
+                          if action.get('Name') == 'recharge':
+                              assert states[0]['RichLabel'][0]['Formula']['Expression'] == "isnull([EnduranceManagerPlugin.StreamDeck.RegenLevelText], '—')"
+                              regen_key_checked = True
+                          for state in states:
+                              for label in state.get('RichLabel', []):
+                                  expr = label.get('Formula', {}).get('Expression', '')
+                                  prefix = '[EnduranceManagerPlugin.Voiture.Reglages.'
+                                  if expr.startswith(prefix):
+                                      values.add(expr[len(prefix):-1])
+                                  elif expr.startswith('isnull(' + prefix):
+                                      values.add(expr.split(prefix, 1)[1].split(']', 1)[0])
+                          for state in action.get('States', []):
+                              if state.get('Image'):
+                                  assert str(Path(name).parent / state['Image']) in z.namelist()
+              assert values == expected, (values, expected)
+              assert pit_key_checked and regen_key_checked and wiper_key_checked
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: streamdeck-profile-${{ github.sha }}
+          path: |
+            streamdeck/Endurance Manager FMT.streamDeckProfile
+            streamdeck/apercu.png
+      - name: Ranger le profil généré sur la branche
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add 'streamdeck/Endurance Manager FMT.streamDeckProfile' streamdeck/apercu.png
+          git diff --cached --quiet && exit 0
+          git commit -m 'Régénérer le profil Stream Deck [skip ci]'
+          git push origin "HEAD:refs/heads/$HEAD_REF"

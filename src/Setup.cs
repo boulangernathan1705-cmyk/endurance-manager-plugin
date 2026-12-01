@@ -1,0 +1,129 @@
+// Le suivi de configuration de l'accueil (0.3.0) : ce que le plugin ne peut pas vérifier tout seul (un dash placé dans
+// Dash Studio, des boutons essayés dans LMU, un profil importé dans Stream Deck) est confirmé par le pilote, et gardé
+// dans les réglages du plugin (Settings.Setup), plus seulement dans la mémoire de l'écran.
+// Une confirmation porte sa date et, quand il y en a un, ce qu'elle concerne (l'empreinte du profil Stream Deck
+// exporté) : si cette chose change, la confirmation est « à refaire ». « Repartir de zéro » et « Retirer les touches »
+// effacent la confirmation des boutons.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace EnduranceManager.SimHub
+{
+    public static class SetupMarks
+    {
+        // dash: affichage placé · bb: boutons essayés dans LMU · deck: le pilote utilise un Stream Deck (sinon aucune
+        // étape Stream Deck) · deckImported / deckTested: profil importé, touches essayées · mur: mur ouvert et vérifié.
+        public static readonly string[] Keys = { "dash", "bb", "deck", "deckImported", "deckTested", "mur" };
+
+        // "2026-11-28 23:10|contexte"
+        public static string Mark(string context = null, DateTime? at = null) => (at ?? DateTime.Now).ToString("yyyy-MM-dd HH:mm") + "|" + (context ?? "");
+
+        public static bool Has(IDictionary<string, string> marks, string key) => marks != null && marks.TryGetValue(key, out var v) && !string.IsNullOrEmpty(v);
+
+        public static string Date(IDictionary<string, string> marks, string key) => Has(marks, key) ? marks[key].Split('|')[0] : null;
+
+        public static string Context(IDictionary<string, string> marks, string key)
+        {
+            if (!Has(marks, key)) return null;
+            int bar = marks[key].IndexOf('|');
+            return bar < 0 ? "" : marks[key].Substring(bar + 1);
+        }
+
+        // Confirmed for something that has changed since (the context is known and different).
+        public static bool Stale(IDictionary<string, string> marks, string key, string current)
+        {
+            string was = Context(marks, key);
+            return was != null && was != "" && current != null && was != current;
+        }
+
+        public static object State(IDictionary<string, string> marks, string deckProfile)
+        {
+            var result = new Dictionary<string, object>();
+            foreach (var key in Keys)
+            {
+                if (!Has(marks, key)) continue;
+                bool stale = (key == "deckImported" || key == "deckTested") && Stale(marks, key, deckProfile);
+                result[key] = new { at = Date(marks, key), stale };
+            }
+            return result;
+        }
+    }
+
+    // Ce que ce PC a pour le Stream Deck, lu seulement sur la page Stream Deck (quelques fichiers, aucun réseau).
+    public static class DeckCheck
+    {
+        public const string Profile = "Endurance Manager Racing.streamDeckProfile";
+        public const string DynamicButton = "com.wotever.simhubdynamicbutton.sdPlugin";
+
+        // Folders replaced by the tests.
+        public static string ProgramFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        public static string AppData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        public static string Documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        public static Func<bool> Running = () => { try { return Process.GetProcessesByName("StreamDeck").Length > 0; } catch { return false; } };
+
+        public static string ExportedFile => Path.Combine(Documents, "FMT companion", Profile);
+
+        // The exported profile's fingerprint (12 hex), null when not exported yet.
+        public static string ProfileFingerprint()
+        {
+            try { return File.Exists(ExportedFile) ? UpdateTrust.Sha256File(ExportedFile).Substring(0, 12) : null; } catch { return null; }
+        }
+
+        public static object State(string simhubFolder)
+        {
+            string exe = Path.Combine(ProgramFiles, "Elgato", "StreamDeck", "StreamDeck.exe");
+            string app = Version(exe);
+            string plugin = null;
+            try
+            {
+                string manifest = Path.Combine(AppData, "Elgato", "StreamDeck", "Plugins", DynamicButton, "manifest.json");
+                if (File.Exists(manifest)) plugin = (string)JObject.Parse(File.ReadAllText(manifest))["Version"] ?? "installée";
+            }
+            catch { plugin = "installée"; }
+            string simhub = simhubFolder == null ? null : Version(Path.Combine(simhubFolder, "SimHubWPF.exe"));
+            DateTime? exported = null;
+            try { if (File.Exists(ExportedFile)) exported = File.GetLastWriteTime(ExportedFile); } catch { }
+            string installer = simhubFolder == null ? null : Path.Combine(simhubFolder, "_Addons", "StreamDeckPlugins", "com.wotever.simhubdynamicbutton.streamDeckPlugin");
+            return new
+            {
+                app,
+                appOk = AtLeast(app, 7, 6),
+                running = app != null && Running(),
+                plugin,
+                simhub,
+                simhubOk = AtLeast(simhub, 9, 13, 6),
+                installer = installer != null && File.Exists(installer),
+                exported = exported?.ToString("dd/MM HH:mm"),
+                fingerprint = ProfileFingerprint(),
+            };
+        }
+
+        static string Version(string exe)
+        {
+            try
+            {
+                if (!File.Exists(exe)) return null;
+                var info = FileVersionInfo.GetVersionInfo(exe);
+                return (info.ProductVersion ?? info.FileVersion ?? "").Split(' ', '+')[0];
+            }
+            catch { return null; }
+        }
+
+        // null (not found) is not « too old »: unknown.
+        public static bool? AtLeast(string version, params int[] min)
+        {
+            if (string.IsNullOrEmpty(version)) return null;
+            var parts = version.Split('.').Select(p => int.TryParse(new string(p.TakeWhile(char.IsDigit).ToArray()), out int n) ? n : 0).ToArray();
+            for (int i = 0; i < min.Length; i++)
+            {
+                int have = i < parts.Length ? parts[i] : 0;
+                if (have != min[i]) return have > min[i];
+            }
+            return true;
+        }
+    }
+}

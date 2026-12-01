@@ -46,6 +46,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 	private bool lastIsPit;
 
 	private int lastCount;
+	private long deckFlashTicks;
 
 	internal volatile string LmuVersion;
 
@@ -217,6 +218,15 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 		});
 		Show("Pit.Brakes.Replace", () => Yes("REPLACE BRAKES:"));
 		Show("Pit.StopGo.Serve", () => Yes("STOP/GO:"));
+		// Read the actual countdown from the selected LMU menu choice; never replace it with a guessed value.
+		Show("Pit.StopGo.LapsLeft", () => StopGoDisplay.Laps(ReadValue("STOP/GO:")));
+		Show("Pit.StopGo.DeckText", () => {
+			string value = ReadValue("STOP/GO:");
+			int laps = StopGoDisplay.Laps(value);
+			if (laps < 0) return "";
+			string status = Regex.IsMatch(value.Trim(), @"^(OUI|YES)\b", RegexOptions.IgnoreCase) ? "OUI" : "NON";
+			return "SG\n" + (laps == 0 ? "URGENT" : laps == 1 ? "CE TOUR" : laps.ToString(CultureInfo.InvariantCulture) + " T") + "\n" + status;
+		});
 		this.AttachDelegate("Last.Command", () => lastLabel);
 		this.AttachDelegate("Last.Ok", () => (!lastIsPit) ? ((lastCount > 0) ? 1 : (-1)) : Volatile.Read(ref Service.LastOk));
 		this.AttachDelegate("Last.Count", () => lastCount);
@@ -225,6 +235,37 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 			0 => "REFUS", 
 			1 => "OK", 
 			_ => "—", 
+		});
+		Show("Deck.Ratio", () => {
+			double ratio = Number("FUEL RATIO:");
+			return ratio < 0 ? "—" : ratio.ToString("0.00", CultureInfo.GetCultureInfo("fr-FR"));
+		});
+		Show("Deck.DriverSolo", () => {
+			var menu = Service.State.Menu;
+			var row = menu?.Rows.SingleOrDefault(r => (string)r["name"] == "DRIVER:");
+			return row?["settings"] is JArray choices && choices.Count(PitMenu.IsAvailableChoice) == 1;
+		});
+		Show("Deck.Driver", () => {
+			string name = ReadValue("DRIVER:");
+			if (name == "Indisponible" || name == "Non proposé" || name == "—" || name == "N/A")
+				name = PluginManager?.GetPropertyValue("EnduranceManagerPlugin.StreamDeck.Driver")?.ToString() ?? "";
+			var parts = name.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+			if (parts.Length == 0) return "—";
+			string last = parts[parts.Length - 1];
+			string shortName = parts.Length > 1 ? parts[0].Substring(0, 1) + ". " + last : last;
+			return shortName.Length > 8 ? shortName.Substring(0, 7) + "…" : shortName;
+		});
+		foreach (string item in new[] { "FL PRESS:", "R WING:", "GRILLE:", "F BRAKE DUCT:", "R BRAKE DUCT:" }) {
+			string row = item;
+			Show("Deck." + row.Replace(":", "").Replace(" ", ""), () => {
+				string value = ReadValue(row);
+				if (value == "Indisponible" || value == "Non proposé" || value == "N/A") return "—";
+				return value.Length > 8 ? value.Substring(0, 7) + "…" : value;
+			});
+		}
+		Show("Deck.Flash", () => {
+			long ms = (DateTime.UtcNow.Ticks - Interlocked.Read(ref deckFlashTicks)) / TimeSpan.TicksPerMillisecond;
+			return ms >= 0 && ms < 1500 && ms % 500 < 250;
 		});
 		Show("Pit.Driver.Short", delegate
 		{
@@ -240,7 +281,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 		Show("Pit.Damage.Short", delegate
 		{
 			string text4 = ReadValue("DAMAGE:").ToUpperInvariant();
-			if (text4 == "INDISPONIBLE" || text4 == "NON PROPOSÉ")
+			if (text4 == "INDISPONIBLE" || text4 == "NON PROPOSÉ" || text4 == "N/A")
 			{
 				return "—";
 			}
@@ -268,6 +309,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 		};
 		Mapper.Pressed = delegate(string label)
 		{
+			if (label == "Voiture - Appel de phares") Interlocked.Exchange(ref deckFlashTicks, DateTime.UtcNow.Ticks);
 			lastLabel = label;
 			lastIsPit = !keyLabels.Contains(label);
 			Interlocked.Increment(ref lastCount);
@@ -566,6 +608,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 
 	internal string ExportStreamDeckProfile()
 	{
+		const string profileName = "Endurance Manager Racing.streamDeckProfile";
 		Assembly assembly = typeof(FMTCompanionPlugin).Assembly;
 		using (Stream stream = assembly.GetManifestResourceStream("fonctions-du-profil.txt"))
 		{
@@ -589,8 +632,8 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 		}
 		string text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Personal), "FMT companion");
 		Directory.CreateDirectory(text);
-		string text2 = Path.Combine(text, "FMT-companion-0.5.streamDeckProfile");
-		using (Stream stream2 = assembly.GetManifestResourceStream("FMT-companion-0.5.streamDeckProfile"))
+		string text2 = Path.Combine(text, profileName);
+		using (Stream stream2 = assembly.GetManifestResourceStream(profileName))
 		{
 			if (stream2 == null)
 			{

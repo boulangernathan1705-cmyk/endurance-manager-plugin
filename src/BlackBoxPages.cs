@@ -47,6 +47,8 @@ namespace EnduranceManager.SimHub
         int chrono;
         bool relative;
         bool? energy;
+        readonly VirtualEnergyTracker energyTracker = new VirtualEnergyTracker();
+        bool hasEnergy;
         int save;
         string elecChosen;
         int elecTop;
@@ -222,8 +224,8 @@ namespace EnduranceManager.SimHub
             // « Disabled »; motor map 0 « Off », then 20 kW a step (10 is « 200kW »); regen from the memory, in kW (the garage
             // value was read only in the pits and stayed on 10). To check on other cars.
             double migration = (s.MigrationMax - s.Migration) * 0.5;
-            Add(s.MigrationMax > 0, "Migration", "Répartition des freins", migration > 0 ? migration.ToString("0.0", Inv) + "% F" : "Disabled", "Migration.Rearward", "Migration.Forward");
-            Add(s.MotorMapMax > 0, "MotorMap", "Cartographie moteur", s.MotorMap <= 0 ? "Off" : N(s.MotorMap * 20) + "kW", "MotorMap.Previous", "MotorMap.Next");
+            Add(s.MigrationMax > 0, "Migration", "Migration du freinage", migration > 0 ? migration.ToString("0.0", Inv) + "% F" : "Disabled", "Migration.Rearward", "Migration.Forward");
+            Add(s.MotorMapMax > 0, "MotorMap", "Cartographie moteur", Telemetry.Cartography(s).Replace(" kW", "kW"), "MotorMap.Previous", "MotorMap.Next");
             string regen = s.Regen > 0 ? Math.Round(s.Regen).ToString("0", Inv) + "kW" : v?.RegenLevel is int level ? N(level) : "-";
             Add(s.MotorState != 0, "Regen", "Niveau de recharge", regen, "Regen.Previous", "Regen.Next");
             return list;
@@ -236,24 +238,34 @@ namespace EnduranceManager.SimHub
         // about 5 times a second): the same lines from the same figures are not worked out twice.
         double carsET = double.NaN;
         volatile bool carsStale = true;
+        volatile BlackBoxRow[] wallRelativeFast;
+        // Immutable snapshot from the same scoring frame as the traffic, not a second scan of the field.
+        public BlackBoxRow[] WallRelativeFast => wallRelativeFast;
 
-        public void Update(byte[] b, Sample s, CourseView v, GameForecast forecast = null)
+        public void Update(byte[] b, Sample s, CourseView v, GameForecast forecast = null, bool wallRelative = false)
         {
             double et = b != null && b.Length >= ScoringInfo + 76 ? F64(b, ScoringInfo + 68) : double.NaN;
             // Relatif and Chrono (the faster driver, the cars ahead and behind) need the cars.
             bool onRelative = page == Relative || page == Timing;
-            bool fresh = onRelative && (carsStale || double.IsNaN(et) || et != carsET);
+            bool fresh = (onRelative || wallRelative) && (carsStale || double.IsNaN(et) || et != carsET);
             var field = fresh ? Cars(b, s) : null;
             lock (gate)
             {
-                sample = s; view = v; game = forecast ?? game;
+                sample = s; hasEnergy = energyTracker.Observe(s); view = v; game = forecast ?? game;
                 if (field != null) { cars = field; carsET = et; carsStale = false; }
                 laps.Update(b, s);
+                if (wallRelative && (fresh || wallRelativeFast == null))
+                {
+                    var made = Blank(); RelativeRows(made, s); wallRelativeFast = made;
+                }
+                else if (!wallRelative) wallRelativeFast = null;
             }
             if (!onRelative || fresh) Rebuild();
         }
 
-        bool HasEnergy => sample is Sample s && s.Energy > 0;
+        public BlackBoxRow[] WallRelative() { lock (gate) { var made = Blank(); if (sample is Sample s) RelativeRows(made, s); return made; } }
+
+        bool HasEnergy => hasEnergy;
 
         void Rebuild()
         {
@@ -572,8 +584,8 @@ namespace EnduranceManager.SimHub
             double lapTime = me.Estimate > 10 && me.Estimate < 3600 ? me.Estimate
                 : v?.LapTimeAvg10 > 0 ? v.LapTimeAvg10.Value : best ?? (v?.BestLap > 0 ? v.BestLap.Value : v?.LastLap > 0 ? v.LastLap.Value : 0);
             string Use(double? u) => u > 0 ? (ve ? u.Value.ToString("0.00", Inv) + "%" : u.Value.ToString("0.00", Inv) + "L") : "-";
-            string LapsOf(double? n) => n > 0 ? n.Value.ToString("0.0", Inv) : "-";
-            string Mins(double? n) => n > 0 && lapTime > 0 ? Math.Round(n.Value * lapTime / 60).ToString("0", Inv) + " mins" : "-";
+            string LapsOf(double? n) => n >= 0 ? n.Value.ToString("0.0", Inv) : "-";
+            string Mins(double? n) => n >= 0 && lapTime > 0 ? Math.Round(n.Value * lapTime / 60).ToString("0", Inv) + " mins" : "-";
             BlackBoxRow Line(string name, double? usage, double? n) => new BlackBoxRow { Nom = name, C1 = LapsOf(n), C2 = Mins(n), C3 = Use(usage) };
             double? Lasts(double? u) => u > 0 ? left / u : null;
 
@@ -589,7 +601,7 @@ namespace EnduranceManager.SimHub
                 double length = view?.TrackLength > 100 ? view.TrackLength.Value : 0;
                 double rest = length > 0 && s.LapDist > 0 ? Math.Max(0, 1 - s.LapDist / length) : 0;
                 double goal = whole + rest;
-                made[3] = Line("Objectif", left / whole, goal);
+                made[3] = Line("Objectif", whole > 0 ? left / whole : (double?)null, goal);
                 made[4] = Line(estimate < whole ? "Moyenne  ⚠" : "Moyenne", avg, estimate);
                 made[5] = Line(lastLaps < whole ? "Dernier  ⚠" : "Dernier", last, lastLaps);
             }
@@ -603,7 +615,7 @@ namespace EnduranceManager.SimHub
             // last lap's, else its forecast's.
             double? ratio = v?.MenuRatioNumber ?? v?.RatioLastLap ?? (game?.Fuel > 0 && game?.Energy > 0 ? game.Fuel / game.Energy : null);
             made[6] = ve ? new BlackBoxRow { Nom = "Ratio carburant", Valeur = ratio is double r ? r.ToString("0.00", Inv) : "-" }
-                : new BlackBoxRow { Nom = "Batterie", Valeur = s.MotorState != 0 && s.Battery > 0 ? (s.Battery * 100).ToString("0", Inv) + "%" : "-" };
+                : new BlackBoxRow { Nom = "Batterie", Valeur = Telemetry.BatteryPercent(s, 0) is double charge ? charge.ToString("0", Inv) + "%" : "-" };
         }
 
         // ── Pneus ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -611,6 +623,8 @@ namespace EnduranceManager.SimHub
         // One wheel as the game's page shows it (0 front left … 3 rear right): what is left of the tyre, its compound's
         // letter, pressure, temperature, brake temperature; « Crevé » or « Perdue » instead (drawn our way: never seen in
         // the game).
+        internal static double TyreTemperature(double carcass, double inner, double middle, double outer) => 0.54 * carcass + 0.46 * (inner + middle + outer) / 3;
+
         object Wheel(int i, string what)
         {
             if (!(sample is Sample s) || s.Wheels == null) return what == "Couleur" ? "#FFFFFFFF" : what == "GommeCouleur" ? "#FFFFD400" : what == "Reste" ? (object)0.0 : "";
@@ -626,7 +640,7 @@ namespace EnduranceManager.SimHub
                 // Read live on Nathan's PC (24/11, 00:19) while the game showed 47.0 / 41.6 / 42.6 / 40.4: carcass 55.7 /
                 // 48.9 / 50.0 / 47.0, inner layer 37.3 / 33.5 / 34.4 / 32.9. The game's figure is about half and half:
                 // 0.54 carcass + 0.46 inner layer gives 47.2 / 41.9 / 42.8 / 40.5 (and 39.9 on the first capture, 23/11).
-                case "Temp": return w.Off ? "-" : (0.54 * w.Temp + 0.46 * (w.InnerIn + w.InnerMid + w.InnerOut) / 3).ToString("0.0", Inv) + "°C";
+                case "Temp": return w.Off ? "-" : TyreTemperature(w.Temp, w.InnerIn, w.InnerMid, w.InnerOut).ToString("0.0", Inv) + "°C";
                 // What is left, 0 to 100, for the ring that wears round (BlackBoxDash.cs).
                 case "Reste": return w.Off ? 0.0 : Math.Round(w.Wear * 100, 1);
                 // The compound's colour, as the game's circles (Nathan's capture): soft white, medium yellow, hard red, wet
@@ -674,7 +688,152 @@ namespace EnduranceManager.SimHub
 
         // BlackBox.Page (title), .PageNo (0 Relatif … 6 Arrêt aux stands), .Message, .Attente, .Haut / .Bas, the 7 lines
         // BlackBox.1.* … BlackBox.7.* and the wheels BlackBox.Pneus.AVG.* … ARD.*, BlackBox.Pneus.Jeux.
+        static readonly Dictionary<string, string> CanonicalPropertyNames = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+                ["Page"] = "Navigation.PageTitre",
+                ["PageNo"] = "Navigation.PageIndex",
+                ["Message"] = "Navigation.Message",
+                ["Appuis"] = "Navigation.NombreAppuis",
+                ["Attente"] = "Navigation.EnAttente",
+                ["Lignes"] = "Menu.NombreLignes",
+                ["Choisie"] = "Menu.ChoixActuel",
+                ["Haut"] = "Menu.PeutMonter",
+                ["Bas"] = "Menu.PeutDescendre",
+                ["Pneus.Jeux"] = "Pneus.JeuxTexte",
+                ["1.Nom"] = "Ligne1.Libelle",
+                ["1.Valeur"] = "Ligne1.ValeurTexte",
+                ["1.C1"] = "Ligne1.Colonne1Texte",
+                ["1.C2"] = "Ligne1.Colonne2Texte",
+                ["1.C3"] = "Ligne1.Colonne3Texte",
+                ["1.Pos"] = "Ligne1.PositionTexte",
+                ["1.Classe"] = "Ligne1.CategorieTexte",
+                ["1.Couleur"] = "Ligne1.Couleur",
+                ["1.Petit"] = "Ligne1.PetitFormat",
+                ["1.Choisie"] = "Ligne1.Selectionnee",
+                ["1.Reglable"] = "Ligne1.Reglable",
+                ["1.Moi"] = "Ligne1.EstNotreVoiture",
+                ["2.Nom"] = "Ligne2.Libelle",
+                ["2.Valeur"] = "Ligne2.ValeurTexte",
+                ["2.C1"] = "Ligne2.Colonne1Texte",
+                ["2.C2"] = "Ligne2.Colonne2Texte",
+                ["2.C3"] = "Ligne2.Colonne3Texte",
+                ["2.Pos"] = "Ligne2.PositionTexte",
+                ["2.Classe"] = "Ligne2.CategorieTexte",
+                ["2.Couleur"] = "Ligne2.Couleur",
+                ["2.Petit"] = "Ligne2.PetitFormat",
+                ["2.Choisie"] = "Ligne2.Selectionnee",
+                ["2.Reglable"] = "Ligne2.Reglable",
+                ["2.Moi"] = "Ligne2.EstNotreVoiture",
+                ["3.Nom"] = "Ligne3.Libelle",
+                ["3.Valeur"] = "Ligne3.ValeurTexte",
+                ["3.C1"] = "Ligne3.Colonne1Texte",
+                ["3.C2"] = "Ligne3.Colonne2Texte",
+                ["3.C3"] = "Ligne3.Colonne3Texte",
+                ["3.Pos"] = "Ligne3.PositionTexte",
+                ["3.Classe"] = "Ligne3.CategorieTexte",
+                ["3.Couleur"] = "Ligne3.Couleur",
+                ["3.Petit"] = "Ligne3.PetitFormat",
+                ["3.Choisie"] = "Ligne3.Selectionnee",
+                ["3.Reglable"] = "Ligne3.Reglable",
+                ["3.Moi"] = "Ligne3.EstNotreVoiture",
+                ["4.Nom"] = "Ligne4.Libelle",
+                ["4.Valeur"] = "Ligne4.ValeurTexte",
+                ["4.C1"] = "Ligne4.Colonne1Texte",
+                ["4.C2"] = "Ligne4.Colonne2Texte",
+                ["4.C3"] = "Ligne4.Colonne3Texte",
+                ["4.Pos"] = "Ligne4.PositionTexte",
+                ["4.Classe"] = "Ligne4.CategorieTexte",
+                ["4.Couleur"] = "Ligne4.Couleur",
+                ["4.Petit"] = "Ligne4.PetitFormat",
+                ["4.Choisie"] = "Ligne4.Selectionnee",
+                ["4.Reglable"] = "Ligne4.Reglable",
+                ["4.Moi"] = "Ligne4.EstNotreVoiture",
+                ["5.Nom"] = "Ligne5.Libelle",
+                ["5.Valeur"] = "Ligne5.ValeurTexte",
+                ["5.C1"] = "Ligne5.Colonne1Texte",
+                ["5.C2"] = "Ligne5.Colonne2Texte",
+                ["5.C3"] = "Ligne5.Colonne3Texte",
+                ["5.Pos"] = "Ligne5.PositionTexte",
+                ["5.Classe"] = "Ligne5.CategorieTexte",
+                ["5.Couleur"] = "Ligne5.Couleur",
+                ["5.Petit"] = "Ligne5.PetitFormat",
+                ["5.Choisie"] = "Ligne5.Selectionnee",
+                ["5.Reglable"] = "Ligne5.Reglable",
+                ["5.Moi"] = "Ligne5.EstNotreVoiture",
+                ["6.Nom"] = "Ligne6.Libelle",
+                ["6.Valeur"] = "Ligne6.ValeurTexte",
+                ["6.C1"] = "Ligne6.Colonne1Texte",
+                ["6.C2"] = "Ligne6.Colonne2Texte",
+                ["6.C3"] = "Ligne6.Colonne3Texte",
+                ["6.Pos"] = "Ligne6.PositionTexte",
+                ["6.Classe"] = "Ligne6.CategorieTexte",
+                ["6.Couleur"] = "Ligne6.Couleur",
+                ["6.Petit"] = "Ligne6.PetitFormat",
+                ["6.Choisie"] = "Ligne6.Selectionnee",
+                ["6.Reglable"] = "Ligne6.Reglable",
+                ["6.Moi"] = "Ligne6.EstNotreVoiture",
+                ["7.Nom"] = "Ligne7.Libelle",
+                ["7.Valeur"] = "Ligne7.ValeurTexte",
+                ["7.C1"] = "Ligne7.Colonne1Texte",
+                ["7.C2"] = "Ligne7.Colonne2Texte",
+                ["7.C3"] = "Ligne7.Colonne3Texte",
+                ["7.Pos"] = "Ligne7.PositionTexte",
+                ["7.Classe"] = "Ligne7.CategorieTexte",
+                ["7.Couleur"] = "Ligne7.Couleur",
+                ["7.Petit"] = "Ligne7.PetitFormat",
+                ["7.Choisie"] = "Ligne7.Selectionnee",
+                ["7.Reglable"] = "Ligne7.Reglable",
+                ["7.Moi"] = "Ligne7.EstNotreVoiture",
+                ["Pneus.AVG.Usure"] = "Pneus.AVG.GommeRestanteTexte",
+                ["Pneus.AVG.Gomme"] = "Pneus.AVG.GommeCode",
+                ["Pneus.AVG.GommeCouleur"] = "Pneus.AVG.GommeCouleur",
+                ["Pneus.AVG.Reste"] = "Pneus.AVG.GommeRestante_Pct",
+                ["Pneus.AVG.Pression"] = "Pneus.AVG.PressionTexte",
+                ["Pneus.AVG.Temp"] = "Pneus.AVG.TemperatureTexte",
+                ["Pneus.AVG.Frein"] = "Pneus.AVG.TemperatureFreinTexte",
+                ["Pneus.AVG.Etat"] = "Pneus.AVG.EtatTexte",
+                ["Pneus.AVG.Couleur"] = "Pneus.AVG.EtatCouleur",
+                ["Pneus.AVD.Usure"] = "Pneus.AVD.GommeRestanteTexte",
+                ["Pneus.AVD.Gomme"] = "Pneus.AVD.GommeCode",
+                ["Pneus.AVD.GommeCouleur"] = "Pneus.AVD.GommeCouleur",
+                ["Pneus.AVD.Reste"] = "Pneus.AVD.GommeRestante_Pct",
+                ["Pneus.AVD.Pression"] = "Pneus.AVD.PressionTexte",
+                ["Pneus.AVD.Temp"] = "Pneus.AVD.TemperatureTexte",
+                ["Pneus.AVD.Frein"] = "Pneus.AVD.TemperatureFreinTexte",
+                ["Pneus.AVD.Etat"] = "Pneus.AVD.EtatTexte",
+                ["Pneus.AVD.Couleur"] = "Pneus.AVD.EtatCouleur",
+                ["Pneus.ARG.Usure"] = "Pneus.ARG.GommeRestanteTexte",
+                ["Pneus.ARG.Gomme"] = "Pneus.ARG.GommeCode",
+                ["Pneus.ARG.GommeCouleur"] = "Pneus.ARG.GommeCouleur",
+                ["Pneus.ARG.Reste"] = "Pneus.ARG.GommeRestante_Pct",
+                ["Pneus.ARG.Pression"] = "Pneus.ARG.PressionTexte",
+                ["Pneus.ARG.Temp"] = "Pneus.ARG.TemperatureTexte",
+                ["Pneus.ARG.Frein"] = "Pneus.ARG.TemperatureFreinTexte",
+                ["Pneus.ARG.Etat"] = "Pneus.ARG.EtatTexte",
+                ["Pneus.ARG.Couleur"] = "Pneus.ARG.EtatCouleur",
+                ["Pneus.ARD.Usure"] = "Pneus.ARD.GommeRestanteTexte",
+                ["Pneus.ARD.Gomme"] = "Pneus.ARD.GommeCode",
+                ["Pneus.ARD.GommeCouleur"] = "Pneus.ARD.GommeCouleur",
+                ["Pneus.ARD.Reste"] = "Pneus.ARD.GommeRestante_Pct",
+                ["Pneus.ARD.Pression"] = "Pneus.ARD.PressionTexte",
+                ["Pneus.ARD.Temp"] = "Pneus.ARD.TemperatureTexte",
+                ["Pneus.ARD.Frein"] = "Pneus.ARD.TemperatureFreinTexte",
+                ["Pneus.ARD.Etat"] = "Pneus.ARD.EtatTexte",
+                ["Pneus.ARD.Couleur"] = "Pneus.ARD.EtatCouleur",
+        };
+
         public IEnumerable<(string name, Func<object> get)> Properties()
+        {
+            var legacy = LegacyProperties().ToArray();
+            if (legacy.Length != CanonicalPropertyNames.Count) throw new InvalidOperationException("Catalogue BlackBox incomplet");
+            foreach (var p in legacy)
+            {
+                yield return p;
+                yield return ("Affichage.BlackBox." + CanonicalPropertyNames[p.name.Substring(9)], p.get);
+            }
+        }
+
+        IEnumerable<(string name, Func<object> get)> LegacyProperties()
         {
             yield return ("BlackBox.Page", () => Titles[page]);
             yield return ("BlackBox.PageNo", () => page);

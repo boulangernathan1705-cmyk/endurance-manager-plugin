@@ -1,4 +1,4 @@
-# Profil Stream Deck « Endurance Manager · FMT »
+# Profil Stream Deck « Endurance Manager · Racing »
 
 Stream Deck MK.2 (15 touches). Maquette validée par Nathan le 24/11/2026 : https://claude.ai/artifact/Gi7MJDFribekYZYFzec85g
 
@@ -10,21 +10,28 @@ Stream Deck MK.2 (15 touches). Maquette validée par Nathan le 24/11/2026 : http
    double-cliquer `C:\Program Files (x86)\SimHub\_Addons\StreamDeckPlugins\com.wotever.simhubdynamicbutton.streamDeckPlugin`.
 2. Plugin Endurance Manager : activer **Black box sur boutons** (rôles « FMT - … ») et **Réglages voiture en course**
    (rôles « EM - Profil 1/2/3 »).
-3. Double-cliquer `Endurance Manager FMT.streamDeckProfile`.
+3. Dans **Commandes & Black box → Stream Deck**, cliquer sur **Exporter le profil Racing**. Le fichier exporté est `Endurance Manager Racing.streamDeckProfile`.
 
 ## Ce qu'il montre
 
 - Accueil : les 3 profils (vert = actif, « conseillé » quand l'humidité de la piste le demande), demande d'arrêt,
-  limiteur, phares, essuie-glace, freins, réparations, appel de phares, et les dossiers Voiture, Stand, Pneus, Caméra,
+  limiteur, phares, essuie-glace, pénalités, réparations, appel de phares, et les dossiers Voiture, Stand, Pneus, Caméra,
   Poste.
+- Identité bleu nuit, or EM et l'emblème Discord développeur (image fournie le 26/11/2026).
+- Électronique : Adhérence (TC, coupure, glisse, ABS), Châssis (ARB, répartition, migration), Moteur (cartographie, recharge), dans l'ordre LMU.
+- Pénalités : type SG/DT/TEMPS, échéance exacte issue du menu STOP/GO si disponible, sinon estimation sur trois tours observés (préfixe ~). Aucune échéance inventée si le plugin démarre avec une pénalité active. Appui = effectuer/reporter le Stop & Go. Les freins restent sur la page Stands. Le décompte natif et la cartographie thermique restent à confirmer en jeu.
+- Phares : ON/OFF ; le mode auto/manuel doit être vérifié en jeu. Essuie-glaces : OFF/AUTO/LENT/RAPIDE.
 - Voiture et Stand : un réglage par colonne, plus en haut, valeur en direct au milieu, moins en bas.
 - Une couleur par famille : Voiture rouge, Stand orange, Pneus jaune, Poste vert, Caméra bleu.
 - Toutes les touches de réglage sont des boutons dynamiques de SimHub : image SVG, valeur en direct en bas, vert quand
   c'est actif (profil appliqué, limiteur, phares, essuie-glace), appui = rôle du Control Mapper. Chaque touche se
   retouche dans SimHub (« Edit in SimHub » dans le logiciel Stream Deck).
 - Valeurs en direct : propriétés SimHub (`DataCorePlugin.GameData.*`), FMT companion (`FMTCompanionPlugin.Pit.*`) et
-  plugin (`EnduranceManagerPlugin.Profils.N.Titre`, `.Actif`). Coupure TC, TC glisse, régén, migration et antiroulis :
-  LMU ne les donne pas à SimHub, la touche du milieu montre seulement le nom.
+  plugin (`EnduranceManagerPlugin.Profils.N.Titre`, `.Actif`). Les niveaux TC, coupure, glisse, ABS, carto, migration, antiroulis et la répartition proviennent de `EnduranceManagerPlugin.Voiture.Reglages.*` (mémoire LMU). La régénération est une puissance lue en kW, pas un niveau de réglage. Un tiret signale une valeur indisponible lorsque la télémétrie est présente. Le rendu réel doit être validé dans SimHub.
+
+- Ravitaillement : énergie virtuelle en % si disponible, sinon carburant en litres ; un tiret si le menu est indisponible. Les boutons +/− utilisent le choix du menu LMU existant.
+- Ne jamais définir d'image personnalisée dans Stream Deck sur une action SimHub : elle bloque le rendu dynamique. Réinitialiser l'icône par défaut si nécessaire. Le SVG est exclusivement configuré dans SimHub. Les dossiers et la navigation conservent leur image fixe.
+- Typographie adaptée par touche : grands chiffres pour les niveaux, police réduite pour les noms et états longs. Les tailles du moteur SimHub et le rendu sur MK.2 restent à vérifier en jeu.
 
 ## Refaire le profil
 
@@ -34,3 +41,27 @@ décrites dans `PAGES` de `build.py`.
 Format d'une touche : celui des boutons exportés par SimHub (`.shsdb`), gardé dans les réglages de l'action Stream
 Deck. Lu dans les modèles de SimHub (`SimHub\StreamDeckButtonsTemplates`) et dans une touche faite par Nathan le
 24/11/2026 (appui sur un rôle : `"OnPress": {"ActionMode": 3, "ControlMapperRoleName": "…"}`).
+
+## Finition graphique du 28/11/2026
+
+Boutons +/− simplifiés, valeurs de stands compactes, états de profils séparés, pilote unique grisé avec nom abrégé, demande de stand basée sur l'état de scoring et retour visuel temporaire d'appel de phares. Le cas sans autre pilote devient une commande sans changement au lieu d'une erreur. La correspondance de l'état de scoring, la détection du pilote unique et le rendu physique restent à confirmer en jeu. Aucun changement du contrat site.
+
+Ravitaillement : appui bref = un pas natif, maintien = cinq choix à partir de 0,5 s puis dix après 2 s, délai de 0,5 s après chaque écriture vérifiée. Limite de sécurité de six secondes par maintien. Aucune répétition mise en file ; relâchement, erreur, suspension ou arrêt LMU arrêtent les répétitions. Une écriture déjà transmise ne peut pas être annulée. Les autres commandes ne sont pas accélérées. Les rôles Énergie suivante/précédente gardent le même nom, y compris lorsqu'ils sont associés à un bouton physique du Control Mapper. À vérifier sur SimHub réel : la durée des appuis remonte effectivement jusqu'au Control Mapper.
+
+Le bouton Ouvrir le dossier permet de retrouver le profil exporté. L’ouverture du fichier par Windows ne constitue pas une confirmation de son import dans Stream Deck. Les tests de rejeu incluent le cas d'un pilote unique, le bornage des pas et l'annulation avant écriture. Les temps de maintien et le rendu dynamique ne peuvent être validés que sur matériel réel.
+
+## Ajustements après essai MK.2
+
+Retour sans logo. Demande de stand : texte calculé en C# depuis le même état scoring que la couleur (0–4 documentés dans pyLMUSharedMemory). Ravitaillement : maintien 0,3 s → 5 pas, 1 s → 10 pas, 2 s → 25 pas, reprise 150 ms après chaque écriture vérifiée, aucun empilement. Recharge : 0 kW est une valeur valide, et les touches sont grisées d'après la présence du moteur hybride, non d'après la valeur de régénération. La mémoire publique expose mRegen en kW, pas un indice de recharge distinct confirmé ; ne pas inventer un niveau. Phares : le mode AUTO exact reste non confirmé dans les données publiques ; OFF/AUTO évite de présenter les feux éteints comme un mode OFF certain. La propriété brute Voiture.Phares reste accessible pour confirmer les codes LMU en piste. Les deux limites sont à vérifier dans le vrai jeu. Aucun changement du contrat site.
+
+### Initialisation de la demande d'arrêt
+Le texte ON/OFF est intégré au même SVG conditionnel que la couleur, au lieu d'un champ RichLabel distinct. StreamDeck.PitRequestState est actualisé à chaque lecture scoring valide en temps réel, même avant l'état « en piste », et revient à -1 si aucune donnée valide n'est disponible. Aucun appui n'est nécessaire côté plugin pour initialiser la valeur. À confirmer dans SimHub réel : rafraîchissement automatique du bouton dynamique dès l'entrée dans la voiture.
+
+### Recharge : lecture du niveau sélectionné (28/11/2026)
+La touche Recharge ne lit plus mRegen (kW, valeur signalée incorrecte en piste). Elle affiche StreamDeck.RegenLevelText, issu de VM_REGEN_LEVEL dans CarSetupOverview, avec la conversion demandée 0 = OFF, 1–10 = 20–200 kW. Une lecture locale indépendante au maximum une fois par seconde quand la propriété est consultée et que le pilote conduit une hybride ; pas d'appel au site, pas de modification de la lecture historique GameApi.Setup, pas de changement des commandes +/−. Valeur absente, invalide ou réponse de plus de 4 secondes : tiret. Le niveau brut est disponible dans StreamDeck.RegenLevel. Limite importante : l'API peut encore renvoyer le réglage garage figé en piste même si on la relit, et le pas de 20 kW reste à vérifier sur la recharge réelle. Les tests synthétiques vérifient l'extraction et la conversion, pas la fraîcheur réelle des données LMU. Ne pas remplacer la valeur par une estimation au compteur sans validation.
+
+### Essuie-glaces et diagnostic recharge (28/11/2026)
+Les codes 0/1/2/3 sont documentés dans pyLMUSharedMemory (`lmu_data.py`, mWiperState). La touche conserve son emplacement, son identifiant et son rôle ; le texte est désormais dans le même SVG conditionnel que la couleur, à l’image de Demande stand. État absent = tiret. Le diagnostic local compare le code essuie-glaces, VM_REGEN_LEVEL lu dans le garage, mRegen brut et état moteur. Aucun compteur de clics ni modification du rôle recharge ; la source du niveau en piste reste à valider matériellement avant de modifier son affichage.
+
+### Demande stand : état avant le premier appui (29/11/2026)
+Retour en jeu : `StreamDeck.PitRequestState` vaut -1 avant le premier appui. La lecture dédiée du scoring ne dépend plus de la disponibilité de la télémétrie physique ni du drapeau realtime. Elle utilise la voiture marquée joueur, ou une correspondance unique avec le slot télémétrie du joueur local. Aucun changement de la lecture historique ni de la touche. Le diagnostic expose `StreamDeck.PitScoringRaw` et l’état converti : -1 si joueur non identifié, 0–4 pour les codes documentés, autre valeur conservée brute mais non interprétée. Les tests synthétiques couvrent le scoring avant realtime, la présence d’un adversaire, l’absence ou l’ambiguïté du joueur et les codes inconnus. Si LMU fournit encore un code inconnu, le matériel reste à vérifier : ne pas forcer OFF.

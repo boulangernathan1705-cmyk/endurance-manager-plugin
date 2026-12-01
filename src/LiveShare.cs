@@ -36,7 +36,7 @@ namespace EnduranceManager.SimHub
         const string Api = "http://localhost:6397/rest/";
 
         readonly Func<LinkCode> code;
-        readonly HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+        readonly HttpClient client = new HttpClient(new Perf.SiteHandler(null)) { Timeout = TimeSpan.FromSeconds(3) };
         // The track's map is big (250 Ko at Le Mans) and the game is slow to give it while driving: more time, and it is
         // asked again 20 s later when it did not come.
         readonly HttpClient mapClient = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
@@ -71,14 +71,15 @@ namespace EnduranceManager.SimHub
         Dictionary<string, double> usage = new Dictionary<string, double>();
         DateTime numbersAt;
         int reading;
+        sealed class LocalLevels { public string Track; public int Session; public DateTime At; public JArray Rows; }
+        volatile LocalLevels localLevels;
         // The track's outline from the game (watch/trackmap), once per track, kept when it matches the car's position.
         string mapTrack;
         List<double[]> mapPoints, mapRaw;
         // The time at each percent of the lap from the best lap driven, kept per car and track while SimHub runs:
         // the qualifying lap still serves in the race, and after a driver swap.
         readonly Dictionary<string, double[]> profiles = new Dictionary<string, double[]>();
-        string veCar;
-        bool hasEnergy;
+        readonly VirtualEnergyTracker energyTracker = new VirtualEnergyTracker();
 
         public LiveShare(Func<LinkCode> code)
         {
@@ -94,6 +95,7 @@ namespace EnduranceManager.SimHub
         }
 
         static double F64(byte[] b, int at) => BitConverter.ToDouble(b, at);
+        static float F32(byte[] b, int at) => BitConverter.ToSingle(b, at);
         static int I32(byte[] b, int at) => BitConverter.ToInt32(b, at);
         static short I16(byte[] b, int at) => BitConverter.ToInt16(b, at);
         static string Text(byte[] b, int at, int size)
@@ -113,6 +115,17 @@ namespace EnduranceManager.SimHub
         }
 
         public bool Watching => watching;
+        public bool Connected => socket?.State == WebSocketState.Open;
+
+        // The car's frames waiting to go: 2 s at most (30 a second), the most recent kept. A slow or blocked send never
+        // lets them pile up (29/11/2026 audit: the frames of a quick message not sent yet were added up without a limit).
+        internal const int MaxFrames = 60;
+        internal static List<object[]> Recent(List<object[]> all)
+        {
+            if (all.Count <= MaxFrames) return all;
+            Perf.Count("Partage · images voiture abandonnées (plus de 2 s)", all.Count - MaxFrames);
+            return all.GetRange(all.Count - MaxFrames, MaxFrames);
+        }
 
         // Called on every reading of the game (thirty a second while watched, 2.4.0): kept only while a page watches,
         // at most 2 s of them.
@@ -120,7 +133,7 @@ namespace EnduranceManager.SimHub
         {
             if (!watching) return;
             var frame = new object[] { R(s.LapDist, 0), R(s.Speed, 1), R(s.Throttle * 100, 0), R(s.BrakePedal * 100, 0), R(s.Steer * 100, 0), s.Gear };
-            lock (gate) { frames.Add(frame); if (frames.Count > 60) frames.RemoveAt(0); }
+            lock (gate) { frames.Add(frame); if (frames.Count > MaxFrames) { frames.RemoveAt(0); Perf.Count("Partage · images voiture abandonnées (plus de 2 s)"); } }
         }
 
         // Nine times a second between two snapshots, while a page watches: the frames read since the last message and,
@@ -146,8 +159,9 @@ namespace EnduranceManager.SimHub
                 if (frames.Count > 0) { message["tm"] = frames; frames = new List<object[]>(); }
                 if (positions != null) message["pos"] = positions;
                 if (fastPending != null && fastPending.TryGetValue("tm", out var older) && message.TryGetValue("tm", out var newer))
-                    message["tm"] = ((List<object[]>)older).Concat((List<object[]>)newer).ToList();
+                    message["tm"] = Recent(((List<object[]>)older).Concat((List<object[]>)newer).ToList());
                 else if (fastPending != null && fastPending.ContainsKey("tm") && !message.ContainsKey("tm")) message["tm"] = fastPending["tm"];
+                if (fastPending != null) Perf.Count("Partage · messages rapides remplacés avant envoi");
                 fastPending = message;
             }
             wake.Set();
@@ -160,7 +174,7 @@ namespace EnduranceManager.SimHub
             if (s.Control < 0 || s.Control > 1) return;
             Snapshot message;
             try { message = Build(b, s, recorder, api, computed); } catch { return; }
-            lock (gate) { pending = message; offeredAt = DateTime.Now; }
+            lock (gate) { if (pending != null) Perf.Count("Partage · instantanés remplacés avant envoi"); pending = message; offeredAt = DateTime.Now; }
             wake.Set();
             Numbers(s);
         }
@@ -175,24 +189,63 @@ namespace EnduranceManager.SimHub
         {
             if (s.Control < 0 || s.Control > 1) return null;
             var snap = Build(b, s, recorder, api, computed, false);
-            if (read) Numbers(s);
+            if (read) Numbers(s, false);
             var all = JObject.FromObject(snap.Top);
             all["v"] = 2;
             all["me"] = JObject.FromObject(snap.Me);
             all["field"] = JArray.FromObject(snap.Field);
+            // Local wall uses the identical full-precision calculation as the black box.
+            all["wallTyreTemps"] = JArray.FromObject(s.Wheels.Select(w => w.Off ? (double?)null : R(BlackBoxPages.TyreTemperature(w.Temp, w.InnerIn, w.InnerMid, w.InnerOut), 1)).ToArray());
+            all["wallBrakeTemps"] = JArray.FromObject(s.Wheels.Select(w => R(w.Brake, 1)).ToArray());
+            all["me"]["underYellow"] = s.UnderYellow;
+            var levels = localLevels;
+            if (levels != null && levels.Track == s.Track && levels.Session == s.Session && DateTime.UtcNow-levels.At <= TimeSpan.FromSeconds(25)) all["wallLevels"] = levels.Rows.DeepClone();
             return all;
         }
 
+        // Lightweight local traffic only; no room calculations, no network sharing.
+        // pitEntry: the game's official start of the pit lane (REST GetGameState.PitEntryDist), null when unknown.
+        public static object LocalTraffic(byte[] b, Sample s, double? pitEntry = null, BlackBoxRow[] relative = null)
+        {
+            double length = F64(b, ScoringInfo + 88);
+            if (!(length > 0) || double.IsInfinity(length)) return null;
+            int count = Math.Max(0, Math.Min(I32(b, ScoringInfo + 104), MaxVehicles));
+            var cars = new List<object[]>(count);
+            double? own = null, farthestBox = null;
+            bool entryKnown = pitEntry >= 0 && pitEntry < length;
+            for (int i = 0; i < count; i++)
+            {
+                int at = VehScoring + i * VehSize;
+                // mPitLapDist (+524, float): where each car's own pit box is along the lap. The farthest box after the
+                // official entry gives the official length of the box area.
+                double box = F32(b, at + 524);
+                if (entryKnown && box > 0 && box < length) { double from = ((box - pitEntry.Value) % length + length) % length; if (from < length / 2 && (farthestBox == null || from > farthestBox)) farthestBox = from; }
+                double d = F64(b, at + 104);
+                if (double.IsNaN(d) || double.IsInfinity(d) || b[at + 507] != 0 || (sbyte)b[at + 103] != 0) continue;
+                // mLocalVel (+288, 3 doubles, m/s): the game's own speed of every car, equal to the REST API's.
+                double vx = F64(b, at + 288), vy = F64(b, at + 296), vz = F64(b, at + 304), v = Math.Sqrt(vx * vx + vy * vy + vz * vz) * 3.6;
+                int id = I32(b, at);
+                if (id == s.Id) own = d;
+                cars.Add(new object[] { id, R(d, 1), b[at + 198] != 0, b[at + 505] == 1, (sbyte)b[at + 102], double.IsNaN(v) || double.IsInfinity(v) ? (double?)null : R(v, 1) });
+            }
+            // Positions come from the scoring block (5 Hz): they carry its clock mCurrentET, never the 100 Hz telemetry
+            // clock, so a frame whose positions did not move keeps the same time and the page skips it.
+            double et = F64(b, ScoringInfo + 68);
+            if (double.IsNaN(et) || double.IsInfinity(et)) return null;
+            var pit = entryKnown ? new { entry = R(pitEntry.Value, 1), boxes = farthestBox.HasValue ? R(farthestBox.Value, 1) : (double?)null } : null;
+            return new { track = s.Track, session = s.Session, et = R(et, 3), length, me = s.Id, dist = R(own ?? s.LapDist, 1), pit, yellow = s.UnderYellow == 1, sectors = s.SectorFlags, cars, relative, inputs = new[] { R(s.Throttle * 100, 1), R(s.BrakePedal * 100, 1), R(s.Steer * 100, 1), R(s.Speed, 1) } };
+        }
+
         // The game's API every 20 s for the cars' numbers (and once per track for its map).
-        void Numbers(Sample s)
+        void Numbers(Sample s, bool wantMap = true)
         {
             if (DateTime.Now - numbersAt > TimeSpan.FromSeconds(20) && Interlocked.Exchange(ref reading, 1) == 0)
             {
                 numbersAt = DateTime.Now;
-                string track = s.Track;
+                string track = s.Track; int session = s.Session;
                 double x = s.X, z = s.Z;
                 bool onTrack = !s.InPits && s.Speed > 50;
-                ThreadPool.QueueUserWorkItem(_ => { try { ReadGame(track, x, z, onTrack); } catch { } finally { reading = 0; } });
+                ThreadPool.QueueUserWorkItem(_ => { try { ReadGame(track, session, x, z, onTrack, wantMap); } catch { } finally { reading = 0; } });
             }
         }
 
@@ -238,12 +291,13 @@ namespace EnduranceManager.SimHub
                     // the flag shown to the car (6 blue) and under yellow.
                     wheels, b[at + 457], b[at + 504], b[at + 505],
                     // Computed.cs: laps since the car left the pits, its last lane and box times (s).
-                    computed?.OutLaps(id, I16(b, at + 100)), computed?.Pit(id)?.Lane, computed?.Pit(id)?.Box
+                    computed?.OutLaps(id, I16(b, at + 100)), computed?.Pit(id)?.Lane, computed?.Pit(id)?.Box,
+                    // Plugin mur: lap of the last stop, and while in the lane, lane and box times so far (s).
+                    computed?.StopLap(id), computed?.LaneNow(id), computed?.BoxNow(id)
                 });
             }
             // A car without virtual energy (LMP2) shows its fuel instead: energy counts once the game gave some.
-            if (veCar != s.Car) { veCar = s.Car; hasEnergy = false; }
-            if (s.Energy > 0.01) hasEnergy = true;
+            bool hasEnergy = energyTracker.Observe(s);
             var session = recorder.Current;
             string profileKey = s.Track + "|" + s.Car;
             if (session?.Trace != null && length > 100)
@@ -300,13 +354,13 @@ namespace EnduranceManager.SimHub
                     ["bias"] = s.RearBrakeBias > 0 && s.RearBrakeBias < 1 ? R((1 - s.RearBrakeBias) * 100, 1) : null
                 },
                 ["limits"] = b[ScoringInfo + 352] > 0 ? R((double)s.TrackLimitsSteps / b[ScoringInfo + 352], 2) : null,
-                ["battery"] = s.Battery > 0 ? R(s.Battery * 100, 1) : null, ["regen"] = R(s.Regen, 1), ["delta"] = R(s.DeltaBest, 2),
+                ["battery"] = Telemetry.BatteryPercent(s), ["regen"] = R(s.Regen, 1), ["delta"] = R(s.DeltaBest, 2),
                 ["water"] = R(s.Water, 1), ["oil"] = R(s.Oil, 1),
                 // Plugin 2.5: the aids at work, limiters, wipers, lift and coast, the hybrid motor, the game's gaps to the
                 // cars ahead and behind (s), the last impact, the flag shown to us.
                 ["aids"] = new Dictionary<string, object> { ["abs"] = s.AbsOn, ["tc"] = s.TcOn, ["pitLimiter"] = s.PitLimiter, ["limiter"] = s.SpeedLimiter, ["wipers"] = s.Wipers, ["lights"] = s.Headlights },
                 ["liftCoast"] = s.LiftCoast,
-                ["motor"] = s.MotorState == 0 ? null : new Dictionary<string, object> { ["state"] = s.MotorState, ["temp"] = R(s.MotorTemp, 1), ["water"] = R(s.MotorWater, 1), ["rpm"] = R(s.MotorRpm, 0), ["torque"] = R(s.MotorTorque, 1), ["soc"] = s.Battery > 0 ? R(s.Battery * 100, 1) : null },
+                ["motor"] = s.MotorState == 0 ? null : new Dictionary<string, object> { ["state"] = s.MotorState, ["temp"] = R(s.MotorTemp, 1), ["water"] = R(s.MotorWater, 1), ["rpm"] = R(s.MotorRpm, 0), ["torque"] = R(s.MotorTorque, 1), ["soc"] = Telemetry.BatteryPercent(s) },
                 ["gaps"] = new[] { R(Math.Abs(s.GapAhead), 3), R(s.GapBehind, 3) },
                 ["impact"] = s.ImpactET > 0 ? new[] { R(s.ImpactET, 2), R(s.ImpactForce, 0) } : null,
                 ["flag"] = s.Flag, ["pitState"] = s.PitStateScoring,
@@ -484,7 +538,7 @@ namespace EnduranceManager.SimHub
         }
 
         // The game's standings for the car numbers, every driver's last lap from the strategy screen, and its map of the track once per track.
-        void ReadGame(string track, double x, double z, bool onTrack)
+        void ReadGame(string track, int session, double x, double z, bool onTrack, bool wantMap)
         {
             var standings = Get(client, "watch/standings");
             var list = standings as JArray ?? standings?.Children<JProperty>().Select(p => p.Value).OfType<JArray>().FirstOrDefault();
@@ -498,6 +552,8 @@ namespace EnduranceManager.SimHub
                     if (slot.HasValue && number != null && number.Type != JTokenType.Null && number.ToString().Trim() != "") found[(int)slot.Value] = number.ToString().Trim();
                 }
                 if (found.Count > 0) numbers = found;
+                var levelRows = new JArray(list.OfType<JObject>().Where(car => Value(car["slotID"] ?? car["slotId"] ?? car["id"]).HasValue).Select(car => new JObject { ["slotID"] = (car["slotID"] ?? car["slotId"] ?? car["id"]).DeepClone(), ["veFraction"] = car["veFraction"]?.DeepClone(), ["fuelFraction"] = car["fuelFraction"]?.DeepClone() }));
+                localLevels = new LocalLevels { Track = track, Session = session, At = DateTime.UtcNow, Rows = levelRows };
             }
             var levels = Get(client, "strategy/usage") as JObject;
             if (levels != null)
@@ -515,6 +571,7 @@ namespace EnduranceManager.SimHub
                 }
                 usage = found;
             }
+            if (!wantMap) return;
             if (mapTrack != track) { mapTrack = track; mapRaw = null; mapPoints = null; }
             if (mapRaw == null && mapPoints == null)
             {
@@ -561,7 +618,7 @@ namespace EnduranceManager.SimHub
                     snap = pending; pending = null; fast = fastPending; fastPending = null;
                     last = frames; frames = new List<object[]>();
                     // A quick message not sent yet: its frames go with the snapshot, or back with the next quick one.
-                    if (fast != null && fast.TryGetValue("tm", out var early)) last = ((List<object[]>)early).Concat(last).ToList();
+                    if (fast != null && fast.TryGetValue("tm", out var early)) last = Recent(((List<object[]>)early).Concat(last).ToList());
                     if (snap == null && fast != null) { if (last.Count > 0) fast["tm"] = last; else fast.Remove("tm"); last = new List<object[]>(); }
                 }
                 if (snap == null && fast != null)
@@ -571,6 +628,7 @@ namespace EnduranceManager.SimHub
                     try
                     {
                         var quick = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(fast));
+                        Perf.Count("Partage · messages rapides"); Perf.Count("Partage · octets utiles envoyés", quick.Length); Perf.Max("Partage · plus gros message rapide (octets)", quick.Length);
                         if (!socket.SendAsync(new ArraySegment<byte>(quick), WebSocketMessageType.Text, true, CancellationToken.None).Wait(2000)) throw new TimeoutException();
                     }
                     catch { Drop("Coupé, nouvel essai dans " + backoff + " s"); }
@@ -588,6 +646,7 @@ namespace EnduranceManager.SimHub
                     string message = Encode(snap, watching ? last : null);
                     if (message == null) continue;
                     var bytes = Encoding.UTF8.GetBytes(message);
+                    Perf.Count("Partage · messages complets"); Perf.Count("Partage · octets utiles envoyés", bytes.Length); Perf.Max("Partage · plus gros message complet (octets)", bytes.Length);
                     if (!socket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, CancellationToken.None).Wait(5000)) throw new TimeoutException();
                     SentAt = DateTime.Now;
                     backoff = 5;
@@ -598,19 +657,46 @@ namespace EnduranceManager.SimHub
             Close();
         }
 
+        // The link the open connection belongs to (LinkCode.QueueId): another code, the connection and what waits go.
+        string socketLink;
+
+        // The code changed (or was removed) since the connection opened: closed at once, and nothing built for the old
+        // link is sent with the new one. Called by the plugin when the code changes, and before each message.
+        public void LinkChanged()
+        {
+            lock (gate) { pending = null; fastPending = null; frames = new List<object[]>(); }
+            Close();
+            socketLink = null;
+            needFull = needMap = true;
+            backoff = 5;
+            retryAt = DateTime.MinValue;
+            wake.Set();
+        }
+
         bool Open()
         {
+            string current = code()?.QueueId;
+            if (socket != null && socketLink != current) LinkChanged();
             if (socket != null && socket.State == WebSocketState.Open) return true;
             if (DateTime.Now < retryAt) return false;
             var link = code();
             if (link == null) { Status = "Colle ton code de liaison pour partager"; retryAt = DateTime.Now.AddSeconds(30); return false; }
             Close();
             var opened = new ClientWebSocket();
-            opened.Options.SetRequestHeader("Authorization", "Bearer " + link.Token);
             opened.Options.KeepAliveInterval = TimeSpan.FromSeconds(20);
-            var uri = new Uri(RelayUrl(link) ?? Regex.Replace(link.Origin, "^https://", "wss://") + "/api/combos/plugin/live");
+            string relay = RelayUrl(link);
+            Uri uri;
+            if (relay != null) uri = new Uri(relay);
+            else
+            {
+                // No relay: the site itself, the only place the pilot's permanent key is ever sent (LinkCode.TrustedOrigin).
+                uri = new Uri(Regex.Replace(link.Origin, "^https://", "wss://") + "/api/combos/plugin/live");
+                opened.Options.SetRequestHeader("Authorization", "Bearer " + link.Token);
+            }
+            Perf.Count("Partage · connexions au relais");
             if (!opened.ConnectAsync(uri, CancellationToken.None).Wait(10000) || opened.State != WebSocketState.Open) { opened.Dispose(); throw new TimeoutException(); }
             socket = opened;
+            socketLink = link.QueueId;
             // A new connection: everything again, as if watched with the map until the site says otherwise.
             needMap = needFull = watching = mapShown = true;
             ThreadPool.QueueUserWorkItem(_ => Listen(opened));
@@ -626,13 +712,28 @@ namespace EnduranceManager.SimHub
                 using (var request = new HttpRequestMessage(HttpMethod.Get, link.Origin + "/api/combos/plugin/live/pass"))
                 {
                     request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", link.Token);
-                    var response = client.SendAsync(request).GetAwaiter().GetResult();
-                    if (!response.IsSuccessStatusCode) return null;
-                    string url = (string)JObject.Parse(response.Content.ReadAsStringAsync().GetAwaiter().GetResult())["url"];
-                    return url != null && url.StartsWith("wss://") ? url : null;
+                    using (var response = client.SendAsync(request).GetAwaiter().GetResult())
+                    {
+                        if (!response.IsSuccessStatusCode) return null;
+                        string url = (string)JObject.Parse(response.Content.ReadAsStringAsync().GetAwaiter().GetResult())["url"];
+                        return RelayAllowed(url) ? url : null;
+                    }
                 }
             }
             catch { return null; }
+        }
+
+        // The relay's address handed by the site: wss on the team's relay (second Cloudflare account) or a subdomain of
+        // the site, with only a short pass in it (5 min, one community room, shared/relay-pass.mjs). Nothing else is
+        // followed: a site answering any other address would not get the plugin to connect there.
+        public const string RelayHost = "app-endurance-manager-relais.espritcanin02.workers.dev";
+        public static bool RelayAllowed(string url)
+        {
+            if (url == null || url.Length > 4096 || !Uri.TryCreate(url, UriKind.Absolute, out var uri)) return false;
+            if (uri.Scheme != "wss" || !uri.IsDefaultPort || !string.IsNullOrEmpty(uri.UserInfo) || uri.AbsolutePath != "/socket") return false;
+            if (!(uri.Host == RelayHost || uri.Host == "endurance-manager.app" || uri.Host.EndsWith(".endurance-manager.app", StringComparison.Ordinal))) return false;
+            var query = uri.Query.TrimStart('?').Split('&');
+            return query.Length == 1 && query[0].StartsWith("pass=", StringComparison.Ordinal) && query[0].Length > 5;
         }
 
         // The site's messages, until it closes the connection (then it is let go, and opened again at the next snapshot).
@@ -652,6 +753,7 @@ namespace EnduranceManager.SimHub
                             if (part.MessageType == WebSocketMessageType.Close) throw new WebSocketException();
                             text.Write(buffer, 0, part.Count);
                         } while (!part.EndOfMessage && text.Length < 65536);
+                        Perf.Count("Partage · messages reçus"); Perf.Count("Partage · octets utiles reçus", text.Length);
                         Heard(Encoding.UTF8.GetString(text.ToArray()));
                     }
                 }
@@ -662,6 +764,7 @@ namespace EnduranceManager.SimHub
 
         void Drop(string status)
         {
+            Perf.Count("Partage · coupures (nouvel essai)");
             Close();
             retryAt = DateTime.Now.AddSeconds(backoff);
             Status = status;

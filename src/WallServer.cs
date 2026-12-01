@@ -25,6 +25,7 @@ namespace EnduranceManager.SimHub
     {
         public const int FirstPort = 8686;
         readonly Func<object> view;
+        readonly Func<object> traffic;
         readonly Action<int, int, int, int> placed;
         readonly Func<string, object> state;
         readonly Func<string, object> act;
@@ -37,9 +38,10 @@ namespace EnduranceManager.SimHub
 
         // view: what /vue answers (the wall and the active profile); placed: the window's place and size, from this PC.
         // state, act: the plugin's screen (ScreenApi), on this PC only; state gets the query (« bb=1 »: the page of FMT companion).
-        public WallServer(Func<object> view, Action<int, int, int, int> placed, Func<string, object> state = null, Func<string, object> act = null)
+        public WallServer(Func<object> view, Action<int, int, int, int> placed, Func<string, object> state = null, Func<string, object> act = null, Func<object> traffic = null)
         {
             this.view = view;
+            this.traffic = traffic;
             this.placed = placed;
             this.state = state;
             this.act = act;
@@ -77,45 +79,136 @@ namespace EnduranceManager.SimHub
             listener = null;
         }
 
+        // Limits (0.3.0, docs/securite-0.3.0.md): at most 24 requests served at once, 16 from the network, 6 from one
+        // address; a request must arrive whole within 3 s and be answered within 5 s; a body over 64 Ko is refused.
+        // A slow or flooding device on the wifi can no longer hold the plugin's threads.
+        public const int MaxConnections = 24, MaxNetwork = 16, MaxPerAddress = 6, MaxBody = 65536;
+        const int HeadMs = 3000, TotalMs = 5000;
+        int open, openNetwork;
+        readonly Dictionary<string, int> perAddress = new Dictionary<string, int>();
+        // The key the tablet needs (QR code and address of the plugin's screen), kept in the plugin's settings.
+        public string Key { get; set; }
+
         void Loop()
         {
             while (running)
             {
                 TcpClient client;
                 try { client = listener.AcceptTcpClient(); } catch { if (!running) return; Thread.Sleep(200); continue; }
-                ThreadPool.QueueUserWorkItem(_ => Serve(client));
+                var remote = (client.Client.RemoteEndPoint as IPEndPoint)?.Address;
+                bool local = remote != null && IPAddress.IsLoopback(remote);
+                string address = remote?.ToString() ?? "?";
+                if (!Admit(local, address)) { try { client.Client.Close(0); } catch { } client.Dispose(); continue; }
+                // Its own short-lived thread (at most MaxConnections of them), never SimHub's or the plugin's thread pool:
+                // a slow client can never delay the game's readings done on the pool. Cut after 5 s whatever happens.
+                var timer = new Timer(_ => { try { client.Client.Close(0); } catch { } }, null, TotalMs, Timeout.Infinite);
+                try
+                {
+                    new Thread(() => { try { Serve(client, local); } finally { timer.Dispose(); Leave(local, address); } }, 256 * 1024)
+                    { IsBackground = true, Name = "EnduranceManager.Mur.Requete" }.Start();
+                }
+                catch { timer.Dispose(); Leave(local, address); client.Dispose(); }
             }
         }
 
-        void Serve(TcpClient client)
+        bool Admit(bool local, string address)
+        {
+            lock (perAddress)
+            {
+                if (open >= MaxConnections) return false;
+                if (!local)
+                {
+                    perAddress.TryGetValue(address, out int mine);
+                    if (openNetwork >= MaxNetwork || mine >= MaxPerAddress) return false;
+                    perAddress[address] = mine + 1;
+                    openNetwork++;
+                }
+                open++;
+                return true;
+            }
+        }
+
+        void Leave(bool local, string address)
+        {
+            lock (perAddress)
+            {
+                open--;
+                if (local) return;
+                openNetwork--;
+                if (perAddress.TryGetValue(address, out int mine) && mine > 1) perAddress[address] = mine - 1; else perAddress.Remove(address);
+            }
+        }
+
+        // For the diagnostic and the tests: requests being served now.
+        public int Serving { get { lock (perAddress) return open; } }
+
+        static bool IsAddressHost(string host)
+        {
+            // « 192.168.1.20:8686 », « localhost:8686 », « [::1]:8686 »: an address, never a name (no DNS rebinding).
+            string name = host.StartsWith("[") ? host.Substring(1, Math.Max(0, host.IndexOf(']') - 1)) : host.Contains(":") ? host.Substring(0, host.LastIndexOf(':')) : host;
+            return name == "localhost" || IPAddress.TryParse(name, out _);
+        }
+
+        static string Cookie(List<string> head, string name)
+        {
+            foreach (var part in Header(head, "cookie").Split(';'))
+            {
+                var kv = part.Trim().Split(new[] { '=' }, 2);
+                if (kv.Length == 2 && kv[0] == name) return kv[1];
+            }
+            return null;
+        }
+
+        void Serve(TcpClient client, bool local)
         {
             using (client)
             {
                 try
                 {
-                    client.ReceiveTimeout = 3000; client.SendTimeout = 3000;
+                    client.ReceiveTimeout = HeadMs; client.SendTimeout = 3000;
                     var stream = client.GetStream();
-                    var head = ReadHead(stream);
+                    long perfHead = Perf.Begin();
+                    var head = ReadHead(stream, HeadMs);
+                    if (head == null) return;
                     var parts = head.Count > 0 ? head[0].Split(' ') : new string[0];
                     if (parts.Length < 2 || (parts[0] != "GET" && parts[0] != "POST")) { Send(stream, 405, "text/plain", Encoding.UTF8.GetBytes("GET ou POST")); return; }
                     string target = parts[1], path = target.Split('?')[0].TrimStart('/'), query = target.Contains("?") ? target.Substring(target.IndexOf('?') + 1) : "";
-                    bool local = client.Client.RemoteEndPoint is IPEndPoint remote && IPAddress.IsLoopback(remote.Address);
+                    string host = Header(head, "host").ToLowerInvariant();
+                    // A page of another site (Sec-Fetch-Site sent by Edge, Chrome, WebView2) never reads nor drives the plugin.
+                    string site = Header(head, "sec-fetch-site").ToLowerInvariant();
+                    bool crossSite = site == "cross-site" || site == "same-site";
+                    if (!IsAddressHost(host) || (crossSite && path != "" && path != "index.html")) { Send(stream, 403, "text/plain", Encoding.UTF8.GetBytes("Interdit")); return; }
                     // The screen: this PC only, asked by its own page (a header no other site can send without asking first),
                     // with a Host of this PC (no page of the web renamed to point here).
-                    string host = Header(head, "host").ToLowerInvariant();
                     bool screen = local && Header(head, "x-em") == "1" && (host.StartsWith("localhost:") || host.StartsWith("127.0.0.1:"));
                     if (path == "etat" || path == "action")
                     {
                         if (!screen || state == null) { Send(stream, 403, "text/plain", Encoding.UTF8.GetBytes("Interdit")); return; }
                         object answer;
-                        if (path == "etat") answer = state(query);
+                        // Mesure avancée: the whole request by kind of page, then building, JSON and sending apart.
+                        long perfAsk = Perf.Begin();
+                        string kind = path == "etat" && perfAsk != 0 ? Perf.ScreenKind(query) : null;
+                        if (path == "etat")
+                        {
+                            if (kind != null) { Perf.End("8r écran · réception de la requête (connexion locale)", perfHead); Perf.Count("Écran · /etat · " + kind); Perf.Ui(query); }
+                            answer = state(query);
+                            Perf.End("8a écran · construire l'état · " + kind, perfAsk);
+                        }
                         else
                         {
                             if (parts[0] != "POST") { Send(stream, 405, "text/plain", Encoding.UTF8.GetBytes("POST")); return; }
-                            int.TryParse(Header(head, "content-length"), out int length);
-                            answer = act(ReadBody(stream, Math.Max(0, Math.Min(length, 65536))));
+                            if (!int.TryParse(Header(head, "content-length"), out int length) || length < 0) { Send(stream, 411, "text/plain", Encoding.UTF8.GetBytes("Longueur requise")); return; }
+                            if (length > MaxBody) { Send(stream, 413, "text/plain", Encoding.UTF8.GetBytes("Trop gros")); return; }
+                            string body = ReadBody(stream, length);
+                            if (body == null) return;
+                            answer = act(body);
                         }
-                        Send(stream, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(answer)));
+                        long perfJson = Perf.Begin();
+                        var json = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(answer));
+                        if (kind != null) { Perf.End("8b écran · JSON · " + kind, perfJson); Perf.Count("Écran · octets de /etat", json.Length); }
+                        long perfSend = Perf.Begin();
+                        Send(stream, 200, "application/json; charset=utf-8", json);
+                        if (kind != null) { Perf.End("8c écran · envoi", perfSend); Perf.End("8 écran · total · " + kind, perfAsk); }
                         return;
                     }
                     if (parts[0] != "GET") { Send(stream, 405, "text/plain", Encoding.UTF8.GetBytes("GET")); return; }
@@ -128,32 +221,75 @@ namespace EnduranceManager.SimHub
                         else Send(stream, 404, "text/plain", Encoding.UTF8.GetBytes("Introuvable"));
                         return;
                     }
-                    // The mur: on the wifi only while its module is on (the server stays up on this PC for the screen).
+                    // The mur: on the wifi only while its module is on (the server stays up on this PC for the screen),
+                    // and with the key shown by the plugin (QR code): once given, a cookie keeps it on the tablet.
                     if (!local && !Network) { Send(stream, 403, "text/plain", Encoding.UTF8.GetBytes("Interdit")); return; }
+                    string cookie = null;
+                    if (!local && !string.IsNullOrEmpty(Key))
+                    {
+                        string given = Query(query, "k");
+                        if (given == Key) cookie = "em_mur=" + Key + "; Path=/; Max-Age=31536000; SameSite=Strict; HttpOnly";
+                        else if (Cookie(head, "em_mur") != Key) { Send(stream, 403, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(Locked)); return; }
+                    }
                     if (path == "vue")
-                        Send(stream, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(view())));
+                    {
+                        long perfVue = Perf.Begin();
+                        var json = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(view()));
+                        Send(stream, 200, "application/json; charset=utf-8", json, cookie);
+                        if (perfVue != 0) { Perf.End(local ? "10 mur · /vue (ce PC)" : "10 mur · /vue (tablette)", perfVue); Perf.Count("Mur · octets de /vue", json.Length); }
+                    }
+                    else if (path == "traffic" && traffic != null)
+                    {
+                        var json = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(traffic()));
+                        Send(stream, 200, "application/json; charset=utf-8", json, cookie);
+                    }
+                    else if (path == "pits")
+                    {
+                        var json = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(PitMemory.Answer(name => Query(query, name))));
+                        Send(stream, 200, "application/json; charset=utf-8", json, cookie);
+                    }
                     else if (path == "place")
                     {
                         var q = Query(query);
-                        if (local && q.TryGetValue("x", out int x) && q.TryGetValue("y", out int y) && q.TryGetValue("w", out int w) && q.TryGetValue("h", out int h) && w > 200 && h > 150)
+                        if (local && q.TryGetValue("x", out int x) && q.TryGetValue("y", out int y) && q.TryGetValue("w", out int w) && q.TryGetValue("h", out int h) && w > 200 && h > 150 && w < 20000 && h < 20000)
                             placed(x, y, w, h);
                         Send(stream, 204, "text/plain", new byte[0]);
                     }
                     else if (Files.TryGetValue(path == "" ? "index.html" : path, out var file))
-                        Send(stream, 200, Type(path == "" ? "index.html" : path), file);
+                        Send(stream, 200, Type(path == "" ? "index.html" : path), file, cookie);
                     else Send(stream, 404, "text/plain", Encoding.UTF8.GetBytes("Introuvable"));
                 }
                 catch { }
             }
         }
 
+        // What a tablet without the key sees: where to find the right address.
+        const string Locked = "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>Mur des stands</title>"
+            + "<body style=\"font:18px system-ui;background:#0b0f14;color:#e6edf3;padding:24px\"><h1>Mur des stands</h1>"
+            + "<p>Ouvre l'adresse affichée dans le plugin (page Mur des stands) ou scanne son QR code : elle contient la clé de ce PC.</p>";
+
+        static string Query(string query, string name)
+        {
+            foreach (var pair in query.Split('&'))
+            {
+                var kv = pair.Split(new[] { '=' }, 2);
+                if (kv.Length == 2 && kv[0] == name) return Uri.UnescapeDataString(kv[1]);
+            }
+            return null;
+        }
+
         // The request's lines up to the blank one: the request line, then the headers.
-        static List<string> ReadHead(NetworkStream stream)
+        // null when it did not come whole in time (or was over 16 Ko).
+        static List<string> ReadHead(NetworkStream stream, int ms)
         {
             var bytes = new List<byte>();
+            var clock = Stopwatch.StartNew();
             int b;
-            while (bytes.Count < 16384 && (b = stream.ReadByte()) >= 0)
+            while (true)
             {
+                if (bytes.Count >= 16384 || clock.ElapsedMilliseconds > ms) return null;
+                b = stream.ReadByte();
+                if (b < 0) return null;
                 bytes.Add((byte)b);
                 int n = bytes.Count;
                 if (n >= 4 && bytes[n - 4] == '\r' && bytes[n - 3] == '\n' && bytes[n - 2] == '\r' && bytes[n - 1] == '\n') break;
@@ -171,11 +307,12 @@ namespace EnduranceManager.SimHub
             return "";
         }
 
+        // null when the body announced did not come whole.
         static string ReadBody(NetworkStream stream, int length)
         {
             var body = new byte[length];
             int read = 0;
-            while (read < length) { int n = stream.Read(body, read, length - read); if (n <= 0) break; read += n; }
+            while (read < length) { int n = stream.Read(body, read, length - read); if (n <= 0) return null; read += n; }
             return Encoding.UTF8.GetString(body, 0, read);
         }
 
@@ -190,10 +327,12 @@ namespace EnduranceManager.SimHub
             return values;
         }
 
-        static void Send(Stream stream, int code, string type, byte[] body)
+        static void Send(Stream stream, int code, string type, byte[] body, string cookie = null)
         {
-            string status = code == 200 ? "OK" : code == 204 ? "No Content" : code == 403 ? "Forbidden" : code == 404 ? "Not Found" : "Method Not Allowed";
-            var head = Encoding.ASCII.GetBytes($"HTTP/1.1 {code} {status}\r\nContent-Type: {type}\r\nContent-Length: {body.Length}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n");
+            string status = code == 200 ? "OK" : code == 204 ? "No Content" : code == 403 ? "Forbidden" : code == 404 ? "Not Found" : code == 411 ? "Length Required" : code == 413 ? "Payload Too Large" : "Method Not Allowed";
+            // No other site may frame or sniff these pages; nothing is cached.
+            var head = Encoding.ASCII.GetBytes($"HTTP/1.1 {code} {status}\r\nContent-Type: {type}\r\nContent-Length: {body.Length}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\n"
+                + (cookie != null ? "Set-Cookie: " + cookie + "\r\n" : "") + "Connection: close\r\n\r\n");
             stream.Write(head, 0, head.Length);
             stream.Write(body, 0, body.Length);
         }
@@ -218,6 +357,15 @@ namespace EnduranceManager.SimHub
             return files;
         }
 
+        // A new key for the tablets (10 letters and digits, no look-alikes): the old address stops working.
+        public static string NewKey()
+        {
+            const string letters = "abcdefghjkmnpqrstuvwxyz23456789";
+            var bytes = new byte[10];
+            using (var random = System.Security.Cryptography.RandomNumberGenerator.Create()) random.GetBytes(bytes);
+            return new string(bytes.Select(b => letters[b % letters.Length]).ToArray());
+        }
+
         // ── Addresses ───────────────────────────────────────────────────────────────────────────────────────────────
         public string LocalUrl => "http://localhost:" + Port + "/";
         public string ScreenUrl => "http://localhost:" + Port + "/ecran/";
@@ -236,7 +384,7 @@ namespace EnduranceManager.SimHub
                         .SelectMany(n => n.GetIPProperties().UnicastAddresses)
                         .Select(a => a.Address)
                         .FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a));
-                    return address == null ? null : "http://" + address + ":" + Port + "/";
+                    return address == null ? null : "http://" + address + ":" + Port + "/" + (string.IsNullOrEmpty(Key) ? "" : "?k=" + Key);
                 }
                 catch { return null; }
             }

@@ -40,6 +40,7 @@ namespace EnduranceManager.SimHub
         public string Track, Car, Class, Driver;
         public double TrackTemp, AirTemp, Rain, Wet;
         public short LapsDone;
+        public int OutstandingPenalties;
         public double LastLap, LastSector1, LastSector2;
         public bool InPits;
         public byte PitState;
@@ -72,6 +73,8 @@ namespace EnduranceManager.SimHub
         public int TC, TCMax, TCSlip, TCSlipMax, TCCut, TCCutMax, ABS, ABSMax, MotorMap, MotorMapMax, Migration, MigrationMax;
         public int AntiSwayFront, AntiSwayFrontMax, AntiSwayRear, AntiSwayRearMax, TrackLimitsSteps;
         public double RearBrakeBias, Battery, Regen, GapAhead, GapBehind, DeltaBest;
+        // Validated optional SimHub battery in percent (never overwrites raw LMU memory).
+        internal double? SimHubBattery;
         // Plugin 2.5, the rest of LMU's telemetry that LMU Drive reads: the aids at work right now, the limiters, the
         // wipers, lift and coast (the game's progress, 0 to 255), the hybrid (state of charge 0 to 1, the motor's and its
         // water's temperature °C, rpm, torque Nm, state 0 unavailable 1 off 2 drawing 3 regenerating), the last impact (game time and strength), the turbo (kPa) and the engine torque.
@@ -113,6 +116,36 @@ namespace EnduranceManager.SimHub
         static double[] radius = new double[4];
         static string radiusCar;
 
+        // Display-only: scoring can already describe the player's car before physics/realtime is available.
+        // Never select another driver's car or turn an unknown scoring byte into OFF.
+        internal static int DeckPitScoring(byte[] b)
+        {
+            if (b == null || b.Length < Size) return -1;
+            int count = I32(b, ScoringInfo + 104);
+            if (count <= 0 || count > MaxVehicles) return -1;
+            int player = -1;
+            for (int i = 0; i < count; i++)
+            {
+                int at = VehScoring + i * VehSize;
+                if (b[at + 196] != 1) continue;
+                if (player >= 0) return -1; // ambiguous scoring
+                player = at;
+            }
+            if (player >= 0) return b[player + 457];
+            // If scoring has not marked the player yet, accept only an unambiguous
+            // local-player scoring entry matching a valid player telemetry slot.
+            if (b[TelemetryOff + 2] == 0 || b[TelemetryOff + 1] >= MaxVehicles) return -1;
+            int id = I32(b, TelemInfo + b[TelemetryOff + 1] * TelemSize);
+            for (int i = 0; i < count; i++)
+            {
+                int at = VehScoring + i * VehSize;
+                if (I32(b, at) != id || b[at + 197] != 0) continue;
+                if (player >= 0) return -1;
+                player = at;
+            }
+            return player >= 0 ? b[player + 457] : -1;
+        }
+
         // The player's car from a copy of the shared memory; false when nobody drives.
         public static bool Read(byte[] b, out Sample s)
         {
@@ -138,7 +171,7 @@ namespace EnduranceManager.SimHub
                 // How wet the racing line is, between its driest and wettest point (mMinPathWetness, mMaxPathWetness,
                 // right after the wind). To check in game: 0 on a dry track, close to 1 after heavy rain.
                 Wet = (F64(b, ScoringInfo + 268) + F64(b, ScoringInfo + 276)) / 2,
-                LapsDone = I16(b, v + 100), LastLap = F64(b, v + 168),
+                LapsDone = I16(b, v + 100), OutstandingPenalties = I16(b, v + 194), LastLap = F64(b, v + 168),
                 // Where the last lap's first and second sectors ended (mLastSector1, mLastSector2: from the line, -1 when unknown).
                 LastSector1 = F64(b, v + 152), LastSector2 = F64(b, v + 160), InPits = b[v + 198] != 0, PitState = b[v + 457],
                 Speed = Math.Sqrt(vx * vx + vy * vy + vz * vz) * 3.6,

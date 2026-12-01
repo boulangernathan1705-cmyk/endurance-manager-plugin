@@ -4,6 +4,8 @@ Ce que Nathan a décidé, avec la date. Les idées refusées ne sont pas à repr
 
 ## Manière de travailler
 
+- 26/11/2026 : ChatGPT, Claude, GitHub Copilot ou toute autre IA autorisée utilisent une base de connaissances commune sur GitHub, sans communication automatisée entre elles. Nathan pilote le produit par demandes et itérations, sans coder ; les agents prennent en charge la réalisation technique. Voir [ai-workflow.md](ai-workflow.md).
+
 - Nouvelle fonction ou nouvel écran : proposer et dessiner ensemble d'abord (efficace, joli, ergonomique), coder après
   accord. Petites corrections : directement.
 - Toujours spécifique à LMU, jamais de règle iRacing.
@@ -62,3 +64,32 @@ Ce que Nathan a décidé, avec la date. Les idées refusées ne sont pas à repr
 - Couleurs selon la performance sur la piste à plat.
 - Mur « tout autour de la time line » et mur v1 (« ressemble à ce qu'on a déjà fait »).
 - Un dash Dash Studio qui ne ressemble pas à la maquette validée.
+
+
+## Centre cockpit (27/11/2026)
+
+- Organisation validée : Dashs & Overlays, Commandes & Black box (Stream Deck inclus), Profils voiture, Mur des stands, Mémo et partage équipe. Conserver la DA actuelle du site et les fonctionnalités existantes.
+- Dash Studio et Control Mapper restent les référentiels natifs ; pas de moteur d'affichage ni de mapping parallèle. Objectif de gestion directe depuis le plugin uniquement après vérification de la compatibilité avec SimHub réel. Remplace le principe antérieur selon lequel l'association des boutons ne devait se faire que dans Control Mapper, sans autoriser d'écriture non vérifiée.
+- Mur des stands : chantier d'audit indépendant, pas de refonte visuelle dans la réorganisation.
+
+
+## Consolidation 0.3.0 (28/11/2026)
+
+- Recharge (regen) : lue au stand et 20 s après la sortie des stands (Nathan : « la lecture se fait en sortie des
+  stands et plus après en course »), montrée comme dernière valeur connue avec son heure, jamais une valeur inventée.
+- Mise à jour : jamais d'installation automatique sans manifeste signé ; pas de contournement. Sans clé : manuel.
+- Fréquences de télémétrie gardées (10 Hz, mur 1 + 9 messages/s) : aucune réduction sans mesure qui la justifie.
+- Le suivi de configuration ne prétend jamais qu'un matériel marche : ce que le plugin ne voit pas, le pilote le confirme.
+
+## Simplicité cockpit (29/11/2026)
+
+- Validé : cinq rubriques principales (Accueil, Affichages, Commandes, Mon équipe, Paramètres), une seule interface avec réglages avancés repliés plutôt que deux modes. Les fonctions inutilisées ne doivent pas encombrer l'écran. Une fonction garde un emplacement logique ; l'accueil sert à lancer et à signaler les étapes restantes. Cette navigation remplace celle du 27/11 sans supprimer les fonctionnalités.
+- Les écrans natifs Windows, les rotaries et les anciens affichages SimHub sont regroupés par usage, mais le moteur USB dédié et Dash Studio restent distincts tant que leur intégration n'est pas validée. Le Race Dash est abandonné (30/11/2026) : ne pas le reproposer.
+
+## Mur pilote V9.1 (01/12/2026)
+
+- Priorité à la lecture depuis le cockpit : agrandir les noms, chronos, gommes, lignes du classement, pneus et relatif, conserver les cadres fixes et toutes les colonnes. Défilement vertical du classement pour grandes grilles.
+- Trafic : catégorie du pilote au milieu, autres catégories sur niveaux stables, stands distincts et limités à leur portion sur le tour (remplace le choix de ligne unique). À défaut de bornes officielles, tracer uniquement une projection estimée explicitement signalée. Drapeaux jaunes : rechercher les sources officielles LMU/SimHub, distinguer incident estimé et drapeau officiel avant validation technique.
+
+## 01/12/2026 — Pit Wall Foundation
+Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphique. Consolider les acquis avant publication. Mêmes sources et règles de calcul pour les deux murs, interfaces distinctes, cadres fixes du pilote, pas de modification visuelle du mur équipages. Référentiel et procédure de validation : [pit-wall-foundation.md](pit-wall-foundation.md).

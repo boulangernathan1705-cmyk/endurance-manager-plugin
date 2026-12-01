@@ -25,7 +25,7 @@ namespace EnduranceManager.SimHub
             public bool InLane, Stopped;
             // The last stop done: lane time and time stopped in the box (s), the laps the car had when it left the lane.
             public double? Lane, Box;
-            public int ExitLaps = -1;
+            public int ExitLaps = -1, EntryLap = -1, LastEntryLap = -1;
         }
 
         readonly Dictionary<int, CarPit> cars = new Dictionary<int, CarPit>();
@@ -63,6 +63,11 @@ namespace EnduranceManager.SimHub
         // Laps since the car left the pits (null: never stopped this session), its last lane and box times.
         public int? OutLaps(int id, int laps) => cars.TryGetValue(id, out var car) && car.ExitLaps >= 0 && !car.InLane ? laps - car.ExitLaps : (int?)null;
         public CarPit Pit(int id) => cars.TryGetValue(id, out var car) ? car : null;
+        // A car in the pit lane now (entered from the track): time in the lane so far and stopped so far (s).
+        public double? LaneNow(int id) => cars.TryGetValue(id, out var car) && car.InLane && car.EnterET >= 0 && lastET >= car.EnterET ? Math.Round(lastET - car.EnterET, 1) : (double?)null;
+        public double? BoxNow(int id) => LaneNow(id) != null && cars[id].Stopped ? Math.Round(cars[id].StopEnd - cars[id].StopStart, 1) : LaneNow(id) != null ? 0 : (double?)null;
+        // The lap of the last stop (the lap the car entered the lane on), null before the first one.
+        public int? StopLap(int id) => cars.TryGetValue(id, out var car) && car.LastEntryLap > 0 && car.Lane != null ? car.LastEntryLap : (int?)null;
 
         static double F64(byte[] b, int at) => BitConverter.ToDouble(b, at);
         static int I32(byte[] b, int at) => BitConverter.ToInt32(b, at);
@@ -79,11 +84,11 @@ namespace EnduranceManager.SimHub
             for (int i = 0; i < count; i++)
             {
                 int at = VehScoring + i * VehSize, id = I32(b, at);
-                if (!cars.TryGetValue(id, out var car)) cars[id] = car = new CarPit();
+                bool first = !cars.TryGetValue(id, out var car); if (first) cars[id] = car = new CarPit();
                 bool inLane = b[at + 198] != 0, garage = b[at + 507] != 0;
                 double vx = F64(b, at + 288), vy = F64(b, at + 296), vz = F64(b, at + 304);
                 double speed = Math.Sqrt(vx * vx + vy * vy + vz * vz);
-                if (inLane && !car.InLane) { car.InLane = true; car.EnterET = garage ? -1 : et; car.Stopped = false; car.StopStart = car.StopEnd = -1; }
+                if (inLane && !car.InLane) { car.InLane = true; car.EnterET = garage || first ? -1 : et; car.EntryLap = garage || first ? -1 : I16(b, at + 100) + 1; car.Stopped = false; car.StopStart = car.StopEnd = -1; }
                 else if (inLane)
                 {
                     if (speed < 0.3) { if (!car.Stopped) { car.Stopped = true; car.StopStart = et; } car.StopEnd = et; }
@@ -93,7 +98,7 @@ namespace EnduranceManager.SimHub
                     car.InLane = false;
                     car.ExitLaps = I16(b, at + 100);
                     // A lane entered from the track and a stop in it: its times (leaving the garage is not a stop).
-                    if (car.EnterET >= 0 && et - car.EnterET < 600) { car.Lane = Math.Round(et - car.EnterET, 1); car.Box = car.Stopped ? Math.Round(car.StopEnd - car.StopStart, 1) : 0; }
+                    if (car.EnterET >= 0 && et - car.EnterET < 600) { car.LastEntryLap = car.EntryLap; car.Lane = Math.Round(et - car.EnterET, 1); car.Box = car.Stopped ? Math.Round(car.StopEnd - car.StopStart, 1) : 0; }
                 }
             }
             // Ours: a new impact (its game time moved), lockups (a wheel turning 60 % slower than the ground, braking).

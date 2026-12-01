@@ -50,3 +50,17 @@ fermeture de la PR). Sur `main` : Release GitHub si la version est nouvelle.
 
 Le vrai SimHub et LMU : boutons, Control Mapper, Dash Studio, overlays. Dire toujours si un test est un rejeu, un
 aperçu ou SimHub réel.
+
+## Consolidation 0.3.0
+
+- `dotnet run --project tests/Replay -c Release -- controles` : seulement les contrôles (sans rejouer les séances),
+  dont ceux de la 0.3.0 (`tests/Replay/Consolidation.cs`) : mise à jour signée, vraie connexion, domaines, rapports,
+  serveur local, profils, fichiers de réglages, recharge, suivi de configuration, mesure avancée.
+- `-- dashs <dossier>` : éléments et valeurs d'exemple des dashs Bandeau, Colonne et Black box, pour leurs aperçus
+  (`node tests/dash-render.mjs …`, puis réduits en JPG dans `src/ecran/dashs/`). À refaire quand un dash change.
+- `tests/ecran-navigateur.mjs` : l'écran dans Chromium avec un faux plugin (14 pages à 1280 et 860 px sans
+  débordement, délai de `/etat`, double clic, filtres, QR relu, guide). Outils hors dépôt :
+  `npm i playwright jsqr pngjs` dans un dossier à part, puis `NODE_PATH=<dossier>/node_modules node tests/ecran-navigateur.mjs [--photos d] [--hauteur 2000]`.
+- `tests/Benchmark` : voir son `README.md` et `docs/benchmark-0.3.0.md`.
+- CI : job Linux « écran dans le navigateur et benchmark » (artefact `ecran-et-benchmark-<commit>` : captures + benchmark
+  indicatif), à côté du job Windows.

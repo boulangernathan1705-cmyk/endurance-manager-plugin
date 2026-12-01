@@ -54,7 +54,7 @@ namespace EnduranceManager.SimHub
         const int StintMin = 3;
         static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
 
-        readonly HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        readonly HttpClient client = new HttpClient(new Perf.SiteHandler(new HttpClientHandler())) { Timeout = TimeSpan.FromSeconds(15) };
         // The team's sheet for the combo being driven: per condition, every pilot.
         volatile Dictionary<string, List<Mate>> team;
         string teamFor, wanted;

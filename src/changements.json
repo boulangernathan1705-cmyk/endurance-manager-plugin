@@ -1,15 +1,20 @@
 {
-  "version": "0.2.2",
+  "version": "0.4.0",
   "changes": [
     {
-      "type": "corrige",
-      "text": "Application des profils : une commande FMT réussie ne provoque plus un arrêt après le premier cran.",
-      "page": "profils"
+      "type": "nouveau",
+      "text": "Version de développement : Rotary Manager expérimental, jusqu’à quatre sélecteurs et apprentissage des positions. Fenêtres et essais matériels encore à faire.",
+      "page": "home"
     },
     {
-      "type": "corrige",
-      "text": "Suppression de l'attente fixe ajoutée en 0.2.1 ; le réglage suivant attend toujours le retour de LMU.",
-      "page": "profils"
+      "type": "nouveau",
+      "text": "Gestionnaire d’écrans expérimental : mur natif plein écran, fenêtres rotary séparées ou groupées et lancement du cockpit.",
+      "page": "home"
+    },
+    {
+      "type": "mieux",
+      "text": "Placement libre des rotaries : position horizontale et verticale, taille et aperçu de cinq secondes sur le moniteur choisi.",
+      "page": "home"
     }
   ]
 }

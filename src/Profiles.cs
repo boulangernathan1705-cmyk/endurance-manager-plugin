@@ -108,6 +108,15 @@ namespace EnduranceManager.SimHub
         // The profile last applied by the plugin, and what the last button did (shown on the screen and the dashs).
         public volatile string Applied;
         public volatile string Message = "";
+        // The profile being applied now (null otherwise), how the last one ended (« total », « partiel », « echec ») and
+        // how long it took (ms), for the screen and the benchmark.
+        public volatile string Applying;
+        public volatile string LastResult;
+        public long LastApplyMs;
+        // When profils.json was last written, and why it could not be (null when fine).
+        public DateTime? SavedAt { get; private set; }
+        public string SaveError { get; private set; }
+        public string LoadNote { get; private set; }
 
         public Profiles(string folder, Func<Sample?> latest, Func<PluginManager> manager, Func<bool> enabled)
         {
@@ -115,7 +124,8 @@ namespace EnduranceManager.SimHub
             this.latest = latest;
             this.manager = manager;
             this.enabled = enabled;
-            try { if (System.IO.File.Exists(path)) File = JsonConvert.DeserializeObject<ProfileFile>(System.IO.File.ReadAllText(path)) ?? new ProfileFile(); } catch { }
+            File = SafeFile.Load<ProfileFile>(path, out string note) ?? new ProfileFile();
+            LoadNote = note;
             if (File.Cars == null) File.Cars = new Dictionary<string, List<Profile>>();
             if (File.Roles == null) File.Roles = new Dictionary<string, string>();
             if (File.Tracks == null) File.Tracks = new Dictionary<string, Dictionary<string, List<Profile>>>();
@@ -123,10 +133,17 @@ namespace EnduranceManager.SimHub
             if (File.From == null) File.From = new Dictionary<string, Dictionary<string, string>>();
         }
 
-        public void Save()
+        // Written whole beside, checked, then put in place with the previous file kept as profils.json.bak (SafeFile).
+        // A failure is kept and shown, never silent.
+        public bool Save()
         {
             lock (gate)
-                try { System.IO.File.WriteAllText(path, JsonConvert.SerializeObject(File, Formatting.Indented)); } catch { }
+            {
+                string error = SafeFile.Save(path, File);
+                SaveError = error;
+                if (error == null) SavedAt = DateTime.Now; else Report.Log("profils", "sauvegarde impossible : " + error);
+                return error == null;
+            }
         }
 
         // The car's profiles, made on first sight: Sec, Inter and Pluie with the usual wetness ranges, values empty until
@@ -384,60 +401,71 @@ namespace EnduranceManager.SimHub
             if (profile.Drive.Count == 0 && profile.PitApplied.Count == 0) { Message = $"« {profile.Name} » est vide : maintiens le bouton 2 s pour le mémoriser."; return; }
             pending = -1;
             if (Interlocked.Exchange(ref busy, 1) == 1) return;
+            // The car and session the profile is for: another car, session or the game closed cancels the rest.
+            string car = Car, track = Track;
+            int? session = latest() is Sample at ? at.Session : (int?)null;
+            Func<bool> same = () => latest() is Sample now && now.Car == car && now.Session == session && Car == car && Track == track;
             ThreadPool.QueueUserWorkItem(_ =>
             {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
                 try
                 {
+                    Applying = profile.Name;
                     Message = $"« {profile.Name} » en cours…";
                     Show($"« {profile.Name} » en cours…", "", 20);
                     var problems = new List<string>();
+                    int wanted = 0;
                     foreach (var setting in Setting.All)
-                        if (profile.Drive.TryGetValue(setting.Key, out double target)) { string problem = Reach(setting, target); if (problem != null) problems.Add(problem); }
-                    if (profile.PitApplied.Count > 0) { string problem = WriteMenu(profile); if (problem != null) problems.Add(problem); }
+                        if (profile.Drive.TryGetValue(setting.Key, out double target))
+                        {
+                            wanted++;
+                            string problem = Reach(setting, target, same);
+                            if (problem != null) problems.Add(problem);
+                            if (!same()) break;
+                        }
+                    if (profile.PitApplied.Count > 0 && same()) { wanted++; string problem = WriteMenu(profile); if (problem != null) problems.Add(problem); }
+                    // Final check: every value read again from the game, whatever the commands said.
+                    if (latest() is Sample check && same())
+                        foreach (var setting in Setting.All)
+                            if (profile.Drive.TryGetValue(setting.Key, out double target) && !problems.Any(p => p.StartsWith(setting.Label + " ")))
+                            {
+                                var value = setting.Read(check);
+                                if (!(value is double v) || Math.Abs(v - target) >= setting.Tolerance) problems.Add(setting.Label + " (relu à " + (value is double r ? Format(setting, r) : "—") + " au lieu de " + Format(setting, target) + ")");
+                            }
+                    if (!same() && !problems.Any(p => p.Contains("annulé"))) problems.Add("annulé : voiture, séance ou jeu changé");
                     // Never mark a partially applied profile as successfully applied.
                     Applied = problems.Count == 0 ? profile.Name : null;
-                    Message = problems.Count == 0 ? $"« {profile.Name} » appliqué." : $"« {profile.Name} » appliqué sauf : " + string.Join(" · ", problems);
+                    LastResult = problems.Count == 0 ? "total" : problems.Count >= wanted ? "echec" : "partiel";
+                    LastApplyMs = clock.ElapsedMilliseconds;
+                    Message = problems.Count == 0 ? $"« {profile.Name} » appliqué." : (LastResult == "echec" ? $"« {profile.Name} » non appliqué : " : $"« {profile.Name} » appliqué sauf : ") + string.Join(" · ", problems);
                     // Same look as the first press: what is still not as the profile, line by line (now → profile), not a
                     // paragraph of role names (Nathan 23/11). The reasons stay on the plugin's screen (Message).
                     if (problems.Count == 0) Show($"« {profile.Name} » appliqué", "", 2);
                     else Show($"« {profile.Name} » appliqué en partie", "Pas changé : détails sur l'écran du plugin.", 6, Preview(profile, latest(), profile.PitApplied.Count > 0 ? ReadMenuTexts() : null));
                 }
-                catch { Message = $"« {profile.Name} » : erreur, rien de plus n'a été changé."; Show($"« {profile.Name} » : erreur", "Rien de plus n'a été changé.", 4); }
-                finally { busy = 0; }
+                catch (Exception e) { Report.Error("Profils", e); LastResult = "echec"; Message = $"« {profile.Name} » : erreur, rien de plus n'a été changé."; Show($"« {profile.Name} » : erreur", "Rien de plus n'a été changé.", 4); }
+                finally { Applying = null; busy = 0; }
             });
         }
 
         // One way only (Nathan 24/11, choice A): FMT companion's own command, as the black box's Électronique page sends
         // it. It knows which button LMU listens to, its own or the pilot's one that « Préparer LMU » reused, and holds it
-        // 200 ms; nothing to link in the Control Mapper for the profiles. The game is read, the clicks needed are sent one
+        // 60 ms for profiles; nothing to link in the Control Mapper. The game is read, the clicks needed are sent one
         // by one (6 → 4 = two « − »), each read back; a click that moves nothing twice stops, said with the values.
-        string Reach(Setting setting, double target)
+        string Reach(Setting setting, double target, Func<bool> same)
         {
             if (SendFmt == null) return setting.Label + " (moteur FMT absent)";
-            // A « + » can lower the game's level on some cars (TC counted the other way): seen once, then swapped.
-            bool swapped = false;
-            for (int presses = 0, still = 0; presses < 60; presses++)
-            {
-                if (!(latest() is Sample s)) return setting.Label + " (voiture plus en piste)";
-                if (!(setting.Read(s) is double now)) return null;
-                if (Math.Abs(now - target) < setting.Tolerance) return null;
-                string id = FmtId(setting.Key + ((target > now) != swapped ? "+" : "-"));
-                if (id == null) return setting.Label + " (pas de commande)";
-                string why = SendFmt(id);
-                if (why != null) return setting.Label + " (" + why + ")";
-                // Wait for LMU to show the new value before sending the next command (up to 1.2 s).
-                double? after = now;
-                for (int wait = 0; wait < 15 && after == now; wait++) { Thread.Sleep(80); after = latest() is Sample t ? setting.Read(t) : null; }
-                if (!after.HasValue) return setting.Label + " (lecture interrompue)";
-                still = after == now ? still + 1 : 0;
-                if (after is double moved && Math.Abs(moved - target) > Math.Abs(now - target)) swapped = !swapped;
-                if (still >= 2)
+            string sentId = null;
+            string problem = ProfileReach.Run(setting.Label, target, setting.Tolerance,
+                () => latest() is Sample s ? setting.Read(s) : null,
+                up =>
                 {
-                    Report.Log("profils", setting.Label + " : « " + id + " » sans effet, " + Format(setting, now) + " au lieu de " + Format(setting, target));
-                    return setting.Label + " (reste à " + Format(setting, now) + " au lieu de " + Format(setting, target) + " : « Préparer LMU » dans Black box sur boutons)";
-                }
-            }
-            return setting.Label + " (pas atteint)";
+                    sentId = FmtId(setting.Key + (up ? "+" : "-"));
+                    return sentId == null ? "pas de commande" : SendFmt(sentId);
+                },
+                same, value => value is double v ? Format(setting, v) : "—");
+            if (problem != null) Report.Log("profils", problem + (sentId != null ? " · dernière commande « " + sentId + " »" : ""));
+            return problem;
         }
 
         // FMT companion's command by its id (« TC.Next »…): null when sent, else why not. Set by the plugin.
@@ -509,7 +537,7 @@ namespace EnduranceManager.SimHub
                     }
                     if (wanted.Count == 0) break;
                     var body = new StringContent(lines.ToString(Formatting.None), Encoding.UTF8, "application/json");
-                    client.PostAsync(LoadUrl, body).GetAwaiter().GetResult().EnsureSuccessStatusCode();
+                    Perf.Api(LoadUrl); client.PostAsync(LoadUrl, body).GetAwaiter().GetResult().EnsureSuccessStatusCode();
                     for (int check = 0; check < 4 && wanted.Count > 0; check++)
                     {
                         Thread.Sleep(250);

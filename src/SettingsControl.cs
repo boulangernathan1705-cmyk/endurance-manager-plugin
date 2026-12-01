@@ -54,7 +54,7 @@ namespace EnduranceManager.SimHub
             overlays.Children.Add(Switch("Activer ce module", plugin.Settings.Overlays, on => plugin.SetModule(x => x.Overlays = on)));
             overlays.Children.Add(BannerBox());
             // Black box sur boutons = FMT companion, whole: its own screen below the switch when it runs.
-            var companion = Page("Black box sur boutons", "Modifie la black box et le menu des stands avec des boutons, sur ton volant ou ton Stream Deck (FMT companion). Activé ou coupé, il change au prochain lancement de SimHub.");
+            var companion = Page("Black box sur boutons", "Modifie la black box et le menu des stands avec des boutons, sur ton volant ou ton Stream Deck. Activé ou coupé, il change au prochain lancement de SimHub.");
             companion.Children.Add(Switch("Activer ce module", plugin.Settings.CompanionOn, on => plugin.SetModule(x => x.Companion = on)));
             companion.Children.Add(companionText);
             var screen = plugin.Companion.Running ? plugin.Companion.Screen(plugin.PluginManager) : null;
@@ -198,7 +198,7 @@ namespace EnduranceManager.SimHub
                 return;
             }
             plugin.SaveCode(code.ToString());
-            Say("Code enregistré. Tes séances partiront dans la minute.", Green);
+            Say("Code enregistré. Vérification auprès du site en cours…", Orange);
             Refresh();
         }
 
@@ -208,6 +208,7 @@ namespace EnduranceManager.SimHub
         void StartUpdate()
         {
             if (plugin.GameState == "track") { updateText.Text = "Termine d'abord ta séance : la mise à jour redémarre SimHub."; return; }
+            if (plugin.Updater.ManualOnly) { updateText.Text = plugin.Updater.CheckError ?? "Cette version s'installe à la main."; return; }
             update.IsEnabled = false;
             updateText.Text = "Téléchargement de la nouvelle version…";
             plugin.Updater.Install(plugin.Link, () => Dispatcher.BeginInvoke(new Action(() => Application.Current?.Shutdown())));
@@ -224,15 +225,20 @@ namespace EnduranceManager.SimHub
             paste.Content = LinkCode.Parse(plugin.Settings.Code) == null ? "Coller mon code" : "Changer de code";
             open.Visibility = code == null ? Visibility.Collapsed : Visibility.Visible;
 
-            int waiting = uploader?.Waiting ?? 0;
+            int waiting = uploader?.Waiting(code) ?? 0;
+            int held = uploader?.Held(code) ?? 0;
             string kept = waiting > 0 ? $" {waiting} séance{(waiting > 1 ? "s" : "")} en attente, rien n'est perdu." : "";
+            // The real state (LinkCheck.cs), never « relié » for a code only saved.
+            var check = plugin.LinkCheck?.For(code) ?? new LinkCheck.Result();
             if (!siteOn) Show(linkDot, Grey, linkTitle, "Aucun module d'équipe activé", linkDetail, "Le plugin marche seul : rien n'est envoyé ni lu sur le site." + kept);
+            else if (code == null && LinkCode.Foreign(plugin.Settings.Code)) Show(linkDot, Red, linkTitle, "Code refusé", linkDetail, "Ce code vient d'un autre site que endurance-manager.app : il n'est jamais utilisé.");
             else if (code == null) Show(linkDot, Orange, linkTitle, "Pas encore relié", linkDetail, "Sur le site : Fiches combo → « Relier SimHub » → « Créer mon code ». Le plugin le trouve tout seul ici.");
+            else if (check.State == LinkCheck.Refused || check.State == LinkCheck.Forbidden) Show(linkDot, Red, linkTitle, check.State == LinkCheck.Refused ? "Code refusé ou retiré" : "Accès refusé", linkDetail, (check.Message ?? "") + kept);
             else if (uploader?.Refused is string refused) Show(linkDot, Red, linkTitle, "Liaison refusée", linkDetail, refused + kept);
-            else if (uploader?.Reached == false) Show(linkDot, Orange, linkTitle, "Site injoignable", linkDetail, "Nouvel essai dans une minute." + kept);
-            else if (uploader?.Reached == true) Show(linkDot, Green, linkTitle, "Relié à " + host, linkDetail,
-                uploader.LastSent is DateTime last ? $"Dernier envoi à {last:HH:mm} · {uploader.SentToday} aujourd'hui" : "À jour, rien à envoyer pour l'instant.");
-            else Show(linkDot, Grey, linkTitle, "Relié à " + host, linkDetail, "Premier envoi dans la minute.");
+            else if (check.State == LinkCheck.Ok) Show(linkDot, Green, linkTitle, "Connecté à " + host, linkDetail,
+                (check.Pilot != null ? check.Pilot + " · " + check.Community + " · " : "") + (uploader?.LastSent is DateTime last ? $"dernier envoi à {last:HH:mm} · {uploader.SentToday} aujourd'hui" : "rien à envoyer pour l'instant."));
+            else if (check.State == LinkCheck.Offline) Show(linkDot, Orange, linkTitle, "Site injoignable pour l'instant", linkDetail, (check.Message ?? "") + ". Nouvel essai automatique." + kept);
+            else Show(linkDot, Grey, linkTitle, "Vérification en cours", linkDetail, host + " : code enregistré, vérification auprès du site.");
 
             var available = plugin.Updater.Available;
             version.Text = "Version " + Updater.Build;
@@ -250,8 +256,9 @@ namespace EnduranceManager.SimHub
             if (api.Setup is string setup) service += "\nRéglage chargé : " + setup;
             sessionText.Text = !plugin.Settings.Enabled ? "Module coupé : aucune séance enregistrée. Celles déjà enregistrées attendent sur le PC."
                 : plugin.LastSession is string recorded ? "Dernière séance enregistrée : " + recorded : "Aucune séance enregistrée depuis le lancement de SimHub.";
-            if (plugin.Settings.Enabled && code == null) sessionText.Text += "\nPas encore relié au site : les séances restent sur ce PC, elles partiront une fois relié.";
-            if (uploader?.LastRefusal is string refusal) sessionText.Text += "\nUne séance a été refusée par le site " + refusal + ". Elle est gardée dans le dossier sessions\\refused.";
+            if (held > 0) sessionText.Text += $"\n{held} séance(s) conservées sur ce PC, sans envoi avec ce code.";
+            if (waiting > 0) sessionText.Text += kept;
+            if (uploader?.LastRefusal is string refusal) sessionText.Text += "\nUne séance a été refusée par le site " + refusal + ". Elle est conservée dans le dossier de la liaison.";
             recordText.Text = Tape.Status;
             if (DateTime.Now > reportSaid)
             {
@@ -261,9 +268,10 @@ namespace EnduranceManager.SimHub
                     + (Report.LastSent is string at ? $" Dernier envoi à {at}." : "")
                     + (plugin.Link == null ? " Pas encore relié au site : les fichiers restent dans Documents\\Endurance Manager\\Retours." : "");
             }
-            companionText.Text = plugin.Settings.CompanionOn == plugin.Companion.Running ? plugin.Companion.Status
-                : plugin.Settings.CompanionOn ? "Activé : FMT companion démarre au prochain lancement de SimHub." + (plugin.Companion.Status.StartsWith("Module") ? "" : "\n" + plugin.Companion.Status)
-                : "Coupé : FMT companion s'arrête au prochain lancement de SimHub.";
+            companionText.Text = plugin.Settings.CompanionOn == plugin.Companion.Running
+                ? (plugin.Companion.Running ? "Moteur de commandes démarré." : "Module désactivé.")
+                : plugin.Settings.CompanionOn ? "Redémarre SimHub pour activer les commandes. Si le problème persiste, consulte le diagnostic."
+                : "Coupé : le moteur de commandes s’arrête au prochain lancement de SimHub.";
             wallText.Text = !plugin.Settings.Wall ? "Module coupé." : "Mur des stands : " + plugin.Wall.Status
                 + (plugin.WallServer?.Error is string error && !plugin.WallServer.Running ? "\nPage du mur impossible à lancer : " + error : "");
             wallAddress.Text = plugin.Settings.Wall && plugin.WallServer?.Running == true

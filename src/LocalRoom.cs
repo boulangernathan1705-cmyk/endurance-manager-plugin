@@ -183,6 +183,8 @@ namespace EnduranceManager.SimHub
                 }
                 else if (Pace(car) is double pace && pace > 0) into[name] = Round(apart / length * pace, 1);
             }
+            var own = sorted.FirstOrDefault(c => I(c, "id") == (int)(D(snap["me"]?["id"]) ?? -1));
+            if (own != null) foreach (var car in sorted) { int id = I(car, "id"); if (id == I(own, "id")) continue; if (!gaps.TryGetValue(id, out var g)) gaps[id] = g = new JObject(); bool ahead = sorted.IndexOf(car) < sorted.IndexOf(own); Put(g, ahead ? own : car, ahead ? car : own, "self"); g["selfAhead"] = ahead; }
             foreach (var cls in sorted.Select(r => S(V(r, "cls"))).Distinct())
             {
                 var list = sorted.Where(r => S(V(r, "cls")) == cls).ToList();
@@ -191,8 +193,13 @@ namespace EnduranceManager.SimHub
                     var gap = new JObject();
                     Put(gap, list[i], list[0], "lead");
                     Put(gap, list[i], list[i - 1], "ahead");
-                    gaps[I(list[i], "id")] = gap;
+                    int id = I(list[i], "id"); if (gaps.TryGetValue(id, out var prior)) prior.Merge(gap); else gaps[id] = gap;
                 }
+            }
+            for (int i = 1; i < sorted.Count; i++) {
+                int id = I(sorted[i], "id");
+                if (!gaps.TryGetValue(id,out var gap)) gaps[id] = gap = new JObject();
+                Put(gap,sorted[i],sorted[0],"overallLead"); Put(gap,sorted[i],sorted[i-1],"overallAhead");
             }
             return gaps;
         }

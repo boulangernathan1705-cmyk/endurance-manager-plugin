@@ -21,6 +21,18 @@ namespace EnduranceManager.SimHub
     public class WallView
     {
         public bool Live;
+        public Row[] FullStanding = new Row[0];
+        public double? TrackLength, VeNeeded, FuelNeeded, SafeLaps, FuelCapacity, EnergyRate, FuelRate, ConnectTime, TyresTime, PitDriveLoss;
+        public bool TyresAlong;
+        public JArray WallRelative, WallSettings, WallMenu;
+        public double? WallPitEstimate, LimitThreshold, PaceSpread;
+        public bool DamageKnown;
+        public double?[] SuspensionDamage = new double?[4];
+        public double[][] MapOutline = new double[0][];
+        public int? CurrentLap, RemainingStops, SessionCode, PredictedPlace, LapsToStart;
+        public string Model, Pole, GapP1;
+        public bool Yellow;
+        public int[] SectorFlags = new int[0];
         public string Track, Session, TimeLeft, LapsLeft, Weather, TrackTemp, AirTemp, Driver, Car, Class, ClassColor, Place, Status = "";
         // Ready-made texts for the dash (its formulas only read properties): « P4 », « 4 », « Medium · 7 tours »,
         // « Relais : tour 7 », « Sec · piste 0 %  31° / 22° », « GAZ 100 % », « FREIN 0 % ».
@@ -38,7 +50,7 @@ namespace EnduranceManager.SimHub
         public int[] Dents = new int[8];
         public bool WingOff, DamageAlert;
         // Energy (VE, or fuel for a car without) and fuel.
-        public string EnergyLabel, Energy, EnergyLast, EnergyAvg5, EnergyStint, EnergyLapsLeft, Fuel, FuelLast, FuelAvg5, FuelLapsLeft, Ratio;
+        public string EnergyLabel, Energy, EnergyLast, EnergyAvg5, EnergyStint, EnergyLapsLeft, Fuel, FuelLast, FuelAvg5, FuelStint, FuelLapsLeft, Ratio;
         public double? EnergyFill;
         public bool EnergyAlert;
         // Pace: last, best, 5-lap average, delta to best, sectors (last and best), optimal and predicted.
@@ -54,20 +66,26 @@ namespace EnduranceManager.SimHub
         {
             public bool Visible, Us, Best, Down, Up;
             public string Pos, Num, Name, Car, Ahead, Leader, Last, BestLap, Stint, Tyres, Pit, PitColor, Gap, ClassColor;
+            public string TankSource, ClassName, OverallPos, OverallGap, OverallAhead, Avg5, S1, S2, S3, Tank, StopCount, Id, TankKind, Completed, BestS1, BestS2, BestS3;
+            public double? BestSeconds, Damage, PitLane, PitBox, Limits, PitElapsed, PitBoxNow;
+            public int? PitLap;
+            public string SelfGap, Penalty;
+            public string[] Compounds = new string[4];
+            public double? X, Z, TankValue, UsePerLap;
         }
 
         public class Dot
         {
             public bool Visible, Us, Pit;
             public double X;
-            public string Pos, Color;
+            public string Pos, Color, Num, Id;
         }
 
         public class Tyre
         {
-            public string Left, In, Mid, Out, Tread, Carcass, Brake, Pressure, Wear5, Compound;
-            public double? LeftValue;
-            public bool Worn, VeryWorn, Flat;
+            public string Left, In, Mid, Out, Tread, Carcass, Brake, Pressure, Wear5, Compound, GameCompound;
+            public double? LeftValue, GameTemp, GameBrake;
+            public bool Worn, VeryWorn, Flat, Off;
         }
     }
 
@@ -171,6 +189,22 @@ namespace EnduranceManager.SimHub
         // ---------- What the dash shows ----------
 
         static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
+        internal static double? SuspensionFraction(double? n) => n >= 0 && n <= 1 ? n : null;
+        // A source gives fractions (0 to 1) or percentages (0 to 100), the same for every car: one car above 1 makes the whole
+        // source percentages. Deciding car by car would show a car at 0.8 % as 80 %, just when its tank matters most.
+        static double? Level(double? n, bool percent) => percent ? (n >= 0 && n <= 100 ? n : null) : n >= 0 && n <= 1 ? n * 100 : n > 1 && n <= 100 ? n : null;
+        internal static bool Percentages(IEnumerable<double?> values) => values.Any(x => x > 1 && x <= 100);
+        internal static double? OpponentLevel(double? live, double? rest, double? scoring, out string source, bool livePercent = false, bool restPercent = false)
+        {
+            double? value = Level(live, livePercent);
+            if (value.HasValue) { source = "LiveStandings LMU"; return value; }
+            value = Level(rest, restPercent);
+            if (value.HasValue) { source = "watch/standings LMU"; return value; }
+            // Scoring : le niveau du réservoir lu en mémoire (0 à 255), déjà ramené en % par LiveShare. Zéro seul est ambigu (non alimenté).
+            if (scoring > 0 && scoring <= 100) { source = "Scoring LMU : niveau réservoir, type à confirmer"; return scoring; }
+            source = null; return null;
+        }
+
         static double? D(JToken t) => t != null && (t.Type == JTokenType.Float || t.Type == JTokenType.Integer) ? (double)t : (double?)null;
         static string S(JToken t) => t == null || t.Type == JTokenType.Null ? null : (string)t;
         static string N(double? value, int digits) => value.HasValue ? value.Value.ToString("F" + digits, Fr) : "—";
@@ -193,7 +227,7 @@ namespace EnduranceManager.SimHub
         public static string ClassColor(string cls)
         {
             string c = (cls ?? "").ToLowerInvariant();
-            return c.Contains("hyper") ? "#FFFF3366" : c.Contains("lmp2") ? "#FF2F8CFF" : c.Contains("gt3") || c.Contains("lmgt3") ? "#FFFFAB00" : c.Contains("lmp3") ? "#FFB07AFF" : "#FFFFFFFF";
+            return BlackBoxPages.Badge(cls).color;
         }
 
         // A compound's letter as the site writes it (S M H W), from the game's name.
@@ -206,7 +240,7 @@ namespace EnduranceManager.SimHub
 
         internal static readonly string[] Field = { "id", "place", "cls", "driver", "vehicle", "num", "laps", "dist", "pit", "stops", "pen", "last", "best",
             "ls1", "ls2", "bs1", "bs2", "cs1", "cs2", "behind", "lapsBehind", "next", "lapsNext", "finish", "x", "z", "tank", "cmp", "dmg", "veLap",
-            "wcmp", "pst", "flag", "yellow", "outLaps", "lane", "box" };
+            "wcmp", "pst", "flag", "yellow", "outLaps", "lane", "box", "stopLap", "laneNow", "boxNow" };
         static int F(string name) => Array.IndexOf(Field, name);
         static JToken V(JToken row, string name) { int k = F(name); return row is JArray a && k >= 0 && k < a.Count ? a[k] : null; }
 
@@ -231,6 +265,16 @@ namespace EnduranceManager.SimHub
             bool race = session >= 10 && session <= 13;
             double length = D(snap["length"]) ?? 0, et = D(snap["et"]) ?? 0;
 
+            v.WallRelative = snap["wallRelative"] as JArray; v.WallSettings = snap["wallSettings"] as JArray; v.WallMenu = snap["wallMenu"] as JArray; v.WallPitEstimate = D(snap["wallPitEstimate"]); v.LimitThreshold = D(snap["wallLimitThreshold"]); v.PaceSpread = D(ours["sd5"]); v.DamageKnown = me["dents"] is JArray;
+            var suspension = snap["wallSuspension"] as JArray;
+            for (int i = 0; i < 4; i++) v.SuspensionDamage[i] = SuspensionFraction(D(suspension?[i]));
+            v.TrackLength = length > 0 ? length : (double?)null;
+            v.SessionCode = session;
+            v.Model = S(me["car"]);
+            v.Yellow = D(me["underYellow"]) == 1;
+            v.SectorFlags = (snap["sectorFlags"] as JArray)?.Select(x => (int)(D(x) ?? 0)).ToArray() ?? new int[0];
+            v.CurrentLap = D(V(mine, "laps")) is double completed ? (int)completed + 1 : (int?)null;
+            v.MapOutline = (snap["map"] as JArray)?.OfType<JArray>().Where(a => a.Count >= 2 && D(a[0]).HasValue && D(a[1]).HasValue).Select(a => new[] { D(a[0]).Value, D(a[1]).Value }).ToArray() ?? new double[0][];
             v.Track = S(snap["track"]);
             v.Session = race ? "Course" : session >= 5 && session <= 8 ? "Qualifications" : session == 9 ? "Warm-up" : "Essais";
             double? end = D(snap["end"]);
@@ -283,10 +327,72 @@ namespace EnduranceManager.SimHub
                 row.ClassColor = ClassColor(v.Class);
             }
 
+            // Full local timing, additive to the legacy class-only view.
+            var overall = rows.OrderBy(r => D(V(r, "place")) ?? 999).ToList();
+            var levels = (snap["wallLevels"] as JArray)?.OfType<JObject>().Where(x => D(x["slotID"] ?? x["slotId"] ?? x["id"]).HasValue).GroupBy(x => (int)D(x["slotID"] ?? x["slotId"] ?? x["id"]).Value).ToDictionary(g => g.Key, g => g.First()) ?? new Dictionary<int, JObject>();
+            var liveLevels = (snap["wallLiveLevels"] as JArray)?.OfType<JObject>().Where(x => D(x["slotID"] ?? x["slotId"] ?? x["id"]).HasValue).GroupBy(x => (int)D(x["slotID"] ?? x["slotId"] ?? x["id"]).Value).ToDictionary(g => g.Key, g => g.First()) ?? new Dictionary<int, JObject>();
+            // Identify each compound by the game's wheel code; only name codes supported by a known axle pair.
+            var codeNames = new Dictionary<string, HashSet<string>>();
+            foreach (var car in overall) {
+                var codes = (S(V(car,"wcmp")) ?? "").Split(' ');
+                var names = (S(V(car,"cmp")) ?? "").Split('/');
+                if (codes.Length != 4) continue;
+                for (int axle = 0; axle < 2; axle++) {
+                    string letter = Letter(names[Math.Min(axle,names.Length-1)].Trim());
+                    if (letter == "" || codes[axle*2] != codes[axle*2+1]) continue;
+                    string key = (S(V(car,"vehicle")) ?? "").Split(new[] { " Custom Team" }, StringSplitOptions.None)[0] + "|" + codes[axle*2];
+                    if (!codeNames.TryGetValue(key,out var labels)) codeNames[key] = labels = new HashSet<string>();
+                    labels.Add(letter);
+                }
+            }
+            v.FullStanding = overall.Select(car => {
+                int id = (int)(D(V(car, "id")) ?? -2);
+                string category = S(V(car, "cls"));
+                var group = overall.Where(r => S(V(r, "cls")) == category).ToList();
+                var info = cars[id.ToString()] as JObject ?? new JObject();
+                var sec = info["lastSectors"] as JArray;
+                string Gap(string seconds, string laps) => D(info[laps]) is double n && n > 0 ? "+" + n + " T" : D(info[seconds]) is double t ? "+" + N(t, 3) : "—";
+                string OverallGap(string seconds, string laps) => D(V(car, laps)) is double n && n > 0 ? "+" + n + " T" : D(V(car, seconds)) is double t ? "+" + N(t, 3) : "—";
+                string compound = S(V(car, "cmp"));
+                var row = new WallView.Row { Visible = true, Us = id == myId, Pos = "P" + (group.IndexOf(car) + 1), OverallPos = "P" + (overall.IndexOf(car) + 1), Num = "#" + S(V(car, "num")), Name = S(V(car, "driver")), Car = S(V(car, "vehicle")), ClassName = category, ClassColor = ClassColor(category), Leader = race ? (group.IndexOf(car) == 0 ? "Leader" : Gap("lead", "leadLaps")) : "—", Ahead = race ? Gap("ahead", "aheadLaps") : "—", OverallGap = race ? OverallGap("behind", "lapsBehind") : "—", OverallAhead = race ? OverallGap("next", "lapsNext") : "—", Last = Lap(D(V(car,"last"))), BestLap = Lap(D(V(car,"best"))), Avg5 = Lap(D(info["avg5"])), S1 = N(D(sec?[0]),3), S2 = N(D(sec?[1]),3), S3 = N(D(sec?[2]),3), TankValue = D(V(car,"tank")), Tank = U(D(V(car,"tank")),0,"%"), Stint = N(D(info["sinceStop"]),0), StopCount = N(D(V(car,"stops")),0), Tyres = Letter(compound), X = D(V(car,"x")), Z = D(V(car,"z")), UsePerLap = D(V(car,"veLap")) };
+                row.Damage = D(V(car,"dmg")); row.PitLane = D(V(car,"lane")); row.PitBox = D(V(car,"box")); row.PitLap = (int?)D(V(car,"stopLap")); row.PitElapsed = D(V(car,"laneNow")); row.PitBoxNow = D(V(car,"boxNow"));
+                if (race) { string sign = (bool?)info["selfAhead"] == true ? "−" : "+"; row.SelfGap = row.Us ? "—" : D(info["selfLaps"]) is double lapGap && lapGap > 0 ? sign + N(lapGap,0) + "T" : D(info["self"]) is double selfGap ? sign + (selfGap >= 60 ? Math.Floor(selfGap / 60) + ":" + (selfGap % 60).ToString("00.0", Fr) : N(selfGap,1)) : "—"; if (row.Us) row.Limits = D(me["limits"]); if (liveLevels.TryGetValue(id, out var penaltyRow) || levels.TryGetValue(id, out penaltyRow)) { var penalties = penaltyRow["penalties"] as JObject; var parts = new List<string>(); if (D(penalties?["DT"]) > 0) parts.Add("DT"); if (D(penalties?["SG"]) > 0) parts.Add("SG"); if (D(penalties?["TIME"]) > 0) parts.Add("TEMPS"); if (S(penaltyRow["finishStatus"]) == "DQ") parts.Add("DQ"); row.Penalty = string.Join(" / ", parts); } if (string.IsNullOrEmpty(row.Penalty) && D(V(car,"pen")) > 0) row.Penalty = "PÉN."; }
+                row.Id = id.ToString(); row.Completed = N(D(V(car,"laps")),0); row.BestSeconds = D(V(car,"best"));
+                double? b1 = D(V(car,"bs1")), b2 = D(V(car,"bs2")), best = D(V(car,"best"));
+                if (b1 > 0 && b2 > b1 && best > b2) { row.BestS1 = N(b1,3); row.BestS2 = N(b2-b1,3); row.BestS3 = N(best-b2,3); }
+                double? gapBest(JArray reference) { double? other = D(V(reference,"best")); return best > 0 && other > 0 ? best-other : null; }
+                if (!race) { row.Leader = Signed(gapBest(group[0]),3); row.Ahead = group.IndexOf(car)>0 ? Signed(gapBest(group[group.IndexOf(car)-1]),3) : "—"; row.OverallGap = Signed(gapBest(overall[0]),3); row.OverallAhead = overall.IndexOf(car)>0 ? Signed(gapBest(overall[overall.IndexOf(car)-1]),3) : "—"; }
+                else { row.OverallGap = overall.IndexOf(car)==0 ? "Leader" : Gap("overallLead","overallLeadLaps"); row.OverallAhead = Gap("overallAhead","overallAheadLaps"); }
+                var codes = (S(V(car,"wcmp")) ?? "").Split(' ');
+                var names = (compound ?? "").Split('/');
+                for (int w = 0; w < 4; w++) {
+                    string label = Letter(names[Math.Min(w/2,names.Length-1)].Trim());
+                    if (codes.Length != 4) { row.Compounds[w] = null; continue; }
+                    string key = (row.Car ?? "").Split(new[] { " Custom Team" }, StringSplitOptions.None)[0] + "|" + codes[w];
+                    if (codes[w/2*2] == codes[w/2*2+1] && label != "") row.Compounds[w] = label;
+                    else if (codeNames.TryGetValue(key, out var labels) && labels.Count == 1) row.Compounds[w] = labels.First();
+                }
+                string categoryKey = (category ?? "").ToLowerInvariant();
+                bool virtualEnergy = row.Us ? D(me["ve"]).HasValue : categoryKey.Contains("hyper") || categoryKey.Contains("lmh") || categoryKey.Contains("lmdh") || categoryKey.Contains("gt3");
+                row.TankKind = virtualEnergy ? "VE" : "FUEL";
+                double? level = null;
+                if (row.Us) { level = virtualEnergy ? D(me["ve"]) : D(me["capacity"]) > 0 ? D(me["fuel"])*100/D(me["capacity"]) : null; row.TankSource = "Télémétrie pilote LMU"; }
+                else {
+                    liveLevels.TryGetValue(id, out var liveEntry); levels.TryGetValue(id, out var restEntry);
+                    string field = virtualEnergy ? "veFraction" : "fuelFraction";
+                    level = OpponentLevel(D(liveEntry?[field]), D(restEntry?[field]), D(V(car,"tank")), out string source,
+                        Percentages(liveLevels.Values.Select(x => D(x[field]))), Percentages(levels.Values.Select(x => D(x[field]))));
+                    row.TankSource = source;
+                }
+                row.TankValue = level >= 0 && level <= 100 ? level : null; row.Tank = U(row.TankValue,0,"%");
+                row.Pit = PitText(car, out row.PitColor);
+                return row;
+            }).ToArray();
+
             // ----- Flat track: our car in the middle, the others where they are around it -----
             double myFrac = mine != null && length > 0 ? ((D(V(mine, "dist")) ?? 0) / length % 1 + 1) % 1 : 0;
             double Centre(double fraction) => ((fraction - myFrac + 0.5) % 1 + 1) % 1;
-            var shown = rows.Where(r => (D(V(r, "pit")) ?? 0) != 2 && (D(V(r, "finish")) ?? 0) == 0).Take(WallView.Dots).ToList();
+            var shown = rows.Where(r => (D(V(r, "pit")) ?? 0) != 2 && (D(V(r, "finish")) ?? 0) == 0).OrderByDescending(r => (int)(D(V(r, "id")) ?? -2) == myId).Take(WallView.Dots).ToList();
             for (int i = 0; i < shown.Count; i++)
             {
                 var car = shown[i];
@@ -297,7 +403,7 @@ namespace EnduranceManager.SimHub
                 dot.Visible = length > 0; dot.Us = id == myId; dot.Pit = (D(V(car, "pit")) ?? 0) == 1;
                 dot.X = Math.Round(Centre(((D(V(car, "dist")) ?? 0) / length % 1 + 1) % 1), 4);
                 dot.Pos = (order.FindIndex(r => (int)(D(V(r, "id")) ?? -2) == id) + 1).ToString();
-                dot.Color = ClassColor(carClass);
+                dot.Color = ClassColor(carClass); dot.Num = S(V(car, "num")); dot.Id = id.ToString();
             }
             // The line and the sector ends move along the bar (the game's sector ends, from our best lap's sectors).
             if (length > 0)
@@ -353,11 +459,17 @@ namespace EnduranceManager.SimHub
                 t.Tread = t.In + "  " + t.Mid + "  " + t.Out;
                 t.Wear5 = D(wear5?[i]) is double per ? U(per, 2, "%") : "—";
                 t.Flat = w["flat"]?.Type == JTokenType.Boolean && (bool)w["flat"];
-                t.Compound = Letter(compounds.Length > 1 && i >= 2 ? compounds[1] : compounds[0]);
+                t.Off = w["off"]?.Type == JTokenType.Boolean && (bool)w["off"];
+                t.GameTemp = D((snap["wallTyreTemps"] as JArray)?[i]); t.GameBrake = D((snap["wallBrakeTemps"] as JArray)?[i]);
+                var inner = w["inner"] as JArray;
+                if (!t.GameTemp.HasValue && !t.Off && D(w["carcass"]) is double carcass && D(inner?[0]) is double ii && D(inner?[1]) is double im && D(inner?[2]) is double io) t.GameTemp = BlackBoxPages.TyreTemperature(carcass,ii,im,io);
+                if (!t.GameBrake.HasValue) t.GameBrake = D(w["brake"]);
+                t.Compound = Letter(compounds.Length > 1 && i >= 2 ? compounds[1] : compounds[0]); // legacy dash contract
+                t.GameCompound = v.FullStanding.FirstOrDefault(r => r.Us)?.Compounds[i] ?? (S(V(mine,"wcmp")) == null ? t.Compound : null);
             }
             if (me["dents"] is JArray dents && dents.Count == 8) for (int i = 0; i < 8; i++) v.Dents[i] = (int)(D(dents[i]) ?? 0);
             v.WingOff = me["detached"]?.Type == JTokenType.Boolean && (bool)me["detached"];
-            v.DamageAlert = v.Dents.Any(x => x > 0) || v.WingOff || v.Tyres.Any(t => t.Flat);
+            v.DamageAlert = v.SuspensionDamage.Any(x => x > 0) || v.Dents.Any(x => x > 0) || v.WingOff || v.Tyres.Any(t => t.Flat);
 
             // ----- Energy and fuel -----
             double? ve = D(me["ve"]), fuel = D(me["fuel"]);
@@ -371,7 +483,7 @@ namespace EnduranceManager.SimHub
             double? lapsLeft = ve.HasValue && ve5 > 0 ? ve / ve5 : !ve.HasValue && fuel5 > 0 ? fuel / fuel5 : null;
             v.EnergyLapsLeft = N(lapsLeft, 1);
             v.EnergyAlert = lapsLeft.HasValue && lapsLeft < 2;
-            v.Fuel = U(fuel, 1, "L"); v.FuelLast = U(D(ours["lastFuel"]), 2, "L"); v.FuelAvg5 = U(fuel5, 2, "L");
+            v.Fuel = U(fuel, 1, "L"); v.FuelLast = U(D(ours["lastFuel"]), 2, "L"); v.FuelAvg5 = U(fuel5, 2, "L"); v.FuelStint = U(D(ours["stintFuel"]), 2, "L");
             v.FuelLapsLeft = N(fuel5 > 0 ? fuel / fuel5 : null, 1);
             v.Ratio = ve5 > 0 && fuel5 > 0 ? N(fuel5 / ve5, 3) : "—";
 
@@ -380,6 +492,8 @@ namespace EnduranceManager.SimHub
             double? delta = D(me["delta"]);
             v.Delta = Signed(delta, 2); v.DeltaColor = delta < 0 ? "#FF00E676" : delta > 0 ? "#FFFF5252" : "#FFFFFFFF";
             v.Optimal = Lap(D(me["optimal"])); v.Predicted = Lap(D(me["predicted"]));
+            v.Pole = Lap(classBest > 0 ? (double?)classBest : null); v.GapP1 = v.FullStanding.FirstOrDefault(r=>r.Us)?.Leader;
+            if (!race && D(me["predicted"]) is double pred && pred>0) v.PredictedPlace = 1+cls.Count(r => (int)(D(V(r,"id")) ?? -2) != myId && D(V(r,"best")) > 0 && D(V(r,"best")) < pred);
             var lastSectors = cars[myId.ToString()]?["lastSectors"] as JArray;
             var bestSectors = ours["bestSectors"] as JArray;
             for (int k = 0; k < 3; k++) { v.LastSectors[k] = N(D(lastSectors?[k]), 3); v.BestSectors[k] = N(D(bestSectors?[k]), 3); }
@@ -387,6 +501,24 @@ namespace EnduranceManager.SimHub
             v.Stops = N(D(V(mine, "stops")), 0);
             double? lapsToGo = race && mine != null ? LapsLeft(snap, rows, mine, pace) : null;
             v.LapsLeft = N(lapsToGo, 1);
+            if (!race && mine != null) v.LapsToStart = LapsToStart(snap, mine, pace);
+            v.VeNeeded = ve.HasValue && ve5 > 0 && lapsToGo.HasValue ? lapsToGo * ve5 : null;
+            v.FuelNeeded = fuel5 > 0 && lapsToGo.HasValue ? lapsToGo * fuel5 : null;
+            v.FuelCapacity = D(me["capacity"]);
+            double? safeVe = ve.HasValue && ve5 > 0 ? Math.Max(0, ve.Value - 2) / ve5 : null;
+            double? safeFuel = fuel.HasValue && fuel5 > 0 ? Math.Max(0, fuel.Value - 1) / fuel5 : null;
+            v.SafeLaps = safeVe.HasValue && safeFuel.HasValue ? Math.Min(safeVe.Value, safeFuel.Value) : safeVe ?? safeFuel;
+            var service = me["service"] as JObject;
+            v.EnergyRate = D(service?["energyRate"]); v.FuelRate = D(service?["fuelRate"]); v.ConnectTime = D(service?["connect"]); v.TyresTime = D(service?["tyres4"]);
+            v.TyresAlong = service?["tyresAlong"]?.Type == JTokenType.Boolean && (bool)service["tyresAlong"];
+            var driveLosses = (me["stops"] as JArray)?.OfType<JObject>().Select(x => D(x["drive"])).Where(x => x.HasValue && x.Value >= 0).Select(x => x.Value).OrderBy(x => x).ToArray();
+            if (driveLosses != null && driveLosses.Length > 0) v.PitDriveLoss = driveLosses[driveLosses.Length / 2];
+            if (lapsToGo.HasValue && v.SafeLaps.HasValue) {
+                double? fullVe = ve.HasValue && ve5 > 0 ? 98 / ve5 : null;
+                double? fullFuel = v.FuelCapacity > 1 && fuel5 > 0 ? (v.FuelCapacity - 1) / fuel5 : null;
+                double? full = fullVe.HasValue && fullFuel.HasValue ? Math.Min(fullVe.Value, fullFuel.Value) : fullVe ?? fullFuel;
+                if (full > 0) v.RemainingStops = (int)Math.Ceiling(Math.Max(0, lapsToGo.Value - v.SafeLaps.Value) / full.Value);
+            }
 
             // ----- Settings -----
             var control = me["control"] as JObject;
@@ -453,6 +585,17 @@ namespace EnduranceManager.SimHub
         }
 
         // shared/live.mjs lapsLeft: laps to the flag at our pace.
+        // Practice and qualifying: laps we can still start before the flag (a lap started before it is finished).
+        static int? LapsToStart(JObject snap, JArray mine, double? lap)
+        {
+            double? end = D(snap["end"]), et = D(snap["et"]), length = D(snap["length"]);
+            if (!end.HasValue || !et.HasValue || !lap.HasValue || lap <= 0 || end <= 0 || end > 100000) return null;
+            double left = end.Value - et.Value, rest = 1 - (length > 0 ? Math.Min(1, (D(V(mine, "dist")) ?? 0) / length.Value) : 0);
+            if (left <= 0) return 0;
+            double afterThis = left - rest * lap.Value;
+            return afterThis <= 0 ? 0 : (int)Math.Ceiling(afterThis / lap.Value);
+        }
+
         static double? LapsLeft(JObject snap, List<JArray> rows, JArray mine, double? lap)
         {
             double maxLaps = D(snap["maxLaps"]) ?? 0;

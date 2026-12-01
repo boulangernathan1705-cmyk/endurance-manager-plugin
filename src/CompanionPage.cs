@@ -76,7 +76,10 @@ namespace EnduranceManager.SimHub
             ?? throw new ArgumentException("Commande inconnue : " + id);
 
         // ── What the page shows ─────────────────────────────────────────────────────────────────────────────────────
-        public object State()
+        // rows = false: the list of commands is taken from the last full reading (the Diagnostic and Stream Deck pages
+        // do not show it). Building it reads every command of FMT companion on SimHub's thread: measured at ~50 ms on
+        // Nathan's PC (Mesure avancée, 29/11/2026), every 1.5 s while one of these pages was open.
+        public object State(bool rows = true)
         {
             if (P == null) return null;
             // The page shows the pit menu FMT companion read: kept fresh while it is open.
@@ -85,7 +88,16 @@ namespace EnduranceManager.SimHub
             {
                 Read();
                 object state = null;
-                OnScreen(() => state = Build());
+                bool full = rows || Volatile.Read(ref lastRows) == null;
+                // Mesure avancée: the wait for SimHub's thread, then the reading of FMT companion on it.
+                long queued = Perf.Begin();
+                OnScreen(() =>
+                {
+                    Perf.End("9a commandes FMT · attente du fil de SimHub", queued);
+                    long run = Perf.Begin();
+                    state = Build(full);
+                    Perf.End(full ? "9b commandes FMT · lecture avec la liste (fil de SimHub)" : "9c commandes FMT · lecture sans la liste (fil de SimHub)", run);
+                });
                 return state;
             }
             catch (Exception e)
@@ -94,7 +106,10 @@ namespace EnduranceManager.SimHub
             }
         }
 
-        object Build()
+        // The last list built (Build), for the readings that do not need it fresh. Dropped after each action of the page.
+        List<object> lastRows;
+
+        object Build(bool full = true)
         {
             var p = P;
             var settings = Get(p, "Settings");
@@ -104,13 +119,17 @@ namespace EnduranceManager.SimHub
             var service = Get(p, "Service");
             var preparer = Get(p, "Preparer");
             bool bridge = output != null && (bool)Get(output, "Bridge");
-            var deck = new HashSet<string>(((IEnumerable)SafeCall(p, "StreamDeckRoles") ?? new string[0]).Cast<object>().Select(Text));
+            // The Stream Deck roles only serve the list: FMT companion reads them by scanning every Stream Deck profile on disk
+            // (every 15 s, on SimHub's thread), measured at ~90 ms on Nathan's PC (Mesure avancée B, 29/11/2026, 9c p95).
+            var deck = full ? new HashSet<string>(((IEnumerable)SafeCall(p, "StreamDeckRoles") ?? new string[0]).Cast<object>().Select(Text)) : null;
             object controls; string error;
             lock (gate) { controls = directInput; error = lmuError; }
             var stateMethod = Kind("Preparer").GetMethod("State", Any);
             Func<int, string> roleOf = i => Text(Call(output, "OutputRole", i));
 
-            var rows = new List<object>();
+            long perfRows = Perf.Begin();
+            var rows = full ? new List<object>() : Volatile.Read(ref lastRows);
+            if (full)
             foreach (var f in Functions())
             {
                 string id = Text(Get(f, "Id")), role = Text(Get(f, "Role"));
@@ -147,6 +166,8 @@ namespace EnduranceManager.SimHub
                 });
             }
 
+            if (full) { Volatile.Write(ref lastRows, rows); Perf.End("9d commandes FMT · liste : commandes et boutons du Control Mapper", perfRows); }
+            long perfRest = Perf.Begin();
             var serviceState = Get(service, "State");
             bool connected = serviceState != null && (bool)Get(serviceState, "Connected");
             bool menu = serviceState != null && Get(serviceState, "Menu") != null;
@@ -155,7 +176,7 @@ namespace EnduranceManager.SimHub
             var checks = ((IEnumerable)SafeCall(p, "SelfCheck") ?? new object[0]).Cast<object>().Select(c => new { ok = (bool)Get(c, "Ok"), text = Text(Get(c, "Text")) }).ToList();
             List<string> lines;
             lock (gate) lines = log.ToList();
-            return new
+            var built = new
             {
                 lmu = new
                 {
@@ -176,6 +197,8 @@ namespace EnduranceManager.SimHub
                 test = lastTest,
                 version = Text(Get(p, "Version")),
             };
+            Perf.End("9e commandes FMT · état LMU, Control Mapper et vérifications", perfRest);
+            return built;
         }
 
         static object SafeCall(object o, string name) { try { return Call(o, name); } catch { return null; } }
@@ -210,6 +233,7 @@ namespace EnduranceManager.SimHub
         public object Act(string what, string id, bool on)
         {
             if (P == null) return new { ok = false, message = companion.Status };
+            Volatile.Write(ref lastRows, null);
             object answer = null;
             switch (what)
             {
@@ -223,7 +247,7 @@ namespace EnduranceManager.SimHub
                     OnScreen(() => { var mapper = Get(P, "Mapper"); if (mapper != null) Call(mapper, "OpenMapper"); });
                     return new { ok = true, message = (string)null };
                 case "bbDeck":
-                    OnScreen(() => answer = new { ok = true, message = "Profil Stream Deck exporté : " + Text(Call(P, "ExportStreamDeckProfile")) });
+                    OnScreen(() => answer = new { ok = true, message = "Fichier exporté (import à confirmer dans Stream Deck) : " + Text(Call(P, "ExportStreamDeckProfile")) });
                     return answer;
                 case "bbBackup":
                     OnScreen(() => { Call(P, "BackupMapping"); answer = new { ok = true, message = "Mapping sauvegardé dans " + Text(Get(P.GetType(), "BackupRoot")) + "." }; });
@@ -255,7 +279,12 @@ namespace EnduranceManager.SimHub
 
         // One of FMT companion's commands by its id (« TC.Next »…), as its Tester does, for the wheel's black box
         // (BlackBoxPages.cs, page Électronique): null when sent, otherwise a short reason for the dash's title bar.
-        public string Send(string id)
+        public string Send(string id) => SendCore(id, "Test");
+
+        // Automatic profiles use shorter impulses; the manual tester and black box stay unchanged.
+        public string SendProfile(string id) => SendCore(id, "TestProfile");
+
+        string SendCore(string id, string method)
         {
             if (P == null) return "FMT companion absent";
             string why = null;
@@ -265,7 +294,7 @@ namespace EnduranceManager.SimHub
                 {
                     var mapper = Get(P, "Mapper");
                     if (mapper == null) { why = "Control Mapper pas prêt"; return; }
-                    if (!(bool)Call(mapper, "Test", Function(id))) why = "Préparer LMU dans FMT";
+                    if (!(bool)Call(mapper, method, Function(id))) why = "Préparer LMU dans FMT";
                 });
             }
             catch (Exception e) { why = Message(e); }

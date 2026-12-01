@@ -1,0 +1,282 @@
+// L'écran du plugin (src/ecran/index.html) dans un vrai navigateur (Chromium, Playwright), avec un faux plugin :
+// chaque page s'affiche sans erreur et sans barre de défilement horizontale à 1280 et 860 px de large, une lecture
+// /etat qui ne répond pas est abandonnée (l'écran ne gèle pas), un double clic n'envoie l'action qu'une fois, une
+// action jamais renvoyée toute seule, le suivi de configuration et le QR code du mur (relu par jsQR s'il est installé).
+//   node tests/ecran-navigateur.mjs [--photos dossier]
+// Rien de SimHub ni de LMU ici : ce test ne remplace pas les essais sur le PC (docs/tests-manuels-0.3.0.md).
+import { createServer } from 'node:http';
+import { readFileSync, mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
+
+const require = createRequire(import.meta.url);
+let chromium;
+try { ({ chromium } = require('playwright')); } catch { console.log('Playwright absent : test navigateur sauté.'); process.exit(0); }
+let jsQR = null;
+try { jsQR = require('jsqr'); } catch { }
+
+const root = new URL('../src/ecran/', import.meta.url);
+const photos = process.argv.includes('--photos') ? process.argv[process.argv.indexOf('--photos') + 1] : null;
+// --hauteur 2200: taller pages for the photos (the whole page in one picture).
+const height = process.argv.includes('--hauteur') ? +process.argv[process.argv.indexOf('--hauteur') + 1] : 820;
+
+const rows = [
+  { id: 'pit.fuel', family: 'Stand', group: 'Carburant', label: 'Carburant +', kind: 0, ready: null, on: true, buttons: ['Bouton 3'], role: 'r1' },
+  { id: 'car.tc', family: 'Voiture', group: 'Aides', label: 'TC +', kind: 1, ready: false, on: true, buttons: [], role: 'r2' },
+  { id: 'car.abs', family: 'Voiture', group: 'Aides', label: 'ABS +', kind: 1, ready: true, on: true, buttons: [], role: 'r3' },
+  { id: 'cam.next', family: 'Caméra', group: 'Vues', label: 'Caméra suivante', kind: 1, ready: false, on: false, buttons: [], role: 'r4' },
+];
+const state = (over = {}) => Object.assign({
+  version: '0.3.0', build: '0.3.0-beta.1', update: null, commit: 'abc1234',
+  upd: { changes: [], phase: null, error: null, checkedOk: true, checkError: null, manual: false, channel: 'stable', rollback: true, last: 'Version 0.3.0 installée et vérifiée.' },
+  installed: [], go: { n: 0, page: null }, guideDone: true, guideFinished: true,
+  setup: { dash: { at: '2026-11-28 21:10', stale: false }, deck: { at: '2026-11-28 21:12', stale: false }, deckImported: { at: '2026-11-28 21:15', stale: true } },
+  deck: { app: '7.6.1', appOk: true, running: true, plugin: '1.4.2', simhub: '9.13.7', simhubOk: true, installer: true, exported: '28/11 21:14', fingerprint: 'aaaaaaaaaaaa' },
+  sync: { waiting: 2, held: 1, lastSent: '28/11 20:58', lastRefusal: null, reports: { on: true, waiting: 3, held: 0, refused: 1, lastRefusal: '(403) module coupé', lastSent: '20:40' } },
+  perf: { on: true, scenario: 'B écran secondaire', startedAt: '2026-11-28 21:00:00', stoppedAt: null, seconds: 1260, cores: 16,
+    context: { version: '0.3.0 (abc1234)', voiture: 'Porsche 963', circuit: 'Le Mans', 'séance': 'essais 1' },
+    simhub: { cpuAllCores: 5.78, cpuOneCore: 92.5, cpuSeconds: 1165.3, cpuSamples: { count: 252, avg: 5.8, p95: 8.1, p99: 11.2, max: 14.9 },
+      privateMb: { first: 580.2, last: 585.6, min: 579.9, avg: 584.9, max: 590.4 }, workingSetMb: { first: 700, last: 712, min: 699, avg: 705, max: 720 }, managedMb: { first: 120.1, last: 131.2, min: 110, avg: 125, max: 160.3 },
+      threads: { first: 88, last: 90, min: 86, avg: 89, max: 93 }, handles: { first: 3100, last: 3120, min: 3090, avg: 3110, max: 3150 }, privatePerHour: 15.4,
+      gc: { gen0: 17937, gen1: 412, gen2: 9, total: 18358, perMinute: 854.1, gen2PerHour: 25.7 } },
+    webview: { processes: { first: 6, last: 6, min: 6, avg: 6, max: 7 }, cpuAllCores: { first: 0.4, last: 0.5, min: 0.2, avg: 0.6, max: 2.1 }, privateMb: { first: 210, last: 214, min: 205, avg: 212, max: 230 } },
+    plugin: { measuredMsPerSecond: 1.42, shareOfSimhubCpu: 1.5, threads: [{ name: 'lecture du jeu', cpuOneCore: 0.21 }] },
+    reading: { states: { 'en piste': 840, 'menus ou garage': 420 }, activeSeconds: 838, mainHz: 9.98, mainLate: 3, mainStalls: 0, watchedSeconds: 300, watchedHz: 29.6, watchedLate: 12 },
+    states: { jeu: { 'en piste': 840, 'menus ou garage': 420 }, 'fenêtre SimHub': { 'ouverte, pas au premier plan': 1200, 'réduite': 60 }, 'écran du plugin': { 'page web affichée': 1260 }, partage: { 'connecté, regardé': 300, 'connecté, personne ne regarde': 540 } },
+    cost: { measures: 9000, nsPerMeasure: 120, totalMs: 310.5, msPerSecond: 0.246 },
+    counters: [{ name: 'API LMU : requêtes', total: 431, perHour: 1849 }, { name: 'API LMU · garage/UIScreen/RepairAndRefuel', total: 10, perHour: 42 }, { name: 'Partage · octets utiles envoyés', total: 485000, perHour: 2080000 }, { name: 'Écran · /etat · diagnostic · bb=1 + diagnostic détaillé', total: 120, perHour: 343 }, { name: 'Lecture · lectures principales en piste', total: 8400, perHour: 24000 }],
+    maxima: [{ name: 'Partage · plus gros message complet (octets)', max: 4210 }],
+    queues: [{ name: "séances en attente d'envoi", last: 0, max: 1, avg: 0.2 }],
+    parts: [
+    { name: '0 lecture complète (en piste)', count: 12600, avg: 0.116, min: 0.012, p50: 0.081, p90: 0.2, p95: 0.24, p99: 0.48, max: 11.06 },
+    { name: '8 écran · total · diagnostic · bb=1 + diagnostic détaillé', count: 120, avg: 41.2, min: 3.1, p50: 33.4, p90: 70.2, p95: 88.4, p99: 150.2, max: 193.6 },
+    { name: '8a écran · construire l\'état · léger + commandes sans la liste', count: 266, avg: 3.2, min: 1.1, p50: 2.9, p90: 5, p95: 6.1, p99: 9.8, max: 12.4 },
+    { name: '9a commandes FMT · attente du fil de SimHub', count: 120, avg: 21.3, min: 0.4, p50: 18.2, p90: 50, p95: 61.5, p99: 151.2, max: 193.6 },
+    { name: '13 API LMU · temps de réponse', count: 431, avg: 2.1, min: 0.6, p50: 1.4, p90: 3.9, p95: 5.2, p99: 12.5, max: 31 }] },
+  site: { state: 'ok', title: 'Connecté', detail: 'Max · FMT · endurance-manager.app · dernier envoi à 20:58', linked: true, verified: true, status: 'ok', checkedAt: '21:00', origin: 'https://endurance-manager.app' },
+  game: { state: 'idle', title: 'Ouvert', detail: 'Au menu ou au garage' },
+  modules: { relais: true, profils: true, bb: true, mur: true, memo: true, equipe: true, dev: true },
+  displays: { config: [], monitors: [{id:'DISPLAY1',number:1,primary:true,width:3440,height:1440,x:0,y:0},{id:'DISPLAY2',number:2,primary:false,width:1280,height:750,x:3440,y:0}], tools: ['wall','rotary','rotary1','rotary2','rotary3','rotary4'].map(id=>({id,available:id==='wall'||id==='rotary',running:false,wanted:false,error:null})) },
+  rotary: { config: [], states: [null,null,null,null], captureAvailable: true, capture: {ticket:0,armed:false,property:null} },
+  laps: 12, dashboards: [{ key: 'blackbox', present: true }, { key: 'banner', present: true }, { key: 'column', present: false }],
+  deckDiagnostic: { wiper: 0, garageLevel: 4, garageText: '80 kW', regenSource: 'lu en sortie des stands à 20:51:12', regenNote: 'LMU met à jour la recharge au stand et en sortie des stands seulement.', rawRegen: 0, motorState: 2 },
+  bb: { running: true, pending: false, status: 'Démarré', buttons: { busy: false, status: null, backup: null }, page: {
+    rows, version: '0.5', writes: true, test: null, checks: [{ ok: true, text: 'Commandes lues' }],
+    lmu: { connected: true, menu: true, version: '1.2', readOnly: null, notice: null },
+    mapper: { ready: true, roles: 40, status: null }, output: { usable: true, name: 'vJoy 1', bridge: false }, prepare: { summary: null, busy: false, log: [] } } },
+  mur: { running: true, address: 'http://192.168.1.23:8686/?k=AbCdEfGhJk', local: 'http://localhost:8686/', network: 'http://192.168.1.23:8686/?k=AbCdEfGhJk', serving: 1, status: 'Mur prêt.' },
+  memo: 'Dernière séance : Le Mans, 18 tours.', equipe: 'Partage actif · dernier envoi à 21:00:01', dev: 'Journal en cours.', recording: false, record: 'Coupé.',
+  profiles: { car: 'Porsche 963', track: 'Le Mans', tracks: ['Le Mans'], here: 'Le Mans', other: false, driving: false, active: 'Sec', wet: 0, notes: [],
+    applying: null, result: 'partiel', resultMs: 2300, savedAt: '20:59:01', saveError: null, loadNote: null,
+    slots: [{ i: 0, name: 'Sec', active: true, drive: [{ k: 'TC', v: '5' }, { k: 'ABS', v: '4' }], pit: [] }, { i: 1, name: 'Inter', active: false, drive: [], pit: [] }, { i: 2, name: 'Pluie', active: false, drive: [], pit: [] }] },
+}, over);
+
+// The fake plugin: /etat answers the current state (or hangs when asked to), /action records what it got.
+let current = state(), hang = false, visit = 0;
+const actions = [], queries = [];
+const server = createServer((req, res) => {
+  const url = new URL(req.url, 'http://x');
+  if (url.pathname === '/etat') {
+    queries.push(url.search);
+    if (hang) return; // never answered: the page must give up by itself
+    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(current)); return;
+  }
+  if (url.pathname === '/action') {
+    let body = ''; req.on('data', (c) => { body += c; });
+    req.on('end', () => { const a = JSON.parse(body); actions.push(a); let result={ok:true}; if(a.do==='rotaryLearn'){const ticket=current.rotary.capture.ticket+1;current.rotary.capture={ticket,armed:false,property:'InputStatus.JoystickPlugin.GT_Neo_B01'};result.ticket=ticket;} if(a.do==='displaySave')current.displays.config=a.config; if(a.do==='displayLaunch')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'&&current.displays.config.some(c=>c.Tool===t.id&&c.Monitor)){t.wanted=true;t.running=true;}}); if(a.do==='displayClose')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'){t.wanted=false;t.running=false;}}); if(a.do==='rotarySave')current.rotary.config=a.config; if(a.do==='rotaryCancel')current.rotary.capture={ticket:current.rotary.capture.ticket,armed:false,property:null}; setTimeout(() => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(result)); }, a.do === 'slow' ? 400 : 150); });
+    return;
+  }
+  const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+  try { const data = readFileSync(new URL(file, root)); res.writeHead(200, { 'content-type': file.endsWith('.html') ? 'text/html; charset=utf-8' : file.endsWith('.svg') ? 'image/svg+xml' : 'image/jpeg' }); res.end(data); }
+  catch { res.writeHead(404); res.end(); }
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}/`;
+// A new address each time (only the # changing would not reload the page).
+const at = (hash) => `${base}?v=${++visit}#${hash}`;
+
+const browser = await chromium.launch();
+const failures = [];
+const check = (ok, text) => { console.log((ok ? 'OK    ' : 'ÉCHEC ') + text); if (!ok) failures.push(text); };
+try {
+  const pages = ['home', 'commands', 'team', 'settings', 'support', 'relais', 'profils', 'bb', 'deck', 'rotary', 'displays', 'mur', 'memo', 'equipe', 'site', 'diagnostic', 'guide', 'dev', 'souci', 'maj'];
+  for (const width of [1280, 860]) {
+    const page = await browser.newPage({ viewport: { width, height } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) errors.push(m.text()); });
+    for (const name of pages) {
+      await page.goto(at(name));
+      await page.waitForFunction(() => !document.querySelector('#main .empty') || document.querySelector('#main .page'), null, { timeout: 5000 });
+      await page.waitForTimeout(250);
+      const wide = await page.evaluate(() => { const m = document.querySelector('main'); return m.scrollWidth - m.clientWidth; });
+      check(wide <= 1 && !errors.length, `${name} à ${width} px : ${wide <= 1 ? 'pas de défilement horizontal' : 'déborde de ' + wide + ' px'}${errors.length ? ' · erreurs : ' + errors.join(' | ') : ''}`);
+      errors.length = 0;
+      if (photos) { mkdirSync(photos, { recursive: true }); await page.screenshot({ path: `${photos}/${name}-${width}.png` }); }
+    }
+    await page.close();
+  }
+
+  const page = await browser.newPage({ viewport: { width: 1280, height: 820 } });
+  await page.goto(at('home'));
+  await page.waitForSelector('#main .page');
+  // Setup: dash confirmed, deck steps « à refaire » (profile exported again since the import).
+  check(await page.locator('#nav .nv').count()===5,'navigation : cinq entrées principales');
+  const home = await page.textContent('#main');
+  check(/Affichage placé/.test(home) && /réimporte/.test(home) && /sur \d+ prêt/.test(home), 'accueil : suivi de configuration (confirmé, à refaire, progression)');
+  // « C'est fait » goes to the plugin, once, even on a double click.
+  actions.length = 0;
+  const done = page.locator('button[data-setup="bb"][data-on="1"]');
+  await done.dblclick();
+  await page.waitForTimeout(400);
+  check(actions.filter((a) => a.do === 'setup' && a.key === 'bb').length === 1, 'double clic sur « C’est fait » : une seule action envoyée');
+
+  // A reading that never comes back is dropped after its deadline, and the screen says so.
+  hang = true;
+  await page.waitForTimeout(6500);
+  const offline = await page.evaluate(() => !!document.querySelector('#main .note[role=alert]'));
+  check(offline, '/etat sans réponse : abandonnée après le délai, l’écran prévient (pas de gel)');
+  hang = false;
+  await page.waitForTimeout(2500);
+  check(await page.evaluate(() => !document.querySelector('#main .note[role=alert]')), 'retour du plugin : l’avertissement disparaît');
+
+  // Commands: filters « À configurer » (TC+) and « Sans bouton associé » (TC+, ABS+).
+  await page.goto(at('bb'));
+  await page.waitForSelector('[data-bbfilter="todo"]');
+  await page.click('[data-bbfilter="todo"]');
+  let list = await page.textContent('#bblist');
+  check(/TC \+/.test(list) && !/ABS \+/.test(list) && !/Carburant/.test(list), 'Commandes : filtre « À configurer »');
+  await page.click('[data-bbfilter="nobutton"]');
+  list = await page.textContent('#bblist');
+  check(/TC \+/.test(list) && /ABS \+/.test(list) && !/Carburant/.test(list), 'Commandes : filtre « Sans bouton associé »');
+
+  // Rotary: four independent selectors, a user-defined label, and explicit capture confirmation.
+  await page.goto(at('rotary'));
+  await page.waitForSelector('[data-rot-count]');
+  await page.selectOption('[data-rot-count]', '4');
+  check(await page.locator('[data-rot-open]').count()===4 && await page.locator('[data-rot-size]').count()===1, 'rotary : quatre sélecteurs, un seul éditeur ouvert');
+  await page.selectOption('[data-rot-count]', '1');
+  await page.selectOption('[data-rot-size="0"]', '2');
+  check(await page.locator('[data-rot-field="Label"]').count()===1 && !await page.locator('[data-rot-field="Input"]').isVisible(),'rotary : une position à la fois et saisie technique masquée');
+  await page.fill('[data-rot-field="Label"][data-r="0"][data-p="0"]','Volume radio');
+  await page.click('[data-rot-learn="0:0"]');
+  await page.waitForSelector('[data-rot-use]', {timeout:5000});
+  await page.click('[data-rot-use]');
+  await page.click('[data-rot-save]');
+  await page.waitForTimeout(500);
+  const rotarySave=actions.filter(a=>a.do==='rotarySave').at(-1);
+  check(rotarySave?.config.length===1 && rotarySave.config[0].Positions.length===2 && rotarySave.config[0].Positions[0].Label==='Volume radio' && rotarySave.config[0].Positions[0].Input==='InputStatus.JoystickPlugin.GT_Neo_B01','rotary : apprentissage confirmé et configuration envoyée');
+  current.rotary.config=[];
+  // Display Manager: save a wall assignment and launch/close all via explicit actions.
+  await page.goto(at('displays'));
+  await page.waitForSelector('[data-display-picker]');
+  check(await page.locator('[data-display-field="Monitor"]').count()===0,'affichages : aucun éditeur inutile avant ajout');
+  await page.click('[data-display-picker]');
+  await page.click('[data-display-add="wall"]');
+  await page.waitForSelector('[data-display-field="Monitor"][data-tool="wall"]');
+  await page.selectOption('[data-display-field="Monitor"][data-tool="wall"]','DISPLAY2');
+  await page.check('[data-display-field="Auto"][data-tool="wall"]');
+  await page.click('[data-display-picker]');
+  await page.click('[data-display-add="rotary"]');
+  await page.selectOption('[data-display-field="Monitor"][data-tool="rotary"]','DISPLAY1');
+  await page.selectOption('[data-display-field="Corner"][data-tool="rotary"]','free');
+  await page.locator('[data-display-field="X"][data-tool="rotary"]').fill('35');
+  await page.locator('[data-display-field="Y"][data-tool="rotary"]').fill('70');
+  await page.locator('[data-display-field="Scale"][data-tool="rotary"]').fill('125');
+  await page.click('[data-display-preview="rotary"]');
+  await page.waitForTimeout(500);
+  const preview=actions.filter(a=>a.do==='displayPreview').at(-1);
+  check(preview?.assignment.X===35&&preview.assignment.Y===70&&preview.assignment.Scale===125,'écrans : aperçu libre avant enregistrement');
+  await page.click('[data-display-save]');
+  await page.waitForTimeout(500);
+  const displaySave=actions.filter(a=>a.do==='displaySave').at(-1);
+  check(displaySave?.config.some(a=>a.Tool==='wall'&&a.Monitor==='DISPLAY2'&&a.Auto),'écrans : affectation et démarrage auto enregistrés');
+  check(displaySave?.config.some(a=>a.Tool==='rotary'&&a.Corner==='free'&&a.X===35&&a.Y===70&&a.Scale===125),'écrans : position libre et taille enregistrées');
+  check(await page.locator('[data-display-field="Monitor"]').count()===0,'affichages : détails repliés après sauvegarde');
+  await page.goto(at('home'));
+  await page.waitForSelector('[data-display-launch="all"]');
+  await page.click('[data-display-launch="all"]');
+  await page.waitForTimeout(500);
+  await page.click('[data-display-close="all"]');
+  await page.waitForTimeout(500);
+  check(actions.some(a=>a.do==='displayLaunch'&&a.tool==='all')&&actions.some(a=>a.do==='displayClose'&&a.tool==='all'),'écrans : lancement et fermeture groupés');
+  // Mur: the QR code says the network address with its key.
+  await page.goto(at('mur'));
+  await page.waitForSelector('svg.qr');
+  if (jsQR) {
+    const shot = await page.locator('svg.qr').screenshot();
+    const { PNG } = (() => { try { return require('pngjs'); } catch { return {}; } })();
+    if (PNG) {
+      const png = PNG.sync.read(shot);
+      const read = jsQR(new Uint8ClampedArray(png.data), png.width, png.height);
+      check(read && read.data === current.mur.network, 'mur : le QR code donne l’adresse réseau avec la clé' + (read ? '' : ' (illisible)'));
+    } else console.log('—     pngjs absent : QR relu dans le test de l’encodeur seulement');
+  } else console.log('—     jsqr absent : QR non relu ici');
+
+  // « Nouvelle clé » asks a second click before it goes.
+  actions.length = 0;
+  await page.click('[data-arm="wallKey"]');
+  check(actions.length === 0 && await page.isVisible('[data-confirmact="wallKey"]'), 'nouvelle clé : confirmation demandée avant l’envoi');
+  await page.click('[data-confirmact="wallKey"]');
+  await page.waitForTimeout(300);
+  check(actions.some((a) => a.do === 'wallKey'), 'nouvelle clé : envoyée après confirmation');
+
+  // Mesure avancée: six folded parts that never overflow, opened all at once at 860 px.
+  for (const width of [1280, 860]) {
+    await page.setViewportSize({ width, height: 820 });
+    await page.goto(at('diagnostic'));
+    await page.waitForSelector('[data-perfopen]', {state:'attached'});
+    await page.evaluate(() => document.querySelectorAll('[data-diag-advanced], [data-perfopen], [data-perfopen] details').forEach((d) => { d.open = true; }));
+    await page.waitForTimeout(200);
+    const perf = await page.evaluate(() => { const m = document.querySelector('main'); const t = document.querySelector('[data-perfopen]').textContent; return { wide: m.scrollWidth - m.clientWidth, t }; });
+    check(perf.wide <= 1 && ['1. Résumé', '2. CPU et mémoire', '3. Télémétrie', '4. Interface', '5. Réseau', '6. Stabilité'].every((x) => perf.t.includes(x)) && /WebView2 de SimHub/.test(perf.t) && /Fil de lecture du plugin/.test(perf.t),
+      `mesure avancée à ${width} px : six parties, SimHub / WebView2 / plugin séparés${perf.wide > 1 ? ', déborde de ' + perf.wide + ' px' : ''}`);
+  }
+  await page.setViewportSize({ width: 1280, height: 820 });
+  // While it measures, the page says which page it is and how long it took to draw (ui=); never when it does not.
+  queries.length = 0;
+  await page.waitForTimeout(3500);
+  check(queries.some((q) => /[?&]p=diagnostic/.test(q) && /[?&]ui=r%3A\d/.test(q)), 'mesure allumée : page et temps de rendu envoyés avec /etat');
+  current = state({ perf: null });
+  await page.goto(at('home'));
+  await page.waitForSelector('#main .page');
+  queries.length = 0;
+  await page.waitForTimeout(3500);
+  check(queries.length > 0 && queries.every((q) => !/ui=|[?&]p=/.test(q)), 'mesure coupée : /etat sans rien de plus');
+  // A hidden page asks nothing; it reads again when it shows.
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+  await page.waitForTimeout(500);
+  queries.length = 0;
+  await page.waitForTimeout(4000);
+  const hiddenAsked = queries.length;
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
+  await page.waitForTimeout(3500);
+  check(hiddenAsked === 0 && queries.length > 0, `page masquée : aucune lecture (${hiddenAsked}), reprise quand elle revient`);
+  // A stopped measure: export CSV / JSON, copy, reset after confirmation.
+  current = state({ perf: Object.assign({}, state().perf, { on: false, stoppedAt: '2026-11-28 21:21:00' }) });
+  await page.goto(at('diagnostic'));
+  await page.waitForSelector('[data-perfopen]', {state:'attached'});
+  await page.evaluate(() => { document.querySelector('[data-diag-advanced]').open = true; document.querySelector('[data-perfopen]').open = true; });
+  actions.length = 0;
+  await page.click('[data-perfexport="csv"]'); await page.click('[data-perfexport="json"]');
+  await page.click('[data-arm="perfReset"]');
+  await page.waitForTimeout(400);
+  check(actions.some((x) => x.do === 'perfExport' && x.format === 'csv') && actions.some((x) => x.do === 'perfExport' && x.format === 'json') && !actions.some((x) => x.do === 'perfReset'), 'mesure arrêtée : export CSV et JSON, réinitialisation pas sans confirmation');
+  current = state();
+
+  // The guide: « Plus tard » is not « Terminer ».
+  current = state({ guideDone: false, guideFinished: false });
+  await page.goto(`${base}?v=${++visit}`);
+  await page.waitForSelector('[data-gclose]');
+  actions.length = 0;
+  await page.click('[data-gclose]');
+  await page.waitForTimeout(300);
+  check(actions.some((a) => a.do === 'guideLater') && !actions.some((a) => a.do === 'guideDone'), 'guide : « Plus tard » ne le marque pas terminé');
+  await page.close();
+} finally {
+  await browser.close();
+  server.closeAllConnections();
+  server.close();
+}
+if (failures.length) { console.log(`${failures.length} échec(s).`); process.exit(1); }
+console.log('Écran du plugin dans le navigateur : OK.');

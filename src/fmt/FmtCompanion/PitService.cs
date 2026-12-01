@@ -18,6 +18,18 @@ public sealed class PitService : IDisposable
 		public int Generation;
 	}
 
+	private sealed class RefuelHold
+	{
+		public PitCommand Five;
+		public PitCommand Ten;
+		public PitCommand TwentyFive;
+		public string Role;
+		public int Generation;
+		public DateTime Started = DateTime.UtcNow;
+		public DateTime Next;
+	}
+
+	private RefuelHold refuelHold;
 	private readonly IPitTransport transport;
 
 	private readonly BlockingCollection<Pending> queue = new BlockingCollection<Pending>(64);
@@ -82,6 +94,7 @@ public sealed class PitService : IDisposable
 
 	public void EnableWrites(bool value)
 	{
+		Interlocked.Exchange(ref refuelHold, null);
 		Interlocked.Increment(ref generation);
 		Interlocked.Exchange(ref enabled, value ? 1 : 0);
 	}
@@ -122,6 +135,31 @@ public sealed class PitService : IDisposable
 		}
 	}
 
+	// A release or an invalidated game/command generation cancels future writes. No repeat backlog.
+	public void BeginRefuelHold(string role, PitCommand first, PitCommand five, PitCommand ten, PitCommand twentyFive)
+	{
+		if (!WritesEnabled || !GameRunning() || ReadOnlyReason != null) return;
+		var current = Volatile.Read(ref refuelHold);
+		if (current != null && current.Role == role && HoldValid(current)) return;
+		var hold = new RefuelHold { Role = role, Five = five, Ten = ten, TwentyFive = twentyFive, Generation = Volatile.Read(ref generation) };
+		hold.Next = hold.Started.AddMilliseconds(300);
+		Interlocked.Exchange(ref refuelHold, hold);
+		Enqueue(first);
+	}
+
+	public void EndRefuelHold(string role)
+	{
+		var hold = Volatile.Read(ref refuelHold);
+		if (hold != null && hold.Role == role) Interlocked.CompareExchange(ref refuelHold, null, hold);
+	}
+
+	public static int RefuelRepeatSteps(TimeSpan elapsed) => elapsed.TotalSeconds >= 2 ? 25 : elapsed.TotalSeconds >= 1 ? 10 : elapsed.TotalSeconds >= 0.3 ? 5 : 1;
+
+	private bool HoldValid(RefuelHold hold) =>
+		hold != null && ReferenceEquals(Volatile.Read(ref refuelHold), hold) && WritesEnabled &&
+		hold.Generation == Volatile.Read(ref generation) && GameRunning() && ReadOnlyReason == null &&
+		DateTime.UtcNow - hold.Started < TimeSpan.FromSeconds(6);
+
 	private async Task Run()
 	{
 		while (!cancel.IsCancellationRequested)
@@ -152,6 +190,23 @@ public sealed class PitService : IDisposable
 				}
 				else
 				{
+					var hold = Volatile.Read(ref refuelHold);
+					if (hold != null && !HoldValid(hold))
+						Interlocked.CompareExchange(ref refuelHold, null, hold);
+					else if (hold != null)
+					{
+						if (DateTime.UtcNow < hold.Next)
+						{
+							await signal.WaitAsync(50, cancel.Token).ConfigureAwait(false);
+							continue;
+						}
+						var command = RefuelRepeatSteps(DateTime.UtcNow - hold.Started) == 25 ? hold.TwentyFive :
+							RefuelRepeatSteps(DateTime.UtcNow - hold.Started) == 10 ? hold.Ten : hold.Five;
+						LastCommand = command.Name;
+						await Execute(command, cancel.Token, hold.Generation, () => HoldValid(hold)).ConfigureAwait(false);
+						hold.Next = DateTime.UtcNow.AddMilliseconds(150);
+						continue;
+					}
 					if (!GameRunning())
 					{
 						if (state.Connected || state.Menu != null)
@@ -205,6 +260,7 @@ public sealed class PitService : IDisposable
 
 	private void Fail(string message)
 	{
+		Interlocked.Exchange(ref refuelHold, null);
 		Pending item;
 		while (queue.TryTake(out item))
 		{
@@ -212,8 +268,9 @@ public sealed class PitService : IDisposable
 		state = new ServiceState(null, message, connected: false);
 	}
 
-	public async Task Execute(PitCommand command, CancellationToken ct, int expectedGeneration)
+	public async Task Execute(PitCommand command, CancellationToken ct, int expectedGeneration, Func<bool> stillValid = null)
 	{
+		if (stillValid != null && !stillValid()) return;
 		PitMenu before = await transport.Read(ct).ConfigureAwait(continueOnCapturedContext: false);
 		// The menu checked against the LMU version validated (unknown lines: read only) before anything is written.
 		Seen?.Invoke(before);
@@ -242,7 +299,7 @@ public sealed class PitService : IDisposable
 		{
 			throw new InvalidOperationException("Menu modifié entre-temps : commande annulée, recommencer.");
 		}
-		if (!WritesEnabled || expectedGeneration != Volatile.Read(ref generation))
+		if (!WritesEnabled || expectedGeneration != Volatile.Read(ref generation) || (stillValid != null && !stillValid()))
 		{
 			return;
 		}
