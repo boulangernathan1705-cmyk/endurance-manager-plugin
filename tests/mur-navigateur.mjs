@@ -88,13 +88,13 @@ try {
  await page.waitForFunction(()=>!document.querySelector('#relativeBox').textContent.includes('-0.2'));
  assert.ok(await page.locator('.trafficItem.pit').count()===1);
  assert.equal(await page.locator('.lanePanel .heading').count(),0);
- assert.equal(await page.locator('.road').evaluate(e=>e.offsetHeight),86);
+ assert.equal(await page.locator('.road').evaluate(e=>e.offsetHeight),64);
  assert.equal(await page.locator('.centerline').evaluate(e=>getComputedStyle(e).borderLeftStyle),'solid');
- assert.equal(await page.locator('.centerline').evaluate(e=>e.offsetHeight),86);
+ assert.equal(await page.locator('.centerline').evaluate(e=>e.offsetHeight),72);
  assert.equal(await page.locator('.pitRoad:visible').count(),0);
  assert.ok(await page.locator('#pitUnmapped').isVisible());
  const tops=await page.locator('.trafficItem').evaluateAll(nodes=>nodes.map(e=>({pit:e.classList.contains('pit'),top:e.offsetTop})));
- assert.ok(tops.filter(x=>!x.pit).every(x=>x.top===65));assert.ok(tops.filter(x=>x.pit).every(x=>x.top===123));
+ assert.ok(tops.filter(x=>!x.pit).every(x=>x.top===51));assert.ok(tops.filter(x=>x.pit).every(x=>x.top===112));
  // Own class shows class position in squares; others are dots on a single upper line.
  traffic.cars=[[3,1000,0,false,0],[1,1001,0,false,0],[2,900,1,false,0]];
  await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="1"].crowded'));
@@ -102,8 +102,8 @@ try {
  traffic.cars=[[3,1000,0,false,0],[1,1001,0,false,0],[4,1002,0,false,0],[5,1003,0,false,0],[2,900,1,false,0]];
  await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="4"]')&&document.querySelector('.trafficItem[data-id="5"]'));
  const classTops=await page.locator('.trafficItem:not(.pit)').evaluateAll(es=>Object.fromEntries(es.map(e=>[e.dataset.id,e.offsetTop])));
- assert.equal(classTops['3'],65);assert.equal(classTops['1'],89);assert.equal(classTops['5'],43);assert.equal(classTops['4'],43);
- assert.equal(await page.locator('.classLane').count(),1);
+ assert.equal(classTops['3'],51);assert.equal(classTops['1'],75);assert.equal(classTops['5'],30);assert.equal(classTops['4'],30);
+ assert.equal(await page.locator('.classLane').count(),0);
  assert.equal(await page.locator('.trafficItem[data-id="3"] .tag').textContent(),'4');
  assert.equal(await page.locator('.trafficItem[data-id="4"] .tag').textContent(),'');
  assert.equal(await page.locator('.trafficItem[data-id="5"] .tag').textContent(),'');
@@ -151,7 +151,7 @@ try {
  assert.deepEqual(kept,{entry:6700,span:520,official:true,saved:true});
  // Secteurs : géométrie non divisée en tiers, bouclage, code S3=0, limites observées.
  const sectorChecks=await page.evaluate(()=>{
-  const saved=boundaries;boundaries=[[0,'DÉPART / ARRIVÉE','finish'],[1200,'S2',''],[4500,'S3','']];
+  const saved=boundaries;boundaries=[[0,'ARRIVÉE','finish'],[1200,'S2',''],[4500,'S3','']];
   const geometry=sectorGeometry(7000),pieces=sectorPieces(7000,100,500,geometry);
   const none=sectorPieces(7000,100,500,null);
   observeSector('testA',1,1190,false,1,7000);observeSector('testA',1.2,1210,false,2,7000);
@@ -164,7 +164,7 @@ try {
  assert.equal(sectorChecks.pieces[0].sector,3);assert.equal(sectorChecks.pieces[1].sector,1);assert.deepEqual(sectorChecks.none,[]);assert.ok(Math.abs(sectorChecks.observed-1201)<1);
  current.vue.TrackLength=7000;current.vue.LineAt=0;current.vue.Sector1At=1200/7000;current.vue.Sector2At=4500/7000;await page.evaluate(d=>render(d),current);
  traffic.cars=[[3,1000,0,false,1,220],[1,1800,0,false,2,220]];
- await page.waitForFunction(()=>document.querySelector('#currentSector').textContent==='SECTEUR 1'&&document.querySelector('.sectorBand.active[data-sector="1"]:not([hidden])'));
+ await page.waitForFunction(()=>document.querySelector('.sectorBand.active[data-sector="1"]:not([hidden])'));
  assert.equal(await page.locator('.sectorBand[data-sector="2"]:visible').count(),1);
  // Jaune officiel toujours visible, même si l'incident estimé est loin ; préalerte uniquement à 200 m.
  traffic.sectors=[1,0,0];traffic.cars=[[3,1000,0,false,0,220],[1,1400,0,true,0,0],[2,1100,1,true,0,0]];

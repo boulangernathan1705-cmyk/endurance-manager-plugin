@@ -431,13 +431,44 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 #pitBox .pitColumn .line,#pitBox .group>.line{padding:1px 4px;border-radius:2px}
 #pitBox .group>.line:nth-of-type(odd){background:#1b2533}
 #pitBox .pitTyreGrid .line span{color:#7dd3fc}
+
+/* Piste asphalte (validée le 01/12/2026) : route, secteurs dans la route, arrivée à damier, voie des stands à bretelles. */
+.track .road{top:30px;height:64px;background:linear-gradient(#232d3b,#1b2430);border:0;border-top:2px solid #cbd5e1aa;border-bottom:2px solid #cbd5e1aa}
+.track .road:after{top:50%;border-top:2px dashed #94a3b833}
+#classLanes,#currentSector{display:none!important}
+.track .centerline{top:26px;height:72px;border-left:1px solid #38bdf888}
+.track .sectorBand{top:32px;height:60px;border:0;border-left:1px dashed var(--sector);background:var(--sectorFill);box-shadow:none}
+.track .sectorBand.active{background:var(--sectorOn);box-shadow:none;border-top:0}
+.track .sectorBand[data-sector="1"]{--sector:#60a5fa;--sectorFill:#60a5fa14;--sectorOn:#60a5fa33}
+.track .sectorBand[data-sector="2"]{--sector:#b4a1d5;--sectorFill:#b4a1d514;--sectorOn:#b4a1d533}
+.track .sectorBand[data-sector="3"]{--sector:#4ade80;--sectorFill:#4ade8014;--sectorOn:#4ade8033}
+.track .sectorBand span{top:auto;bottom:4px;left:5px;transform:none;font:700 11px/14px var(--pw-mono);padding:0 4px;border-radius:2px;color:var(--sector);background:#0f1620;border:1px solid var(--sector)}
+.track .sectorBand span:empty{display:none}
+.track .sectorBand.clipped{border-left:0}
+.track .sectorBand.active span{color:#0b0f15;background:var(--sector)}
+.track .marker{top:30px;bottom:auto;height:64px}
+.track .marker.finish{width:12px;margin-left:-6px;border:0;background:conic-gradient(#f8fafc 25%,#0b0f15 0 50%,#f8fafc 0 75%,#0b0f15 0) 0 0/12px 12px;z-index:2}
+.track .marker.finish span{top:-18px;left:50%;transform:translateX(-50%);font:700 12px var(--pw-mono);color:#f8fafc}
+.track .yellowBand{top:32px;height:60px}
+.track .pitRoad{background:none;border:0;opacity:0}
+.track .pitRoad:before{content:none}
+#pitSvg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:1}
+#pitSvg .pitEdge{fill:none;stroke:#facc15;stroke-width:2}
+#pitSvg .provisional .pitEdge{stroke-dasharray:6 4}
+.trafficItem:not(.pit){top:51px}
+.trafficItem.crowded:not(.pit):not(.other){top:75px}
+.trafficItem:not(.pit) .distance{top:46px}
+.trafficItem.other:not(.pit){top:30px}
+.trafficItem.pit{top:112px;z-index:4}
+.trafficItem.us:not(.pit) .tag,.trafficItem.us .tag{box-sizing:border-box;width:30px;height:30px;min-width:30px;top:-3.5px;line-height:22px;font-size:18px;font-weight:900;color:#fff;background:var(--cat);border:4px solid #38bdf8;border-radius:4px;outline:0;filter:brightness(1.15) saturate(1.15);box-shadow:0 0 0 2px #04070b,0 0 8px 2px #38bdf866}
+.trafficItem.us{z-index:9}
 </style></head>
 <body class="pw-body"><main id="dash" class="wall offline"><div id="waiting" role="status">En attente d'une séance LMU</div>
 <header class="panel header"><div class="brand" aria-label="FMT">FMT</div><div id="headerFacts" style="display:flex;gap:26px;align-items:center"></div><div class="hfact setupfact"><span>Setup</span><b id="setup">—</b><small id="car" class="carLabel"></small></div><div id="live" class="live">● HORS LIGNE</div><b id="remaining" class="remaining mono">—</b></header>
 <nav class="panel tabs" aria-label="Vues" hidden><button data-view="race" aria-pressed="true" id="raceTab">RACE CONTROL</button><button data-view="fuel" aria-pressed="false">RAVITAILLEMENT</button></nav>
 <div id="race" class="race"><section class="panel timing"><div class="heading">CLASSEMENT <div class="filters" id="filters"></div></div><div class="scroll"><table><colgroup><col style="width:4%"><col style="width:6%"><col style="width:20%"><col style="width:8%"><col style="width:8%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:8%"><col style="width:8%"><col style="width:6%"><col style="width:5%"><col style="width:5%"><col style="width:4%"></colgroup><thead id="thead"></thead><tbody id="board"></tbody></table></div></section><div class="right"><section class="panel strategy78"><div class="heading" id="contextTitle">STRATÉGIE DE COURSE</div><div class="context" id="context"></div></section><section class="panel" id="electronicsPanel"><div class="heading">ÉLECTRONIQUE</div><div class="compact grouped" id="electronicsBox"></div></section><section class="panel" id="pitPanel"><div class="heading">PROCHAIN ARRÊT</div><div class="compact grouped" id="pitBox"></div></section></div></div>
 <div id="fuel" class="fuelView" hidden><section class="panel"><div class="heading">ÉNERGIE &amp; CARBURANT</div><div class="fuelContent" id="fuelData"></div></section><section class="panel"><div class="heading" id="finishTitle">JUSQU'À L'ARRIVÉE</div><div class="fuelContent" id="finishData"></div></section><section class="panel"><div class="heading">SIMULATION DU PROCHAIN ARRÊT</div><div class="fuelContent"><div class="sim"><label for="arrival">Niveau estimé à l'entrée (%) ou L</label><input id="arrival" type="number" min="0" step="0.1" value="4"><label for="target">Niveau souhaité (%) ou L</label><input id="target" type="number" min="0" step="0.1" value="100"><label for="change">Pneus</label><select id="change"><option value="0">Aucun</option><option value="4">4 pneus</option></select></div><div class="metrics" id="simResult" style="margin-top:12px"></div><div class="note">Estimation à partir des vitesses et des pertes mesurées. Aucun réglage du jeu n'est modifié.</div></div></section><section class="panel"><div class="heading">AUTONOMIE ADVERSAIRES <span class="small">Estimations, si données disponibles</span></div><div class="fuelContent scroll" style="height:calc(100% - 44px)" id="rivals"></div></section></div>
-<section class="panel lanePanel" aria-label="Trafic en piste"><div class="track" id="lane"><div class="road"></div><div id="sectorBands" aria-hidden="true"></div><div id="classLanes" aria-hidden="true"></div><span id="currentSector" hidden></span><div class="pitRoad" id="pitRoad0" hidden></div><div class="pitRoad" id="pitRoad1" hidden></div><span id="pitUnmapped" hidden>STANDS · MESURE EN COURS</span><div class="centerline"></div><div class="yellowBand" id="yellowBand" hidden></div><span class="yellowNotice" id="yellowNotice" aria-live="polite"></span><button type="button" id="rangeCycle" title="Changer la distance affichée" aria-label="Changer la distance affichée">Tour complet</button></div></section>
+<section class="panel lanePanel" aria-label="Trafic en piste"><div class="track" id="lane"><div class="road"></div><div id="sectorBands" aria-hidden="true"></div><div id="classLanes" aria-hidden="true"></div><span id="currentSector" hidden></span><svg id="pitSvg" aria-hidden="true"><defs><linearGradient id="pitAsphalt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#232d3b"/><stop offset="1" stop-color="#1b2430"/></linearGradient><pattern id="pitHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="#e2e8f0cc"/></pattern></defs></svg><div class="pitRoad" id="pitRoad0" hidden></div><div class="pitRoad" id="pitRoad1" hidden></div><span id="pitUnmapped" hidden>STANDS · MESURE EN COURS</span><div class="centerline"></div><div class="yellowBand" id="yellowBand" hidden></div><span class="yellowNotice" id="yellowNotice" aria-live="polite"></span><button type="button" id="rangeCycle" title="Changer la distance affichée" aria-label="Changer la distance affichée">Tour complet</button></div></section>
 <div id="cockpit" class="cockpit"><section class="panel"><div class="heading">RELATIF <span class="small">Black Box</span></div><div class="compact" id="relativeBox"></div></section><section class="panel"><div class="heading">PNEUMATIQUES <span class="small" id="damage"></span></div><div class="tyregrid" id="tyres"></div></section><section class="panel"><div class="heading">ÉNERGIE &amp; CONSOMMATION</div><div class="energybody" id="energy78"></div></section><section class="panel"><div class="heading">COMMANDES <span class="small">10 dernières secondes</span></div><div class="compact"><canvas id="inputChart" class="inputChart" width="600" height="240"></canvas><div id="inputStats" class="inputStats"></div><div id="inputMeta" class="inputMeta"></div></div></section></div>
 <div id="pitpop" class="pitpop" hidden role="status"></div></main><script>
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), val=s=>s==null||s===''?'—':s;
@@ -617,6 +648,34 @@ function renderPitRoad(l,ownDist,extent,px){
  for(let i=0;i<2;i++){const el=$('pitRoad'+i),part=parts[i];el.hidden=!part;if(part){el.style.left=px(part[0]).toFixed(2)+'px';el.style.width=Math.max(1,px(part[1])-px(part[0])).toFixed(2)+'px';}}
  for(let i=0;i<2;i++){const el=$('pitRoad'+i);el.classList.toggle('official',!!pit?.official);el.classList.toggle('provisional',!!pit?.provisional);}
  $('pitUnmapped').hidden=!!pit;
+ return drawPitLane(parts.map(([a,b])=>({xa:px(a),xb:px(b),entry:a>-extent+.5,exit:b<extent-.5})),!!pit?.provisional);
+}
+// Voie des stands : petite route du même style que la piste, bretelles courbes, hachures à l'entrée et à la sortie.
+const PIT={road:94,top:112,bottom:132,carRoad:51,carPit:112};
+const pitLaneNodes=[];
+function drawPitLane(parts,provisional){
+ const svg=$('pitSvg'),ns='http://www.w3.org/2000/svg';
+ while(pitLaneNodes.length<parts.length){const g=document.createElementNS(ns,'g');g.innerHTML='<path class="pitFill" fill="url(#pitAsphalt)"/><path class="pitEdge"/><path class="pitEdge"/><rect class="pitHatch" width="6" fill="url(#pitHatch)"/><rect class="pitHatch" width="6" fill="url(#pitHatch)"/>';svg.append(g);pitLaneNodes.push(g);}
+ const out=[];
+ pitLaneNodes.forEach((g,i)=>{const p=parts[i];g.style.display=p?'':'none';if(!p)return;
+  const {xa,xb}=p,R=PIT.road,T=PIT.top,B=PIT.bottom,c=Math.max(8,Math.min(56,(xb-xa)/3));
+  const ea=p.entry?xa:xa-c, eb=p.exit?xb:xb+c;
+  const outer=`M${ea} ${R} C${ea+c*.57} ${R} ${ea+c*.57} ${B} ${ea+c} ${B} L${eb-c} ${B} C${eb-c*.57} ${B} ${eb-c*.57} ${R} ${eb} ${R}`;
+  const i0=ea+c*.7,i1=eb-c*.7;
+  const inner=`M${i0} ${R} C${i0+c*.25} ${R} ${i0+c*.25} ${T} ${i0+c*.4} ${T} L${i1-c*.4} ${T} C${i1-c*.25} ${T} ${i1-c*.25} ${R} ${i1} ${R}`;
+  const [fill,e1,e2,h1,h2]=g.children;
+  fill.setAttribute('d',outer+` L${i1} ${R} C${i1-c*.25} ${R} ${i1-c*.25} ${T} ${i1-c*.4} ${T} L${i0+c*.4} ${T} C${i0+c*.25} ${T} ${i0+c*.25} ${R} ${i0} ${R} Z`);
+  e1.setAttribute('d',outer);e2.setAttribute('d',inner);g.classList.toggle('provisional',provisional);
+  for(const [h,x,show] of [[h1,ea+c+2,p.entry],[h2,eb-c-8,p.exit]]){h.style.display=show?'':'none';h.setAttribute('x',x);h.setAttribute('y',T+1);h.setAttribute('height',B-T-2);}
+  out.push({ea,eb,c,entry:p.entry,exit:p.exit});
+ });
+ return out;
+}
+// Une voiture dans les stands suit la bretelle : elle descend de la piste à l'entrée et y remonte à la sortie.
+function pitCarTop(x,lanes){
+ const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);let k=1;
+ for(const g of lanes){if(x<g.ea-2||x>g.eb+2)continue;k=Math.min(g.entry?ease((x-g.ea)/g.c):1,g.exit?ease((g.eb-x)/g.c):1);break;}
+ return PIT.carRoad+(PIT.carPit-PIT.carRoad)*k;
 }
 // mSector du scoring ISI : 1=S1, 2=S2, 0=S3. Une transition concordante
 // de deux voitures/passages resserre la limite ; aucune division arbitraire du circuit.
@@ -648,23 +707,24 @@ function sectorPieces(l,ownDist,extent,geometry){
 }
 function renderSectors(f,l,ownDist,extent,px){
  const own=(f.cars||[]).find(c=>c[0]===f.me),current=own&&!own[2]?sectorNumber(own[4]):null;
- const badge=$('currentSector');badge.hidden=current==null;if(current!=null&&badge.textContent!=='SECTEUR '+current)badge.textContent='SECTEUR '+current;
+ $('currentSector').hidden=true;
  const pieces=sectorPieces(l,ownDist,extent,sectorGeometry(l));
  for(let i=0;i<sectorBands.length;i++){
   const el=sectorBands[i],p=pieces[i];el.hidden=!p;if(!p)continue;
   const width=px(p.b)-px(p.a);el.dataset.sector=String(p.sector);el.classList.toggle('active',p.sector===current);
-  el.style.left=px(p.a).toFixed(2)+'px';el.style.width=Math.max(0,width).toFixed(2)+'px';
+  const x0=p.a<=-extent+.5?0:px(p.a),x1=p.b>=extent-.5?laneWidth:px(p.b);el.classList.toggle('clipped',x0===0);
+  el.style.left=x0.toFixed(2)+'px';el.style.width=Math.max(0,x1-x0).toFixed(2)+'px';
   const label=width>=32?'S'+p.sector:'';if(el.firstChild.textContent!==label)el.firstChild.textContent=label;
  }
 }
-function updateBoundaries(v){const l=v.TrackLength;if(traffic&&(traffic.track!==v.Track||traffic.session!==v.SessionCode))return;if(!(l>0)||v.LineAt==null)return;boundaries=[[0,'DÉPART / ARRIVÉE','finish']];for(const [x,label] of [[v.Sector1At,'S2'],[v.Sector2At,'S3']])if(x!=null)boundaries.push([mod((x-v.LineAt)*l,l),label,'']);}
+function updateBoundaries(v){const l=v.TrackLength;if(traffic&&(traffic.track!==v.Track||traffic.session!==v.SessionCode))return;if(!(l>0)||v.LineAt==null)return;boundaries=[[0,'ARRIVÉE','finish']];for(const [x,label] of [[v.Sector1At,'S2'],[v.Sector2At,'S3']])if(x!=null)boundaries.push([mod((x-v.LineAt)*l,l),label,'']);}
 // One scoring interval (200 ms) plus the 100 ms polling: the drawn time always sits between two real samples.
 const RENDER_DELAY=.3;
 function ingestTraffic(f){
 if(!f||!(f.length>0)||f.dist==null){clearTraffic();return;}
 const geometryKey=f.track+'|'+f.length;if(geometryKey!==pitTrackKey){pitTrackKey=geometryKey;pitLocked=pitGeometryCache.get(geometryKey)||null;pitSaved=null;loadPits(f.track,f.length,geometryKey);pitOfficialEntry=null;pitFixedEntry=null;pitFixedExit=null;pitEdges.entry.length=pitEdges.exit.length=0;}
 const key=f.track+'|'+f.session+'|'+f.me+'|'+f.length;
-if(key!==trafficKey||lastEt!=null&&(f.et<lastEt-.1||f.et-lastEt>1)){clearTraffic();trafficKey=key;boundaries=[[0,'DÉPART / ARRIVÉE','finish']];if(last?.vue?.Track===f.track&&last.vue.SessionCode===f.session)updateBoundaries(last.vue);}
+if(key!==trafficKey||lastEt!=null&&(f.et<lastEt-.1||f.et-lastEt>1)){clearTraffic();trafficKey=key;boundaries=[[0,'ARRIVÉE','finish']];if(last?.vue?.Track===f.track&&last.vue.SessionCode===f.session)updateBoundaries(last.vue);}
 if(Array.isArray(f.inputs)){const at=performance.now();inputHistory.push([at,f.inputs[0],f.inputs[1]]);inputHistory=inputHistory.filter(x=>at-x[0]<=10000);if(last?.vue?.Live)updateInputs({...last.vue,Throttle:f.inputs[0],Brake:f.inputs[1],Steer:f.inputs[2],Speed:f.inputs[3]});}
 // Positions: one sample per scoring update (game clock, 5 Hz); a repeated time is the same snapshot.
 if(!Number.isFinite(f.et)||lastEt!=null&&f.et<=lastEt)return;trafficAt=performance.now();
@@ -677,7 +737,7 @@ const own=id===f.me,target=own?0:wrap(d-f.dist,l);
 let o=trafficNodes.get(sid);
 if(!o){const el=document.createElement('div');el.className='trafficItem';el.dataset.id=sid;el.innerHTML='<span class="tag"></span><span class="distance"></span>';$('lane').append(el);o={el,tag:el.firstChild,distanceEl:el.lastChild,samples:[],own,pit,id};trafficNodes.set(sid,o);}
 const prior=o.samples[o.samples.length-1];appendSample(o.samples,f.et,d,pit);observePitEdge(prior,o.samples[o.samples.length-1],l);
-o.own=own;o.pit=!!pit;o.category=classGroup(r?.ClassName|| (own?last?.vue?.Class:null));const position=String(r?.Pos??(own?last?.vue?.Place:null)??"").match(/^P?\s*(\d+)$/i)?.[1];o.other=!own&&o.category!==ownClass;o.leader=o.other&&o.category===fastest&&position==="1";const color=own?"#22d3ee":css(r?.ClassColor),tag=o.other?(o.leader?"1":""):(pit?"P ":"")+(position||"—");
+o.own=own;o.pit=!!pit;o.category=classGroup(r?.ClassName|| (own?last?.vue?.Class:null));const position=String(r?.Pos??(own?last?.vue?.Place:null)??"").match(/^P?\s*(\d+)$/i)?.[1];o.other=!own&&o.category!==ownClass;o.leader=o.other&&o.category===fastest&&position==="1";const color=css(r?.ClassColor||(own?[...meta.values()].find(x=>x.Us)?.ClassColor:null)),tag=o.other?(o.leader?"1":""):(pit?"P ":"")+(position||"—");
 if(o.color!==color){o.color=color;o.el.style.setProperty('--cat',color);}if(o.tag.textContent!==tag)o.tag.textContent=tag;o.tagWidth=o.other?(o.leader?18:10):own?26:pit?Math.max(28,10+tag.length*8):23;
 let history=histories.get(sid)||[];history.push([f.et,d]);while(history.length>1&&f.et-history[0][0]>1.4)history.shift();histories.set(sid,history);
 const old=history[0],dt=f.et-old[0],speed=Number.isFinite(gameSpeed)?gameSpeed:dt>=.8?Math.abs(wrap(d-old[1],l))/dt*3.6:null;
@@ -716,28 +776,29 @@ const age=(now-trafficAt)/1000,target=f.et+Math.min(RENDER_DELAY,Math.max(0,age)
 if(playEt==null||Math.abs(target-playEt)>.6)playEt=target;
 else playEt=Math.min(f.et+.08,playEt+elapsed*Math.max(0,Math.min(1.25,1+(target-playEt)*3)));
 const extrapolate=age<.3,ownDist=sampleAt(ownSamples,playEt,l,extrapolate);
-if(ownDist==null)return;renderSectors(f,l,ownDist,extent,px);renderPitRoad(l,ownDist,extent,px);
+if(ownDist==null)return;renderSectors(f,l,ownDist,extent,px);const pitLanes=renderPitRoad(l,ownDist,extent,px);
 const positions=[];for(const o of trafficNodes.values()){const absolute=sampleAt(o.samples,playEt,l,extrapolate),d=o.own?0:wrap(absolute-ownDist,l);if(Math.abs(d)>extent){if(!o.el.hidden)o.el.hidden=true;continue;}if(o.el.hidden)o.el.hidden=false;positions.push({o,d,x:px(d)});}
 // Main class: square position markers; other classes: small dots one row above.
 const ownClass=classGroup(last?.vue?.Class|| (last?.vue?.FullStanding||[]).find(r=>r.Us)?.ClassName);
-set('classLanes','<div class="classLane" style="top:30px;height:36px"><span>'+esc(ownClass)+'</span></div>');
+set('classLanes','');
 positions.sort((a,b)=>Number(b.o.own)-Number(a.o.own)||Number(!!b.o.hazard)-Number(!!a.o.hazard)||Number(b.o.leader)-Number(a.o.leader)||Math.abs(a.d)-Math.abs(b.d)||String(a.o.id).localeCompare(String(b.o.id)));
 const rows=[[],[],[]], distances=[];
 for(const {o,d,x} of positions){
  const left=x-o.tagWidth/2,right=x+o.tagWidth/2,row=o.pit?2:o.other?1:0;
  const crowded=!o.own&&!o.other&&rows[row].some(([lo,hi])=>left<hi+3&&right>lo-3);
  if(!crowded)rows[row].push([left,right]);
- const label=o.own?'VOUS':Math.round(Math.abs(d))+' m',dw=Math.max(28,label.length*6),dl=x-dw/2,dr=x+dw/2;
+ const label=o.own?'':Math.round(Math.abs(d))+' m',dw=Math.max(28,label.length*6),dl=x-dw/2,dr=x+dw/2;
  const hideDistance=o.other||o.pit||crowded||(!o.own&&distances.some(([lo,hi])=>dl<hi+3&&dr>lo-3));
  if(!hideDistance)distances.push([dl,dr]);
  const cls='trafficItem'+(o.own?' us':'')+(o.pit?' pit':'')+(o.other?' other':'')+(o.leader?' leader':'')+(crowded?' crowded':'')+(hideDistance?' clustered':'')+(o.hazard?' hazard':'');
  if(o.el.className!==cls)o.el.className=cls;
  o.el.dataset.category=o.category;
  o.el.style.transform='translate3d('+x.toFixed(2)+'px,0,0)';
+ const top=o.pit?pitCarTop(x,pitLanes).toFixed(1)+'px':'';if(o.el.style.top!==top)o.el.style.top=top;
  if(o.distanceEl.textContent!==label&&(!o.labelAt||now-o.labelAt>=100)){o.distanceEl.textContent=label;o.labelAt=now;}
 }
 const liveMarkers=new Set();
-for(const [d,label,cls] of boundaries){if(label!=='DÉPART / ARRIVÉE'&&sectorGeometry(l))continue;const distance=wrap(d-ownDist,l),id='b'+label;if(Math.abs(distance)>extent)continue;const el=marker(id,label,cls);el.style.left=px(distance)+'px';liveMarkers.add(id);}
+for(const [d,label,cls] of boundaries){if(label!=='ARRIVÉE'&&sectorGeometry(l))continue;const distance=wrap(d-ownDist,l),id='b'+label;if(Math.abs(distance)>extent)continue;const el=marker(id,label,cls);el.style.left=px(distance)+'px';liveMarkers.add(id);}
 let nearest=null,zone=null;for(const h of hazards){const distance=mod(h.d-ownDist,l);if(distance<=extent){const id='y'+h.id,el=marker(id,'⚑ JAUNE EST.','yellowMark');el.style.left=px(distance)+'px';liveMarkers.add(id);}if(distance<=200&&distance<=extent&&(zone==null||distance<zone))zone=distance;if(distance<=200&&(nearest==null||distance<nearest))nearest=distance;}
 for(const [id,e] of markerNodes)if(!liveMarkers.has(id)){e.remove();markerNodes.delete(id);}
 const band=$('yellowBand');if(zone!=null){band.hidden=false;const begin=Math.max(-extent,zone-200);band.style.left=px(begin)+'px';band.style.width=Math.max(0,px(zone)-px(begin))+'px';}else band.hidden=true;
