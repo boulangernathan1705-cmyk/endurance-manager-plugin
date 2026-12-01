@@ -316,6 +316,7 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 .track .yellowBand{z-index:2}
 .timing .compounds4,.timing table.wideTyres .compounds4{grid-template-columns:repeat(2,20px);gap:1px 3px}
 .timing .compound4,.timing table.wideTyres .compound4{width:20px;height:20px;font-size:13px;line-height:17px}
+.timing .compound4.compoundAll{display:inline-block;vertical-align:middle;box-sizing:border-box;width:40px;height:40px;border-width:3px;font-size:19px;line-height:34px}
 .timing .tank{display:inline-block;min-width:52px;padding:3px 4px;border-radius:3px;font:700 19px/21px var(--pw-mono);background:#263344;color:#e2e8f0;text-align:center;white-space:nowrap}
 .timing .tank[data-level="high"]{color:#86efac;background:#17382e}
 .timing .tank[data-level="medium"]{color:#fde68a;background:#3a3120}
@@ -460,7 +461,8 @@ const leaderGap=x=>x==='Leader'?'—':x;
 const cell=(x,cls='')=>'<td class="'+cls+'">'+esc(val(x))+'</td>';
 const sectorBest=[0,1,2].map(i=>Math.min(Infinity,...selected.map(r=>num(r['BestS'+(i+1)])).filter(x=>x!=null&&x>0)));
 const sector=(r,i)=>{const n=num(r['S'+(i+1)]),best=num(r['BestS'+(i+1)]);return cell(r['S'+(i+1)],n!=null&&Math.abs(n-sectorBest[i])<.0005?'sectorPurple':n!=null&&best!=null&&Math.abs(n-best)<.0005?'sectorGreen':'');};
-const tyres4=r=>'<td><span class="compounds4">'+Array.from({length:4},(_,i)=>{const g=r.Compounds?.[i];return '<span class="compound4" style="--g:'+compoundColor(g)+'">'+esc(g||'?')+'</span>';}).join('')+'</span></td>';
+// Quatre gommes identiques : un seul gros pneu ; sinon les quatre (AVG AVD / ARG ARD).
+const tyres4=r=>{const c=r.Compounds||[];if(c.length===4&&c[0]&&c.every(g=>g===c[0]))return '<td><span class="compound4 compoundAll" style="--g:'+compoundColor(c[0])+'" title="4 pneus '+esc(c[0])+'">'+esc(c[0])+'</span></td>';return '<td><span class="compounds4">'+Array.from({length:4},(_,i)=>{const g=r.Compounds?.[i];return '<span class="compound4" style="--g:'+compoundColor(g)+'">'+esc(g||'?')+'</span>';}).join('')+'</span></td>';};
 const tank=r=>{const n=num(r.TankValue),known=n!=null&&n>=0&&n<=100,level=!known?'unknown':n<=5?'critical':n<=15?'low':n<=35?'medium':'high';return '<td><span class="tank" data-level="'+level+'" data-source="'+(r.TankSource?.startsWith('Scoring')?'scoring':'api')+'" title="'+esc([r.TankKind,r.TankSource].filter(Boolean).join(' · '))+'">'+(known?esc(Math.round(n)+' %'):'—')+(mixedTank&&r.TankKind?'<small>'+esc(r.TankKind==='VE'?'VE':'CARB.')+'</small>':'')+'</span></td>';};
 // Arrêt : temps à l'arrêt (jaune) puis temps total dans la voie (blanc).
 const pitTimes=(box,lane)=>(box!=null?' <b class="pitBoxT">'+esc(fmt(box,'s'))+'</b>':'')+(lane!=null?' <b class="pitLaneT">'+esc(fmt(lane,'s'))+'</b>':'');
