@@ -94,7 +94,7 @@ try {
  assert.equal(await page.locator('.pitRoad:visible').count(),0);
  assert.ok(await page.locator('#pitUnmapped').isVisible());
  const tops=await page.locator('.trafficItem').evaluateAll(nodes=>nodes.map(e=>({pit:e.classList.contains('pit'),top:e.offsetTop})));
- assert.ok(tops.filter(x=>!x.pit).every(x=>x.top===51));assert.ok(tops.filter(x=>x.pit).every(x=>x.top===112));
+ assert.ok(tops.filter(x=>!x.pit).every(x=>x.top===51));assert.ok(tops.filter(x=>x.pit).every(x=>x.top===111));
  // Own class shows class position in squares; others are dots on a single upper line.
  traffic.cars=[[3,1000,0,false,0],[1,1001,0,false,0],[2,900,1,false,0]];
  await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="1"].crowded'));
@@ -149,6 +149,11 @@ try {
   loadPits('Spa-Francorchamps',7000,pitTrackKey);await new Promise(r=>setTimeout(r,20));window.fetch=realFetch;
   const pit=pitSpan(7000);pitSaved=null;traffic=saved;return pit;});
  assert.deepEqual(kept,{entry:6700,span:520,official:true,saved:true});
+ // Zone limitée : déduite de la vitesse des voitures dans la voie (freinage avant, réaccélération après).
+ const zone=await page.evaluate(()=>{const pass=(shift)=>{const s=[];for(let o=0;o<=400;o+=4)s.push([o,o<60+shift?150-1.5*(o-shift):o>340+shift?60+2*(o-340-shift):60+(o%3-1)]);return s;};
+  const one=passZone(pass(0),400),zones=[0,3,-4,6,2].map(k=>passZone(pass(k),400));
+  return {one,four:learnPitLimit(zones.slice(0,4)),five:learnPitLimit(zones),apart:learnPitLimit([...zones.slice(0,4),[150,300]]),fallback:pitLimitFor({span:400})};});
+ assert.ok(Math.abs(zone.one[0]-60)<=4&&Math.abs(zone.one[1]-340)<=4,JSON.stringify(zone.one));assert.equal(zone.four,null);assert.ok(Math.abs(zone.five[0]-62)<=4&&Math.abs(zone.five[1]-342)<=4,JSON.stringify(zone.five));assert.equal(zone.apart,null);assert.deepEqual(zone.fallback,[60,340]);
  // Secteurs : géométrie non divisée en tiers, bouclage, code S3=0, limites observées.
  const sectorChecks=await page.evaluate(()=>{
   const saved=boundaries;boundaries=[[0,'ARRIVÉE','finish'],[1200,'S2',''],[4500,'S3','']];

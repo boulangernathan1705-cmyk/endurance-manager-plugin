@@ -56,7 +56,11 @@ namespace EnduranceManager.SimHub.Replay
                     && !EnduranceManager.SimHub.PitMemory.Save("Le Mans", 13626.4, 100, 9000)
                     && EnduranceManager.SimHub.PitMemory.Get("Le Mans", 13626)?.Span == 640
                     && EnduranceManager.SimHub.PitMemory.Get("Le Mans", 13700) == null
-                    && System.IO.File.ReadAllText(pits).Contains("12900");
+                    && EnduranceManager.SimHub.PitMemory.SaveLimit("Le Mans", 13626.4, 90, 560)
+                    && !EnduranceManager.SimHub.PitMemory.SaveLimit("Le Mans", 13626.4, 90, 700)
+                    && EnduranceManager.SimHub.PitMemory.Save("Le Mans", 13626.4, 12902, 642)
+                    && EnduranceManager.SimHub.PitMemory.Get("Le Mans", 13626)?.LimitOut == 560
+                    && System.IO.File.ReadAllText(pits).Contains("12902");
             }
             finally { EnduranceManager.SimHub.PitMemory.FileOverride = null; try { System.IO.File.Delete(pits); } catch { } }
             Console.WriteLine(ok ? "OK sources mur pilote" : "ÉCHEC sources mur pilote");

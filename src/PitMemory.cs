@@ -1,6 +1,7 @@
 // Les stands de chaque circuit, gardés d'une séance à l'autre (01/12/2026). Le mur pilote trace la voie des stands dès
 // que les passages en piste l'ont confirmée ; il l'envoie ici (/pits) et la retrouve à la séance suivante, sur ce PC
-// comme sur la tablette. Un fichier, Documents\Endurance Manager\Stands.json : circuit + longueur -> entrée, longueur.
+// comme sur la tablette. Un fichier, Documents\Endurance Manager\Stands.json : circuit + longueur -> entrée, longueur,
+// et la zone limitée (début, fin en mètres depuis l'entrée) que le mur déduit de la vitesse des voitures dans la voie.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -11,7 +12,7 @@ namespace EnduranceManager.SimHub
 {
     public static class PitMemory
     {
-        public class Pit { public double Entry; public double Span; public string Saved; }
+        public class Pit { public double Entry; public double Span; public double? LimitIn; public double? LimitOut; public string Saved; }
 
         static string fileOverride;
         // Tests: another file (the memory read before is forgotten).
@@ -47,30 +48,53 @@ namespace EnduranceManager.SimHub
                 Pit old;
                 string key = Key(track, length);
                 if (all.TryGetValue(key, out old) && Math.Abs(old.Entry - entry) < 1 && Math.Abs(old.Span - span) < 1) return true;
-                all[key] = new Pit { Entry = Math.Round(entry, 1), Span = Math.Round(span, 1), Saved = DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) };
-                try
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
-                    File.WriteAllText(FilePath + ".tmp", JsonConvert.SerializeObject(all, Formatting.Indented));
-                    if (File.Exists(FilePath)) File.Delete(FilePath);
-                    File.Move(FilePath + ".tmp", FilePath);
-                }
-                catch { return false; }
-                return true;
+                // Same lane give or take a few metres: the limited zone already learnt stays.
+                bool sameLane = old != null && Math.Abs(old.Entry - entry) < 10 && Math.Abs(old.Span - span) < 10;
+                all[key] = new Pit { Entry = Math.Round(entry, 1), Span = Math.Round(span, 1), LimitIn = sameLane ? old.LimitIn : null, LimitOut = sameLane ? old.LimitOut : null, Saved = DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) };
+                return Write(all);
             }
         }
 
+        // The limited zone needs the stands of that circuit first, and must sit inside the lane.
+        public static bool SaveLimit(string track, double length, double limitIn, double limitOut)
+        {
+            lock (Gate)
+            {
+                var all = All();
+                Pit pit;
+                if (!all.TryGetValue(Key(track, length), out pit) || !(limitIn >= 0 && limitOut > limitIn && limitOut <= pit.Span)) return false;
+                if (pit.LimitIn.HasValue && pit.LimitOut.HasValue && Math.Abs(pit.LimitIn.Value - limitIn) < 1 && Math.Abs(pit.LimitOut.Value - limitOut) < 1) return true;
+                pit.LimitIn = Math.Round(limitIn); pit.LimitOut = Math.Round(limitOut);
+                return Write(all);
+            }
+        }
+
+        static bool Write(Dictionary<string, Pit> all)
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
+                File.WriteAllText(FilePath + ".tmp", JsonConvert.SerializeObject(all, Formatting.Indented));
+                if (File.Exists(FilePath)) File.Delete(FilePath);
+                File.Move(FilePath + ".tmp", FilePath);
+            }
+            catch { return false; }
+            return true;
+        }
+
         // /pits?track=…&length=… gives the stands kept for that circuit (or null);
-        // with &entry=…&span=… it keeps them first.
+        // with &entry=…&span=… it keeps them first; with &limitIn=…&limitOut=… it keeps the limited zone.
         public static object Answer(Func<string, string> query)
         {
-            double length, entry, span;
+            double length, entry, span, limitIn, limitOut;
             string track = query("track");
             if (!double.TryParse(query("length"), NumberStyles.Float, CultureInfo.InvariantCulture, out length)) return null;
             if (double.TryParse(query("entry"), NumberStyles.Float, CultureInfo.InvariantCulture, out entry) && double.TryParse(query("span"), NumberStyles.Float, CultureInfo.InvariantCulture, out span))
                 Save(track, length, entry, span);
+            if (double.TryParse(query("limitIn"), NumberStyles.Float, CultureInfo.InvariantCulture, out limitIn) && double.TryParse(query("limitOut"), NumberStyles.Float, CultureInfo.InvariantCulture, out limitOut))
+                SaveLimit(track, length, limitIn, limitOut);
             var pit = Get(track, length);
-            return pit == null ? null : new { entry = pit.Entry, span = pit.Span, saved = pit.Saved };
+            return pit == null ? null : new { entry = pit.Entry, span = pit.Span, limitIn = pit.LimitIn, limitOut = pit.LimitOut, saved = pit.Saved };
         }
     }
 }

@@ -453,15 +453,17 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 .track .pitRoad{background:none;border:0;opacity:0}
 .track .pitRoad:before{content:none}
 #pitSvg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:1}
-#pitSvg .pitEdge{fill:none;stroke:#cbd5e1aa;stroke-width:1.5}
-#pitSvg .pitLimit{fill:none;stroke:#facc15;stroke-width:2}
+#pitSvg .pitEdge{fill:none;stroke:#cbd5e1aa;stroke-width:21}
+#pitSvg .pitFill{fill:none;stroke:#1d2633;stroke-width:18}
+#pitSvg .pitDash{fill:none;stroke:#94a3b833;stroke-width:1.5;stroke-dasharray:8 6}
+#pitSvg .pitLimit{fill:none;stroke:#facc15;stroke-width:2;filter:drop-shadow(0 0 2px #facc15aa)}
+#pitSvg .pitBoard{fill:#facc15}
 #pitSvg .provisional .pitLimit{stroke-dasharray:6 4}
-#pitSvg .provisional .pitEdge{stroke-dasharray:6 4}
 .trafficItem:not(.pit){top:51px}
 .trafficItem.crowded:not(.pit):not(.other){top:75px}
 .trafficItem:not(.pit) .distance{top:46px}
 .trafficItem.other:not(.pit){top:30px}
-.trafficItem.pit{top:112px;z-index:4}
+.trafficItem.pit{top:111px;z-index:4}
 .trafficItem.us:not(.pit) .tag,.trafficItem.us .tag{box-sizing:border-box;width:30px;height:30px;min-width:30px;top:-3.5px;line-height:22px;font-size:18px;font-weight:900;color:#fff;background:var(--cat);border:4px solid #38bdf8;border-radius:4px;outline:0;filter:brightness(1.15) saturate(1.15);box-shadow:0 0 0 2px #04070b,0 0 8px 2px #38bdf866}
 .trafficItem.us{z-index:9}
 </style></head>
@@ -618,7 +620,7 @@ function apiPit(o,l){
 function loadPits(track,length,key){
  if(!track||!(length>0))return;
  fetch('pits?track='+encodeURIComponent(track)+'&length='+length,{cache:'no-store'}).then(r=>r.ok?r.json():null).then(p=>{
-  if(key===pitTrackKey&&p&&Number.isFinite(p.entry)&&Number.isFinite(p.span))pitSaved={entry:p.entry,span:p.span,official:true,saved:true};
+  if(key===pitTrackKey&&p&&Number.isFinite(p.entry)&&Number.isFinite(p.span)){pitSaved={entry:p.entry,span:p.span,official:true,saved:true};if(Number.isFinite(p.limitIn)&&Number.isFinite(p.limitOut)){pitSaved.limitIn=p.limitIn;pitSaved.limitOut=p.limitOut;}}
  }).catch(()=>{});
 }
 function savePits(pit){
@@ -650,35 +652,68 @@ function renderPitRoad(l,ownDist,extent,px){
  for(let i=0;i<2;i++){const el=$('pitRoad'+i),part=parts[i];el.hidden=!part;if(part){el.style.left=px(part[0]).toFixed(2)+'px';el.style.width=Math.max(1,px(part[1])-px(part[0])).toFixed(2)+'px';}}
  for(let i=0;i<2;i++){const el=$('pitRoad'+i);el.classList.toggle('official',!!pit?.official);el.classList.toggle('provisional',!!pit?.provisional);}
  $('pitUnmapped').hidden=!!pit;
- return drawPitLane(parts.map(([a,b])=>({xa:px(a),xb:px(b),entry:a>-extent+.5,exit:b<extent-.5})),!!pit?.provisional);
+ const lanes=[];if(pit){const start=wrap(pit.entry-ownDist,l),lim=pitLimitFor(pit);for(const shift of [-l,0,l]){const a=start+shift,b=a+pit.span;if(b>-extent&&a<extent)lanes.push({xa:px(a),xl0:px(a+lim[0]),xl1:px(a+lim[1]),xb:px(b)});}}
+ return drawPitLane(lanes,!!pit?.provisional);
 }
-// Voie des stands : petite route du même style que la piste, bretelles courbes, hachures à l'entrée et à la sortie.
-const PIT={road:94,top:112,bottom:132,carRoad:51,carPit:112};
+// Voie des stands (validée le 01/12/2026) : bretelles de largeur constante qui sortent de la piste et y reviennent,
+// zone limitée bordée de jaune entre deux traits droits. Longueurs à l'échelle du circuit : la voie (entrée -> sortie)
+// vient des passages en piste, la zone limitée de la vitesse des voitures dans la voie (pitLimitFor).
+const PIT={roadIn:84,clip:94,lane:122,width:18,carRoad:51,carPit:111};
 const pitLaneNodes=[];
-function drawPitLane(parts,provisional){
+function drawPitLane(lanes,provisional){
  const svg=$('pitSvg'),ns='http://www.w3.org/2000/svg';
- while(pitLaneNodes.length<parts.length){const g=document.createElementNS(ns,'g');g.innerHTML='<path class="pitFill" fill="url(#pitAsphalt)"/><path class="pitEdge"/><path class="pitEdge"/><rect class="pitHatch" width="6" fill="url(#pitHatch)"/><rect class="pitHatch" width="6" fill="url(#pitHatch)"/><path class="pitLimit"/>';svg.append(g);pitLaneNodes.push(g);}
- const out=[];
- pitLaneNodes.forEach((g,i)=>{const p=parts[i];g.style.display=p?'':'none';if(!p)return;
-  const {xa,xb}=p,R=PIT.road,T=PIT.top,B=PIT.bottom,c=Math.max(8,Math.min(56,(xb-xa)/3));
-  const ea=p.entry?xa:xa-c, eb=p.exit?xb:xb+c;
-  const outer=`M${ea} ${R} C${ea+c*.57} ${R} ${ea+c*.57} ${B} ${ea+c} ${B} L${eb-c} ${B} C${eb-c*.57} ${B} ${eb-c*.57} ${R} ${eb} ${R}`;
-  const i0=ea+c*.7,i1=eb-c*.7;
-  const inner=`M${i0} ${R} C${i0+c*.25} ${R} ${i0+c*.25} ${T} ${i0+c*.4} ${T} L${i1-c*.4} ${T} C${i1-c*.25} ${T} ${i1-c*.25} ${R} ${i1} ${R}`;
-  const [fill,e1,e2,h1,h2,limit]=g.children;
-  fill.setAttribute('d',outer+` L${i1} ${R} C${i1-c*.25} ${R} ${i1-c*.25} ${T} ${i1-c*.4} ${T} L${i0+c*.4} ${T} C${i0+c*.25} ${T} ${i0+c*.25} ${R} ${i0} ${R} Z`);
-  e1.setAttribute('d',outer);e2.setAttribute('d',inner);g.classList.toggle('provisional',provisional);
-  for(const [h,x,show] of [[h1,ea+c+2,p.entry],[h2,eb-c-8,p.exit]]){h.style.display=show?'':'none';h.setAttribute('x',x);h.setAttribute('y',T+1);h.setAttribute('height',B-T-2);}
-  const l0=p.entry?ea+c+2:ea+c,l1=p.exit?eb-c-2:eb-c;limit.setAttribute('d',l1>l0?`M${l0} ${T} L${l1} ${T} M${l0} ${B} L${l1} ${B}`:'');
-  out.push({ea,eb,c,entry:p.entry,exit:p.exit});
+ if(!$('pitClip')){const d=svg.querySelector('defs');d.insertAdjacentHTML('beforeend','<clipPath id="pitClip"><rect x="-5000" y="'+PIT.clip+'" width="20000" height="200"/></clipPath>');}
+ while(pitLaneNodes.length<lanes.length){const g=document.createElementNS(ns,'g');g.innerHTML='<g clip-path="url(#pitClip)"><path class="pitEdge"/><path class="pitFill"/><path class="pitDash"/></g><path class="pitLimit"/><path class="pitBoard"/>';svg.append(g);pitLaneNodes.push(g);}
+ const out=[],R=PIT.roadIn,L=PIT.lane,W=PIT.width;
+ pitLaneNodes.forEach((g,i)=>{const p=lanes[i];g.style.display=p?'':'none';if(!p)return;
+  const xl0=Math.max(p.xl0,p.xa+14),xl1=Math.min(p.xl1,p.xb-14),hi=(xl0-p.xa)/2,ho=(p.xb-xl1)/2;
+  const c=`M${p.xa} ${R} C${p.xa+hi} ${R} ${p.xa+hi} ${L} ${xl0} ${L} L${xl1} ${L} C${xl1+ho} ${L} ${xl1+ho} ${R} ${p.xb} ${R}`;
+  const [road,limit,board]=g.children,[edge,fill,dash]=road.children;
+  for(const e of [edge,fill,dash])e.setAttribute('d',c);
+  const t=L-W/2,b=L+W/2;
+  limit.setAttribute('d',xl1>xl0?`M${xl0} ${t} L${xl1} ${t} M${xl0} ${b} L${xl1} ${b}`:'');
+  board.setAttribute('d',xl1>xl0?`M${xl0-2.5} ${t-2} h5 v${W+4} h-5 Z M${xl1-2.5} ${t-2} h5 v${W+4} h-5 Z`:'');
+  g.classList.toggle('provisional',provisional);
+  out.push({xa:p.xa,xl0,xl1,xb:p.xb});
  });
  return out;
 }
-// Une voiture dans les stands suit la bretelle : elle descend de la piste à l'entrée et y remonte à la sortie.
+// Une voiture dans les stands suit la bretelle : même courbe que le dessin (Bézier, abscisse résolue par dichotomie).
+function bretelle(x,x0,x1){if(x<=x0)return 0;if(x>=x1)return 1;let lo=0,hi=1;for(let k=0;k<14;k++){const t=(lo+hi)/2,u=1-t;(x0+(x1-x0)*(3*u*u*t*.5+3*u*t*t*.5+t*t*t)<x?lo=t:hi=t);}const t=(lo+hi)/2;return t*t*(3-2*t);}
 function pitCarTop(x,lanes){
- const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);let k=1;
- for(const g of lanes){if(x<g.ea-2||x>g.eb+2)continue;k=Math.min(g.entry?ease((x-g.ea)/g.c):1,g.exit?ease((g.eb-x)/g.c):1);break;}
+ // Hors de la voie dessinée (stands mal calés), la voiture reste sur la piste ; sans voie connue, elle va sous la piste.
+ let k=lanes.length?0:1;for(const g of lanes){if(x<g.xa-2||x>g.xb+2)continue;k=x<g.xl0?bretelle(x,g.xa,g.xl0):x>g.xl1?1-bretelle(x,g.xl1,g.xb):1;break;}
  return PIT.carRoad+(PIT.carPit-PIT.carRoad)*k;
+}
+// Zone limitée : dans la voie, une voiture roule à la vitesse limite entre les deux panneaux ; avant, elle freine ;
+// après, elle réaccélère. Chaque passage aux stands (n'importe quelle voiture) donne son début et sa fin de zone.
+// La zone n'est retenue qu'après PIT_LIMIT_PASSES passages concordants (à 15 m près), puis gardée pour ce circuit
+// (Stands.json) : aux séances suivantes elle est connue d'emblée et n'est plus réapprise.
+const PIT_LIMIT_PASSES=5,pitPasses=new Map(),pitZones=[];let pitLimit=null,pitLimitSent='';
+function observePitSpeed(id,d,speed,pit,l){
+ const g=pitLocked||pitSaved;if(pitLimit||pitSaved?.limitIn!=null||!g)return;
+ let pass=pitPasses.get(id);const off=mod(d-g.entry,l),inLane=pit&&off<=g.span+5;
+ if(!inLane){if(pass){pitPasses.delete(id);const z=passZone(pass,g.span);if(z)addPitZone(z,g);}return;}
+ if(!pass){pass=[];pitPasses.set(id,pass);}if(Number.isFinite(speed)&&speed>=25&&pass.length<600)pass.push([off,speed]);
+}
+// Un passage : vitesse limite = médiane de ses vitesses en roulant ; zone = premier et dernier point à cette vitesse.
+function passZone(samples,span){
+ if(samples.length<15)return null;const v=samples.map(x=>x[1]).sort((a,b)=>a-b),limit=v[Math.floor(v.length/2)];
+ const at=samples.filter(x=>Math.abs(x[1]-limit)<=4).map(x=>x[0]).sort((a,b)=>a-b);if(at.length<10)return null;
+ const a=at[0],b=at[at.length-1];return b-a>span*.3&&a>=0&&b<=span?[a,b]:null;
+}
+function learnPitLimit(zones){
+ if(zones.length<PIT_LIMIT_PASSES)return null;const med=k=>{const v=zones.map(z=>z[k]).sort((a,b)=>a-b);return v[Math.floor(v.length/2)];};
+ const a=med(0),b=med(1),agree=zones.filter(z=>Math.abs(z[0]-a)<=15&&Math.abs(z[1]-b)<=15).length;
+ return agree>=PIT_LIMIT_PASSES?[Math.round(a),Math.round(b)]:null;
+}
+function addPitZone(z,g){pitZones.push(z);if(pitZones.length>30)pitZones.shift();const lim=learnPitLimit(pitZones);if(lim){pitLimit=lim;savePitLimit(lim);}}
+function savePitLimit(z){const key=pitTrackKey+'|'+z.join('-');if(key===pitLimitSent||!traffic?.track)return;pitLimitSent=key;
+ fetch('pits?track='+encodeURIComponent(traffic.track)+'&length='+traffic.length+'&limitIn='+z[0]+'&limitOut='+z[1],{cache:'no-store'}).catch(()=>{});}
+// Avant d'avoir vu des voitures dans la voie : la zone gardée pour ce circuit, sinon une bretelle courte de chaque côté.
+function pitLimitFor(pit){
+ const z=pitLimit||(Number.isFinite(pit.limitIn)&&Number.isFinite(pit.limitOut)?[pit.limitIn,pit.limitOut]:pitSaved&&Number.isFinite(pitSaved.limitIn)?[pitSaved.limitIn,pitSaved.limitOut]:null);
+ if(z&&z[0]>=0&&z[1]<=pit.span&&z[1]>z[0])return z;const m=Math.min(80,pit.span*.15);return [m,pit.span-m];
 }
 // mSector du scoring ISI : 1=S1, 2=S2, 0=S3. Une transition concordante
 // de deux voitures/passages resserre la limite ; aucune division arbitraire du circuit.
@@ -725,7 +760,7 @@ function updateBoundaries(v){const l=v.TrackLength;if(traffic&&(traffic.track!==
 const RENDER_DELAY=.3;
 function ingestTraffic(f){
 if(!f||!(f.length>0)||f.dist==null){clearTraffic();return;}
-const geometryKey=f.track+'|'+f.length;if(geometryKey!==pitTrackKey){pitTrackKey=geometryKey;pitLocked=pitGeometryCache.get(geometryKey)||null;pitSaved=null;loadPits(f.track,f.length,geometryKey);pitOfficialEntry=null;pitFixedEntry=null;pitFixedExit=null;pitEdges.entry.length=pitEdges.exit.length=0;}
+const geometryKey=f.track+'|'+f.length;if(geometryKey!==pitTrackKey){pitTrackKey=geometryKey;pitLocked=pitGeometryCache.get(geometryKey)||null;pitSaved=null;loadPits(f.track,f.length,geometryKey);pitOfficialEntry=null;pitFixedEntry=null;pitFixedExit=null;pitEdges.entry.length=pitEdges.exit.length=0;pitPasses.clear();pitZones.length=0;pitLimit=null;}
 const key=f.track+'|'+f.session+'|'+f.me+'|'+f.length;
 if(key!==trafficKey||lastEt!=null&&(f.et<lastEt-.1||f.et-lastEt>1)){clearTraffic();trafficKey=key;boundaries=[[0,'ARRIVÉE','finish']];if(last?.vue?.Track===f.track&&last.vue.SessionCode===f.session)updateBoundaries(last.vue);}
 if(Array.isArray(f.inputs)){const at=performance.now();inputHistory.push([at,f.inputs[0],f.inputs[1]]);inputHistory=inputHistory.filter(x=>at-x[0]<=10000);if(last?.vue?.Live)updateInputs({...last.vue,Throttle:f.inputs[0],Brake:f.inputs[1],Steer:f.inputs[2],Speed:f.inputs[3]});}
@@ -735,7 +770,7 @@ appendSample(ownSamples,f.et,f.dist,false);if(playEt==null)playEt=f.et-RENDER_DE
 if(last?.vue&&fastRelative(last.vue)&&view==='race')renderRelative(f.relative);
 const l=f.length, meta=new Map((last?.vue?.FullStanding||[]).map(r=>[String(r.Id),r])), seenIds=new Set(), now=performance.now(), candidates=[], ownClass=classGroup(last?.vue?.Class||[...meta.values()].find(x=>x.Us)?.ClassName), fastest=classLayout(last?.vue)[0];
 for(const [id,d,pit,yellow,sector,gameSpeed] of f.cars||[]){
-if(!Number.isFinite(d))continue;const sid=String(id),r=meta.get(sid);observeSector(sid,f.et,d,pit,sector,l);if(!r&&id!==f.me)continue;seenIds.add(sid);
+if(!Number.isFinite(d))continue;const sid=String(id),r=meta.get(sid);observeSector(sid,f.et,d,pit,sector,l);observePitSpeed(sid,d,gameSpeed,pit,l);if(!r&&id!==f.me)continue;seenIds.add(sid);
 const own=id===f.me,target=own?0:wrap(d-f.dist,l);
 let o=trafficNodes.get(sid);
 if(!o){const el=document.createElement('div');el.className='trafficItem';el.dataset.id=sid;el.innerHTML='<span class="tag"></span><span class="distance"></span>';$('lane').append(el);o={el,tag:el.firstChild,distanceEl:el.lastChild,samples:[],own,pit,id};trafficNodes.set(sid,o);}
