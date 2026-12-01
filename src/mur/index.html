@@ -456,9 +456,9 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 #pitSvg .pitEdge{fill:none;stroke:#cbd5e1aa;stroke-width:21}
 #pitSvg .pitFill{fill:none;stroke:#1d2633;stroke-width:18}
 #pitSvg .pitDash{fill:none;stroke:#94a3b833;stroke-width:1.5;stroke-dasharray:8 6}
-#pitSvg .pitLimit{fill:none;stroke:#facc15;stroke-width:2;filter:drop-shadow(0 0 2px #facc15aa)}
-#pitSvg .pitBoard{fill:#facc15}
-#pitSvg .provisional .pitLimit{stroke-dasharray:6 4}
+#pitSvg .pitLimit{fill:none;stroke:#f1f5f9cc;stroke-width:1}
+#pitSvg .pitBoard{fill:#f1f5f9cc}
+#pitSvg .provisional .pitLimit{stroke-dasharray:5 4}
 .trafficItem:not(.pit){top:51px}
 .trafficItem.crowded:not(.pit):not(.other){top:75px}
 .trafficItem:not(.pit) .distance{top:46px}
@@ -656,7 +656,7 @@ function renderPitRoad(l,ownDist,extent,px){
  return drawPitLane(lanes,!!pit?.provisional);
 }
 // Voie des stands (validée le 01/12/2026) : bretelles de largeur constante qui sortent de la piste et y reviennent,
-// zone limitée bordée de jaune entre deux traits droits. Longueurs à l'échelle du circuit : la voie (entrée -> sortie)
+// zone limitée bordée d'un trait blanc fin entre deux traits droits (le jaune faisait drapeau jaune). Longueurs à l'échelle du circuit : la voie (entrée -> sortie)
 // vient des passages en piste, la zone limitée de la vitesse des voitures dans la voie (pitLimitFor).
 const PIT={roadIn:84,clip:94,lane:122,width:18,carRoad:51,carPit:111};
 const pitLaneNodes=[];
@@ -672,7 +672,7 @@ function drawPitLane(lanes,provisional){
   for(const e of [edge,fill,dash])e.setAttribute('d',c);
   const t=L-W/2,b=L+W/2;
   limit.setAttribute('d',xl1>xl0?`M${xl0} ${t} L${xl1} ${t} M${xl0} ${b} L${xl1} ${b}`:'');
-  board.setAttribute('d',xl1>xl0?`M${xl0-2.5} ${t-2} h5 v${W+4} h-5 Z M${xl1-2.5} ${t-2} h5 v${W+4} h-5 Z`:'');
+  board.setAttribute('d',xl1>xl0?`M${xl0-1.5} ${t-1} h3 v${W+2} h-3 Z M${xl1-1.5} ${t-1} h3 v${W+2} h-3 Z`:'');
   g.classList.toggle('provisional',provisional);
   out.push({xa:p.xa,xl0,xl1,xb:p.xb});
  });
