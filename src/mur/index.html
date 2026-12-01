@@ -666,13 +666,17 @@ function pitSpan(l){
  pitGeometryCache.set(pitTrackKey,pitLocked);if(pitGeometryCache.size>32)pitGeometryCache.delete(pitGeometryCache.keys().next().value);
  return pitLocked;
 }
+// Le jeu met une voiture « aux stands » aux lignes du limiteur (Long Beach, Road Atlanta, 02/12/2026), pas aux bouts
+// des bretelles : l'entrée et la sortie observées sont les deux traits du limiteur, et les bretelles sont dessinées
+// avant et après (longueur à l'échelle de la voie, 50 à 120 m).
+const pitSlip=span=>Math.max(50,Math.min(120,span*.2));
 function renderPitRoad(l,ownDist,extent,px){
  const pit=pitSpan(l),parts=[];
- if(pit){const start=wrap(pit.entry-ownDist,l);for(const shift of [-l,0,l]){const a=Math.max(-extent,start+shift),b=Math.min(extent,start+shift+pit.span);if(b>a)parts.push([a,b]);}}
+ const S=pit?pitSlip(pit.span):0;if(pit){const start=wrap(pit.entry-ownDist,l)-S;for(const shift of [-l,0,l]){const a=Math.max(-extent,start+shift),b=Math.min(extent,start+shift+pit.span+2*S);if(b>a)parts.push([a,b]);}}
  for(let i=0;i<2;i++){const el=$('pitRoad'+i),part=parts[i];el.hidden=!part;if(part){el.style.left=px(part[0]).toFixed(2)+'px';el.style.width=Math.max(1,px(part[1])-px(part[0])).toFixed(2)+'px';}}
  for(let i=0;i<2;i++){const el=$('pitRoad'+i);el.classList.toggle('official',!!pit?.official);el.classList.toggle('provisional',!!pit?.provisional);}
  $('pitUnmapped').hidden=!!pit;
- const lanes=[];if(pit){const start=wrap(pit.entry-ownDist,l),lim=pitLimitFor(pit);for(const shift of [-l,0,l]){const a=start+shift,b=a+pit.span;if(b>-extent&&a<extent)lanes.push({xa:px(a),xl0:px(a+lim[0]),xl1:px(a+lim[1]),xb:px(b)});}}
+ const lanes=[];if(pit){const start=wrap(pit.entry-ownDist,l)-S;for(const shift of [-l,0,l]){const a=start+shift,b=a+pit.span+2*S;if(b>-extent&&a<extent)lanes.push({xa:px(a),xl0:px(a+S),xl1:px(a+S+pit.span),xb:px(b)});}}
  return drawPitLane(lanes,!!pit?.provisional);
 }
 // Voie des stands (validée le 01/12/2026) : bretelles de largeur constante qui sortent de la piste et y reviennent,
@@ -705,6 +709,7 @@ function pitCarTop(x,lanes){
  let k=lanes.length?0:1;for(const g of lanes){if(x<g.xa-2||x>g.xb+2)continue;k=x<g.xl0?bretelle(x,g.xa,g.xl0):x>g.xl1?1-bretelle(x,g.xl1,g.xb):1;break;}
  return PIT.carRoad+(PIT.carPit-PIT.carRoad)*k;
 }
+// (Plus appelé depuis le 02/12/2026 : le limiteur vient des lignes « aux stands » du jeu, voir pitSlip.)
 // Zone limitée : dans la voie, une voiture roule à la vitesse limite entre les deux panneaux ; avant, elle freine ;
 // après, elle réaccélère. Chaque passage aux stands (n'importe quelle voiture) donne son début et sa fin de zone.
 // La zone n'est retenue qu'après PIT_LIMIT_PASSES (10) passages concordants (à 15 m près), puis gardée pour ce circuit
@@ -790,7 +795,7 @@ appendSample(ownSamples,f.et,f.dist,false);if(playEt==null)playEt=f.et-RENDER_DE
 if(last?.vue&&fastRelative(last.vue)&&view==='race')renderRelative(f.relative);
 const l=f.length, meta=new Map((last?.vue?.FullStanding||[]).map(r=>[String(r.Id),r])), seenIds=new Set(), now=performance.now(), candidates=[], ownClass=classGroup(last?.vue?.Class||[...meta.values()].find(x=>x.Us)?.ClassName), fastest=classLayout(last?.vue)[0];
 for(const [id,d,pit,yellow,sector,gameSpeed] of f.cars||[]){
-if(!Number.isFinite(d))continue;const sid=String(id),r=meta.get(sid);observeSector(sid,f.et,d,pit,sector,l);observePitSpeed(sid,d,gameSpeed,pit,l);if(!r&&id!==f.me)continue;seenIds.add(sid);
+if(!Number.isFinite(d))continue;const sid=String(id),r=meta.get(sid);observeSector(sid,f.et,d,pit,sector,l);if(!r&&id!==f.me)continue;seenIds.add(sid);
 const own=id===f.me,target=own?0:wrap(d-f.dist,l);
 let o=trafficNodes.get(sid);
 if(!o){const el=document.createElement('div');el.className='trafficItem';el.dataset.id=sid;el.innerHTML='<span class="tag"></span><span class="distance"></span>';$('lane').append(el);o={el,tag:el.firstChild,distanceEl:el.lastChild,samples:[],own,pit,id};trafficNodes.set(sid,o);}

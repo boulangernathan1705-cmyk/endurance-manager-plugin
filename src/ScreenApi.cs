@@ -14,6 +14,7 @@ namespace EnduranceManager.SimHub
     public class ScreenApi
     {
         readonly EnduranceManagerPlugin plugin;
+        readonly ScreenReadCache<(string Version, List<Updater.Change> Changes)?> installedNotes = new ScreenReadCache<(string Version, List<Updater.Change> Changes)?>(TimeSpan.FromSeconds(30));
         DateTime pastedAt;
         // « Plus tard » in the guide: not shown again until SimHub starts again (never marked done).
         bool guideLater;
@@ -82,7 +83,7 @@ namespace EnduranceManager.SimHub
             if (waiting > 0) memo += kept;
             if (uploader?.LastRefusal is string refusal) memo += " Une séance a été refusée par le site " + refusal + ".";
             Perf.End("8f · états du site, du jeu et des modules", perfSite);
-            var installed = Timed("8g · disque : notes de la version installée", () => plugin.Updater.Installed());
+            var installed = Timed("8g · disque : notes de la version installée", () => installedNotes.Read(plugin.Updater.Installed));
             var setup = Timed("8h · suivi de configuration", () => SetupMarks.State(s.Setup, deckFingerprint ?? (deckFingerprint = DeckCheck.ProfileFingerprint())));
             var deck = query.Contains("deck=1") ? Timed("8i · Stream Deck : détection (deck=1)", () => DeckCheck.State(AppDomain.CurrentDomain.BaseDirectory)) : null;
             var perf = query.Contains("perf=1") || Perf.On ? Timed("8j · mesure avancée", () => Perf.State()) : null;

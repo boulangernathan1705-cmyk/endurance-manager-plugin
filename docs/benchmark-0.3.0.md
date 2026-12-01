@@ -222,3 +222,21 @@ Probable, à démontrer :
 À mesurer : F (sans plugin) pour savoir d'où viennent les 7,4 % de SimHub et les 1 740 GC par minute ; C et D pour
 la part de l'écran affiché. La mémoire privée de SimHub monte de 200 Mo les 2 premières minutes puis reste stable :
 le chiffre « par heure » (calculé du début à la fin) l'exagère.
+
+
+## Référence interface 0.4.2 — 02/12/2026 (PC pilote, 51e7896)
+
+LMU fermé, tous les modules habituels activés, deux exports Mesure avancée A/B transmis par le pilote. Mesures courtes, pas d'essai à froid ni de stabilité longue ; CPU/RAM WebView2 incluent l'ensemble de SimHub.
+
+| Indicateur | A-Accueil (104 s) | B-Navigation (80 s) |
+| --- | ---: | ---: |
+| Requêtes /etat | 71 (64 accueil léger) | 62 |
+| Accueil léger, moyenne | 9,962 ms | 10,98 ms |
+| Recherche adresse réseau (8p), moyenne | 7,77 ms | 7,886 ms |
+| Lecture files et rapports (8e), moyenne | 0,869 ms | 0,865 ms |
+| Lecture complète FMT sur dispatcher (9b), max | non mesurée | 103,2 ms (3 lectures) |
+| Control Mapper (9d), max | non mesuré | 0,927 ms |
+| Attente dispatcher (9a), max | 0,137 ms | 0,162 ms |
+| Calcul du rendu, moyenne | 0,197 ms | 0,625 ms |
+
+Le pic FMT est compatible avec le scan de manifestes Stream Deck, mais le benchmark initial ne le mesure pas séparément. La PR de réactivité ajoute 9f, déplace le scan hors dispatcher et mémorise l'adresse IP et les notes de version. Répéter A/B avec la même configuration et des durées comparables ; vérifier que 8p est quasi nul hors invalidation/expiration et que 9b ne présente plus le pic, que 9f rend visible le coût du scan et que les associations et QR restent corrects. Ne pas comparer un maximum de trois échantillons comme un centile robuste. En piste, vérifier absence de régression lors d'un essai réel. Aucun gain post-correction n'est encore mesuré.

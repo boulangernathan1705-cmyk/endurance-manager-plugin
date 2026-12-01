@@ -58,6 +58,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 
 	private int lmuPid;
 
+	private readonly object streamDeckGate = new object();
 	private HashSet<string> streamDeckRoles = new HashSet<string>(StringComparer.Ordinal);
 
 	private DateTime streamDeckRead = DateTime.MinValue;
@@ -551,46 +552,50 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 
 	internal HashSet<string> StreamDeckRoles()
 	{
-		if (DateTime.UtcNow - streamDeckRead < TimeSpan.FromSeconds(15.0))
+		// The web screen can now read on its HTTP worker; serialize access to the shared cache.
+		lock (streamDeckGate)
 		{
-			return streamDeckRoles;
-		}
-		streamDeckRead = DateTime.UtcNow;
-		HashSet<string> hashSet = new HashSet<string>(StringComparer.Ordinal);
-		try
-		{
-			string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Elgato", "StreamDeck");
-			string[] array = new string[2] { "ProfilesV3", "ProfilesV2" };
-			foreach (string path2 in array)
+			if (DateTime.UtcNow - streamDeckRead < TimeSpan.FromSeconds(15.0))
 			{
-				string path3 = Path.Combine(path, path2);
-				if (!Directory.Exists(path3))
+				return streamDeckRoles;
+			}
+			streamDeckRead = DateTime.UtcNow;
+			HashSet<string> hashSet = new HashSet<string>(StringComparer.Ordinal);
+			try
+			{
+				string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Elgato", "StreamDeck");
+				string[] array = new string[2] { "ProfilesV3", "ProfilesV2" };
+				foreach (string path2 in array)
 				{
-					continue;
-				}
-				string[] files = Directory.GetFiles(path3, "manifest.json", SearchOption.AllDirectories);
-				foreach (string path4 in files)
-				{
-					try
+					string path3 = Path.Combine(path, path2);
+					if (!Directory.Exists(path3))
 					{
-						foreach (JProperty item in ((JContainer)JToken.Parse(File.ReadAllText(path4))).Descendants().OfType<JProperty>())
+						continue;
+					}
+					string[] files = Directory.GetFiles(path3, "manifest.json", SearchOption.AllDirectories);
+					foreach (string path4 in files)
+					{
+						try
 						{
-							if (item.Name == "rolename" && item.Value.Type == JTokenType.String)
+							foreach (JProperty item in ((JContainer)JToken.Parse(File.ReadAllText(path4))).Descendants().OfType<JProperty>())
 							{
-								hashSet.Add((string?)item.Value);
+								if (item.Name == "rolename" && item.Value.Type == JTokenType.String)
+								{
+									hashSet.Add((string?)item.Value);
+								}
 							}
 						}
-					}
-					catch (Exception)
-					{
+						catch (Exception)
+						{
+						}
 					}
 				}
 			}
+			catch (Exception)
+			{
+			}
+			return streamDeckRoles = hashSet;
 		}
-		catch (Exception)
-		{
-		}
-		return streamDeckRoles = hashSet;
 	}
 
 	internal static DateTime? LastBackup()
