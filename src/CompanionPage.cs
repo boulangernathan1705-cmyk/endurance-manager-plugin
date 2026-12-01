@@ -89,13 +89,22 @@ namespace EnduranceManager.SimHub
                 Read();
                 object state = null;
                 bool full = rows || Volatile.Read(ref lastRows) == null;
+                // StreamDeckRoles only reads profile manifests on disk (FMT's 15 s cache).
+                // This request runs on the HTTP worker, not SimHub's dispatcher.
+                HashSet<string> deck = null;
+                if (full)
+                {
+                    long scan = Perf.Begin();
+                    try { deck = new HashSet<string>(((IEnumerable)SafeCall(P, "StreamDeckRoles") ?? new string[0]).Cast<object>().Select(Text)); }
+                    finally { Perf.End("9f commandes FMT · profils Stream Deck (hors fil SimHub)", scan); }
+                }
                 // Mesure avancée: the wait for SimHub's thread, then the reading of FMT companion on it.
                 long queued = Perf.Begin();
                 OnScreen(() =>
                 {
                     Perf.End("9a commandes FMT · attente du fil de SimHub", queued);
                     long run = Perf.Begin();
-                    state = Build(full);
+                    state = Build(full, deck);
                     Perf.End(full ? "9b commandes FMT · lecture avec la liste (fil de SimHub)" : "9c commandes FMT · lecture sans la liste (fil de SimHub)", run);
                 });
                 return state;
@@ -109,7 +118,7 @@ namespace EnduranceManager.SimHub
         // The last list built (Build), for the readings that do not need it fresh. Dropped after each action of the page.
         List<object> lastRows;
 
-        object Build(bool full = true)
+        object Build(bool full, HashSet<string> deck)
         {
             var p = P;
             var settings = Get(p, "Settings");
@@ -119,9 +128,6 @@ namespace EnduranceManager.SimHub
             var service = Get(p, "Service");
             var preparer = Get(p, "Preparer");
             bool bridge = output != null && (bool)Get(output, "Bridge");
-            // The Stream Deck roles only serve the list: FMT companion reads them by scanning every Stream Deck profile on disk
-            // (every 15 s, on SimHub's thread), measured at ~90 ms on Nathan's PC (Mesure avancée B, 29/11/2026, 9c p95).
-            var deck = full ? new HashSet<string>(((IEnumerable)SafeCall(p, "StreamDeckRoles") ?? new string[0]).Cast<object>().Select(Text)) : null;
             object controls; string error;
             lock (gate) { controls = directInput; error = lmuError; }
             var stateMethod = Kind("Preparer").GetMethod("State", Any);
