@@ -34,6 +34,25 @@ namespace EnduranceManager.SimHub.Replay
             static string Show(double? x) => x.HasValue ? x.Value.ToString("0.###", CultureInfo.InvariantCulture) : "rien";
         }
 
+        static bool CoursePropertyNames()
+        {
+            var props = Course.Properties;
+            var all = props.ToDictionary(p => p.Name, p => p.Get, StringComparer.OrdinalIgnoreCase);
+            var view = new CourseView { AeroDamage = 273.4, AeroDamageRaw = 2.734, FuelAvg5 = 0, VeAvg5 = 4.2 };
+            bool ok = all.Count == props.Length
+                && props.Count(p => p.Name.StartsWith("Course.", StringComparison.Ordinal)) == 316
+                && Equals(all["Course.Degats.Aerodynamique.ValeurAPI"](view), 2.734)
+                && Equals(all["Course.Degats.Aerodynamique.ValeurHistoriqueX100"](view), 273.4)
+                && all["Course.Degats.Aerodynamique.ValeurAPI"](new CourseView()) == null
+                && Equals(all["Course.Energie.Carburant.ConsommationMoyenne5Tours_L"](view), 0.0)
+                && Equals(all["Course.Energie.VE.ConsommationMoyenne5Tours_Pct"](view), all["Energy.VE.FractionPerLap_%"](view));
+            view.SuspensionDamageRaw[1] = 0.222907364;
+            ok &= Equals(all["Course.Degats.Suspension.AVD.ValeurAPI"](view), 0.222907364)
+                && all["Course.Degats.Suspension.AVG.ValeurAPI"](view) == null;
+            Console.WriteLine(ok ? "OK nomenclature course" : "ÉCHEC nomenclature course");
+            return ok;
+        }
+
         static bool DisplayPropertyNames()
         {
             var wall = WallProperties.All;
@@ -80,7 +99,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run();
+            bool allOk = CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);
