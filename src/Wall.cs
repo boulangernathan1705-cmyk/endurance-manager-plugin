@@ -29,7 +29,7 @@ namespace EnduranceManager.SimHub
         public bool DamageKnown;
         public double?[] SuspensionDamage = new double?[4];
         public double[][] MapOutline = new double[0][];
-        public int? CurrentLap, RemainingStops, SessionCode, PredictedPlace;
+        public int? CurrentLap, RemainingStops, SessionCode, PredictedPlace, LapsToStart;
         public string Model, Pole, GapP1;
         public bool Yellow;
         public int[] SectorFlags = new int[0];
@@ -501,6 +501,7 @@ namespace EnduranceManager.SimHub
             v.Stops = N(D(V(mine, "stops")), 0);
             double? lapsToGo = race && mine != null ? LapsLeft(snap, rows, mine, pace) : null;
             v.LapsLeft = N(lapsToGo, 1);
+            if (!race && mine != null) v.LapsToStart = LapsToStart(snap, mine, pace);
             v.VeNeeded = ve.HasValue && ve5 > 0 && lapsToGo.HasValue ? lapsToGo * ve5 : null;
             v.FuelNeeded = fuel5 > 0 && lapsToGo.HasValue ? lapsToGo * fuel5 : null;
             v.FuelCapacity = D(me["capacity"]);
@@ -584,6 +585,17 @@ namespace EnduranceManager.SimHub
         }
 
         // shared/live.mjs lapsLeft: laps to the flag at our pace.
+        // Practice and qualifying: laps we can still start before the flag (a lap started before it is finished).
+        static int? LapsToStart(JObject snap, JArray mine, double? lap)
+        {
+            double? end = D(snap["end"]), et = D(snap["et"]), length = D(snap["length"]);
+            if (!end.HasValue || !et.HasValue || !lap.HasValue || lap <= 0 || end <= 0 || end > 100000) return null;
+            double left = end.Value - et.Value, rest = 1 - (length > 0 ? Math.Min(1, (D(V(mine, "dist")) ?? 0) / length.Value) : 0);
+            if (left <= 0) return 0;
+            double afterThis = left - rest * lap.Value;
+            return afterThis <= 0 ? 0 : (int)Math.Ceiling(afterThis / lap.Value);
+        }
+
         static double? LapsLeft(JObject snap, List<JArray> rows, JArray mine, double? lap)
         {
             double maxLaps = D(snap["maxLaps"]) ?? 0;
