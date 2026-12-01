@@ -51,7 +51,12 @@ try {
  assert.equal(await page.locator('#board tr').first().locator('.tank').getAttribute('title'),'VE · watch/standings LMU');
  assert.equal(await page.locator('#board tr').first().locator('.compounds4').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
  assert.equal(await page.locator('#pitBox .pitTyreGrid .line').count(),4);
- assert.equal(await page.locator('#pitBox .pitTyreGrid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
+ assert.equal(await page.locator('#pitBox .pitTyreGrid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),4);
+ assert.equal(await page.locator('#pitBox').evaluate(e=>getComputedStyle(e).overflowY),'hidden');
+ assert.ok(await page.locator('#pitBox').evaluate(e=>[...e.querySelectorAll('.line')].every(x=>x.getBoundingClientRect().bottom<=e.getBoundingClientRect().bottom+1)));
+ assert.equal(await page.locator('.damageCar [data-dent]').count(),8);
+ assert.equal(await page.locator('.damageCar [data-dent="1"] title').textContent(),'Avant gauche');
+ assert.equal(await page.locator('.damageCar [data-dent="1"]').getAttribute('fill'),'#facc15');
  assert.equal(await page.locator('.suspensionMark').count(),4);
  assert.match(await page.locator('.suspensionMark[data-corner="AVG"] title').textContent(),/29.6 %/);
  assert.match(await page.locator('.suspensionMark[data-corner="ARG"] title').textContent(),/indisponible/);
@@ -71,11 +76,13 @@ try {
  await page.waitForFunction(()=>!document.querySelector('#relativeBox').textContent.includes('-0.2'));
  assert.ok(await page.locator('.trafficItem.pit').count()===1);
  assert.equal(await page.locator('.lanePanel .heading').count(),0);
- assert.equal(await page.locator('.road').evaluate(e=>e.offsetHeight),90);
+ assert.equal(await page.locator('.road').evaluate(e=>e.offsetHeight),86);
+ assert.equal(await page.locator('.centerline').evaluate(e=>getComputedStyle(e).borderLeftStyle),'solid');
+ assert.equal(await page.locator('.centerline').evaluate(e=>e.offsetHeight),86);
  assert.equal(await page.locator('.pitRoad:visible').count(),0);
  assert.ok(await page.locator('#pitUnmapped').isVisible());
  const tops=await page.locator('.trafficItem').evaluateAll(nodes=>nodes.map(e=>({pit:e.classList.contains('pit'),top:e.offsetTop})));
- assert.ok(tops.filter(x=>!x.pit).every(x=>x.top===49));assert.ok(tops.filter(x=>x.pit).every(x=>x.top===113));
+ assert.ok(tops.filter(x=>!x.pit).every(x=>x.top===61));assert.ok(tops.filter(x=>x.pit).every(x=>x.top===123));
  // Same-category overlaps compact in place. Other categories have fixed separate lanes.
  traffic.cars=[[3,1000,0,false,0],[1,1001,0,false,0],[2,900,1,false,0]];
  await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="1"].crowded'));
@@ -94,18 +101,21 @@ try {
  const checks=await page.evaluate(()=>{
    const s=[{et:1,d:6990,pit:false},{et:1.2,d:10,pit:false}];
    const midpoint=sampleAt(s,1.1,7000),stale=sampleAt(s,2,7000,false);
-   const saved=traffic;traffic={...saved,pit:{entry:6800,boxes:300}};pitLocked=null;pitOfficialEntry=null;
+   const saved=traffic;traffic={...saved,pit:{entry:6800,boxes:300}};pitLocked=null;pitOfficialEntry=null;pitFixedEntry=null;pitFixedExit=null;
    pitEdges.entry.length=pitEdges.exit.length=0;
    const boxOnly=pitSpan(7000);
    pitEdges.entry.push(6800);pitEdges.exit.push(250);const unconfirmed=pitSpan(7000);
-   pitEdges.entry.push(6802);pitEdges.exit.push(252);const confirmed=pitSpan(7000);
+   pitEdges.exit.push(252);const exitOnly=pitSpan(7000),fixedExit=pitFixedExit;
+   // Raw entrance can change while exit remains fixed: require two matching entrance samples.
+   traffic={...saved,pit:{entry:1500,boxes:300}};pitEdges.entry.push(6802);pitEdges.exit.push(500);
+   const confirmed=pitSpan(7000);
    renderPitRoad(7000,0,3500,d=>930+d/3500*906);
    const width=[...document.querySelectorAll('.pitRoad')].filter(e=>!e.hidden).reduce((sum,e)=>sum+e.offsetWidth,0);
    traffic={...saved,pit:{entry:1500,boxes:600}};pitEdges.exit.push(500);const stable=pitSpan(7000);
-   traffic=saved;return {midpoint,stale,boxOnly,unconfirmed,confirmed,width,stable};
+   traffic=saved;return {midpoint,stale,boxOnly,unconfirmed,exitOnly,fixedExit,confirmed,width,stable};
  });
  assert.ok(Math.min(checks.midpoint,7000-checks.midpoint)<.01);assert.equal(checks.stale,10);
- assert.equal(checks.boxOnly,null);assert.equal(checks.unconfirmed,null);assert.ok(Math.abs(checks.confirmed.span-451)<1);
+ assert.equal(checks.boxOnly,null);assert.equal(checks.unconfirmed,null);assert.equal(checks.exitOnly,null);assert.equal(checks.fixedExit,251);assert.equal(checks.confirmed.entryOfficial,false);assert.equal(checks.confirmed.entry,6801);assert.equal(checks.confirmed.span,450);
  assert.ok(checks.width>0&&checks.width<300);assert.deepEqual(checks.stable,checks.confirmed);
  // Secteurs : géométrie non divisée en tiers, bouclage, code S3=0, limites observées.
  const sectorChecks=await page.evaluate(()=>{
