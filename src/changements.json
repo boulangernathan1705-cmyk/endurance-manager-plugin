@@ -5,6 +5,11 @@
       "type": "corrige",
       "text": "Mur des stands : les traits du limiteur sont placés là où le jeu met la voiture aux stands, et les bretelles d’entrée et de sortie sont dessinées avant et après.",
       "page": "home"
+    },
+    {
+      "type": "mieux",
+      "text": "Écran du plugin dans SimHub plus réactif (adresse réseau, Stream Deck et notes de version gardées en mémoire quelques secondes).",
+      "page": "home"
     }
   ]
 }
