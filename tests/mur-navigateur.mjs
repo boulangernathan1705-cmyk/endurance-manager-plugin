@@ -59,6 +59,7 @@ try {
  assert.equal(await page.locator('.damageCar [data-dent="1"] title').textContent(),'Avant gauche');
  assert.equal(await page.locator('.damageCar [data-dent="1"]').getAttribute('fill'),'#facc15');
  assert.equal(await page.locator('.suspensionMark').count(),4);assert.equal(await page.locator('.suspensionMark path').count(),4);
+ assert.ok(await page.locator('.suspensionMark path').evaluateAll(nodes=>nodes.every(e=>e.getAttribute('d').endsWith(' Z')&&e.getAttribute('fill')!=='none')));
  assert.match(await page.locator('.suspensionMark[data-corner="AVG"] title').textContent(),/29.6 %/);
  assert.match(await page.locator('.suspensionMark[data-corner="ARG"] title').textContent(),/indisponible/);
  assert.equal(await page.locator('.damageCar span').count(),0);
