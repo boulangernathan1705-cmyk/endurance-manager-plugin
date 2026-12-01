@@ -190,14 +190,17 @@ namespace EnduranceManager.SimHub
 
         static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
         internal static double? SuspensionFraction(double? n) => n >= 0 && n <= 1 ? n : null;
-        static double? FractionLevel(double? n) => n >= 0 && n <= 1 ? n * 100 : n > 1 && n <= 100 ? n : null;
-        internal static double? OpponentLevel(double? live, double? rest, double? scoring, out string source)
+        // A source gives fractions (0 to 1) or percentages (0 to 100), the same for every car: one car above 1 makes the whole
+        // source percentages. Deciding car by car would show a car at 0.8 % as 80 %, just when its tank matters most.
+        static double? Level(double? n, bool percent) => percent ? (n >= 0 && n <= 100 ? n : null) : n >= 0 && n <= 1 ? n * 100 : n > 1 && n <= 100 ? n : null;
+        internal static bool Percentages(IEnumerable<double?> values) => values.Any(x => x > 1 && x <= 100);
+        internal static double? OpponentLevel(double? live, double? rest, double? scoring, out string source, bool livePercent = false, bool restPercent = false)
         {
-            double? value = FractionLevel(live);
+            double? value = Level(live, livePercent);
             if (value.HasValue) { source = "LiveStandings LMU"; return value; }
-            value = FractionLevel(rest);
+            value = Level(rest, restPercent);
             if (value.HasValue) { source = "watch/standings LMU"; return value; }
-            // Le champ scoring encode un niveau de réservoir sur 255. Zéro seul est ambigu (non alimenté).
+            // Scoring : le niveau du réservoir lu en mémoire (0 à 255), déjà ramené en % par LiveShare. Zéro seul est ambigu (non alimenté).
             if (scoring > 0 && scoring <= 100) { source = "Scoring LMU : niveau réservoir, type à confirmer"; return scoring; }
             source = null; return null;
         }
@@ -377,7 +380,8 @@ namespace EnduranceManager.SimHub
                 else {
                     liveLevels.TryGetValue(id, out var liveEntry); levels.TryGetValue(id, out var restEntry);
                     string field = virtualEnergy ? "veFraction" : "fuelFraction";
-                    level = OpponentLevel(D(liveEntry?[field]), D(restEntry?[field]), D(V(car,"tank")), out string source);
+                    level = OpponentLevel(D(liveEntry?[field]), D(restEntry?[field]), D(V(car,"tank")), out string source,
+                        Percentages(liveLevels.Values.Select(x => D(x[field]))), Percentages(levels.Values.Select(x => D(x[field]))));
                     row.TankSource = source;
                 }
                 row.TankValue = level >= 0 && level <= 100 ? level : null; row.Tank = U(row.TankValue,0,"%");

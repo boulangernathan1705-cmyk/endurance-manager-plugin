@@ -243,6 +243,11 @@ namespace EnduranceManager.SimHub
                         var json = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(traffic()));
                         Send(stream, 200, "application/json; charset=utf-8", json, cookie);
                     }
+                    else if (path == "pits")
+                    {
+                        var json = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(PitMemory.Answer(name => Query(query, name))));
+                        Send(stream, 200, "application/json; charset=utf-8", json, cookie);
+                    }
                     else if (path == "place")
                     {
                         var q = Query(query);

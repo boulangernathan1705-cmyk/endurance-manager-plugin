@@ -41,7 +41,24 @@ namespace EnduranceManager.SimHub.Replay
                 && EnduranceManager.SimHub.Wall.OpponentLevel(0, .76, 80, out _) == 0
                 && EnduranceManager.SimHub.Wall.OpponentLevel(null, null, 65, out var scoring) == 65 && scoring.StartsWith("Scoring")
                 && EnduranceManager.SimHub.Wall.OpponentLevel(null, null, 0, out _) == null
+                // Une source en pourcentages : une voiture à 0,8 % reste à 0,8 %, pas 80 %.
+                && EnduranceManager.SimHub.Wall.OpponentLevel(.8, null, null, out _, livePercent: true) == .8
+                && EnduranceManager.SimHub.Wall.OpponentLevel(null, .8, null, out _) == 80
+                && EnduranceManager.SimHub.Wall.Percentages(new double?[] { .8, 45, null }) && !EnduranceManager.SimHub.Wall.Percentages(new double?[] { .8, .45, 1 })
                 && EnduranceManager.SimHub.Wall.SuspensionFraction(.296) == .296 && EnduranceManager.SimHub.Wall.SuspensionFraction(2) == null && EnduranceManager.SimHub.Wall.SuspensionFraction(null) == null;
+            // Stands gardés d'une séance à l'autre : relus depuis le fichier, refusés quand ils sortent du tour.
+            string pits = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "em-stands-" + Guid.NewGuid().ToString("N") + ".json");
+            EnduranceManager.SimHub.PitMemory.FileOverride = pits;
+            try
+            {
+                ok &= EnduranceManager.SimHub.PitMemory.Save("Le Mans", 13626.4, 12900, 640)
+                    && !EnduranceManager.SimHub.PitMemory.Save("Le Mans", 13626.4, 14000, 640)
+                    && !EnduranceManager.SimHub.PitMemory.Save("Le Mans", 13626.4, 100, 9000)
+                    && EnduranceManager.SimHub.PitMemory.Get("Le Mans", 13626)?.Span == 640
+                    && EnduranceManager.SimHub.PitMemory.Get("Le Mans", 13700) == null
+                    && System.IO.File.ReadAllText(pits).Contains("12900");
+            }
+            finally { EnduranceManager.SimHub.PitMemory.FileOverride = null; try { System.IO.File.Delete(pits); } catch { } }
             Console.WriteLine(ok ? "OK sources mur pilote" : "ÉCHEC sources mur pilote");
             return ok;
         }

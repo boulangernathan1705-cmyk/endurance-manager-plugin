@@ -27,14 +27,14 @@ try {
   const file=p==='/'?'index.html':p.slice(1);
   try{return route.fulfill({body:readFileSync(new URL(file,root)),contentType:file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css':file.endsWith('.woff2')?'font/woff2':'application/octet-stream'});}catch{return route.fulfill({status:404});}
  });
- await page.goto('http://mur.test/');await page.waitForFunction(()=>document.querySelectorAll('#board tr').length===24);await page.evaluate(()=>document.fonts.ready);
+ await page.goto('http://mur.test/');await page.waitForFunction(()=>document.querySelectorAll('#board tr').length===10);await page.evaluate(()=>document.fonts.ready);
  const sizes=await page.evaluate(()=>{
   const dims=s=>{const e=document.querySelector(s);return [e.offsetWidth,e.offsetHeight]};
   const scroll=document.querySelector('.timing .scroll').getBoundingClientRect();
   const visible=[...document.querySelectorAll('#board tr')].filter(e=>e.getBoundingClientRect().bottom<=scroll.bottom+0.5).length;
   return {timing:dims('.timing'),strategy:dims('.strategy78'),electronics:dims('#electronicsPanel'),pit:dims('#pitPanel'),traffic:dims('.lanePanel'),relative:dims('#relativeBox').map((x,i)=>i?x+36+2:x),tyres:dims('#tyres'),energy:dims('#energy78'),inputs:dims('#cockpit>section:last-child'),visible,nav:getComputedStyle(document.querySelector('.tabs')).display,footer:!!document.querySelector('footer')};
  });
- assert.deepEqual(sizes.timing,[1430,546]);assert.deepEqual(sizes.strategy,[457,104]);assert.deepEqual(sizes.electronics,[457,206]);assert.deepEqual(sizes.pit,[457,218]);assert.deepEqual(sizes.traffic,[1896,150]);assert.deepEqual(sizes.inputs,[457,273]);assert.equal(sizes.nav,'none');assert.equal(sizes.footer,false);assert.ok(sizes.visible>=10,JSON.stringify(sizes));
+ assert.deepEqual(sizes.timing,[1430,546]);assert.deepEqual(sizes.strategy,[457,104]);assert.deepEqual(sizes.electronics,[457,206]);assert.deepEqual(sizes.pit,[457,218]);assert.deepEqual(sizes.traffic,[1896,150]);assert.deepEqual(sizes.inputs,[457,273]);assert.equal(sizes.nav,'none');assert.equal(sizes.footer,false);assert.equal(sizes.visible,10,JSON.stringify(sizes));
  if(photos){mkdirSync(photos,{recursive:true});await page.screenshot({path:photos+'/mur-v78-course.png'});}
  await page.locator('[data-stop="1"]').click();assert.ok(await page.locator('#pitpop').isVisible());await page.keyboard.press('2');assert.ok(await page.locator('#fuel').isVisible());assert.ok(!(await page.locator('#race').isVisible()));await page.keyboard.press('1');assert.ok(await page.locator('#race').isVisible());
  for(const session of [0,5,10])for(const [cls,ve] of [['LMH',true],['LMDh',true],['Hypercar',true],['LMGT3',true],['LMP2',false],['LMP3',false],['GTE',false]]){
@@ -51,7 +51,7 @@ try {
  assert.equal(await page.locator('#board tr').first().locator('.tank').getAttribute('title'),'VE · watch/standings LMU');
  assert.equal(await page.locator('#board tr').first().locator('.compounds4').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
  assert.equal(await page.locator('#pitBox .pitTyreGrid .line').count(),4);
- assert.equal(await page.locator('#pitBox .pitTyreGrid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),4);
+ assert.equal(await page.locator('#pitBox .pitTyreGrid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
  assert.equal(await page.locator('#pitBox').evaluate(e=>getComputedStyle(e).overflowY),'hidden');
  assert.ok(await page.locator('#pitBox').evaluate(e=>[...e.querySelectorAll('.line')].every(x=>x.getBoundingClientRect().bottom<=e.getBoundingClientRect().bottom+1)));
  assert.equal(await page.locator('.damageCar [data-dent]').count(),8);
@@ -82,16 +82,17 @@ try {
  assert.equal(await page.locator('.pitRoad:visible').count(),0);
  assert.ok(await page.locator('#pitUnmapped').isVisible());
  const tops=await page.locator('.trafficItem').evaluateAll(nodes=>nodes.map(e=>({pit:e.classList.contains('pit'),top:e.offsetTop})));
- assert.ok(tops.filter(x=>!x.pit).every(x=>x.top===61));assert.ok(tops.filter(x=>x.pit).every(x=>x.top===123));
- // Same-category overlaps compact in place. Other categories have fixed separate lanes.
+ assert.ok(tops.filter(x=>!x.pit).every(x=>x.top===60));assert.ok(tops.filter(x=>x.pit).every(x=>x.top===123));
+ // Une seule ligne pour toutes les catégories : une étiquette qui en touche une autre passe au-dessus, puis au-dessous.
  traffic.cars=[[3,1000,0,false,0],[1,1001,0,false,0],[2,900,1,false,0]];
- await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="1"].crowded'));
+ await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="1"].laneAbove'));
  current.vue.FullStanding[4].ClassName='LMGT3';current.vue.FullStanding[5].ClassName='LMP2';await page.evaluate(d=>render(d),current);
  traffic.cars=[[3,1000,0,false,0],[1,1001,0,false,0],[4,1002,0,false,0],[5,1003,0,false,0],[2,900,1,false,0]];
  await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="4"]')&&document.querySelector('.trafficItem[data-id="5"]'));
  const classTops=await page.locator('.trafficItem:not(.pit)').evaluateAll(es=>Object.fromEntries(es.map(e=>[e.dataset.id,e.offsetTop])));
- assert.ok(classTops['3']===classTops['1']&&classTops['3']<classTops['5']&&classTops['5']<classTops['4']);
- assert.equal(await page.locator('.classLane').count(),3);
+ assert.ok(classTops['1']<classTops['3']&&classTops['3']<classTops['4'],JSON.stringify(classTops));
+ assert.equal(await page.locator('.trafficItem.crowded:not(.pit)').count(),1);
+ assert.equal(await page.locator('.classLane').count(),0);
  // Mixed category view: one value per car and explicit energy type.
  current.vue.FullStanding[5].TankKind='FUEL';await page.evaluate(d=>render(d),current);await page.locator('[data-filter="all"]').click();
  assert.ok((await page.locator('#thead').textContent()).includes('NIVEAU'));
@@ -101,7 +102,7 @@ try {
  const checks=await page.evaluate(()=>{
    const s=[{et:1,d:6990,pit:false},{et:1.2,d:10,pit:false}];
    const midpoint=sampleAt(s,1.1,7000),stale=sampleAt(s,2,7000,false);
-   const saved=traffic;traffic={...saved,pit:{entry:6800,boxes:300}};pitLocked=null;pitOfficialEntry=null;pitFixedEntry=null;pitFixedExit=null;
+   const saved=traffic;traffic={...saved,pit:{entry:6800,boxes:300}};pitLocked=null;pitSaved=null;pitOfficialEntry=null;pitFixedEntry=null;pitFixedExit=null;
    pitEdges.entry.length=pitEdges.exit.length=0;
    const boxOnly=pitSpan(7000);
    pitEdges.entry.push(6800);pitEdges.exit.push(250);const unconfirmed=pitSpan(7000);
@@ -115,8 +116,20 @@ try {
    traffic=saved;return {midpoint,stale,boxOnly,unconfirmed,exitOnly,fixedExit,confirmed,width,stable};
  });
  assert.ok(Math.min(checks.midpoint,7000-checks.midpoint)<.01);assert.equal(checks.stale,10);
- assert.equal(checks.boxOnly,null);assert.equal(checks.unconfirmed,null);assert.equal(checks.exitOnly,null);assert.equal(checks.fixedExit,251);assert.equal(checks.confirmed.entryOfficial,false);assert.equal(checks.confirmed.entry,6801);assert.equal(checks.confirmed.span,450);
+ // Avant confirmation en piste : la mesure LMU, en pointillés (entrée + dernier stand + 25 m).
+ assert.deepEqual(checks.boxOnly,{entry:6800,span:325,official:false,provisional:true});assert.equal(checks.unconfirmed.provisional,true);assert.equal(checks.exitOnly.provisional,true);assert.equal(checks.confirmed.official,true);assert.equal(checks.fixedExit,251);assert.equal(checks.confirmed.entryOfficial,false);assert.equal(checks.confirmed.entry,6801);assert.equal(checks.confirmed.span,450);
  assert.ok(checks.width>0&&checks.width<300);assert.deepEqual(checks.stable,checks.confirmed);
+ // Classement : les 3 premiers, puis 3 devant nous, nous, 3 derrière ; la fenêtre glisse en bas du classement.
+ const windows=await page.evaluate(()=>{const list=n=>Array.from({length:24},(_,i)=>({i,Us:i===n}));const ids=a=>a.map(r=>r.i);
+  return {top:ids(topAndAround(list(3))),middle:ids(topAndAround(list(15))),bottom:ids(topAndAround(list(23))),short:topAndAround(list(3).slice(0,8)).length};});
+ assert.deepEqual(windows.top,[0,1,2,3,4,5,6,7,8,9]);assert.deepEqual(windows.middle,[0,1,2,12,13,14,15,16,17,18]);
+ assert.deepEqual(windows.bottom,[0,1,2,17,18,19,20,21,22,23]);assert.equal(windows.short,8);
+ // Stands gardés : relus pour ce circuit, tracés en trait plein avant toute observation.
+ const kept=await page.evaluate(async()=>{const saved=traffic;traffic={...saved,pit:null};pitLocked=null;pitSaved=null;pitFixedEntry=null;pitFixedExit=null;pitEdges.entry.length=pitEdges.exit.length=0;
+  const realFetch=window.fetch;window.fetch=async()=>({ok:true,json:async()=>({entry:6700,span:520})});
+  loadPits('Spa-Francorchamps',7000,pitTrackKey);await new Promise(r=>setTimeout(r,20));window.fetch=realFetch;
+  const pit=pitSpan(7000);pitSaved=null;traffic=saved;return pit;});
+ assert.deepEqual(kept,{entry:6700,span:520,official:true,saved:true});
  // Secteurs : géométrie non divisée en tiers, bouclage, code S3=0, limites observées.
  const sectorChecks=await page.evaluate(()=>{
   const saved=boundaries;boundaries=[[0,'DÉPART / ARRIVÉE','finish'],[1200,'S2',''],[4500,'S3','']];

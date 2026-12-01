@@ -279,8 +279,6 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 #pitUnmapped{position:absolute;left:5px;top:111px;font-size:12px;color:#bfa95d;pointer-events:none}
 .track .marker span{font-size:12px}
 .trafficItem{z-index:5;top:49px}
-.trafficItem.laneAbove{top:19px}
-.trafficItem.laneBelow{top:85px}
 .trafficItem .tag{min-width:28px;top:0;padding:1px 5px;font-size:15px;line-height:17px}
 .trafficItem .distance{top:19px;font-size:12px;line-height:12px}
 .trafficItem.us .tag{top:0;font-size:18px;line-height:19px}
@@ -327,17 +325,14 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 .cockpit .damageCar svg{width:86px;height:196px}
 .track .road:before{display:none}
 .track .road:after{display:none}
-.classLane{position:absolute;left:0;right:0;border-bottom:1px solid #71809655;box-sizing:border-box}
-.classLane span{position:absolute;left:4px;top:2px;color:#b9c9dc;background:#17212dba;padding:0 3px;font:700 10px var(--pw-mono)}
 .trafficItem:not(.pit){top:var(--laneY,49px)}
-.trafficItem:not(.pit) .tag{font-size:14px;line-height:15px;top:0;padding:1px 4px}
-.trafficItem:not(.pit) .distance{font-size:10px;line-height:10px;top:17px}
+.trafficItem:not(.pit) .tag{font-size:15px;line-height:17px;top:0;padding:1px 5px}
+.trafficItem:not(.pit) .distance{font-size:12px;line-height:12px;top:20px}
 .trafficItem.crowded:not(.pit) .tag{top:3px;height:12px}
-.track .pitRoad.official:before{content:"STANDS"}
 /* Mur pilote — GT3 générique, secteurs lisibles et arrêt sans défilement. */ #pitBox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr);align-content:start;gap:3px 8px;overflow:hidden;padding:3px 7px}
 #pitBox .pitTyres{grid-column:1/-1}
 #pitBox .pitColumn{display:flex;flex-direction:column;gap:3px;min-width:0}
-#pitBox .pitTyreGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#pitBox .pitTyreGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 8px}
 #pitBox .pitTyreGrid .line{display:flex;border:1px solid #293344;border-radius:3px;min-width:0;flex-direction:row;align-items:center;justify-content:space-between;padding:1px 3px;gap:3px}
 #pitBox .pitTyreGrid .line b{max-width:100%;overflow-wrap:anywhere;font-size:14px;text-align:right}
 #pitBox .line{min-height:18px;padding:0;gap:4px}
@@ -350,7 +345,6 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 .track .sectorBand span{position:absolute;font-size:10px;top:0;bottom:auto;left:50%;right:auto;transform:translateX(-50%);font:700 12px/14px var(--pw-mono);white-space:nowrap;color:#e2e8f0}
 .track .sectorBand.active span{color:#67e8f9}
 .track .road{top:32px;height:86px}
-#classLanes{position:absolute;pointer-events:none;z-index:1;inset:32px 0 auto;height:86px}
 .track .centerline{top:32px;height:86px;bottom:auto;border-left:1px solid #22d3ee;z-index:3;pointer-events:none}
 .track .marker{top:32px;bottom:25px}
 .track .marker span{top:-31px}
@@ -358,15 +352,23 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 .track .yellowNotice{top:0;line-height:17px}
 .track .pitRoad{top:121px;height:21px}
 .track .pitRoad:before{content:"STANDS EST.";top:3px}
+.track .pitRoad.official:before{content:"STANDS"}
+.track .pitRoad.provisional{border-style:dashed;background:#20263299}
 .trafficItem.pit{top:123px}
 .trafficItem.us:not(.pit) .tag{line-height:15px;font-size:17px;outline:1px solid #cffafe}
+.timing tr.cut td{border-bottom:2px solid #526073}
+#waiting{display:none}
+.wall.offline #waiting{display:block;position:absolute;left:12px;top:250px;width:1428px;z-index:20;text-align:center;font:600 30px var(--pw-mono);color:#cbd5e1;pointer-events:none}
+#pitBox .pitColumn .group{width:100%}
+#pitBox .pitColumn .line{display:flex;justify-content:space-between;gap:10px}
+#pitBox .pitColumn .line span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 </style></head>
-<body class="pw-body"><main id="dash" class="wall offline">
+<body class="pw-body"><main id="dash" class="wall offline"><div id="waiting" role="status">En attente d'une séance LMU</div>
 <header class="panel header"><div class="brand" aria-label="FMT">FMT</div><div id="headerFacts" style="display:flex;gap:26px;align-items:center"></div><div class="hfact setupfact"><span>Setup</span><b id="setup">—</b><small id="car" class="carLabel"></small></div><div id="live" class="live">● HORS LIGNE</div><b id="remaining" class="remaining mono">—</b></header>
 <nav class="panel tabs" aria-label="Vues" hidden><button data-view="race" aria-pressed="true" id="raceTab">RACE CONTROL</button><button data-view="fuel" aria-pressed="false">RAVITAILLEMENT</button></nav>
 <div id="race" class="race"><section class="panel timing"><div class="heading">CLASSEMENT <div class="filters" id="filters"></div></div><div class="scroll"><table><colgroup><col style="width:4%"><col style="width:6%"><col style="width:20%"><col style="width:8%"><col style="width:8%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:8%"><col style="width:8%"><col style="width:6%"><col style="width:5%"><col style="width:5%"><col style="width:4%"></colgroup><thead id="thead"></thead><tbody id="board"></tbody></table></div></section><div class="right"><section class="panel strategy78"><div class="heading" id="contextTitle">STRATÉGIE DE COURSE</div><div class="context" id="context"></div></section><section class="panel" id="electronicsPanel"><div class="heading">ÉLECTRONIQUE <span class="small">En roulant</span></div><div class="compact grouped" id="electronicsBox"></div></section><section class="panel" id="pitPanel"><div class="heading">PROCHAIN ARRÊT <span id="pitEstimate">—</span></div><div class="compact grouped" id="pitBox"></div></section></div></div>
 <div id="fuel" class="fuelView" hidden><section class="panel"><div class="heading">ÉNERGIE &amp; CARBURANT</div><div class="fuelContent" id="fuelData"></div></section><section class="panel"><div class="heading" id="finishTitle">JUSQU'À L'ARRIVÉE</div><div class="fuelContent" id="finishData"></div></section><section class="panel"><div class="heading">SIMULATION DU PROCHAIN ARRÊT</div><div class="fuelContent"><div class="sim"><label for="arrival">Niveau estimé à l'entrée (%) ou L</label><input id="arrival" type="number" min="0" step="0.1" value="4"><label for="target">Niveau souhaité (%) ou L</label><input id="target" type="number" min="0" step="0.1" value="100"><label for="change">Pneus</label><select id="change"><option value="0">Aucun</option><option value="4">4 pneus</option></select></div><div class="metrics" id="simResult" style="margin-top:12px"></div><div class="note">Estimation à partir des vitesses et des pertes mesurées. Aucun réglage du jeu n'est modifié.</div></div></section><section class="panel"><div class="heading">AUTONOMIE ADVERSAIRES <span class="small">Estimations, si données disponibles</span></div><div class="fuelContent scroll" style="height:calc(100% - 44px)" id="rivals"></div></section></div>
-<section class="panel lanePanel" aria-label="Trafic en piste"><div class="track" id="lane"><div class="road"></div><div id="sectorBands" aria-hidden="true"></div><div id="classLanes" aria-hidden="true"></div><span id="currentSector" hidden></span><div class="pitRoad" id="pitRoad0" hidden></div><div class="pitRoad" id="pitRoad1" hidden></div><span id="pitUnmapped">STANDS · MESURE EN COURS</span><div class="centerline"></div><div class="yellowBand" id="yellowBand" hidden></div><span class="yellowNotice" id="yellowNotice" aria-live="polite"></span><button type="button" id="rangeCycle" title="Changer la distance affichée" aria-label="Changer la distance affichée">Tour complet</button></div></section>
+<section class="panel lanePanel" aria-label="Trafic en piste"><div class="track" id="lane"><div class="road"></div><div id="sectorBands" aria-hidden="true"></div><span id="currentSector" hidden></span><div class="pitRoad" id="pitRoad0" hidden></div><div class="pitRoad" id="pitRoad1" hidden></div><span id="pitUnmapped" hidden>STANDS · MESURE EN COURS</span><div class="centerline"></div><div class="yellowBand" id="yellowBand" hidden></div><span class="yellowNotice" id="yellowNotice" aria-live="polite"></span><button type="button" id="rangeCycle" title="Changer la distance affichée" aria-label="Changer la distance affichée">Tour complet</button></div></section>
 <div id="cockpit" class="cockpit"><section class="panel"><div class="heading">RELATIF <span class="small">Black Box</span></div><div class="compact" id="relativeBox"></div></section><section class="panel"><div class="heading">PNEUMATIQUES <span class="small" id="damage"></span></div><div class="tyregrid" id="tyres"></div></section><section class="panel"><div class="heading">ÉNERGIE &amp; CONSOMMATION</div><div class="energybody" id="energy78"></div></section><section class="panel"><div class="heading">COMMANDES <span class="small">10 dernières secondes</span></div><div class="compact"><canvas id="inputChart" class="inputChart" width="600" height="240"></canvas><div id="inputStats" class="inputStats"></div><div id="inputMeta" class="inputMeta"></div></div></section></div>
 <div id="pitpop" class="pitpop" hidden role="status"></div></main><script>
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), val=s=>s==null||s===''?'—':s;
@@ -389,9 +391,18 @@ function header(v,data){
 const facts=[['Session',v.Session],['Circuit',shortTrack(v.Track)],['Piste / air',[v.TrackTemp,v.AirTemp].filter(Boolean).join(' / ')],['Tour',v.CurrentLap],['Position',v.Place],['Pilote actif',v.Driver]];
 set('headerFacts',facts.map(([k,x])=>'<div class="hfact" title="'+esc(val(x))+'"><span>'+esc(k)+'</span><b>'+esc(val(x))+'</b></div>').join(''));
 txt('setup',setupName(data.setup,v.Model||v.Car));$('setup').title=String(data.setup||'');txt('remaining',v.TimeLeft);txt('car',[shortCar(v.Model||v.Car),v.Class].filter(Boolean).join(' · '));txt('raceTab',raceMode(v)?'RACE CONTROL':qualMode(v)?'QUALIFICATIONS':'ESSAIS');
-txt('live',v.Live?'● LIVE':'● HORS LIGNE');$('live').classList.toggle('on',!!v.Live);$('dash').classList.toggle('offline',!v.Live);
+txt('live',v.Live?'● LIVE':'● HORS LIGNE');txt('waiting','En attente d\'une séance LMU');$('live').classList.toggle('on',!!v.Live);$('dash').classList.toggle('offline',!v.Live);
 }
 function setBoard(markup){const body=$('board');if(body.dataset.html===markup)return;const t=document.createElement('template');t.innerHTML='<table><tbody>'+markup+'</tbody></table>';const desired=[...t.content.querySelector('tbody').children],old=new Map([...body.children].map(row=>[row.dataset.id,row]));for(let i=0;i<desired.length;i++){const next=desired[i],existing=old.get(next.dataset.id);let row=next;if(existing&&existing.cells.length===next.cells.length){row=existing;old.delete(next.dataset.id);if(row.className!==next.className)row.className=next.className;for(let j=0;j<row.cells.length;j++){if(row.cells[j].outerHTML!==next.cells[j].outerHTML)row.cells[j].replaceWith(next.cells[j].cloneNode(true));}}if(body.children[i]!==row)body.insertBefore(row,body.children[i]||null);}while(body.children.length>desired.length)body.lastElementChild.remove();body.dataset.html=markup;}
+// Dix lignes qui tiennent toujours dans le cadre : les 3 premiers, puis les 3 devant nous, nous et les 3 derrière.
+// Près du haut ou du bas, la fenêtre glisse pour garder dix lignes.
+function topAndAround(list,n=10,top=3){
+ if(list.length<=n)return list;
+ const me=list.findIndex(r=>r.Us);if(me<0)return list.slice(0,n);
+ let start=Math.max(top,me-3),end=start+n-top;
+ if(end>list.length){end=list.length;start=Math.max(top,end-(n-top));}
+ return [...list.slice(0,top),...list.slice(start,end)];
+}
 function board(v){
 const all=(v.FullStanding||[]).filter(r=>r.Visible), legacy=(v.Standing||[]).filter(r=>r.Visible), rows=all.length?all:legacy, race=raceMode(v);
 const classes=[...new Set(rows.map(r=>r.ClassName).filter(Boolean))];
@@ -415,13 +426,14 @@ const tank=r=>{const n=num(r.TankValue),known=n!=null&&n>=0&&n<=100,level=!known
 const identity=r=>'<td title="'+esc(displayCar(r.Model||r.Car,r.ClassName))+'"><div class="pilotline"><span class="pilotname">'+esc(val(r.Name))+'</span>'+(r.Pit?'<span class="state pitstate">'+esc(r.Pit==='AUX STANDS'?'PIT'+(r.PitElapsed!=null?' · '+fmt(r.PitElapsed,'s'):''):r.Pit)+'</span>':'')+(race&&r.Penalty?'<span class="state">'+esc(r.Penalty)+'</span>':'')+(r.PitLap!=null&&r.PitBox!=null?'<button type="button" class="state stop" data-stop="'+esc(r.Id)+'" aria-label="Détails du dernier arrêt">T'+esc(r.PitLap)+' · '+esc(fmt(r.PitBox,'s'))+'</button>':'')+'</div><small>'+esc(val(displayCar(r.Model||r.Car,r.ClassName)))+'</small></td>';
 const limits=r=>{const x=r.Limits,t=v.LimitThreshold;return '<td style="color:'+(x!=null&&t>0&&x>=t-1?'#facc15':'inherit')+'">'+esc(x!=null&&t>0?String(x)+'/'+String(t):'—')+'</td>';};
 const damage=r=>'<td title="'+esc(r.Damage==null?'Donnée indisponible':'Indice carrosserie '+r.Damage)+'">'+(r.Damage>0?'<span class="damageIcon" style="color:'+(r.Damage>=50?'#ef4444':r.Damage>=25?'#f97316':'#facc15')+'">◆</span>':'—')+'</td>';
-setBoard(selected.map(r=>'<tr data-id="'+esc(r.Id||r.Num)+'" class="'+(r.Us?'us':'')+'">'+cell(general||strategy?r.OverallPos:r.Pos)+'<td><span class="number" style="--cat:'+css(r.ClassColor)+'">'+esc(val(r.Num))+'</span></td>'+identity(r)+cell(general||strategy?r.OverallGap:r.Leader)+(race?cell(r.SelfGap)+cell(r.Last)+(strategy?cell(fmt(r.TankKind==='VE'?r.UsePerLap:null,'%'))+cell(fmt(r.TankKind==='VE'&&r.UsePerLap>0&&r.TankValue!=null?r.TankValue/r.UsePerLap:null,'T')):cell(r.BestLap)+cell(r.Avg5))+tank(r)+cell(r.Stint)+cell(r.StopCount)+tyres4(r)+damage(r)+limits(r):cell(r.BestLap)+sector(r,0)+sector(r,1)+sector(r,2)+cell(r.Last)+cell(r.Completed)+tank(r)+cell(r.Avg5)+tyres4(r))+'</tr>').join('')||'<tr><td colspan="'+labels.length+'">En attente de données</td></tr>');
+const shown=relative?selected:topAndAround(selected),cutAfter=shown.length>3&&shown[3]!==selected[3]?shown[2]:null;
+setBoard(shown.map(r=>'<tr data-id="'+esc(r.Id||r.Num)+'" class="'+(r.Us?'us':'')+(r===cutAfter?' cut':'')+'">'+cell(general||strategy?r.OverallPos:r.Pos)+'<td><span class="number" style="--cat:'+css(r.ClassColor)+'">'+esc(val(r.Num))+'</span></td>'+identity(r)+cell(general||strategy?r.OverallGap:r.Leader)+(race?cell(r.SelfGap)+cell(r.Last)+(strategy?cell(fmt(r.TankKind==='VE'?r.UsePerLap:null,'%'))+cell(fmt(r.TankKind==='VE'&&r.UsePerLap>0&&r.TankValue!=null?r.TankValue/r.UsePerLap:null,'T')):cell(r.BestLap)+cell(r.Avg5))+tank(r)+cell(r.Stint)+cell(r.StopCount)+tyres4(r)+damage(r)+limits(r):cell(r.BestLap)+sector(r,0)+sector(r,1)+sector(r,2)+cell(r.Last)+cell(r.Completed)+tank(r)+cell(r.Avg5)+tyres4(r))+'</tr>').join('')||'<tr><td colspan="'+labels.length+'">En attente de données</td></tr>');
 }
 
 const temp=n=>n==null?'#94a3b8':n<60?'#60a5fa':n<75?'#22d3ee':n<=100?'#65d5a1':n<=110?'#facc15':'#f87171';
 function tyres(v){
 const ts=v.Tyres||[];set('tyres',Array.from({length:4},(_,i)=>{const t=ts[i]||{},g=Object.prototype.hasOwnProperty.call(t,'GameCompound')?t.GameCompound:t.Compound,left=num(t.LeftValue),mean=num(t.GameTemp),tone=t.Off||t.Flat||left===0?'#e83a4c':'#ffffff';
-return '<div style="grid-column:'+(i%2?3:1)+';grid-row:'+(i<2?1:2)+'" class="wheel '+(i%2?'right':'')+'"><svg viewBox="0 0 110 110"><circle cx="55" cy="55" r="44" stroke="#293344" stroke-width="8" fill="none"/>'+(left==null?'':'<circle cx="55" cy="55" r="44" stroke="'+tone+'" stroke-width="8" fill="none" stroke-dasharray="'+(276.46*Math.max(0,Math.min(100,left))/100)+' 276.46" transform="rotate('+(-90+360*(1-Math.max(0,Math.min(100,left))/100))+' 55 55)"/>')+'<text x="55" y="54" text-anchor="middle" font-size="27" font-weight="700" fill="#fff">'+esc(t.Off||left==null?'—':Math.round(left)+'%')+'</text><circle cx="55" cy="72" r="11" fill="none" stroke="'+compoundColor(g)+'" stroke-width="1.5"/><text x="55" y="78" text-anchor="middle" font-size="17" fill="'+compoundColor(g)+'">'+esc(val(g))+'</text></svg><div class="temps"><small>'+['AVG','AVD','ARG','ARD'][i]+'</small><strong style="color:'+temp(mean)+'">'+esc(t.Off?'Perdue':mean==null?'—':mean.toFixed(1)+'°C')+'</strong><div class="brake"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M5 4L2 8V16L5 20"/></svg>'+esc(fmt(num(t.GameBrake),'°C'))+'</div>'+(!raceMode(v)&&!qualMode(v)&&t.Wear5&&t.Wear5!=='—'?'<div class="wear">'+esc(t.Wear5)+'/T</div>':'')+'</div></div>';}).join('')+damageCar(v));
+return '<div style="grid-column:'+(i%2?3:1)+';grid-row:'+(i<2?1:2)+'" class="wheel '+(i%2?'right':'')+'"><svg viewBox="0 0 110 110"><circle cx="55" cy="55" r="44" stroke="#293344" stroke-width="8" fill="none"/>'+(left==null?'':'<circle cx="55" cy="55" r="44" stroke="'+tone+'" stroke-width="8" fill="none" stroke-dasharray="'+(276.46*Math.max(0,Math.min(100,left))/100)+' 276.46" transform="rotate('+(-90+360*(1-Math.max(0,Math.min(100,left))/100))+' 55 55)"/>')+'<text x="55" y="54" text-anchor="middle" font-size="27" font-weight="700" fill="#fff">'+esc(t.Off||left==null?'—':Math.round(left)+'%')+'</text><circle cx="55" cy="72" r="11" fill="none" stroke="'+compoundColor(g)+'" stroke-width="1.5"/><text x="55" y="78" text-anchor="middle" font-size="17" fill="'+compoundColor(g)+'">'+esc(val(g))+'</text></svg><div class="temps"><small>'+['AVG','AVD','ARG','ARD'][i]+'</small><strong style="color:'+temp(mean)+'">'+esc(t.Off?'Perdue':mean==null?'—':mean.toFixed(1)+'°C')+'</strong><div class="brake"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M5 4L2 8V16L5 20"/></svg>'+esc(num(t.GameBrake)!=null?Math.round(num(t.GameBrake))+'°':'—')+'</div>'+(!raceMode(v)&&!qualMode(v)&&t.Wear5&&t.Wear5!=='—'?'<div class="wear">'+esc(t.Wear5)+'/T</div>':'')+'</div></div>';}).join('')+damageCar(v));
 $('damage').textContent=v.DamageAlert?'DÉGÂTS SIGNALÉS':'';
 }
 // mDentSeverity[8] de LMU : zone 0 = avant (vérifié en jeu le 01/12), puis le tour de la voiture.
@@ -429,13 +441,14 @@ $('damage').textContent=v.DamageAlert?'DÉGÂTS SIGNALÉS':'';
 // 6 droite, 7 avant droit. DENT_CLOCKWISE=false place la zone i à l'emplacement (8-i)%8 du dessin.
 const DENT_CLOCKWISE=false;
 const DENT_NAMES=['Avant','Avant droit','Droite','Arrière droit','Arrière','Arrière gauche','Gauche','Avant gauche'];
-// Each coloured panel is the actual body area. Suspension indicators are independent four corner pads.
-const DENT_PANELS=['M30 8 Q45 5 60 8 L58 28 Q45 25 32 28 Z','M62 9 Q80 13 80 32 L76 45 L65 38 L60 29 Z','M76 46 L79 96 L75 106 L62 99 L64 52 Z','M75 108 Q82 123 70 135 L60 137 L58 117 L62 101 Z','M32 117 Q45 121 58 117 L60 137 H30 Z','M15 108 Q8 123 20 135 L30 137 L32 117 L28 101 Z','M14 46 L11 96 L15 106 L28 99 L26 52 Z','M28 9 Q10 13 10 32 L14 45 L25 38 L30 29 Z'];
+// Une carrosserie simple vue de dessus : huit zones en anneau, l'habitacle, l'aileron ; les quatre plots des coins sont
+// les suspensions (à la place des roues).
+const DENT_PANELS=['M26 7 Q45 4 64 7 L64 20 L26 20 Z','M66 7 Q78 9 78 24 L78 40 L66 40 Z','M66 42 H78 V104 H66 Z','M66 106 H78 V122 Q78 135 66 137 Z','M26 124 H64 V137 Q45 140 26 137 Z','M24 106 V137 Q12 135 12 122 V106 Z','M12 42 H24 V104 H12 Z','M24 7 V40 H12 V24 Q12 9 24 7 Z'];
 function damageCar(v){
  const d=v.Dents||[],c=i=>!v.DamageKnown?'#344152':d[i]>=2?'#ef4444':d[i]>0?'#facc15':'#425266';
  const suspension=v.SuspensionDamage||[],corners=['AVG','AVD','ARG','ARD'],positions=[[7,39],[83,39],[7,111],[83,111]];
  const parts=positions.map(([x,y],i)=>{const n=num(suspension[i]),known=n!=null&&n>=0&&n<=1,color=!known?'#344152':n===0?'#64748b':n<.15?'#facc15':n<.35?'#fb923c':'#ef4444';return '<g class="suspensionMark" data-corner="'+corners[i]+'"><rect x="'+(x-5)+'" y="'+(y-8)+'" width="10" height="16" rx="3" fill="'+color+'" stroke="#10161e" stroke-width="2"/><title>Suspension '+corners[i]+' : '+(known?esc((n*100).toFixed(1)+' %'):'indisponible')+'</title></g>';}).join('');
- return '<div class="damageCar"><svg viewBox="0 0 90 146" role="img" aria-label="Carrosserie GT3 générique et suspensions"><g fill="#273445" stroke="#718096"><rect x="1" y="27" width="12" height="24" rx="3"/><rect x="77" y="27" width="12" height="24" rx="3"/><rect x="1" y="99" width="12" height="24" rx="3"/><rect x="77" y="99" width="12" height="24" rx="3"/><path d="M30 8 Q45 4 60 8 Q81 12 81 34 L77 49 L79 96 Q86 123 71 135 Q45 141 19 135 Q4 123 11 96 L13 49 L9 34 Q9 12 30 8 Z" fill="#263344" stroke="#7890a3"/><path d="M29 36 Q45 26 61 36 L64 52 L59 96 L63 109 Q45 121 27 109 L31 96 L26 52 Z" fill="#10161e" stroke="#526073"/><path d="M31 55 Q45 50 59 55 L57 93 Q45 98 33 93 Z" fill="#263344" stroke="#526073"/><path d="M14 49 L5 47 L5 54 L14 56 M76 49 L85 47 L85 54 L76 56" fill="#425266" stroke="#7890a3"/></g>'+Array.from({length:8},(_,i)=>{const spot=DENT_CLOCKWISE?i:(8-i)%8;return '<path data-dent="'+i+'" d="'+DENT_PANELS[spot]+'" fill="'+c(i)+'" stroke="#10161e" stroke-width="1.5"><title>'+DENT_NAMES[spot]+'</title></path>';}).join('')+parts+'<rect x="14" y="139" width="62" height="5" rx="1" fill="'+(v.WingOff?'#ef4444':'#526073')+'" stroke="#7890a3"/></svg></div>';
+ return '<div class="damageCar"><svg viewBox="0 0 90 146" role="img" aria-label="Carrosserie GT3 générique et suspensions"><rect x="11" y="5" width="68" height="134" rx="14" fill="#1a2330" stroke="#526073"/><rect x="31" y="34" width="28" height="76" rx="9" fill="#10161e" stroke="#425266"/>'+Array.from({length:8},(_,i)=>{const spot=DENT_CLOCKWISE?i:(8-i)%8;return '<path data-dent="'+i+'" d="'+DENT_PANELS[spot]+'" fill="'+c(i)+'" stroke="#10161e" stroke-width="1.5"><title>'+DENT_NAMES[spot]+'</title></path>';}).join('')+parts+'<rect x="20" y="141" width="50" height="4" rx="1" fill="'+(v.WingOff?'#ef4444':'#526073')+'" stroke="#7890a3"/></svg></div>';
 }
 function context(v){
 const race=raceMode(v),qual=qualMode(v);
@@ -453,11 +466,11 @@ set('context',entries.map(([k,x])=>metric(k,x)).join(''));
 const trafficNodes=new Map(), markerNodes=new Map(), histories=new Map();
 let traffic=null,trafficAt=0,trafficKey='',lastEt=null,boundaries=[],hazards=[],ownSamples=[],playEt=null,frameAt=0,laneWidth=0;
 const pitEdges={entry:[],exit:[]};
-let pitTrackKey='',pitLocked=null,pitOfficialEntry=null,pitFixedEntry=null,pitFixedExit=null; const pitGeometryCache=new Map();
+let pitTrackKey='',pitLocked=null,pitSaved=null,pitOfficialEntry=null,pitFixedEntry=null,pitFixedExit=null; const pitGeometryCache=new Map();
 const sectorEdges={2:[],3:[]}, sectorSamples=new Map();
 const sectorBands=[];for(let i=0;i<6;i++){const el=document.createElement('div');el.className='sectorBand';el.hidden=true;el.append(document.createElement('span'));$('sectorBands').append(el);sectorBands.push(el);}
 const wrap=(x,l)=>((x+l/2)%l+l)%l-l/2, mod=(x,l)=>((x%l)+l)%l;
-function clearTraffic(){for(const x of trafficNodes.values())x.el.remove();trafficNodes.clear();for(const x of markerNodes.values())x.remove();markerNodes.clear();histories.clear();set('classLanes','');traffic=null;lastEt=null;boundaries=[];hazards=[];ownSamples=[];playEt=null;frameAt=0;sectorSamples.clear();sectorEdges[2].length=sectorEdges[3].length=0;for(const el of sectorBands)el.hidden=true;$('currentSector').hidden=true;for(const id of ['pitRoad0','pitRoad1'])$(id).hidden=true;$('pitUnmapped').hidden=false;inputHistory=[];$('yellowNotice').textContent='';$('yellowBand').hidden=true;}
+function clearTraffic(){$('pitUnmapped').hidden=true;for(const x of trafficNodes.values())x.el.remove();trafficNodes.clear();for(const x of markerNodes.values())x.remove();markerNodes.clear();histories.clear();traffic=null;lastEt=null;boundaries=[];hazards=[];ownSamples=[];playEt=null;frameAt=0;sectorSamples.clear();sectorEdges[2].length=sectorEdges[3].length=0;for(const el of sectorBands)el.hidden=true;$('currentSector').hidden=true;for(const id of ['pitRoad0','pitRoad1'])$(id).hidden=true;inputHistory=[];$('yellowNotice').textContent='';$('yellowBand').hidden=true;}
 // Positions absolues rendues sur la même horloge de jeu. Aucun saut au bouclage.
 function appendSample(samples,et,d,pit){samples.push({et,d,pit:!!pit});while(samples.length>2&&et-samples[0].et>1.5)samples.shift();}
 function sampleAt(samples,t,l,extrapolate=false){
@@ -481,21 +494,38 @@ function edgeEstimate(values,l){
  return mod(best[0]+best.reduce((sum,x)=>sum+wrap(x-best[0],l),0)/best.length,l);
 }
 // The last box is not the pit exit. Freeze the first coherent entrance/exit pair per circuit.
+// Mesure LMU (entrée des stands, distance jusqu'à notre stand) : tracée en pointillés tant que la piste ne l'a pas confirmée.
+function apiPit(o,l){
+ if(!o||!Number.isFinite(o.entry)||!Number.isFinite(o.boxes)||o.entry<0||o.entry>=l)return null;
+ const span=o.boxes+25;return span>5&&span<l/2?{entry:o.entry,span,official:false,provisional:true}:null;
+}
+// Les stands confirmés sont gardés par le plugin (Documents\Endurance Manager\Stands.json) pour les séances suivantes.
+function loadPits(track,length,key){
+ if(!track||!(length>0))return;
+ fetch('pits?track='+encodeURIComponent(track)+'&length='+length,{cache:'no-store'}).then(r=>r.ok?r.json():null).then(p=>{
+  if(key===pitTrackKey&&p&&Number.isFinite(p.entry)&&Number.isFinite(p.span))pitSaved={entry:p.entry,span:p.span,official:true,saved:true};
+ }).catch(()=>{});
+}
+function savePits(pit){
+ const [track,length]=[traffic?.track,traffic?.length];if(!track||!(length>0)||pit.saved)return;
+ if(pitSaved&&Math.abs(pitSaved.entry-pit.entry)<1&&Math.abs(pitSaved.span-pit.span)<1)return;
+ fetch('pits?track='+encodeURIComponent(track)+'&length='+length+'&entry='+pit.entry.toFixed(1)+'&span='+pit.span.toFixed(1),{cache:'no-store'}).catch(()=>{});
+}
 function pitSpan(l){
  if(pitLocked)return pitLocked;
  const official=traffic?.pit;
  const observedEntry=edgeEstimate(pitEdges.entry,l),observedExit=edgeEstimate(pitEdges.exit,l);
- // Never lock a raw API entrance without matching on-track transitions.
+ // Les passages observés en piste fixent la voie ; en attendant : les stands gardés de ce circuit, sinon la mesure LMU.
  if(pitFixedExit==null&&observedExit!=null)pitFixedExit=observedExit;
  if(pitFixedEntry==null&&observedEntry!=null){
   const valid=Number.isFinite(official?.entry)&&official.entry>=0&&official.entry<l&&Math.abs(wrap(official.entry-observedEntry,l))<=30;
   const entry=valid?official.entry:observedEntry;
   if(pitFixedExit==null||(mod(pitFixedExit-entry,l)>5&&mod(pitFixedExit-entry,l)<l/2)){pitFixedEntry=entry;pitOfficialEntry=valid?entry:null;}
  }
- if(pitFixedEntry==null||pitFixedExit==null)return null;
+ if(pitFixedEntry==null||pitFixedExit==null)return pitSaved||apiPit(official,l);
  const span=mod(pitFixedExit-pitFixedEntry,l);
- if(!(span>5&&span<l/2)){pitFixedEntry=null;pitOfficialEntry=null;pitEdges.entry.length=0;return null;}
- pitLocked={entry:pitFixedEntry,span,official:false,entryOfficial:pitOfficialEntry!=null};
+ if(!(span>5&&span<l/2)){pitFixedEntry=null;pitOfficialEntry=null;pitEdges.entry.length=0;return pitSaved||apiPit(official,l);}
+ pitLocked={entry:pitFixedEntry,span,official:true,entryOfficial:pitOfficialEntry!=null};savePits(pitLocked);
  pitGeometryCache.set(pitTrackKey,pitLocked);if(pitGeometryCache.size>32)pitGeometryCache.delete(pitGeometryCache.keys().next().value);
  return pitLocked;
 }
@@ -503,7 +533,7 @@ function renderPitRoad(l,ownDist,extent,px){
  const pit=pitSpan(l),parts=[];
  if(pit){const start=wrap(pit.entry-ownDist,l);for(const shift of [-l,0,l]){const a=Math.max(-extent,start+shift),b=Math.min(extent,start+shift+pit.span);if(b>a)parts.push([a,b]);}}
  for(let i=0;i<2;i++){const el=$('pitRoad'+i),part=parts[i];el.hidden=!part;if(part){el.style.left=px(part[0]).toFixed(2)+'px';el.style.width=Math.max(1,px(part[1])-px(part[0])).toFixed(2)+'px';}}
- for(let i=0;i<2;i++)$('pitRoad'+i).classList.toggle('official',!!pit?.official);
+ for(let i=0;i<2;i++){const el=$('pitRoad'+i);el.classList.toggle('official',!!pit?.official);el.classList.toggle('provisional',!!pit?.provisional);}
  $('pitUnmapped').hidden=!!pit;
 }
 // mSector du scoring ISI : 1=S1, 2=S2, 0=S3. Une transition concordante
@@ -550,7 +580,7 @@ function updateBoundaries(v){const l=v.TrackLength;if(traffic&&(traffic.track!==
 const RENDER_DELAY=.3;
 function ingestTraffic(f){
 if(!f||!(f.length>0)||f.dist==null){clearTraffic();return;}
-const geometryKey=f.track+'|'+f.length;if(geometryKey!==pitTrackKey){pitTrackKey=geometryKey;pitLocked=pitGeometryCache.get(geometryKey)||null;pitOfficialEntry=null;pitFixedEntry=null;pitFixedExit=null;pitEdges.entry.length=pitEdges.exit.length=0;}
+const geometryKey=f.track+'|'+f.length;if(geometryKey!==pitTrackKey){pitTrackKey=geometryKey;pitLocked=pitGeometryCache.get(geometryKey)||null;pitSaved=null;loadPits(f.track,f.length,geometryKey);pitOfficialEntry=null;pitFixedEntry=null;pitFixedExit=null;pitEdges.entry.length=pitEdges.exit.length=0;}
 const key=f.track+'|'+f.session+'|'+f.me+'|'+f.length;
 if(key!==trafficKey||lastEt!=null&&(f.et<lastEt-.1||f.et-lastEt>1)){clearTraffic();trafficKey=key;boundaries=[[0,'DÉPART / ARRIVÉE','finish']];if(last?.vue?.Track===f.track&&last.vue.SessionCode===f.session)updateBoundaries(last.vue);}
 if(Array.isArray(f.inputs)){const at=performance.now();inputHistory.push([at,f.inputs[0],f.inputs[1]]);inputHistory=inputHistory.filter(x=>at-x[0]<=10000);if(last?.vue?.Live)updateInputs({...last.vue,Throttle:f.inputs[0],Brake:f.inputs[1],Steer:f.inputs[2],Speed:f.inputs[3]});}
@@ -588,18 +618,8 @@ function classGroup(name){
  if(/GT3/.test(n))return 'GT3';
  return n||'AUTRE';
 }
-const classRank=name=>({HYPER:0,LMP2:1,LMP3:2,GTE:3,GT3:4})[name]??5;
-function classLayout(v){
- const groups=[...new Set((v?.FullStanding||[]).filter(r=>r.Visible!==false).map(r=>classGroup(r.ClassName)))];
- if(v?.Class&&!groups.includes(classGroup(v.Class)))groups.push(classGroup(v.Class));
- if(!groups.length)groups.push('AUTRE');
- return groups.sort((a,b)=>classRank(a)-classRank(b)||a.localeCompare(b));
-}
-function drawClassLanes(groups){
- const height=86/groups.length;
- set('classLanes',groups.map((g,i)=>'<div class="classLane" style="top:'+(i*height)+'px;height:'+height+'px"><span>'+esc(g)+'</span></div>').join(''));
- return height;
-}
+// Hauteur des trois rangs du trafic : sur la ligne, au-dessus, au-dessous (piste de 32 à 118 px).
+const LANE_Y=[60,35,99];
 function marker(id,label,cls){let el=markerNodes.get(id);if(!el){el=document.createElement('div');el.className='marker '+cls;el.append(document.createElement('span'));$('lane').append(el);markerNodes.set(id,el);}el.firstChild.textContent=label;return el;}
 function animateTraffic(now){
 requestAnimationFrame(animateTraffic);if(document.hidden)return;paintInputs(now);
@@ -611,21 +631,27 @@ else playEt=Math.min(f.et+.08,playEt+elapsed*Math.max(0,Math.min(1.25,1+(target-
 const extrapolate=age<.3,ownDist=sampleAt(ownSamples,playEt,l,extrapolate);
 if(ownDist==null)return;renderSectors(f,l,ownDist,extent,px);renderPitRoad(l,ownDist,extent,px);
 const positions=[];for(const o of trafficNodes.values()){const absolute=sampleAt(o.samples,playEt,l,extrapolate),d=o.own?0:wrap(absolute-ownDist,l);if(Math.abs(d)>extent){if(!o.el.hidden)o.el.hidden=true;continue;}if(o.el.hidden)o.el.hidden=false;positions.push({o,d,x:px(d)});}
-// Fixed category lanes; compact only overlapping labels inside the same lane.
-const groups=classLayout(last?.vue),laneHeight=drawClassLanes(groups);
+// Une seule ligne pour toutes les catégories (la couleur dit la catégorie). Priorité : notre voiture, incidents,
+// puis proximité. Une étiquette qui en touche une autre passe au-dessus, puis au-dessous ; le point reste à sa distance.
 positions.sort((a,b)=>Number(b.o.own)-Number(a.o.own)||Number(!!b.o.hazard)-Number(!!a.o.hazard)||Math.abs(a.d)-Math.abs(b.d)||String(a.o.id).localeCompare(String(b.o.id)));
-const rows=Array.from({length:groups.length+1},()=>[]),distances=Array.from({length:groups.length},()=>[]);
+const rows=[[],[],[],[]],distances=[];
 for(const {o,d,x} of positions){
- const left=x-o.tagWidth/2,right=x+o.tagWidth/2,row=o.pit?groups.length:Math.max(0,groups.indexOf(o.category));
- const crowded=!o.own&&rows[row].some(([lo,hi])=>left<hi+3&&right>lo-3);
- if(!crowded)rows[row].push([left,right]);
- const label=o.own?'VOUS':Math.round(Math.abs(d))+' m',dw=Math.max(28,label.length*6),dl=x-dw/2,dr=x+dw/2;
- const hideDistance=o.pit||crowded||laneHeight<25||(!o.own&&distances[row]?.some(([lo,hi])=>dl<hi+3&&dr>lo-3));
- if(!hideDistance)distances[row]?.push([dl,dr]);
- const cls='trafficItem'+(o.own?' us':'')+(o.pit?' pit':'')+(crowded?' crowded':'')+(hideDistance?' clustered':'')+(o.hazard?' hazard':'');
+ const left=x-o.tagWidth/2,right=x+o.tagWidth/2,free=(row,pad)=>!rows[row].some(([lo,hi])=>left<hi+pad&&right>lo-pad);
+ let row=0,crowded=false;
+ if(o.pit){row=3;crowded=!free(3,4);}
+ else if(!o.own){
+  // Retour sur la ligne seulement avec un peu de marge, pour ne pas sautiller à la limite.
+  const pick=[[0,o.row>0?14:4],[o.row,4],[1,4],[2,4]].filter(([r])=>r>=0&&r<3).find(([r,pad])=>free(r,pad));
+  if(pick)row=pick[0];else crowded=true;
+ }
+ o.row=row;if(!crowded)rows[row].push([left,right]);
+ const label=o.own?'VOUS':Math.round(Math.abs(d))+' m',dw=Math.max(32,label.length*7),dl=x-dw/2,dr=x+dw/2;
+ const hideDistance=o.pit||crowded||row!==0||(!o.own&&distances.some(([lo,hi])=>dl<hi+4&&dr>lo-4));
+ if(!hideDistance)distances.push([dl,dr]);
+ const cls='trafficItem'+(o.own?' us':'')+(o.pit?' pit':row===1?' laneAbove':row===2?' laneBelow':'')+(crowded?' crowded':'')+(hideDistance?' clustered':'')+(o.hazard?' hazard':'');
  if(o.el.className!==cls)o.el.className=cls;
  o.el.dataset.category=o.category;
- if(!o.pit)o.el.style.setProperty('--laneY',(32+row*laneHeight+Math.max(1,(laneHeight-28)/2)).toFixed(2)+'px');
+ if(!o.pit)o.el.style.setProperty('--laneY',LANE_Y[row]+'px');
  o.el.style.transform='translate3d('+x.toFixed(2)+'px,0,0)';
  if(o.distanceEl.textContent!==label&&(!o.labelAt||now-o.labelAt>=100)){o.distanceEl.textContent=label;o.labelAt=now;}
 }
@@ -688,7 +714,7 @@ function render(data){last=data;const v=data.vue||{};header(v,data);if(view==='r
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(b?.dataset.stop){const row=(last?.vue?.FullStanding||[]).find(r=>String(r.Id)===b.dataset.stop);if(row){const pop=$('pitpop'),dash=$('dash'),rect=dash.getBoundingClientRect(),at=b.getBoundingClientRect(),z=rect.width/1920;set('pitpop','<b>'+esc(row.Name)+' · Tour '+esc(row.PitLap)+'</b><div><span>Immobilisé</span><strong>'+esc(fmt(row.PitBox,'s'))+'</strong></div><div><span>Voie des stands</span><strong>'+esc(fmt(row.PitLane,'s'))+'</strong></div>');pop.style.left=Math.max(12,Math.min(1650,(at.left-rect.left)/z))+'px';pop.style.top=Math.max(12,Math.min(950,(at.bottom-rect.top)/z+4))+'px';pop.hidden=false;}return;}$('pitpop').hidden=true;if(!b)return;if(b.dataset.view){view=b.dataset.view;$('dash').classList.toggle('fuelMode',view==='fuel');$('race').hidden=view!=='race';$('fuel').hidden=view!=='fuel';document.querySelectorAll('[data-view]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.view===view));}else if(b.dataset.filter){filter=b.dataset.filter;}else if(b.id==='rangeCycle'){range=ranges[(ranges.indexOf(range)+1)%ranges.length];updateRange();try{localStorage.setItem('pitwallRange',String(range));}catch{}}else return;if(last)render(last);});
 for(const id of ['arrival','target','change'])$(id).addEventListener('input',()=>{if(last)simulate(last.vue||{});});
 document.addEventListener('keydown',e=>{if(!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&['1','2'].includes(e.key))document.querySelector('[data-view="'+(e.key==='1'?'race':'fuel')+'"]').click();});
-async function poll(){if(!document.hidden&&!busy){busy=true;try{const r=await fetch('vue',{cache:'no-store'});if(!r.ok)throw Error();const data=await r.json();seen=Date.now();render(data);}catch{if(Date.now()-seen>3000){clearTraffic();txt('live','● RECONNEXION');$('live').classList.remove('on');$('dash').classList.add('offline');}}finally{busy=false;}}setTimeout(poll,500);}
+async function poll(){if(!document.hidden&&!busy){busy=true;try{const r=await fetch('vue',{cache:'no-store'});if(!r.ok)throw Error();const data=await r.json();seen=Date.now();render(data);}catch{if(Date.now()-seen>3000){clearTraffic();txt('live','● RECONNEXION');txt('waiting','Plugin SimHub injoignable · reconnexion…');$('live').classList.remove('on');$('dash').classList.add('offline');}}finally{busy=false;}}setTimeout(poll,500);}
 function fit(){const z=Math.min(innerWidth/1920,innerHeight/1080);$('dash').style.transform='scale('+z+')';$('dash').style.marginLeft=(innerWidth-1920*z)/2+'px';$('dash').style.marginTop=(innerHeight-1080*z)/2+'px';}
 let placeTimer;function place(){clearTimeout(placeTimer);placeTimer=setTimeout(()=>fetch('place?x='+screenX+'&y='+screenY+'&w='+outerWidth+'&h='+outerHeight,{cache:'no-store'}).catch(()=>{}),600);}
 addEventListener('resize',()=>{fit();place();});setInterval(()=>{if(screenX!==place.x||screenY!==place.y){place.x=screenX;place.y=screenY;place();}},2000);
