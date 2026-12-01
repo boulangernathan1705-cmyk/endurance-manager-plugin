@@ -60,3 +60,8 @@ Colonne VE ou CARBURANT selon le filtre ; NIVEAU et indication individuelle en m
 
 ### Relatif rapide (01/12/2026)
 Le relatif du mur reprend le calcul Black Box à chaque nouvelle trame scoring (~5 Hz), publié dans le flux local /traffic déjà interrogé toutes les 100 ms. Le rendu du classement et la cadence de /vue restent inchangés. Un instantané rapide frais est prioritaire sur les vues lentes ; retour à la vue lente en cas d'absence du champ ou de perte de flux. Pas d'interpolation de valeurs d'écart ni de requête LMU supplémentaire. Test navigateur de la priorité et du changement de valeur sans mise à jour de /vue. Mesure réelle de latence en piste à confirmer.
+
+### Lecture en piste et électronique (01/12/2026)
+- Marqueurs carrés : position de classe (`Pos` du classement), cyan pour le pilote ; distance sous les voitures de sa catégorie. Les autres catégories restent visibles sous forme de petits cercles colorés sur une ligne supérieure, sans distance ni position, sauf le P1 de la catégorie nominalement la plus rapide si elle n'est pas celle du pilote. Le P1 de notre classe reste un carré. En cas de chevauchement de carrés, décalage visuel uniquement, sans changement de la position longitudinale. Voie des stands et drapeaux conservés.
+- Quatre triangles indépendants pour les suspensions, même source et mêmes seuils ; aucune nouvelle lecture LMU. Silhouette générique existante, pas d'asset du jeu importé.
+- Électronique en bandeau inférieur, libérant la colonne de droite pour le prochain arrêt (386 px au lieu de 218 px). Aucun défilement dans le menu stands ; test de visibilité des lignes avec la fixture. Cadre fixe 1920 × 1080, aucune nouvelle requête. Validation des menus réels et de la lisibilité dans LMU encore requise.
