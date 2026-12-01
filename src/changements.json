@@ -1,9 +1,9 @@
 {
-  "version": "0.4.1",
+  "version": "0.4.2",
   "changes": [
     {
       "type": "mieux",
-      "text": "Mise à jour automatique : le plugin propose la nouvelle version, l’installe et redémarre SimHub, sans rien télécharger à la main.",
+      "text": "Version de test : elle vérifie que la mise à jour se fait bien dans SimHub, sans rien changer d’autre.",
       "page": "home"
     }
   ]
