@@ -41,7 +41,7 @@ try {
    current=make(session,cls,ve);await page.evaluate(d=>render(d),current);
    const v=await page.evaluate(()=>({headers:[...document.querySelectorAll('#thead th')].map(e=>e.textContent),wear:document.querySelectorAll('#tyres .wear').length,energy:document.querySelector('#energy78').textContent,ve:!!document.querySelector('#energy78 .ve'),strategy:document.querySelector('#context').textContent,counts:[...document.querySelectorAll('#board tr')].every(e=>e.cells.length===document.querySelectorAll('#thead th').length)}));
    assert.equal(v.headers.includes('LIMITES'),session===10);if(session===10)assert.equal(v.headers.at(-1),'LIMITES');
-   assert.equal(v.wear>0,session===0);assert.equal(v.ve,ve);assert.equal(v.energy.includes('Moyenne relais'),session!==5);assert.ok(!v.energy.includes('Autonomie'));assert.equal(v.strategy.includes('Marge'),session===10);assert.ok(v.counts);
+   assert.ok(v.headers.includes(ve?'VE':'CARBURANT'));assert.equal(v.wear>0,session===0);assert.equal(v.ve,ve);assert.equal(v.energy.includes('Moyenne relais'),session!==5);assert.ok(!v.energy.includes('Autonomie'));assert.equal(v.strategy.includes('Marge'),session===10);assert.ok(v.counts);
  }
  current=make(10);current.vue.FullStanding[0].Pit='AUX STANDS';current.vue.FullStanding[0].TankSource='watch/standings LMU';current.vue.SuspensionDamage=[.296,.223,null,.026];current.vue.FullStanding[0].Car='BMW M Team WRT 2026 #15:WEC';current.vue.WallMenu[0].Text='100% 49 laps';await page.evaluate(d=>render(d),current);
  assert.match(await page.locator('#board tr').first().textContent(),/BMW M Hybrid V8/);
@@ -66,36 +66,37 @@ try {
  assert.ok(await page.locator('#pitUnmapped').isVisible());
  const tops=await page.locator('.trafficItem').evaluateAll(nodes=>nodes.map(e=>({pit:e.classList.contains('pit'),top:e.offsetTop})));
  assert.ok(tops.filter(x=>!x.pit).every(x=>x.top===49));assert.ok(tops.filter(x=>x.pit).every(x=>x.top===113));
- // Une seule ligne : une voiture collée à la nôtre passe au-dessus (quinconce), sans être compactée.
+ // Same-category overlaps compact in place. Other categories have fixed separate lanes.
  traffic.cars=[[3,1000,0,false,0],[1,1001,0,false,0],[2,900,1,false,0]];
- await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="1"].laneAbove'));
- assert.equal(await page.locator('.trafficItem[data-id="1"]').evaluate(e=>e.offsetTop),19);
- assert.equal(await page.locator('.trafficItem.crowded:not(.pit)').count(),0);
- // Une troisième voiture au même endroit passe au-dessous.
- current.vue.FullStanding[4].ClassName='LMGT3';await page.evaluate(d=>render(d),current);
- traffic.cars=[[3,1000,0,false,0],[1,1001,0,false,0],[4,1002,0,false,0],[2,900,1,false,0]];
- await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="4"].laneBelow'));
- assert.equal(await page.locator('.trafficItem[data-id="4"]').evaluate(e=>e.offsetTop),85);
- // Écartées, elles reviennent sur la ligne, quelle que soit leur catégorie.
- current.vue.FullStanding[5].ClassName='LMP2';await page.evaluate(d=>render(d),current);
- traffic.cars=[[3,1000,0,false,0],[1,1800,0,false,0],[2,900,1,false,0],[4,1500,0,false,0],[5,2200,0,false,0]];
- await page.waitForFunction(()=>document.querySelectorAll('.trafficItem.laneAbove,.trafficItem.laneBelow').length===0&&document.querySelector('.trafficItem[data-id="5"]'));
- const lineTops=await page.locator('.trafficItem:not(.pit)').evaluateAll(es=>es.map(e=>e.offsetTop));
- assert.ok(lineTops.every(t=>t===49));
+ await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="1"].crowded'));
+ current.vue.FullStanding[4].ClassName='LMGT3';current.vue.FullStanding[5].ClassName='LMP2';await page.evaluate(d=>render(d),current);
+ traffic.cars=[[3,1000,0,false,0],[1,1001,0,false,0],[4,1002,0,false,0],[5,1003,0,false,0],[2,900,1,false,0]];
+ await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="4"]')&&document.querySelector('.trafficItem[data-id="5"]'));
+ const classTops=await page.locator('.trafficItem:not(.pit)').evaluateAll(es=>Object.fromEntries(es.map(e=>[e.dataset.id,e.offsetTop])));
+ assert.ok(classTops['3']===classTops['1']&&classTops['3']<classTops['5']&&classTops['5']<classTops['4']);
+ assert.equal(await page.locator('.classLane').count(),3);
+ // Mixed category view: one value per car and explicit energy type.
+ current.vue.FullStanding[5].TankKind='FUEL';await page.evaluate(d=>render(d),current);await page.locator('[data-filter="all"]').click();
+ assert.ok((await page.locator('#thead').textContent()).includes('NIVEAU'));
+ assert.equal(await page.locator('#board .tank i').count(),0);
+ await page.locator('[data-filter="class"]').click();
  // Bouclage du tour et bornes estimées après deux observations concordantes.
  const checks=await page.evaluate(()=>{
    const s=[{et:1,d:6990,pit:false},{et:1.2,d:10,pit:false}];
    const midpoint=sampleAt(s,1.1,7000),stale=sampleAt(s,2,7000,false);
+   const saved=traffic;traffic={...saved,pit:{entry:6800,boxes:300}};pitLocked=null;pitOfficialEntry=null;
+   pitEdges.entry.length=pitEdges.exit.length=0;
+   const boxOnly=pitSpan(7000);
    pitEdges.entry.push(6800);pitEdges.exit.push(250);const unconfirmed=pitSpan(7000);
    pitEdges.entry.push(6802);pitEdges.exit.push(252);const confirmed=pitSpan(7000);
    renderPitRoad(7000,0,3500,d=>930+d/3500*906);
    const width=[...document.querySelectorAll('.pitRoad')].filter(e=>!e.hidden).reduce((sum,e)=>sum+e.offsetWidth,0);
-   const saved=traffic;traffic={...saved,pit:{entry:6800,boxes:300}};const official=pitSpan(7000);traffic={...saved,pit:{entry:6800,boxes:null}};const noBoxes=pitSpan(7000);traffic=saved;
-   return {midpoint,stale,unconfirmed,confirmed,width,official,noBoxes};
+   traffic={...saved,pit:{entry:1500,boxes:600}};pitEdges.exit.push(500);const stable=pitSpan(7000);
+   traffic=saved;return {midpoint,stale,boxOnly,unconfirmed,confirmed,width,stable};
  });
- assert.ok(Math.min(checks.midpoint,7000-checks.midpoint)<.01);assert.equal(checks.stale,10);assert.equal(checks.unconfirmed,null);assert.ok(Math.abs(checks.confirmed.span-450)<1);assert.ok(checks.width>0&&checks.width<300);
- // Entrée officielle : la bande va jusqu'au dernier box (+25 m) ou jusqu'à la sortie observée si elle est plus loin.
- assert.equal(checks.official.entry,6800);assert.ok(checks.official.official);assert.ok(Math.abs(checks.official.span-451)<1);assert.ok(Math.abs(checks.noBoxes.span-451)<1);
+ assert.ok(Math.min(checks.midpoint,7000-checks.midpoint)<.01);assert.equal(checks.stale,10);
+ assert.equal(checks.boxOnly,null);assert.equal(checks.unconfirmed,null);assert.ok(Math.abs(checks.confirmed.span-451)<1);
+ assert.ok(checks.width>0&&checks.width<300);assert.deepEqual(checks.stable,checks.confirmed);
  // Secteurs : géométrie non divisée en tiers, bouclage, code S3=0, limites observées.
  const sectorChecks=await page.evaluate(()=>{
   const saved=boundaries;boundaries=[[0,'DÉPART / ARRIVÉE','finish'],[1200,'S2',''],[4500,'S3','']];
