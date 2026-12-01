@@ -10,7 +10,7 @@ const make = (session=10, cls='Hypercar', ve=true) => ({ setup:'Spa_Endurance_V3
   FullStanding:Array.from({length:24},(_,i)=>({Id:String(i),Visible:true,Us:i===3,Pos:'P'+(i+1),OverallPos:'P'+(i+1),Name:'Pilote '+i,Car:'Toyota GR010 Hybrid',Num:'#'+(i+7),ClassName:cls,ClassColor:'#FFE4002B',Leader:i?'+'+i+'.2':'Leader',OverallGap:i?'+'+i+'.2':'Leader',SelfGap:i===3?'—':String(i-3),BestSeconds:124+i*.1,BestLap:'2:04.123',Last:'2:04.456',Avg5:'2:04.500',S1:'34.123',S2:'53.101',S3:'36.163',Completed:18,Stint:'12',StopCount:'1',Tank:'45 %',TankValue:45,TankKind:ve?'VE':'FUEL',Compounds:['M','M','H','H'],Limits:i===3?1:null,PitLap:i===1?10:null,PitBox:i===1?41.2:null,PitLane:i===1?65.8:null,Penalty:i===2?'DT':null})),
   WallRelative:Array.from({length:7},(_,i)=>({Pos:String(i+1),Classe:'HY',Couleur:'#FFE4002B',Nom:'Pilote '+i,Moi:i===3,Valeur:i===3?'':String(i-3)})),
   WallSettings:['TC','TC Power cut','TC Slip','Répartition des freins','Migration','Cartographie moteur','Niveau de recharge','ARB avant','ARB arrière'].map((Name,i)=>({Key:String(i),Name,Value:String(i+1)})),
-  WallMenu:['VIRTUAL ENERGY','FUEL RATIO','FL TIRE','FR TIRE','RL TIRE','RR TIRE','DAMAGE','R WING','GRILLE','F BRAKE DUCT','R BRAKE DUCT','REPLACE BRAKES','DRIVER'].map(Name=>({Name,Text:'Medium'})), WallPitEstimate:41.2,
+  WallMenu:['VIRTUAL ENERGY','FUEL RATIO','FL TIRE','FR TIRE','RL TIRE','RR TIRE','DAMAGE','R WING','GRILLE','F BRAKE DUCT','R BRAKE DUCT','REPLACE BRAKES','DRIVER'].map(Name=>({Name,Text:Name==='RL TIRE'||Name==='RR TIRE'?'Hard':'Medium'})), WallPitEstimate:41.2,
   Tyres:Array.from({length:4},()=>({LeftValue:87,GameTemp:89.2,GameBrake:480,GameCompound:'M',Wear5:'1.2 %'})), Dents:[0,1,0,0,0,0,0,0],DamageKnown:true,
   EnergyLabel:ve?'ÉNERGIE VIRTUELLE':'CARBURANT',Energy:ve?'24.8 %':'18.4 L',EnergyLast:ve?'4.12 %':'3.08 L',EnergyAvg5:ve?'4.20 %':'3.12 L',EnergyStint:ve?'4.18 %':'3.10 L',Fuel:'18.4 L',FuelLast:'3.08 L',FuelAvg5:'3.12 L',FuelStint:'3.10 L',FuelCapacity:75,VeNeeded:207,FuelNeeded:153,RemainingStops:2,SafeLaps:5,LapsLeft:'50',LimitThreshold:3,BestLap:'2:04.123',Avg5:'2:04.500',Speed:'246',Gear:'6',Throttle:87,Brake:0,Steer:-12
 }});
@@ -34,7 +34,7 @@ try {
   const visible=[...document.querySelectorAll('#board tr')].filter(e=>e.getBoundingClientRect().bottom<=scroll.bottom+0.5).length;
   return {timing:dims('.timing'),strategy:dims('.strategy78'),electronics:dims('#electronicsPanel'),pit:dims('#pitPanel'),traffic:dims('.lanePanel'),relative:dims('#relativeBox').map((x,i)=>i?x+36+2:x),tyres:dims('#tyres'),energy:dims('#energy78'),inputs:dims('#cockpit>section:last-child'),visible,nav:getComputedStyle(document.querySelector('.tabs')).display,footer:!!document.querySelector('footer')};
  });
- assert.deepEqual(sizes.timing,[1430,546]);assert.deepEqual(sizes.strategy,[457,104]);assert.deepEqual(sizes.electronics,[457,206]);assert.deepEqual(sizes.pit,[457,218]);assert.deepEqual(sizes.traffic,[1896,150]);assert.deepEqual(sizes.inputs,[457,273]);assert.equal(sizes.nav,'none');assert.equal(sizes.footer,false);assert.equal(sizes.visible,10,JSON.stringify(sizes));
+ assert.deepEqual(sizes.timing,[1430,546]);assert.deepEqual(sizes.strategy,[457,104]);assert.deepEqual(sizes.electronics,[457,150]);assert.deepEqual(sizes.pit,[457,274]);assert.deepEqual(sizes.traffic,[1896,150]);assert.deepEqual(sizes.inputs,[457,273]);assert.equal(sizes.nav,'none');assert.equal(sizes.footer,false);assert.equal(sizes.visible,10,JSON.stringify(sizes));
  if(photos){mkdirSync(photos,{recursive:true});await page.screenshot({path:photos+'/mur-v78-course.png'});}
  await page.locator('[data-stop="1"]').click();assert.ok(await page.locator('#pitpop').isVisible());await page.keyboard.press('2');assert.ok(await page.locator('#fuel').isVisible());assert.ok(!(await page.locator('#race').isVisible()));await page.keyboard.press('1');assert.ok(await page.locator('#race').isVisible());
  for(const session of [0,5,10])for(const [cls,ve] of [['LMH',true],['LMDh',true],['Hypercar',true],['LMGT3',true],['LMP2',false],['LMP3',false],['GTE',false]]){
@@ -60,6 +60,9 @@ try {
  assert.equal(await page.locator('#board tr').first().locator('.tank').getAttribute('title'),'VE · watch/standings LMU');
  assert.equal(await page.locator('#board tr').first().locator('.compounds4').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
  assert.equal(await page.locator('#pitBox .pitTyreGrid .line').count(),4);
+ assert.equal(await page.locator('#pitPanel>.heading').evaluate(e=>getComputedStyle(e).display),'none');
+ assert.equal(await page.locator('#pitEstimate').textContent(),'41.2 s');
+ {const same=structuredClone(current);same.vue.WallMenu.forEach(r=>{if(/ TIRE$/.test(r.Name))r.Text='Medium';});await page.evaluate(d=>render(d),same);assert.equal(await page.locator('#pitBox .pitTyreGrid').count(),0);assert.match(await page.locator('#pitBox').textContent(),/PneusMedium/);await page.evaluate(d=>render(d),current);}
  assert.equal(await page.locator('#pitBox .pitTyreGrid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
  assert.equal(await page.locator('#pitBox').evaluate(e=>getComputedStyle(e).overflowY),'hidden');
  assert.ok(await page.locator('#pitBox').evaluate(e=>[...e.querySelectorAll('.line')].every(x=>x.getBoundingClientRect().bottom<=e.getBoundingClientRect().bottom+1)));
