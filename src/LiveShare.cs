@@ -205,7 +205,7 @@ namespace EnduranceManager.SimHub
 
         // Lightweight local traffic only; no room calculations, no network sharing.
         // pitEntry: the game's official start of the pit lane (REST GetGameState.PitEntryDist), null when unknown.
-        public static object LocalTraffic(byte[] b, Sample s, double? pitEntry = null)
+        public static object LocalTraffic(byte[] b, Sample s, double? pitEntry = null, BlackBoxRow[] relative = null)
         {
             double length = F64(b, ScoringInfo + 88);
             if (!(length > 0) || double.IsInfinity(length)) return null;
@@ -233,7 +233,7 @@ namespace EnduranceManager.SimHub
             double et = F64(b, ScoringInfo + 68);
             if (double.IsNaN(et) || double.IsInfinity(et)) return null;
             var pit = entryKnown ? new { entry = R(pitEntry.Value, 1), boxes = farthestBox.HasValue ? R(farthestBox.Value, 1) : (double?)null } : null;
-            return new { track = s.Track, session = s.Session, et = R(et, 3), length, me = s.Id, dist = R(own ?? s.LapDist, 1), pit, yellow = s.UnderYellow == 1, sectors = s.SectorFlags, cars, inputs = new[] { R(s.Throttle * 100, 1), R(s.BrakePedal * 100, 1), R(s.Steer * 100, 1), R(s.Speed, 1) } };
+            return new { track = s.Track, session = s.Session, et = R(et, 3), length, me = s.Id, dist = R(own ?? s.LapDist, 1), pit, yellow = s.UnderYellow == 1, sectors = s.SectorFlags, cars, relative, inputs = new[] { R(s.Throttle * 100, 1), R(s.BrakePedal * 100, 1), R(s.Steer * 100, 1), R(s.Speed, 1) } };
         }
 
         // The game's API every 20 s for the cars' numbers (and once per track for its map).

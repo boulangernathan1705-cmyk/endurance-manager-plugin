@@ -59,6 +59,16 @@ try {
  assert.ok(await page.locator('#electronicsBox .group').count()>0);assert.ok(await page.locator('#pitBox .group').count()>0);
  traffic={track:'Spa-Francorchamps',session:10,length:7000,me:3,dist:1000,sector:0,sectors:[0,0,0],yellow:false,cars:[[3,1000,0,false,0],[1,1400,0,false,0],[2,900,1,false,0]],inputs:[72,19,-8,220]};
  await page.waitForFunction(()=>document.querySelectorAll('.trafficItem').length===3&&document.querySelector('#inputStats').textContent.includes('72'));
+ // Fast relative must update without changing the slower vue snapshot, and survive a slow redraw.
+ traffic.relative=current.vue.WallRelative.map(r=>({...r}));
+ traffic.relative[2].Valeur='-0.7';
+ await page.waitForFunction(()=>document.querySelector('#relativeBox').textContent.includes('-0.7'));
+ await page.evaluate(d=>render(d),current);
+ assert.ok((await page.locator('#relativeBox').textContent()).includes('-0.7'));
+ traffic.relative[2].Valeur='-0.2';
+ await page.waitForFunction(()=>document.querySelector('#relativeBox').textContent.includes('-0.2'));
+ delete traffic.relative;
+ await page.waitForFunction(()=>!document.querySelector('#relativeBox').textContent.includes('-0.2'));
  assert.ok(await page.locator('.trafficItem.pit').count()===1);
  assert.equal(await page.locator('.lanePanel .heading').count(),0);
  assert.equal(await page.locator('.road').evaluate(e=>e.offsetHeight),90);

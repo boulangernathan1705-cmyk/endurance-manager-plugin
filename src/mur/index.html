@@ -408,6 +408,7 @@ if(Array.isArray(f.inputs)){const at=performance.now();inputHistory.push([at,f.i
 // Positions: one sample per scoring update (game clock, 5 Hz); a repeated time is the same snapshot.
 if(!Number.isFinite(f.et)||lastEt!=null&&f.et<=lastEt)return;trafficAt=performance.now();
 appendSample(ownSamples,f.et,f.dist,false);if(playEt==null)playEt=f.et-RENDER_DELAY;lastEt=f.et;traffic=f;
+if(last?.vue&&fastRelative(last.vue)&&view==='race')renderRelative(f.relative);
 const l=f.length, meta=new Map((last?.vue?.FullStanding||[]).map(r=>[String(r.Id),r])), seenIds=new Set(), now=performance.now(), candidates=[];
 for(const [id,d,pit,yellow,sector,gameSpeed] of f.cars||[]){
 if(!Number.isFinite(d))continue;const sid=String(id),r=meta.get(sid);observeSector(sid,f.et,d,pit,sector,l);if(!r&&id!==f.me)continue;seenIds.add(sid);
@@ -453,7 +454,7 @@ function drawClassLanes(groups){
 function marker(id,label,cls){let el=markerNodes.get(id);if(!el){el=document.createElement('div');el.className='marker '+cls;el.append(document.createElement('span'));$('lane').append(el);markerNodes.set(id,el);}el.firstChild.textContent=label;return el;}
 function animateTraffic(now){
 requestAnimationFrame(animateTraffic);if(document.hidden)return;paintInputs(now);
-if(!traffic||now-trafficAt>1500||!last?.vue?.Live){if(traffic)clearTraffic();return;}
+if(!traffic||now-trafficAt>1500||!last?.vue?.Live){if(traffic){clearTraffic();renderRelative(last?.vue?.Live?last.vue.WallRelative:null);}return;}
 const f=traffic,l=f.length,extent=range?Math.min(l/2,range):l/2,w=laneWidth||(laneWidth=$('lane').clientWidth),half=w/2-24,px=d=>w/2+d/extent*half;
 const age=(now-trafficAt)/1000,target=f.et+Math.min(RENDER_DELAY,Math.max(0,age))-RENDER_DELAY,elapsed=frameAt?Math.min(.05,Math.max(0,(now-frameAt)/1000)):0;frameAt=now;
 if(playEt==null||Math.abs(target-playEt)>.6)playEt=target;
@@ -508,8 +509,15 @@ set('simResult',metric('Temps immobile',fmt(imm,'s'))+metric('Perte totale',fmt(
 let inputHistory=[],inputKey='',inputAt=0;const changedValues=new Map();
 function lines(id,rows){const now=performance.now();set(id,rows.length?rows.map(([key,name,value])=>{const k=id+key,old=changedValues.get(k);const until=old&&old.value!==value?now+2000:old?.until||0;changedValues.set(k,{value,until});return '<div class="line '+(until>now?'changed':'')+'"><span title="'+esc(name)+'">'+esc(name)+'</span><b>'+esc(val(value))+'</b></div>';}).join(''):'<span class="small">En attente de données LMU</span>');}
 function grouped(id,groups){const now=performance.now();set(id,groups.filter(g=>g[1].length).map(([title,rows])=>'<section class="group"><h3>'+esc(title)+'</h3>'+(id==='pitBox'&&title==='Pneumatiques'&&rows.some(r=>/^[FR][LR] TIRE$/.test(r[0]))?'<div class="pitTyreGrid">':'')+rows.map(([key,name,value])=>{const k=id+key,old=changedValues.get(k),until=old&&old.value!==value?now+2000:old?.until||0;changedValues.set(k,{value,until});return '<div class="line '+(until>now?'changed':'')+'"><span>'+esc(name)+'</span><b>'+esc(val(value))+'</b></div>';}).join('')+(id==='pitBox'&&title==='Pneumatiques'&&rows.some(r=>/^[FR][LR] TIRE$/.test(r[0]))?'</div>':'')+'</section>').join('')||'<span class="small">En attente de données LMU</span>');}
+// The fast scoring frame owns the relative while fresh; slow snapshots cannot overwrite it.
+function fastRelative(v){
+ return traffic&&v.Live&&traffic.track===v.Track&&traffic.session===v.SessionCode&&performance.now()-trafficAt<=1500&&Array.isArray(traffic.relative)?traffic.relative:null;
+}
+function renderRelative(rows){
+ set('relativeBox',(rows||[]).slice(0,7).map(r=>'<div class="line relativeLine '+(r.Moi?'own':'')+'"><span>'+esc(r.Pos||'')+'</span><span class="classTag" style="background:'+css(r.Couleur)+'">'+esc(r.Classe||'')+'</span><span>'+esc(r.Nom||'')+'</span><span style="color:#facc15">'+esc(r.C2||'')+'</span><b>'+esc(r.Valeur||'')+'</b></div>').join('')||'<span class="small">En attente de données</span>');
+}
 function cockpit(v){
-set('relativeBox',(v.WallRelative||[]).slice(0,7).map(r=>'<div class="line relativeLine '+(r.Moi?'own':'')+'"><span>'+esc(r.Pos||'')+'</span><span class="classTag" style="background:'+css(r.Couleur)+'">'+esc(r.Classe||'')+'</span><span>'+esc(r.Nom||'')+'</span><span style="color:#facc15">'+esc(r.C2||'')+'</span><b>'+esc(r.Valeur||'')+'</b></div>').join('')||'<span class="small">En attente de données</span>');
+renderRelative(fastRelative(v)??v.WallRelative);
 const groups=[['Traction',[]],['Freinage',[]],['Châssis',[]],['Moteur / hybride',[]]];for(const r of v.WallSettings||[]){const k=String(r.Key),n=String(r.Name),idx=/^TC/i.test(k)?0:/ABS|Bias|Mig|Frein/i.test(k+' '+n)?1:/ARB|sway|châssis/i.test(k+' '+n)?2:3;const label={TC:'TC',TC2:'TC Cut',TCSlip:'TC Slip',Bias:'Répartition',FrontARB:'ARB avant',RearARB:'ARB arrière',MotorMap:'Cartographie'}[k]||n;groups[idx][1].push([k,label,r.Value]);}grouped('electronicsBox',groups);
 const raw=(v.WallMenu||[]).filter(r=>r.Name&&r.Text), menu=[];
 const get=k=>raw.find(r=>r.Name===k),push=(k,label)=>{const a=get(k);if(a)menu.push([k,label,a.Text]);},pair=(a,b,label)=>{const x=get(a),y=get(b);if(x||y)menu.push([a+'|'+b,label,x&&y&&x.Text===y.Text?x.Text:[x?.Text||'—',y?.Text||'—'].join(' / ')]);};

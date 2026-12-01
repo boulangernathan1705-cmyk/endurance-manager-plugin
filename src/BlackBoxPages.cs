@@ -238,6 +238,9 @@ namespace EnduranceManager.SimHub
         // about 5 times a second): the same lines from the same figures are not worked out twice.
         double carsET = double.NaN;
         volatile bool carsStale = true;
+        volatile BlackBoxRow[] wallRelativeFast;
+        // Immutable snapshot from the same scoring frame as the traffic, not a second scan of the field.
+        public BlackBoxRow[] WallRelativeFast => wallRelativeFast;
 
         public void Update(byte[] b, Sample s, CourseView v, GameForecast forecast = null, bool wallRelative = false)
         {
@@ -251,6 +254,11 @@ namespace EnduranceManager.SimHub
                 sample = s; hasEnergy = energyTracker.Observe(s); view = v; game = forecast ?? game;
                 if (field != null) { cars = field; carsET = et; carsStale = false; }
                 laps.Update(b, s);
+                if (wallRelative && (fresh || wallRelativeFast == null))
+                {
+                    var made = Blank(); RelativeRows(made, s); wallRelativeFast = made;
+                }
+                else if (!wallRelative) wallRelativeFast = null;
             }
             if (!onRelative || fresh) Rebuild();
         }
