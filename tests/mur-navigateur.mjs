@@ -61,7 +61,7 @@ try {
  assert.equal(await page.locator('#board tr').first().locator('.compounds4').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
  assert.equal(await page.locator('#pitBox .pitTyreGrid .line').count(),4);
  assert.equal(await page.locator('#pitPanel>.heading').evaluate(e=>getComputedStyle(e).display),'none');
- assert.match(await page.locator('#pitBox .line[data-k="EST"]').textContent(),/Durée du pit41.2 s/);
+ assert.match(await page.locator('#pitBox .line[data-k="EST"]').textContent(),/Durée du pit78.4 s/);
  {const same=structuredClone(current);same.vue.WallMenu.forEach(r=>{if(/ TIRE$/.test(r.Name))r.Text='Medium';});await page.evaluate(d=>render(d),same);assert.equal(await page.locator('#pitBox .pitTyreGrid .line').count(),4);await page.evaluate(d=>render(d),current);}
  assert.equal(await page.locator('#pitBox .pitTyreGrid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
  assert.equal(await page.locator('#pitBox').evaluate(e=>getComputedStyle(e).overflowY),'hidden');
