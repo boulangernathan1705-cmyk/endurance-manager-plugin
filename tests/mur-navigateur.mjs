@@ -151,9 +151,9 @@ try {
  assert.deepEqual(kept,{entry:6700,span:520,official:true,saved:true});
  // Zone limitée : déduite de la vitesse des voitures dans la voie (freinage avant, réaccélération après).
  const zone=await page.evaluate(()=>{const pass=(shift)=>{const s=[];for(let o=0;o<=400;o+=4)s.push([o,o<60+shift?150-1.5*(o-shift):o>340+shift?60+2*(o-340-shift):60+(o%3-1)]);return s;};
-  const one=passZone(pass(0),400),zones=[0,3,-4,6,2].map(k=>passZone(pass(k),400));
-  return {one,four:learnPitLimit(zones.slice(0,4)),five:learnPitLimit(zones),apart:learnPitLimit([...zones.slice(0,4),[150,300]]),fallback:pitLimitFor({span:400})};});
- assert.ok(Math.abs(zone.one[0]-60)<=4&&Math.abs(zone.one[1]-340)<=4,JSON.stringify(zone.one));assert.equal(zone.four,null);assert.ok(Math.abs(zone.five[0]-62)<=4&&Math.abs(zone.five[1]-342)<=4,JSON.stringify(zone.five));assert.equal(zone.apart,null);assert.deepEqual(zone.fallback,[60,340]);
+  const one=passZone(pass(0),400),zones=[0,3,-4,6,2,1,-2,5,-1,4].map(k=>passZone(pass(k),400));
+  return {one,nine:learnPitLimit(zones.slice(0,9)),five:learnPitLimit(zones),apart:learnPitLimit([...zones.slice(0,9),[150,300]]),fallback:pitLimitFor({span:400})};});
+ assert.ok(Math.abs(zone.one[0]-60)<=4&&Math.abs(zone.one[1]-340)<=4,JSON.stringify(zone.one));assert.equal(zone.nine,null);assert.ok(Math.abs(zone.five[0]-61)<=4&&Math.abs(zone.five[1]-341)<=4,JSON.stringify(zone.five));assert.equal(zone.apart,null);assert.deepEqual(zone.fallback,[60,340]);
  // Secteurs : géométrie non divisée en tiers, bouclage, code S3=0, limites observées.
  const sectorChecks=await page.evaluate(()=>{
   const saved=boundaries;boundaries=[[0,'ARRIVÉE','finish'],[1200,'S2',''],[4500,'S3','']];

@@ -687,9 +687,9 @@ function pitCarTop(x,lanes){
 }
 // Zone limitée : dans la voie, une voiture roule à la vitesse limite entre les deux panneaux ; avant, elle freine ;
 // après, elle réaccélère. Chaque passage aux stands (n'importe quelle voiture) donne son début et sa fin de zone.
-// La zone n'est retenue qu'après PIT_LIMIT_PASSES passages concordants (à 15 m près), puis gardée pour ce circuit
+// La zone n'est retenue qu'après PIT_LIMIT_PASSES (10) passages concordants (à 15 m près), puis gardée pour ce circuit
 // (Stands.json) : aux séances suivantes elle est connue d'emblée et n'est plus réapprise.
-const PIT_LIMIT_PASSES=5,pitPasses=new Map(),pitZones=[];let pitLimit=null,pitLimitSent='';
+const PIT_LIMIT_PASSES=10,pitPasses=new Map(),pitZones=[];let pitLimit=null,pitLimitSent='';
 function observePitSpeed(id,d,speed,pit,l){
  const g=pitLocked||pitSaved;if(pitLimit||pitSaved?.limitIn!=null||!g)return;
  let pass=pitPasses.get(id);const off=mod(d-g.entry,l),inLane=pit&&off<=g.span+5;
