@@ -56,7 +56,7 @@ try {
  assert.ok(await page.locator('#pitBox').evaluate(e=>[...e.querySelectorAll('.line')].every(x=>x.getBoundingClientRect().bottom<=e.getBoundingClientRect().bottom+1)));
  assert.equal(await page.locator('.damageCar [data-dent]').count(),8);
  assert.equal(await page.locator('.damageCar [data-dent="1"] title').textContent(),'Avant gauche');
- assert.equal(await page.locator('.damageCar [data-dent="1"]').getAttribute('fill'),'#facc15');
+ assert.equal(await page.locator('.damageCar [data-dent="1"]').getAttribute('stroke'),'#ff7f00');
  assert.equal(await page.locator('.suspensionMark').count(),4);
  assert.match(await page.locator('.suspensionMark[data-corner="AVG"] title').textContent(),/29.6 %/);
  assert.match(await page.locator('.suspensionMark[data-corner="ARG"] title').textContent(),/indisponible/);

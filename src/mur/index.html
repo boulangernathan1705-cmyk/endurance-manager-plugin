@@ -362,6 +362,8 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 #pitBox .pitColumn .group{width:100%}
 #pitBox .pitColumn .line{display:flex;justify-content:space-between;gap:10px}
 #pitBox .pitColumn .line span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cockpit .tyregrid{grid-template-columns:minmax(0,1fr) 112px minmax(0,1fr)}
+.cockpit .damageCar svg{width:112px;height:150px}
 </style></head>
 <body class="pw-body"><main id="dash" class="wall offline"><div id="waiting" role="status">En attente d'une séance LMU</div>
 <header class="panel header"><div class="brand" aria-label="FMT">FMT</div><div id="headerFacts" style="display:flex;gap:26px;align-items:center"></div><div class="hfact setupfact"><span>Setup</span><b id="setup">—</b><small id="car" class="carLabel"></small></div><div id="live" class="live">● HORS LIGNE</div><b id="remaining" class="remaining mono">—</b></header>
@@ -441,14 +443,18 @@ $('damage').textContent=v.DamageAlert?'DÉGÂTS SIGNALÉS':'';
 // 6 droite, 7 avant droit. DENT_CLOCKWISE=false place la zone i à l'emplacement (8-i)%8 du dessin.
 const DENT_CLOCKWISE=false;
 const DENT_NAMES=['Avant','Avant droit','Droite','Arrière droit','Arrière','Arrière gauche','Gauche','Avant gauche'];
-// Une carrosserie simple vue de dessus : huit zones en anneau, l'habitacle, l'aileron ; les quatre plots des coins sont
-// les suspensions (à la place des roues).
-const DENT_PANELS=['M26 7 Q45 4 64 7 L64 20 L26 20 Z','M66 7 Q78 9 78 24 L78 40 L66 40 Z','M66 42 H78 V104 H66 Z','M66 106 H78 V122 Q78 135 66 137 Z','M26 124 H64 V137 Q45 140 26 137 Z','M24 106 V137 Q12 135 12 122 V106 Z','M12 42 H24 V104 H12 Z','M24 7 V40 H12 V24 Q12 9 24 7 Z'];
+// Dessin repris de l'écran des dégâts du HUD de LMU : roues bleues, étrier à l'intérieur de chaque roue, suspension en
+// chevron (« > < » sur chaque essieu), contour en traits fins (arc à l'avant, côtés, U à l'arrière) et aileron. Les huit
+// zones de carrosserie sont les huit tronçons du contour ; orange = touché, rouge = gros dégât, comme en jeu.
+const DENT_PANELS=['M45 15 H70','M73 15 Q83 15 83 25','M82.5 63 V83','M83 120 V124 Q83 128 78 128','M40 128 H75','M37 128 Q32 128 32 124 V120','M32.5 63 V83','M32 25 Q32 15 42 15'];
 function damageCar(v){
- const d=v.Dents||[],c=i=>!v.DamageKnown?'#344152':d[i]>=2?'#ef4444':d[i]>0?'#facc15':'#425266';
- const suspension=v.SuspensionDamage||[],corners=['AVG','AVD','ARG','ARD'],positions=[[7,39],[83,39],[7,111],[83,111]];
- const parts=positions.map(([x,y],i)=>{const n=num(suspension[i]),known=n!=null&&n>=0&&n<=1,color=!known?'#344152':n===0?'#64748b':n<.15?'#facc15':n<.35?'#fb923c':'#ef4444';return '<g class="suspensionMark" data-corner="'+corners[i]+'"><rect x="'+(x-5)+'" y="'+(y-8)+'" width="10" height="16" rx="3" fill="'+color+'" stroke="#10161e" stroke-width="2"/><title>Suspension '+corners[i]+' : '+(known?esc((n*100).toFixed(1)+' %'):'indisponible')+'</title></g>';}).join('');
- return '<div class="damageCar"><svg viewBox="0 0 90 146" role="img" aria-label="Carrosserie GT3 générique et suspensions"><rect x="11" y="5" width="68" height="134" rx="14" fill="#1a2330" stroke="#526073"/><rect x="31" y="34" width="28" height="76" rx="9" fill="#10161e" stroke="#425266"/>'+Array.from({length:8},(_,i)=>{const spot=DENT_CLOCKWISE?i:(8-i)%8;return '<path data-dent="'+i+'" d="'+DENT_PANELS[spot]+'" fill="'+c(i)+'" stroke="#10161e" stroke-width="1.5"><title>'+DENT_NAMES[spot]+'</title></path>';}).join('')+parts+'<rect x="20" y="141" width="50" height="4" rx="1" fill="'+(v.WingOff?'#ef4444':'#526073')+'" stroke="#7890a3"/></svg></div>';
+ const d=v.Dents||[],c=i=>!v.DamageKnown?'#343a4c':d[i]>=2?'#ef4444':d[i]>0?'#ff7f00':'#505061';
+ const suspension=v.SuspensionDamage||[],corners=['AVG','AVD','ARG','ARD'];
+ const chevrons=[[45,43,1],[69,43,-1],[45,102,1],[69,102,-1]];
+ const parts=chevrons.map(([x,y,dir],i)=>{const n=num(suspension[i]),known=n!=null&&n>=0&&n<=1,color=!known?'#343a4c':n===0?'#505061':n<.15?'#facc15':n<.35?'#ff7f00':'#ef4444';return '<g class="suspensionMark" data-corner="'+corners[i]+'"><path d="M'+x+' '+(y-6)+' L'+(x+dir*8)+' '+y+' L'+x+' '+(y+6)+'" fill="none" stroke="'+color+'" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><title>Suspension '+corners[i]+' : '+(known?esc((n*100).toFixed(1)+' %'):'indisponible')+'</title></g>';}).join('');
+ const wheels=[[18,28],[81,28],[18,87],[81,87]].map(([x,y])=>'<rect x="'+x+'" y="'+y+'" width="16" height="30" rx="2.5" fill="#4f93cf"/>').join('');
+ const calipers=[[37,33],[74,33],[37,92],[74,92]].map(([x,y])=>'<rect x="'+x+'" y="'+y+'" width="4" height="20" rx="1.5" fill="#3f7cc0"/>').join('');
+ return '<div class="damageCar"><svg viewBox="0 0 115 145" role="img" aria-label="Dégâts de la voiture, comme le HUD de LMU">'+wheels+calipers+Array.from({length:8},(_,i)=>{const spot=DENT_CLOCKWISE?i:(8-i)%8;return '<path data-dent="'+i+'" d="'+DENT_PANELS[spot]+'" fill="none" stroke="'+c(i)+'" stroke-width="2" stroke-linecap="round"><title>'+DENT_NAMES[spot]+'</title></path>';}).join('')+parts+'<rect x="27" y="133" width="61" height="8" rx="3" fill="'+(v.WingOff?'#ef4444':'#505061')+'"/></svg></div>';
 }
 function context(v){
 const race=raceMode(v),qual=qualMode(v);
