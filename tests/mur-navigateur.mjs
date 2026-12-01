@@ -43,10 +43,19 @@ try {
    assert.equal(v.headers.includes('LIMITES'),session===10);if(session===10)assert.equal(v.headers.at(-1),'LIMITES');
    assert.ok(v.headers.includes(ve?'VE':'CARBURANT'));assert.equal(v.wear>0,session===0);assert.equal(v.ve,ve);assert.equal(v.energy.includes('Moyenne relais'),session!==5);assert.ok(!v.energy.includes('Autonomie'));assert.equal(v.strategy.includes('Marge'),session===10);assert.ok(v.counts);
  }
- current=make(10);current.vue.FullStanding[0].Pit='AUX STANDS';current.vue.FullStanding[0].TankSource='watch/standings LMU';current.vue.SuspensionDamage=[.296,.223,null,.026];current.vue.FullStanding[0].Car='BMW M Team WRT 2026 #15:WEC';current.vue.WallMenu[0].Text='100% 49 laps';await page.evaluate(d=>render(d),current);
- assert.match(await page.locator('#board tr').first().textContent(),/BMW M Hybrid V8/);
- assert.ok(!(await page.locator('#board tr').first().textContent()).includes('Team WRT'));
- assert.equal(await page.locator('#board tr').first().locator('.pilotline').locator(':scope > *').first().getAttribute('class'),'pilotname');
+ current=make(10);current.vue.FullStanding[0].Pit='AUX STANDS';current.vue.FullStanding[0].PitBoxNow=8.2;current.vue.FullStanding[0].PitElapsed=23.4;current.vue.FullStanding[1].PitLap=12;current.vue.FullStanding[1].PitBox=28.6;current.vue.FullStanding[1].PitLane=65.8;current.vue.FullStanding[1].Penalty='SG';current.vue.FullStanding[0].TankSource='watch/standings LMU';current.vue.SuspensionDamage=[.296,.223,null,.026];current.vue.FullStanding[0].Car='BMW M Team WRT 2026 #15:WEC';current.vue.WallMenu[0].Text='100% 49 laps';await page.evaluate(d=>render(d),current);
+ const first=page.locator('#board tr').first(),second=page.locator('#board tr').nth(1);
+ assert.match(await first.locator('td').nth(2).getAttribute('title'),/BMW M Hybrid V8/);
+ assert.ok(!(await first.textContent()).includes('Team WRT'));
+ assert.equal(await first.locator('.pilotline').locator(':scope > *').first().getAttribute('class'),'carBrand');
+ assert.equal(await first.locator('.carBrand img').getAttribute('alt'),'BMW');
+ assert.equal(await first.locator('td').nth(3).textContent(),'—');
+ assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#thead th')].slice(2,5).map(e=>e.textContent)),['Pilote','LEADER','RELATIF']);
+ assert.equal(await first.locator('.pitstate .pitBoxT').textContent(),'8.2 s');
+ assert.equal(await first.locator('.pitstate .pitLaneT').textContent(),'23.4 s');
+ assert.equal((await second.locator('.state.stop').textContent()).replace(/\s+/g,' ').trim(),'T12 28.6 s 65.8 s');
+ assert.equal(await second.locator('.state.stop .pitBoxT').evaluate(e=>getComputedStyle(e).color),'rgb(250, 204, 21)');
+ assert.equal(await second.locator('.state.penalty').textContent(),'SG');
  assert.equal(await page.locator('#board tr').first().locator('.pitstate').count(),1);
  assert.equal(await page.locator('#board tr').first().locator('.tank').getAttribute('title'),'VE · watch/standings LMU');
  assert.equal(await page.locator('#board tr').first().locator('.compounds4').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);

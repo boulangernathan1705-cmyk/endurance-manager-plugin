@@ -70,6 +70,9 @@ Pour chaque voiture : gomme par roue (mémoire LMU, roue de télémétrie à t+8
   dernier stand + 25 m) est tracée tout de suite en pointillés (« STANDS EST. »), puis en trait plein une fois confirmée par
   les passages ; la voie confirmée est gardée par circuit dans `Documents\Endurance Manager\Stands.json` (route `/pits`,
   `PitMemory.cs`) et relue à la séance suivante. Classement : 10 lignes, les 3 premiers puis 3 devant nous, nous et 3 derrière.
+  Devant le nom : logo de la marque (19 marques, sinon texte), puis le badge d'arrêt `T12 · arrêt (jaune) · voie entière (blanc)`
+  (`PIT` + les mêmes temps en direct pendant l'arrêt) et la pénalité en rouge. Colonnes Leader et Relatif (écart en course à
+  nous, mesuré sur la piste, en tours au-delà d'un tour).
   Badge des stands après le nom.
 - Tests navigateur : dimensions, visibilité des lignes, niveaux stables, interpolation circulaire, bornes inconnues/estimées. Fluidité réelle et bornes à valider en session LMU. Aucune modification du flux partagé au site.
 

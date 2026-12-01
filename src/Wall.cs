@@ -67,7 +67,7 @@ namespace EnduranceManager.SimHub
             public bool Visible, Us, Best, Down, Up;
             public string Pos, Num, Name, Car, Ahead, Leader, Last, BestLap, Stint, Tyres, Pit, PitColor, Gap, ClassColor;
             public string TankSource, ClassName, OverallPos, OverallGap, OverallAhead, Avg5, S1, S2, S3, Tank, StopCount, Id, TankKind, Completed, BestS1, BestS2, BestS3;
-            public double? BestSeconds, Damage, PitLane, PitBox, Limits, PitElapsed;
+            public double? BestSeconds, Damage, PitLane, PitBox, Limits, PitElapsed, PitBoxNow;
             public int? PitLap;
             public string SelfGap, Penalty;
             public string[] Compounds = new string[4];
@@ -240,7 +240,7 @@ namespace EnduranceManager.SimHub
 
         internal static readonly string[] Field = { "id", "place", "cls", "driver", "vehicle", "num", "laps", "dist", "pit", "stops", "pen", "last", "best",
             "ls1", "ls2", "bs1", "bs2", "cs1", "cs2", "behind", "lapsBehind", "next", "lapsNext", "finish", "x", "z", "tank", "cmp", "dmg", "veLap",
-            "wcmp", "pst", "flag", "yellow", "outLaps", "lane", "box" };
+            "wcmp", "pst", "flag", "yellow", "outLaps", "lane", "box", "stopLap", "laneNow", "boxNow" };
         static int F(string name) => Array.IndexOf(Field, name);
         static JToken V(JToken row, string name) { int k = F(name); return row is JArray a && k >= 0 && k < a.Count ? a[k] : null; }
 
@@ -355,8 +355,8 @@ namespace EnduranceManager.SimHub
                 string OverallGap(string seconds, string laps) => D(V(car, laps)) is double n && n > 0 ? "+" + n + " T" : D(V(car, seconds)) is double t ? "+" + N(t, 3) : "—";
                 string compound = S(V(car, "cmp"));
                 var row = new WallView.Row { Visible = true, Us = id == myId, Pos = "P" + (group.IndexOf(car) + 1), OverallPos = "P" + (overall.IndexOf(car) + 1), Num = "#" + S(V(car, "num")), Name = S(V(car, "driver")), Car = S(V(car, "vehicle")), ClassName = category, ClassColor = ClassColor(category), Leader = race ? (group.IndexOf(car) == 0 ? "Leader" : Gap("lead", "leadLaps")) : "—", Ahead = race ? Gap("ahead", "aheadLaps") : "—", OverallGap = race ? OverallGap("behind", "lapsBehind") : "—", OverallAhead = race ? OverallGap("next", "lapsNext") : "—", Last = Lap(D(V(car,"last"))), BestLap = Lap(D(V(car,"best"))), Avg5 = Lap(D(info["avg5"])), S1 = N(D(sec?[0]),3), S2 = N(D(sec?[1]),3), S3 = N(D(sec?[2]),3), TankValue = D(V(car,"tank")), Tank = U(D(V(car,"tank")),0,"%"), Stint = N(D(info["sinceStop"]),0), StopCount = N(D(V(car,"stops")),0), Tyres = Letter(compound), X = D(V(car,"x")), Z = D(V(car,"z")), UsePerLap = D(V(car,"veLap")) };
-                row.Damage = D(V(car,"dmg")); row.PitLane = D(V(car,"lane")); row.PitBox = D(V(car,"box")); row.PitLap = (int?)D(snap["wallPitLaps"]?[id.ToString()]); row.PitElapsed = D(snap["wallPitElapsed"]?[id.ToString()]);
-                if (race) { string sign = (bool?)info["selfAhead"] == true ? "−" : "+"; row.SelfGap = row.Us ? "—" : D(info["selfLaps"]) is double lapGap && lapGap > 0 ? sign + N(lapGap,0) + "T" : D(info["self"]) is double selfGap ? sign + N(selfGap,1) : "—"; if (row.Us) row.Limits = D(me["limits"]); if (liveLevels.TryGetValue(id, out var penaltyRow) || levels.TryGetValue(id, out penaltyRow)) { var penalties = penaltyRow["penalties"] as JObject; var parts = new List<string>(); if (D(penalties?["DT"]) > 0) parts.Add("DT"); if (D(penalties?["SG"]) > 0) parts.Add("SG"); if (D(penalties?["TIME"]) > 0) parts.Add("TEMPS"); if (S(penaltyRow["finishStatus"]) == "DQ") parts.Add("DQ"); row.Penalty = string.Join(" / ", parts); } if (string.IsNullOrEmpty(row.Penalty) && D(V(car,"pen")) > 0) row.Penalty = "PÉN."; }
+                row.Damage = D(V(car,"dmg")); row.PitLane = D(V(car,"lane")); row.PitBox = D(V(car,"box")); row.PitLap = (int?)D(V(car,"stopLap")); row.PitElapsed = D(V(car,"laneNow")); row.PitBoxNow = D(V(car,"boxNow"));
+                if (race) { string sign = (bool?)info["selfAhead"] == true ? "−" : "+"; row.SelfGap = row.Us ? "—" : D(info["selfLaps"]) is double lapGap && lapGap > 0 ? sign + N(lapGap,0) + "T" : D(info["self"]) is double selfGap ? sign + (selfGap >= 60 ? Math.Floor(selfGap / 60) + ":" + (selfGap % 60).ToString("00.0", Fr) : N(selfGap,1)) : "—"; if (row.Us) row.Limits = D(me["limits"]); if (liveLevels.TryGetValue(id, out var penaltyRow) || levels.TryGetValue(id, out penaltyRow)) { var penalties = penaltyRow["penalties"] as JObject; var parts = new List<string>(); if (D(penalties?["DT"]) > 0) parts.Add("DT"); if (D(penalties?["SG"]) > 0) parts.Add("SG"); if (D(penalties?["TIME"]) > 0) parts.Add("TEMPS"); if (S(penaltyRow["finishStatus"]) == "DQ") parts.Add("DQ"); row.Penalty = string.Join(" / ", parts); } if (string.IsNullOrEmpty(row.Penalty) && D(V(car,"pen")) > 0) row.Penalty = "PÉN."; }
                 row.Id = id.ToString(); row.Completed = N(D(V(car,"laps")),0); row.BestSeconds = D(V(car,"best"));
                 double? b1 = D(V(car,"bs1")), b2 = D(V(car,"bs2")), best = D(V(car,"best"));
                 if (b1 > 0 && b2 > b1 && best > b2) { row.BestS1 = N(b1,3); row.BestS2 = N(b2-b1,3); row.BestS3 = N(best-b2,3); }

@@ -63,6 +63,11 @@ namespace EnduranceManager.SimHub
         // Laps since the car left the pits (null: never stopped this session), its last lane and box times.
         public int? OutLaps(int id, int laps) => cars.TryGetValue(id, out var car) && car.ExitLaps >= 0 && !car.InLane ? laps - car.ExitLaps : (int?)null;
         public CarPit Pit(int id) => cars.TryGetValue(id, out var car) ? car : null;
+        // A car in the pit lane now (entered from the track): time in the lane so far and stopped so far (s).
+        public double? LaneNow(int id) => cars.TryGetValue(id, out var car) && car.InLane && car.EnterET >= 0 && lastET >= car.EnterET ? Math.Round(lastET - car.EnterET, 1) : (double?)null;
+        public double? BoxNow(int id) => LaneNow(id) != null && cars[id].Stopped ? Math.Round(cars[id].StopEnd - cars[id].StopStart, 1) : LaneNow(id) != null ? 0 : (double?)null;
+        // The lap of the last stop (the lap the car entered the lane on), null before the first one.
+        public int? StopLap(int id) => cars.TryGetValue(id, out var car) && car.LastEntryLap > 0 && car.Lane != null ? car.LastEntryLap : (int?)null;
 
         static double F64(byte[] b, int at) => BitConverter.ToDouble(b, at);
         static int I32(byte[] b, int at) => BitConverter.ToInt32(b, at);

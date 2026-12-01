@@ -291,7 +291,9 @@ namespace EnduranceManager.SimHub
                     // the flag shown to the car (6 blue) and under yellow.
                     wheels, b[at + 457], b[at + 504], b[at + 505],
                     // Computed.cs: laps since the car left the pits, its last lane and box times (s).
-                    computed?.OutLaps(id, I16(b, at + 100)), computed?.Pit(id)?.Lane, computed?.Pit(id)?.Box
+                    computed?.OutLaps(id, I16(b, at + 100)), computed?.Pit(id)?.Lane, computed?.Pit(id)?.Box,
+                    // Plugin mur: lap of the last stop, and while in the lane, lane and box times so far (s).
+                    computed?.StopLap(id), computed?.LaneNow(id), computed?.BoxNow(id)
                 });
             }
             // A car without virtual energy (LMP2) shows its fuel instead: energy counts once the game gave some.
