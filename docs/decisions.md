@@ -85,3 +85,8 @@ Ce que Nathan a décidé, avec la date. Les idées refusées ne sont pas à repr
 
 - Validé : cinq rubriques principales (Accueil, Affichages, Commandes, Mon équipe, Paramètres), une seule interface avec réglages avancés repliés plutôt que deux modes. Les fonctions inutilisées ne doivent pas encombrer l'écran. Une fonction garde un emplacement logique ; l'accueil sert à lancer et à signaler les étapes restantes. Cette navigation remplace celle du 27/11 sans supprimer les fonctionnalités.
 - Les écrans natifs Windows, les rotaries et les anciens affichages SimHub sont regroupés par usage, mais le moteur USB dédié et Dash Studio restent distincts tant que leur intégration n'est pas validée. Le Race Dash est abandonné (30/11/2026) : ne pas le reproposer.
+
+## Mur pilote V9.1 (01/12/2026)
+
+- Priorité à la lecture depuis le cockpit : agrandir les noms, chronos, gommes, lignes du classement, pneus et relatif, conserver les cadres fixes et toutes les colonnes. Défilement vertical du classement pour grandes grilles.
+- Trafic : catégorie du pilote au milieu, autres catégories sur niveaux stables, stands distincts et limités à leur portion sur le tour (remplace le choix de ligne unique). À défaut de bornes officielles, tracer uniquement une projection estimée explicitement signalée. Drapeaux jaunes : rechercher les sources officielles LMU/SimHub, distinguer incident estimé et drapeau officiel avant validation technique.
