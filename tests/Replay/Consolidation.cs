@@ -633,13 +633,21 @@ namespace EnduranceManager.SimHub.Replay
                 Reset();
                 Is(Throws<UpdateRefused>(() => updater.Prepare(null, target)) && Untouched() && !web.Seen.Any(r => r.Url.Contains("evil")), "redirection refusée");
 
-                // 7. No trusted key (production key not created yet): nothing installs; the version is told, by hand only.
+                // 7. No trusted key (Nathan's choice: trust the site): plugin.json stands for the manifest, installed when
+                //    the DLL matches its size and fingerprint; a DLL that does not match or a plugin.json without them: refused.
                 var noKey = new Updater(home, () => null, web, new Dictionary<string, (string, string)>());
-                web.Add(site + "manifeste.json", HttpStatusCode.OK, Envelope(key, "test-1", Payload("9.1.0")));
-                web.Add(site + "plugin.json", HttpStatusCode.OK, "{\"version\":\"9.1.0\",\"changes\":[]}");
+                web.Add(site + "plugin.json", HttpStatusCode.OK, "{\"version\":\"9.1.0\",\"size\":" + dll.Length + ",\"sha256\":\"" + sha.ToLowerInvariant() + "\",\"changes\":[{\"type\":\"corrige\",\"text\":\"Test\"}]}");
                 noKey.CheckNow(null);
                 Reset();
-                Is(noKey.ManualOnly && noKey.Available?.ToString(3) == "9.1.0" && Throws<UpdateRefused>(() => noKey.Prepare(null, target)) && Untouched(), "sans clé : installation à la main seulement");
+                Is(!noKey.ManualOnly && noKey.Available?.ToString(3) == "9.1.0" && noKey.Changes.Count == 1 && noKey.Prepare(null, target).ToString(3) == "9.1.0" && File.ReadAllBytes(target).SequenceEqual(dll), "sans clé : installée d'après le site");
+                web.Add(site + "EnduranceManager.SimHub.dll", HttpStatusCode.OK, Encoding.ASCII.GetBytes("DLL piégée"));
+                Reset();
+                Is(Throws<InvalidDataException>(() => noKey.Prepare(null, target)) && Untouched(), "sans clé : DLL différente de plugin.json refusée");
+                web.Add(site + "EnduranceManager.SimHub.dll", HttpStatusCode.OK, dll);
+                web.Add(site + "plugin.json", HttpStatusCode.OK, "{\"version\":\"9.1.0\",\"changes\":[]}");
+                Is(Throws<UpdateRefused>(() => noKey.Prepare(null, target)) && Untouched(), "sans clé : plugin.json sans empreinte refusé");
+                web.Add(site + "plugin.json", HttpStatusCode.OK, "{\"version\":\"0.0.1\",\"size\":" + dll.Length + ",\"sha256\":\"" + sha + "\"}");
+                Is(Throws<UpdateRefused>(() => noKey.Prepare(null, target)) && Untouched(), "sans clé : rétrogradation refusée");
 
                 // 8. Size limit and sources allowed.
                 Is(!UpdateTrust.Allowed(new Uri("http://endurance-manager.app/x")) && !UpdateTrust.Allowed(new Uri("https://endurance-manager.app.evil.example/x"))

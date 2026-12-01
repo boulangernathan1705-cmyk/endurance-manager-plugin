@@ -6,8 +6,9 @@
 //   le produit, le canal, la version, la taille et l'empreinte SHA-256 de la DLL ; il est signé (ECDSA P-256, SHA-256)
 //   par la CI avec une clé privée qui n'est que dans les secrets GitHub (UPDATE_SIGNING_KEY). Le plugin n'embarque que
 //   la clé publique. Un site piraté peut changer la DLL et plugin.json, pas la signature.
-// - Sans clé publique de production (pas encore créée, voir docs/publier.md), aucune mise à jour ne s'installe : le
-//   plugin dit d'installer la nouvelle version à la main, jamais une DLL non signée.
+// - Sans clé publique de production (choix de Nathan le 01/12/2026 : « faire confiance au site »), le plugin se fie à
+//   plugin.json du site autorisé (https, sans redirection) : la DLL doit avoir la taille et l'empreinte annoncées.
+//   Limite acceptée : un site piraté pourrait servir une DLL piégée avec son plugin.json.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -26,7 +27,7 @@ namespace EnduranceManager.SimHub
         public const long MaxManifest = 64 * 1024, MaxDll = 20L * 1024 * 1024;
 
         // The team's public keys (id → P-256 point X, Y in base64), from tools/signature/Creer-cle.ps1. Empty until Nathan
-        // creates the production key: then no update installs by itself.
+        // creates a production key: until then plugin.json of the site is trusted (FromSite).
         public static readonly Dictionary<string, (string X, string Y)> Production = new Dictionary<string, (string, string)>
         {
         };
@@ -78,6 +79,18 @@ namespace EnduranceManager.SimHub
             string sha = ((string)data["sha256"] ?? "").ToUpperInvariant();
             if (size <= 0 || size > MaxDll || sha.Length != 64 || sha.Any(c => !Uri.IsHexDigit(c))) throw new UpdateRefused("taille ou empreinte illisible");
             return new Manifest { Channel = signedFor, Key = id, Version = version, Size = size, Sha256 = sha };
+        }
+
+        // Without a signing key: plugin.json as the site serves it (allowed https source, no redirect), checked for
+        // coherence only. Trust rests on the site (Nathan's choice, 01/12/2026).
+        public static Manifest FromSite(JObject info, string channel)
+        {
+            if (info == null) throw new UpdateRefused("plugin.json illisible");
+            if (!Version.TryParse((string)info["version"], out var version)) throw new UpdateRefused("version illisible");
+            long size = (long?)info["size"] ?? -1;
+            string sha = ((string)info["sha256"] ?? "").ToUpperInvariant();
+            if (size <= 0 || size > MaxDll || sha.Length != 64 || sha.Any(c => !Uri.IsHexDigit(c))) throw new UpdateRefused("taille ou empreinte illisible");
+            return new Manifest { Channel = channel, Key = null, Version = version, Size = size, Sha256 = sha };
         }
 
         static bool Check(byte[] payload, byte[] signature, (string X, string Y) key)

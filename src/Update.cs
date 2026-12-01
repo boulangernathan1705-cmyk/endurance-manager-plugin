@@ -63,7 +63,7 @@ namespace EnduranceManager.SimHub
         // The latest version on the site, when it is newer than this one, and what it changes.
         public Version Available { get; private set; }
         public List<Change> Changes { get; private set; } = new List<Change>();
-        // A newer version exists but cannot be installed from here (no valid signature): to install by hand.
+        // A newer version exists but cannot be installed from here (keys set, no valid signature): to install by hand.
         public volatile bool ManualOnly;
         // While « Mettre à jour » runs: "telechargement", then "redemarrage". Error: why it stopped (nothing was changed).
         public volatile string Phase;
@@ -125,9 +125,18 @@ namespace EnduranceManager.SimHub
             }
         }
 
-        // The signed manifest of the channel, verified (UpdateTrust.Verify).
+        // The signed manifest of the channel, verified (UpdateTrust.Verify). Without any trusted key (Nathan's choice,
+        // 01/12/2026: « faire confiance au site »), plugin.json of the allowed site stands for it: version, size and
+        // fingerprint are still checked against the DLL downloaded, on disk and in SimHub's folder.
         UpdateTrust.Manifest Manifest(string site, out List<Change> changes)
         {
+            if (keys == null || keys.Count == 0)
+            {
+                var info = JObject.Parse(Encoding.UTF8.GetString(Fetch(site + Channel + "plugin.json", UpdateTrust.MaxManifest)).TrimStart('\uFEFF'));
+                var announced = UpdateTrust.FromSite(info, ChannelName);
+                changes = Read(info["changes"]);
+                return announced;
+            }
             string envelope = Encoding.UTF8.GetString(Fetch(site + Channel + "manifeste.json", UpdateTrust.MaxManifest)).TrimStart('\uFEFF');
             var manifest = UpdateTrust.Verify(envelope, ChannelName, keys);
             var payload = JObject.Parse(Encoding.UTF8.GetString(Convert.FromBase64String((string)JObject.Parse(envelope)["payload"]))) ;

@@ -1,19 +1,9 @@
 {
-  "version": "0.4.0",
+  "version": "0.4.1",
   "changes": [
     {
-      "type": "nouveau",
-      "text": "Version de développement : Rotary Manager expérimental, jusqu’à quatre sélecteurs et apprentissage des positions. Fenêtres et essais matériels encore à faire.",
-      "page": "home"
-    },
-    {
-      "type": "nouveau",
-      "text": "Gestionnaire d’écrans expérimental : mur natif plein écran, fenêtres rotary séparées ou groupées et lancement du cockpit.",
-      "page": "home"
-    },
-    {
       "type": "mieux",
-      "text": "Placement libre des rotaries : position horizontale et verticale, taille et aperçu de cinq secondes sur le moniteur choisi.",
+      "text": "Mise à jour automatique : le plugin propose la nouvelle version, l’installe et redémarre SimHub, sans rien télécharger à la main.",
       "page": "home"
     }
   ]
