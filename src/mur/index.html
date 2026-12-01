@@ -208,7 +208,7 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 .cockpit .inputMeta{font-size:13px}
 /* V8 */ .wall{grid-template-rows:60px 546px 174px 249px}
 .header{padding:3px 18px}
-.right{gap:9px;grid-template-rows:104px minmax(0,1fr)}
+.right{gap:9px;grid-template-rows:104px 206px 218px}
 .timing th{font-size:13px;color:#cfdae8}
 .cockpit{gap:9px;grid-template-columns:380px 580px 452px 457px}
 .cockpit .tyregrid{flex:1;height:auto;grid-template-columns:minmax(0,1fr) 86px minmax(0,1fr);padding:4px 12px;gap:2px 6px}
@@ -227,8 +227,8 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 .trafficItem.pit .distance{top:64px;display:none}
 .trafficItem.pit.alt .tag{top:18px}
 .trafficItem.clustered .distance{display:none}
-/* V9 — une ligne fixe en piste, une ligne fixe aux stands, sans bandeau. */ .wall{grid-template-rows:60px 533px 150px 230px 34px}
-.wall.fuelMode{grid-template-rows:60px minmax(0,1fr) 150px 34px}
+/* V9 — une ligne fixe en piste, une ligne fixe aux stands, sans bandeau. */ .wall{grid-template-rows:60px 546px 150px 273px}
+.wall.fuelMode{grid-template-rows:60px minmax(0,1fr) 150px}
 .lanePanel{position:relative}
 .track{margin-left:17px;margin-right:17px;margin:2px 17px 3px;overflow:hidden}
 .track .pitRoad{position:absolute;border-top:1px solid #66532a;background:#202632;border:1px solid #66532a}
@@ -362,33 +362,14 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 #pitBox .pitColumn .group{width:100%}
 #pitBox .pitColumn .line{display:flex;justify-content:space-between;gap:10px}
 #pitBox .pitColumn .line span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.elecStrip{display:flex;align-items:center;padding:0 10px}
-#electronicsBox{display:flex;align-items:center;width:100%;height:100%;gap:0}
-#electronicsBox .elec{flex:1;display:flex;justify-content:center;align-items:baseline;gap:8px;padding:0 10px;border-left:1px solid #2b3747;white-space:nowrap}
-#electronicsBox .elec:first-child{border-left:0}
-#electronicsBox .elec span{font:600 13px var(--pw-mono);color:#94a3b8;letter-spacing:.3px}
-#electronicsBox .elec b{font:700 20px var(--pw-mono);color:#f1f5f9}
-#electronicsBox .elec.changed b{color:#22d3ee}
-#relativeBox .relativeLine,#relativeBox .relativeLine b{font-size:16px}
-.cockpit .wheel>svg{width:88px;height:88px}
-.cockpit .wheel .temps strong{font-size:27px}
-.cockpit .inputChart{height:118px}
-.trafficItem:not(.other):not(.us):not(.crowded) .tag{min-width:24px;text-align:center;border-radius:2px}
-.trafficItem.us .tag{min-width:30px;text-align:center}
-.trafficItem.other{z-index:3}
-.trafficItem.other .tag{top:0;width:12px;height:12px;min-width:0;padding:0;border:0;border-radius:50%;background:var(--cat);color:#090c11;font:800 10px/12px var(--pw-mono);text-align:center;opacity:.9}
-.trafficItem.other.leader .tag{width:15px;height:15px;line-height:15px;margin-top:-1px;box-shadow:0 0 0 1px #f8fafc}
-.trafficItem.other .distance{display:none}
-.trafficItem.other.pit .tag{top:5px}
 </style></head>
 <body class="pw-body"><main id="dash" class="wall offline"><div id="waiting" role="status">En attente d'une séance LMU</div>
 <header class="panel header"><div class="brand" aria-label="FMT">FMT</div><div id="headerFacts" style="display:flex;gap:26px;align-items:center"></div><div class="hfact setupfact"><span>Setup</span><b id="setup">—</b><small id="car" class="carLabel"></small></div><div id="live" class="live">● HORS LIGNE</div><b id="remaining" class="remaining mono">—</b></header>
 <nav class="panel tabs" aria-label="Vues" hidden><button data-view="race" aria-pressed="true" id="raceTab">RACE CONTROL</button><button data-view="fuel" aria-pressed="false">RAVITAILLEMENT</button></nav>
-<div id="race" class="race"><section class="panel timing"><div class="heading">CLASSEMENT <div class="filters" id="filters"></div></div><div class="scroll"><table><colgroup><col style="width:4%"><col style="width:6%"><col style="width:20%"><col style="width:8%"><col style="width:8%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:8%"><col style="width:8%"><col style="width:6%"><col style="width:5%"><col style="width:5%"><col style="width:4%"></colgroup><thead id="thead"></thead><tbody id="board"></tbody></table></div></section><div class="right"><section class="panel strategy78"><div class="heading" id="contextTitle">STRATÉGIE DE COURSE</div><div class="context" id="context"></div></section><section class="panel" id="pitPanel"><div class="heading">PROCHAIN ARRÊT <span id="pitEstimate">—</span></div><div class="compact grouped" id="pitBox"></div></section></div></div>
+<div id="race" class="race"><section class="panel timing"><div class="heading">CLASSEMENT <div class="filters" id="filters"></div></div><div class="scroll"><table><colgroup><col style="width:4%"><col style="width:6%"><col style="width:20%"><col style="width:8%"><col style="width:8%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:8%"><col style="width:8%"><col style="width:6%"><col style="width:5%"><col style="width:5%"><col style="width:4%"></colgroup><thead id="thead"></thead><tbody id="board"></tbody></table></div></section><div class="right"><section class="panel strategy78"><div class="heading" id="contextTitle">STRATÉGIE DE COURSE</div><div class="context" id="context"></div></section><section class="panel" id="electronicsPanel"><div class="heading">ÉLECTRONIQUE <span class="small">En roulant</span></div><div class="compact grouped" id="electronicsBox"></div></section><section class="panel" id="pitPanel"><div class="heading">PROCHAIN ARRÊT <span id="pitEstimate">—</span></div><div class="compact grouped" id="pitBox"></div></section></div></div>
 <div id="fuel" class="fuelView" hidden><section class="panel"><div class="heading">ÉNERGIE &amp; CARBURANT</div><div class="fuelContent" id="fuelData"></div></section><section class="panel"><div class="heading" id="finishTitle">JUSQU'À L'ARRIVÉE</div><div class="fuelContent" id="finishData"></div></section><section class="panel"><div class="heading">SIMULATION DU PROCHAIN ARRÊT</div><div class="fuelContent"><div class="sim"><label for="arrival">Niveau estimé à l'entrée (%) ou L</label><input id="arrival" type="number" min="0" step="0.1" value="4"><label for="target">Niveau souhaité (%) ou L</label><input id="target" type="number" min="0" step="0.1" value="100"><label for="change">Pneus</label><select id="change"><option value="0">Aucun</option><option value="4">4 pneus</option></select></div><div class="metrics" id="simResult" style="margin-top:12px"></div><div class="note">Estimation à partir des vitesses et des pertes mesurées. Aucun réglage du jeu n'est modifié.</div></div></section><section class="panel"><div class="heading">AUTONOMIE ADVERSAIRES <span class="small">Estimations, si données disponibles</span></div><div class="fuelContent scroll" style="height:calc(100% - 44px)" id="rivals"></div></section></div>
 <section class="panel lanePanel" aria-label="Trafic en piste"><div class="track" id="lane"><div class="road"></div><div id="sectorBands" aria-hidden="true"></div><span id="currentSector" hidden></span><div class="pitRoad" id="pitRoad0" hidden></div><div class="pitRoad" id="pitRoad1" hidden></div><span id="pitUnmapped" hidden>STANDS · MESURE EN COURS</span><div class="centerline"></div><div class="yellowBand" id="yellowBand" hidden></div><span class="yellowNotice" id="yellowNotice" aria-live="polite"></span><button type="button" id="rangeCycle" title="Changer la distance affichée" aria-label="Changer la distance affichée">Tour complet</button></div></section>
 <div id="cockpit" class="cockpit"><section class="panel"><div class="heading">RELATIF <span class="small">Black Box</span></div><div class="compact" id="relativeBox"></div></section><section class="panel"><div class="heading">PNEUMATIQUES <span class="small" id="damage"></span></div><div class="tyregrid" id="tyres"></div></section><section class="panel"><div class="heading">ÉNERGIE &amp; CONSOMMATION</div><div class="energybody" id="energy78"></div></section><section class="panel"><div class="heading">COMMANDES <span class="small">10 dernières secondes</span></div><div class="compact"><canvas id="inputChart" class="inputChart" width="600" height="240"></canvas><div id="inputStats" class="inputStats"></div><div id="inputMeta" class="inputMeta"></div></div></section></div>
-<section class="panel elecStrip" id="electronicsPanel" aria-label="Électronique"><div id="electronicsBox"></div></section>
 <div id="pitpop" class="pitpop" hidden role="status"></div></main><script>
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), val=s=>s==null||s===''?'—':s;
 const num=s=>{if(s==null||s==='')return null;const n=parseFloat(String(s).replace(',','.'));return Number.isFinite(n)?n:null;};
@@ -460,17 +441,14 @@ $('damage').textContent=v.DamageAlert?'DÉGÂTS SIGNALÉS':'';
 // 6 droite, 7 avant droit. DENT_CLOCKWISE=false place la zone i à l'emplacement (8-i)%8 du dessin.
 const DENT_CLOCKWISE=false;
 const DENT_NAMES=['Avant','Avant droit','Droite','Arrière droit','Arrière','Arrière gauche','Gauche','Avant gauche'];
-// Comme l'écran des dégâts de LMU : le contour de la voiture en huit tronçons (colorés par zone), les quatre roues, une
-// suspension en triangle par roue (« > < » sur chaque essieu) et l'aileron arrière.
-const DENT_PANELS=['M30 13 Q45 8 60 13','M64 15 Q68 18 68 24 V46','M68 52 V90','M68 96 V116 Q68 122 64 124','M60 126 H30','M26 124 Q22 122 22 116 V96','M22 90 V52','M22 46 V24 Q22 18 26 15'];
+// Une carrosserie simple vue de dessus : huit zones en anneau, l'habitacle, l'aileron ; les quatre plots des coins sont
+// les suspensions (à la place des roues).
+const DENT_PANELS=['M26 7 Q45 4 64 7 L64 20 L26 20 Z','M66 7 Q78 9 78 24 L78 40 L66 40 Z','M66 42 H78 V104 H66 Z','M66 106 H78 V122 Q78 135 66 137 Z','M26 124 H64 V137 Q45 140 26 137 Z','M24 106 V137 Q12 135 12 122 V106 Z','M12 42 H24 V104 H12 Z','M24 7 V40 H12 V24 Q12 9 24 7 Z'];
 function damageCar(v){
- const d=v.Dents||[],c=i=>!v.DamageKnown?'#344152':d[i]>=2?'#ef4444':d[i]>0?'#f59e0b':'#526073';
- const suspension=v.SuspensionDamage||[],corners=['AVG','AVD','ARG','ARD'];
- // Triangle pointe vers le centre de la voiture, à côté de sa roue.
- const tri=[[26,35,1],[64,35,-1],[26,105,1],[64,105,-1]];
- const parts=tri.map(([x,y,dir],i)=>{const n=num(suspension[i]),known=n!=null&&n>=0&&n<=1,color=!known?'#344152':n===0?'#64748b':n<.15?'#facc15':n<.35?'#fb923c':'#ef4444';return '<g class="suspensionMark" data-corner="'+corners[i]+'"><path d="M'+x+' '+(y-6)+' L'+(x+dir*9)+' '+y+' L'+x+' '+(y+6)+' Z" fill="'+color+'"/><title>Suspension '+corners[i]+' : '+(known?esc((n*100).toFixed(1)+' %'):'indisponible')+'</title></g>';}).join('');
- const wheels=[[4,22],[72,22],[4,92],[72,92]].map(([x,y])=>'<rect x="'+x+'" y="'+y+'" width="14" height="27" rx="3" fill="#3b4b60" stroke="#64748b"/>').join('');
- return '<div class="damageCar"><svg viewBox="0 0 90 146" role="img" aria-label="Dégâts de la voiture et suspensions">'+wheels+'<path d="M36 35 H54 M36 105 H54" stroke="#425266" stroke-width="2"/>'+Array.from({length:8},(_,i)=>{const spot=DENT_CLOCKWISE?i:(8-i)%8;return '<path data-dent="'+i+'" d="'+DENT_PANELS[spot]+'" fill="none" stroke="'+c(i)+'" stroke-width="4" stroke-linecap="round"><title>'+DENT_NAMES[spot]+'</title></path>';}).join('')+parts+'<rect x="28" y="133" width="34" height="5" rx="1" fill="'+(v.WingOff?'#ef4444':'#526073')+'"/><path d="M45 126 V133" stroke="#526073" stroke-width="2"/></svg></div>';
+ const d=v.Dents||[],c=i=>!v.DamageKnown?'#344152':d[i]>=2?'#ef4444':d[i]>0?'#facc15':'#425266';
+ const suspension=v.SuspensionDamage||[],corners=['AVG','AVD','ARG','ARD'],positions=[[7,39],[83,39],[7,111],[83,111]];
+ const parts=positions.map(([x,y],i)=>{const n=num(suspension[i]),known=n!=null&&n>=0&&n<=1,color=!known?'#344152':n===0?'#64748b':n<.15?'#facc15':n<.35?'#fb923c':'#ef4444';return '<g class="suspensionMark" data-corner="'+corners[i]+'"><rect x="'+(x-5)+'" y="'+(y-8)+'" width="10" height="16" rx="3" fill="'+color+'" stroke="#10161e" stroke-width="2"/><title>Suspension '+corners[i]+' : '+(known?esc((n*100).toFixed(1)+' %'):'indisponible')+'</title></g>';}).join('');
+ return '<div class="damageCar"><svg viewBox="0 0 90 146" role="img" aria-label="Carrosserie GT3 générique et suspensions"><rect x="11" y="5" width="68" height="134" rx="14" fill="#1a2330" stroke="#526073"/><rect x="31" y="34" width="28" height="76" rx="9" fill="#10161e" stroke="#425266"/>'+Array.from({length:8},(_,i)=>{const spot=DENT_CLOCKWISE?i:(8-i)%8;return '<path data-dent="'+i+'" d="'+DENT_PANELS[spot]+'" fill="'+c(i)+'" stroke="#10161e" stroke-width="1.5"><title>'+DENT_NAMES[spot]+'</title></path>';}).join('')+parts+'<rect x="20" y="141" width="50" height="4" rx="1" fill="'+(v.WingOff?'#ef4444':'#526073')+'" stroke="#7890a3"/></svg></div>';
 }
 function context(v){
 const race=raceMode(v),qual=qualMode(v);
@@ -610,22 +588,15 @@ if(Array.isArray(f.inputs)){const at=performance.now();inputHistory.push([at,f.i
 if(!Number.isFinite(f.et)||lastEt!=null&&f.et<=lastEt)return;trafficAt=performance.now();
 appendSample(ownSamples,f.et,f.dist,false);if(playEt==null)playEt=f.et-RENDER_DELAY;lastEt=f.et;traffic=f;
 if(last?.vue&&fastRelative(last.vue)&&view==='race')renderRelative(f.relative);
-const standing=last?.vue?.FullStanding||[],ourClass=last?.vue?.Class?classGroup(last.vue.Class):null;
-const fastestClass=standing.map(r=>classGroup(r.ClassName)).sort((a,b)=>classRank(a)-classRank(b))[0];
-const fastLeader=fastestClass&&fastestClass!==ourClass?String(standing.find(r=>classGroup(r.ClassName)===fastestClass&&r.Pos==='P1')?.Id??''):'';
-const l=f.length, meta=new Map(standing.map(r=>[String(r.Id),r])), seenIds=new Set(), now=performance.now(), candidates=[];
+const l=f.length, meta=new Map((last?.vue?.FullStanding||[]).map(r=>[String(r.Id),r])), seenIds=new Set(), now=performance.now(), candidates=[];
 for(const [id,d,pit,yellow,sector,gameSpeed] of f.cars||[]){
 if(!Number.isFinite(d))continue;const sid=String(id),r=meta.get(sid);observeSector(sid,f.et,d,pit,sector,l);if(!r&&id!==f.me)continue;seenIds.add(sid);
 const own=id===f.me,target=own?0:wrap(d-f.dist,l);
 let o=trafficNodes.get(sid);
 if(!o){const el=document.createElement('div');el.className='trafficItem';el.dataset.id=sid;el.innerHTML='<span class="tag"></span><span class="distance"></span>';$('lane').append(el);o={el,tag:el.firstChild,distanceEl:el.lastChild,samples:[],own,pit,id};trafficNodes.set(sid,o);}
 const prior=o.samples[o.samples.length-1];appendSample(o.samples,f.et,d,pit);observePitEdge(prior,o.samples[o.samples.length-1],l);
-o.own=own;o.pit=!!pit;o.category=classGroup(r?.ClassName|| (own?last?.vue?.Class:null));
-// Notre catégorie : un carré avec la position dans la catégorie. Les autres : un petit rond, sans numéro, sauf le leader
-// de la catégorie la plus rapide (« 1 ») quand ce n'est pas la nôtre.
-o.other=!own&&!!ourClass&&o.category!==ourClass;
-const color=own?'#22d3ee':css(r?.ClassColor),tag=o.other?(sid===fastLeader?'1':''):String(r?.Pos||'').replace(/^P/,'')||String(r?.Num||'—').replace(/^#/,'');
-if(o.color!==color){o.color=color;o.el.style.setProperty('--cat',color);}if(o.tag.textContent!==tag)o.tag.textContent=tag;o.tagWidth=o.other?12:own?34:Math.max(24,8+tag.length*10);
+o.own=own;o.pit=!!pit;o.category=classGroup(r?.ClassName|| (own?last?.vue?.Class:null));const color=own?'#22d3ee':css(r?.ClassColor),tag=(pit?'P ':'')+String(r?.Num||'—').replace(/^#/,'');
+if(o.color!==color){o.color=color;o.el.style.setProperty('--cat',color);}if(o.tag.textContent!==tag)o.tag.textContent=tag;o.tagWidth=own?46:Math.max(30,10+tag.length*9);
 let history=histories.get(sid)||[];history.push([f.et,d]);while(history.length>1&&f.et-history[0][0]>1.4)history.shift();histories.set(sid,history);
 const old=history[0],dt=f.et-old[0],speed=Number.isFinite(gameSpeed)?gameSpeed:dt>=.8?Math.abs(wrap(d-old[1],l))/dt*3.6:null;
 // Localisation is an estimate, never a game flag location. A slow on-track car must itself report yellow.
@@ -638,7 +609,6 @@ o.hazard=hazard;if(hazard)candidates.push({id:sid,d,relative:target});
 for(const [id,o] of trafficNodes)if(!seenIds.has(id)){o.el.remove();trafficNodes.delete(id);histories.delete(id);}
 hazards=candidates;
 }
-const classRank=name=>({HYPER:0,LMP2:1,LMP3:2,GTE:3,GT3:4})[name]??5;
 function classGroup(name){
  const n=String(name||'').toUpperCase();
  if(/HYPER|LMH|LMDH|^HY$/.test(n))return 'HYPER';
@@ -649,7 +619,7 @@ function classGroup(name){
  return n||'AUTRE';
 }
 // Hauteur des trois rangs du trafic : sur la ligne, au-dessus, au-dessous (piste de 32 à 118 px).
-const LANE_Y=[60,35,99],OTHER_Y=47;
+const LANE_Y=[60,35,99];
 function marker(id,label,cls){let el=markerNodes.get(id);if(!el){el=document.createElement('div');el.className='marker '+cls;el.append(document.createElement('span'));$('lane').append(el);markerNodes.set(id,el);}el.firstChild.textContent=label;return el;}
 function animateTraffic(now){
 requestAnimationFrame(animateTraffic);if(document.hidden)return;paintInputs(now);
@@ -668,12 +638,6 @@ const rows=[[],[],[],[]],distances=[];
 for(const {o,d,x} of positions){
  const left=x-o.tagWidth/2,right=x+o.tagWidth/2,free=(row,pad)=>!rows[row].some(([lo,hi])=>left<hi+pad&&right>lo-pad);
  let row=0,crowded=false;
- if(o.other){
-  const cls='trafficItem other'+(o.pit?' pit':'')+(o.hazard?' hazard':'')+(o.tag.textContent?' leader':'');
-  if(o.el.className!==cls)o.el.className=cls;o.el.dataset.category=o.category;
-  if(!o.pit)o.el.style.setProperty('--laneY',OTHER_Y+'px');
-  o.el.style.transform='translate3d('+x.toFixed(2)+'px,0,0)';continue;
- }
  if(o.pit){row=3;crowded=!free(3,4);}
  else if(!o.own){
   // Retour sur la ligne seulement avec un peu de marge, pour ne pas sautiller à la limite.
@@ -729,18 +693,9 @@ function fastRelative(v){
 function renderRelative(rows){
  set('relativeBox',(rows||[]).slice(0,7).map(r=>'<div class="line relativeLine '+(r.Moi?'own':'')+'"><span>'+esc(r.Pos||'')+'</span><span class="classTag" style="background:'+css(r.Couleur)+'">'+esc(r.Classe||'')+'</span><span>'+esc(r.Nom||'')+'</span><span style="color:#facc15">'+esc(r.C2||'')+'</span><b>'+esc(r.Valeur||'')+'</b></div>').join('')||'<span class="small">En attente de données</span>');
 }
-// Électronique sur une ligne en bas de l'écran, façon tableau de bord : abréviation, valeur. Une valeur qui vient de
-// changer reste en cyan deux secondes.
-const ELEC_SHORT={TC:'TC',TC2:'TC CUT',TCSlip:'TC SLIP',ABS:'ABS',Bias:'BB',Migration:'MIG',FrontARB:'ARB AV',RearARB:'ARB AR',MotorMap:'MAP',Regen:'RECH'};
-function elecLabel(k,n){return ELEC_SHORT[k]||(/power cut/i.test(n)?'TC CUT':/slip/i.test(n)?'TC SLIP':/arb avant/i.test(n)?'ARB AV':/arb arri/i.test(n)?'ARB AR':/^tc$|traction/i.test(n)?'TC':/migration/i.test(n)?'MIG':/recharge|regen/i.test(n)?'RECH':/répartition|bias/i.test(n)?'BB':/cartographie|map/i.test(n)?'MAP':/abs/i.test(n)?'ABS':String(n).toUpperCase());}
-function electronicsStrip(rows){
- const now=performance.now();
- set('electronicsBox',(rows||[]).map(r=>{const k='elec'+r.Key,value=val(r.Value),old=changedValues.get(k),until=old&&old.value!==value?now+2000:old?.until||0;changedValues.set(k,{value,until});
-  return '<div class="elec'+(until>now?' changed':'')+'" title="'+esc(r.Name)+'"><span>'+esc(elecLabel(String(r.Key),String(r.Name)))+'</span><b>'+esc(value)+'</b></div>';}).join('')||'<span class="small">Électronique : en attente de données LMU</span>');
-}
 function cockpit(v){
 renderRelative(fastRelative(v)??v.WallRelative);
-const groups=[['Traction',[]],['Freinage',[]],['Châssis',[]],['Moteur / hybride',[]]];for(const r of v.WallSettings||[]){const k=String(r.Key),n=String(r.Name),idx=/^TC/i.test(k)?0:/ABS|Bias|Mig|Frein/i.test(k+' '+n)?1:/ARB|sway|châssis/i.test(k+' '+n)?2:3;const label={TC:'TC',TC2:'TC Cut',TCSlip:'TC Slip',Bias:'Répartition',FrontARB:'ARB avant',RearARB:'ARB arrière',MotorMap:'Cartographie'}[k]||n;groups[idx][1].push([k,label,r.Value]);}electronicsStrip(v.WallSettings);
+const groups=[['Traction',[]],['Freinage',[]],['Châssis',[]],['Moteur / hybride',[]]];for(const r of v.WallSettings||[]){const k=String(r.Key),n=String(r.Name),idx=/^TC/i.test(k)?0:/ABS|Bias|Mig|Frein/i.test(k+' '+n)?1:/ARB|sway|châssis/i.test(k+' '+n)?2:3;const label={TC:'TC',TC2:'TC Cut',TCSlip:'TC Slip',Bias:'Répartition',FrontARB:'ARB avant',RearARB:'ARB arrière',MotorMap:'Cartographie'}[k]||n;groups[idx][1].push([k,label,r.Value]);}grouped('electronicsBox',groups);
 const raw=(v.WallMenu||[]).filter(r=>r.Name&&r.Text), menu=[];
 const get=k=>raw.find(r=>r.Name===k),push=(k,label)=>{const a=get(k);if(a)menu.push([k,label,a.Text]);},pair=(a,b,label)=>{const x=get(a),y=get(b);if(x||y)menu.push([a+'|'+b,label,x&&y&&x.Text===y.Text?x.Text:[x?.Text||'—',y?.Text||'—'].join(' / ')]);};
 push('VIRTUAL ENERGY','Énergie virt.');push('FUEL RATIO','Ratio carburant');push('FUEL','Ravitaillement');if(['FL TIRE','FR TIRE','RL TIRE','RR TIRE'].some(k=>get(k))){push('FL TIRE','AVG');push('FR TIRE','AVD');push('RL TIRE','ARG');push('RR TIRE','ARD');}else push('TIRES','Pneus');push('DAMAGE','Réparations');push('R WING','Aileron');push('GRILLE','Grilles');pair('F BRAKE DUCT','R BRAKE DUCT','Ducts AV / AR');push('REPLACE BRAKES','Freins');if(raceMode(v))push('DRIVER','Pilote');
