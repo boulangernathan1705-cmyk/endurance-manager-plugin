@@ -79,3 +79,11 @@ Lecture immédiate à la navigation, une seule requête locale en vol, précharg
 - Commandes : vue d'ensemble, sous-pages volant/Black Box, profils, Stream Deck et rotaries. Rotary : un sélecteur et une position édités à la fois ; les chemins SimHub et widgets sont repliés dans les options avancées. Apprentissage confirmé explicitement et annulation à la sortie. Sauvegarde explicite conservée.
 - Mon équipe : liaison et partage facultatifs. Paramètres : modules, mises à jour, assistance ; diagnostic USB et benchmark dans les informations techniques repliées. Les outils d'assistance et de secours ne sont pas supprimés.
 - Tests navigateur des anciennes et nouvelles routes, menu à cinq entrées, configuration repliée, capture rotary et placement natif, lancement depuis l'accueil. Validation matérielle et parcours par des pilotes novices restent à réaliser.
+
+
+## Réactivité de l'écran — benchmark 0.4.2 (02/12/2026)
+
+- L'adresse IP du mur est mémorisée 30 s maximum, invalidée lors d'un changement d'adresse réseau ou du démarrage/arrêt du serveur. Le port et la clé sont toujours lus au moment de construire l'URL : une nouvelle clé est donc immédiate. Aucun changement de l'écoute, de l'authentification ou des flux du mur.
+- La lecture des manifestes Stream Deck (cache FMT 15 s) se fait sur le fil de la requête HTTP avant le passage sur le dispatcher. Le cache partagé FMT est synchronisé. Les lectures Control Mapper et les commandes restent sur leur fil habituel. Le secours WPF FMT conserve son ancien chemin ; ses mesures ne sont pas couvertes ici.
+- Les notes de la version installée sont mémorisées 30 s dans l'écran. Les files d'envoi et sauvegardes restent lues comme avant : leur coût mesuré est faible et leur fraîcheur est importante. Pas de modification du rendu HTML, du moteur LMU ou des fréquences.
+- Mesure avancée : `9f commandes FMT · profils Stream Deck (hors fil SimHub)` isole le coût du scan, `9b` mesure désormais uniquement le travail restant sur le fil graphique.

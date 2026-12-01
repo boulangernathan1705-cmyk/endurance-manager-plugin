@@ -34,6 +34,33 @@ namespace EnduranceManager.SimHub.Replay
             static string Show(double? x) => x.HasValue ? x.Value.ToString("0.###", CultureInfo.InvariantCulture) : "rien";
         }
 
+        static bool ScreenCacheRules()
+        {
+            long now = 0;
+            int reads = 0;
+            var cache = new ScreenReadCache<string>(TimeSpan.FromSeconds(30), () => now);
+            Func<string> resolve = () => { reads++; return reads == 1 ? null : "192.0.2." + reads; };
+            bool ok = cache.Read(resolve) == null && cache.Read(resolve) == null && reads == 1;
+            now = 29 * System.Diagnostics.Stopwatch.Frequency;
+            ok &= cache.Read(resolve) == null && reads == 1;
+            now = 30 * System.Diagnostics.Stopwatch.Frequency;
+            ok &= cache.Read(resolve) == "192.0.2.2" && cache.Read(resolve) == "192.0.2.2" && reads == 2;
+            cache.Invalidate();
+            ok &= cache.Read(resolve) == "192.0.2.3" && reads == 3;
+            // Many HTTP requests after an invalidation share a single refreshed value.
+            cache.Invalidate();
+            var results = new string[16];
+            System.Threading.Tasks.Parallel.For(0, results.Length, i => results[i] = cache.Read(resolve));
+            ok &= reads == 4 && results.All(x => x == "192.0.2.4");
+            // Failed reads are not cached as successful snapshots.
+            cache.Invalidate();
+            try { cache.Read(() => { throw new InvalidOperationException("test"); }); ok = false; }
+            catch (InvalidOperationException) { }
+            ok &= cache.Read(resolve) == "192.0.2.5" && reads == 5;
+            Console.WriteLine("Cache écran (null, expiration, invalidation, concurrence, erreur) : " + (ok ? "OK" : "ECHEC"));
+            return ok;
+        }
+
         static bool WallDataSources()
         {
             bool ok = EnduranceManager.SimHub.Wall.OpponentLevel(null, .76, 80, out var rest) == 76 && rest == "watch/standings LMU"
@@ -180,7 +207,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run();
+            bool allOk = ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);

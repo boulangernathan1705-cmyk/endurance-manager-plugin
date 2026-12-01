@@ -33,6 +33,8 @@ namespace EnduranceManager.SimHub
         public bool Network { get; private set; }
         Thread thread;
         volatile bool running;
+        readonly ScreenReadCache<IPAddress> networkAddress = new ScreenReadCache<IPAddress>(TimeSpan.FromSeconds(30));
+        bool networkEvents;
         public int Port { get; private set; }
         public string Error { get; private set; }
 
@@ -67,6 +69,12 @@ namespace EnduranceManager.SimHub
             }
             if (listener == null) return;
             Error = null;
+            networkAddress.Invalidate();
+            // Subscription follows the server lifetime. TTL remains a fallback if notifications are unavailable.
+            if (!networkEvents)
+            {
+                try { NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged; networkEvents = true; } catch { }
+            }
             running = true;
             thread = new Thread(Loop) { IsBackground = true, Name = "EnduranceManager.Mur" };
             thread.Start();
@@ -75,6 +83,12 @@ namespace EnduranceManager.SimHub
         public void Stop()
         {
             running = false;
+            if (networkEvents)
+            {
+                try { NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged; } catch { }
+                networkEvents = false;
+            }
+            networkAddress.Invalidate();
             try { listener?.Stop(); } catch { }
             listener = null;
         }
@@ -377,18 +391,21 @@ namespace EnduranceManager.SimHub
             {
                 try
                 {
-                    var address = NetworkInterface.GetAllNetworkInterfaces()
+                    // Cache only the IP, never the port or access key (both can change immediately).
+                    var address = networkAddress.Read(() => NetworkInterface.GetAllNetworkInterfaces()
                         .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback
                             && (n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 || n.NetworkInterfaceType == NetworkInterfaceType.Ethernet)
                             && n.GetIPProperties().GatewayAddresses.Any())
                         .SelectMany(n => n.GetIPProperties().UnicastAddresses)
                         .Select(a => a.Address)
-                        .FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a));
+                        .FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a)));
                     return address == null ? null : "http://" + address + ":" + Port + "/" + (string.IsNullOrEmpty(Key) ? "" : "?k=" + Key);
                 }
                 catch { return null; }
             }
         }
+
+        void OnNetworkAddressChanged(object sender, EventArgs args) => networkAddress.Invalidate();
 
         // ── The window ──────────────────────────────────────────────────────────────────────────────────────────────
         // Edge (else Chrome) in application mode: no tabs, no address bar, its own profile so the pilot's browser is not
