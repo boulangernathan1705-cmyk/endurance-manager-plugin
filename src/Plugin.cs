@@ -193,6 +193,14 @@ namespace EnduranceManager.SimHub
         Actions actions;
         readonly RegenSchedule regenSchedule = new RegenSchedule();
 
+        // Même type et même délégué pour les deux noms. Le nom historique est toujours publié.
+        void AttachNamedProperty<T>(string name, Func<T> get)
+        {
+            this.AttachDelegate(name, get);
+            if (PluginPropertyNames.All.TryGetValue(name, out string canonical))
+                this.AttachDelegate(canonical, get);
+        }
+
         public void Init(PluginManager pluginManager)
         {
             Settings = this.ReadCommonSettings("GeneralSettings", () => new Settings { Enabled = false, Share = false });
@@ -205,20 +213,20 @@ namespace EnduranceManager.SimHub
             {
                 int slot = i;
                 string key = "Rotary." + slot + ".";
-                this.AttachDelegate(key + "Name", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.Name);
-                this.AttachDelegate(key + "Label", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.Label);
-                this.AttachDelegate(key + "Position", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.Position);
-                this.AttachDelegate(key + "Widget", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.WidgetId);
-                this.AttachDelegate(key + "Known", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.Known == true);
-                this.AttachDelegate(key + "Visible", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.WindowVisible == true);
+                AttachNamedProperty(key + "Name", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.Name);
+                AttachNamedProperty(key + "Label", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.Label);
+                AttachNamedProperty(key + "Position", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.Position);
+                AttachNamedProperty(key + "Widget", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.WidgetId);
+                AttachNamedProperty(key + "Known", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.Known == true);
+                AttachNamedProperty(key + "Visible", () => Rotary.View(slot, DateTimeOffset.UtcNow)?.WindowVisible == true);
             }
-            this.AttachDelegate("BlackBox.RotaryCount", () => Rotary.BlackBoxCount);
+            AttachNamedProperty("BlackBox.RotaryCount", () => Rotary.BlackBoxCount);
             for (int i = 0; i < 2; i++)
             {
                 int index = i;
                 string key = "BlackBox.Rotary." + (index + 1) + ".";
-                this.AttachDelegate(key + "Label", () => Rotary.BlackBoxLabel(index, DateTimeOffset.UtcNow));
-                this.AttachDelegate(key + "Highlight", () => Rotary.BlackBoxView(index, DateTimeOffset.UtcNow)?.RecentlyChanged == true);
+                AttachNamedProperty(key + "Label", () => Rotary.BlackBoxLabel(index, DateTimeOffset.UtcNow));
+                AttachNamedProperty(key + "Highlight", () => Rotary.BlackBoxView(index, DateTimeOffset.UtcNow)?.RecentlyChanged == true);
             }
             // Each action belongs to a module: listed in SimHub only while its module is on (Actions.cs, SimHub 9.13.6+).
             actions = new Actions(this);
@@ -282,16 +290,16 @@ namespace EnduranceManager.SimHub
                 int slot = k;
                 // The extension already checked against SimHub (reference/simhub-api.txt): same action, same name.
                 actions.Add("Profil" + (slot + 1), () => Settings.Profiles, (manager, button) => Profiles.Press(slot), (manager, button) => Profiles.Release(slot));
-                this.AttachDelegate("Profils." + (slot + 1) + ".Nom", () => Profiles.NameAt(slot));
+                AttachNamedProperty("Profils." + (slot + 1) + ".Nom", () => Profiles.NameAt(slot));
                 // For the Stream Deck profile (streamdeck/): the key lit when this profile is the car's, and its title with
                 // « conseillé » when the track's wetness asks for it.
-                this.AttachDelegate("Profils." + (slot + 1) + ".Actif", () => Settings.Profiles && Profiles.NameAt(slot) != "" && Profiles.NameAt(slot) == Profiles.Active);
-                this.AttachDelegate("Profils." + (slot + 1) + ".Conseille", () => Settings.Profiles && Profiles.NameAt(slot) != "" && Profiles.NameAt(slot) == Profiles.ForWeather);
-                this.AttachDelegate("Profils." + (slot + 1) + ".DeckNom", () => {
+                AttachNamedProperty("Profils." + (slot + 1) + ".Actif", () => Settings.Profiles && Profiles.NameAt(slot) != "" && Profiles.NameAt(slot) == Profiles.Active);
+                AttachNamedProperty("Profils." + (slot + 1) + ".Conseille", () => Settings.Profiles && Profiles.NameAt(slot) != "" && Profiles.NameAt(slot) == Profiles.ForWeather);
+                AttachNamedProperty("Profils." + (slot + 1) + ".DeckNom", () => {
                     string name = Profiles.NameAt(slot) ?? "";
                     return name.Length > 8 ? name.Substring(0, 7) + "…" : name.Length == 0 ? "—" : name;
                 });
-                this.AttachDelegate("Profils." + (slot + 1) + ".Titre", () =>
+                AttachNamedProperty("Profils." + (slot + 1) + ".Titre", () =>
                 {
                     string name = Profiles.NameAt(slot);
                     bool advised = Settings.Profiles && name != "" && name == Profiles.ForWeather && name != Profiles.Active;
@@ -349,33 +357,33 @@ namespace EnduranceManager.SimHub
             profileRoles = new BlackBoxRoles(() => PluginManager ?? pluginManager, profilePress, profileRelease, "EM - Profil");
             if (Settings.Profiles) profileRoles.Start();
             // Where the roles stand (created, Control Mapper missing…), readable in SimHub's property list.
-            this.AttachDelegate("BlackBox.Roles", () => blackBoxRoles.Status);
-            this.AttachDelegate("Profils.Actif", () => Settings.Profiles ? Profiles.Active ?? "" : "");
-            this.AttachDelegate("Profils.Applique", () => Settings.Profiles ? Profiles.Applied ?? "" : "");
-            this.AttachDelegate("Profils.NonActif", () => Settings.Profiles && Profiles.NotActive);
-            this.AttachDelegate("Profils.Meteo", () => Settings.Profiles ? Profiles.ForWeather ?? "" : "");
-            this.AttachDelegate("Profils.AChanger", () => Settings.Profiles && Profiles.ToChange);
-            this.AttachDelegate("Profils.Humidite", () => Profiles.Wetness);
-            this.AttachDelegate("Profils.Message", () => Settings.Profiles ? Profiles.Message : "");
+            AttachNamedProperty("BlackBox.Roles", () => blackBoxRoles.Status);
+            AttachNamedProperty("Profils.Actif", () => Settings.Profiles ? Profiles.Active ?? "" : "");
+            AttachNamedProperty("Profils.Applique", () => Settings.Profiles ? Profiles.Applied ?? "" : "");
+            AttachNamedProperty("Profils.NonActif", () => Settings.Profiles && Profiles.NotActive);
+            AttachNamedProperty("Profils.Meteo", () => Settings.Profiles ? Profiles.ForWeather ?? "" : "");
+            AttachNamedProperty("Profils.AChanger", () => Settings.Profiles && Profiles.ToChange);
+            AttachNamedProperty("Profils.Humidite", () => Profiles.Wetness);
+            AttachNamedProperty("Profils.Message", () => Settings.Profiles ? Profiles.Message : "");
             // The popup of a first press (what the profile changes, waiting for the second), also for the dashes.
-            this.AttachDelegate("Profils.Popup", () => PopupNow != null);
-            this.AttachDelegate("Profils.Popup.Titre", () => PopupNow?.Title ?? "");
-            this.AttachDelegate("Profils.Popup.Lignes", () => PopupNow is Profiles.PopupView v ? string.Join("\n", v.Drive.Concat(v.Pit).Select(x => x.Label + " " + x.Now + " → " + x.Next)) : "");
-            this.AttachDelegate("Profils.Popup.Aide", () => PopupNow?.Help ?? "");
-            this.AttachDelegate("Profils.Popup.Confirmer", () => PopupNow?.Confirm ?? false);
+            AttachNamedProperty("Profils.Popup", () => PopupNow != null);
+            AttachNamedProperty("Profils.Popup.Titre", () => PopupNow?.Title ?? "");
+            AttachNamedProperty("Profils.Popup.Lignes", () => PopupNow is Profiles.PopupView v ? string.Join("\n", v.Drive.Concat(v.Pit).Select(x => x.Label + " " + x.Now + " → " + x.Next)) : "");
+            AttachNamedProperty("Profils.Popup.Aide", () => PopupNow?.Help ?? "");
+            AttachNamedProperty("Profils.Popup.Confirmer", () => PopupNow?.Confirm ?? false);
             try { popup = ProfilePopup.Start(this); } catch (Exception e) { EnduranceManager.SimHub.Report.Log("popup", e.Message); }
-            this.AttachDelegate("Status", () => Status);
-            this.AttachDelegate("LapsRecorded", () => laps);
-            this.AttachDelegate("Enabled", () => Settings.Enabled);
+            AttachNamedProperty("Status", () => Status);
+            AttachNamedProperty("LapsRecorded", () => laps);
+            AttachNamedProperty("Enabled", () => Settings.Enabled);
             // The overlays' figures (Practice.cs), for the Dash Studio overlays (Dashes.cs) and any dashboard.
-            this.AttachDelegate("Essais.EnPiste", () => Practice.OnTrack);
-            this.AttachDelegate("Essais.EnEssais", () => Practice.InPractice);
-            this.AttachDelegate("Essais.EnCourse", () => Practice.InRace);
-            this.AttachDelegate("Essais.NonCompte", () => Practice.View.NotCounted);
-            this.AttachDelegate("Essais.Couleur", () => Practice.View.Color);
+            AttachNamedProperty("Essais.EnPiste", () => Practice.OnTrack);
+            AttachNamedProperty("Essais.EnEssais", () => Practice.InPractice);
+            AttachNamedProperty("Essais.EnCourse", () => Practice.InRace);
+            AttachNamedProperty("Essais.NonCompte", () => Practice.View.NotCounted);
+            AttachNamedProperty("Essais.Couleur", () => Practice.View.Color);
             // The stint length changes while driving (a new strategy): two actions to map to wheel buttons in SimHub
             // (Contrôles et événements), shown in the overlays as « vs 8,33 % (12 t.) ».
-            this.AttachDelegate("Essais.ToursParRelais", () => Settings.StintLaps);
+            AttachNamedProperty("Essais.ToursParRelais", () => Settings.StintLaps);
             actions.Add("ToursParRelaisPlus", () => Settings.Overlays, (manager, button) => SetStintLaps(Settings.StintLaps + 1));
             actions.Add("ToursParRelaisMoins", () => Settings.Overlays, (manager, button) => SetStintLaps(Settings.StintLaps - 1));
             actions.Add("CockpitLancer", () => Settings.Displays?.Any(a => !string.IsNullOrEmpty(a.Monitor)) == true, (manager, button) => CockpitAction(true));
@@ -387,55 +395,55 @@ namespace EnduranceManager.SimHub
             foreach (var (name, block) in new (string, Func<PracticeView, PracticeView.Block>)[] { ("Tour", view => view.Lap), ("Energie", view => view.Energy), ("Usure", view => view.Wear) })
             {
                 string at = "Essais." + name + ".";
-                this.AttachDelegate(at + "Titre", () => block(Practice.View).Title);
-                this.AttachDelegate(at + "Valeur", () => block(Practice.View).Value);
-                this.AttachDelegate(at + "Ecart", () => block(Practice.View).Delta);
-                this.AttachDelegate(at + "EcartCouleur", () => block(Practice.View).DeltaColor);
-                this.AttachDelegate(at + "Vise", () => block(Practice.View).Target);
-                this.AttachDelegate(at + "Moi", () => block(Practice.View).Me);
-                this.AttachDelegate(at + "MoiCouleur", () => block(Practice.View).MeColor);
-                this.AttachDelegate(at + "Equipe", () => block(Practice.View).Team);
-                this.AttachDelegate(at + "Meilleur", () => block(Practice.View).Best);
-                this.AttachDelegate(at + "MeilleurCouleur", () => Practice.Violet);
-                this.AttachDelegate(at + "Nombre", () => block(Practice.View).Number);
-                this.AttachDelegate(at + "ViseNombre", () => block(Practice.View).TargetNumber);
+                AttachNamedProperty(at + "Titre", () => block(Practice.View).Title);
+                AttachNamedProperty(at + "Valeur", () => block(Practice.View).Value);
+                AttachNamedProperty(at + "Ecart", () => block(Practice.View).Delta);
+                AttachNamedProperty(at + "EcartCouleur", () => block(Practice.View).DeltaColor);
+                AttachNamedProperty(at + "Vise", () => block(Practice.View).Target);
+                AttachNamedProperty(at + "Moi", () => block(Practice.View).Me);
+                AttachNamedProperty(at + "MoiCouleur", () => block(Practice.View).MeColor);
+                AttachNamedProperty(at + "Equipe", () => block(Practice.View).Team);
+                AttachNamedProperty(at + "Meilleur", () => block(Practice.View).Best);
+                AttachNamedProperty(at + "MeilleurCouleur", () => Practice.Violet);
+                AttachNamedProperty(at + "Nombre", () => block(Practice.View).Number);
+                AttachNamedProperty(at + "ViseNombre", () => block(Practice.View).TargetNumber);
             }
             // The race figures under NeoRed's names (EnduranceManagerPlugin.Energy.VE.Current_%…), for any dashboard.
             foreach (var (name, get) in Course.Properties) this.AttachDelegate(name, () => { courseSeen.Seen(); return get(Course.View); });
             foreach (var (name, get) in BlackBoxPages.Properties()) this.AttachDelegate(name, blackBoxSeen.Wrap(get));
             // Which screens read the plugin now, to check in SimHub's property list that a closed one costs nothing.
-            this.AttachDelegate("Ecrans", () => string.Join(", ", new[] { courseSeen.Now ? "chiffres" : null, blackBoxSeen.Now ? "black box" : null, wallSeen.Now ? "mur" : null }.Where(x => x != null)));
+            AttachNamedProperty("Ecrans", () => string.Join(", ", new[] { courseSeen.Now ? "chiffres" : null, blackBoxSeen.Now ? "black box" : null, wallSeen.Now ? "mur" : null }.Where(x => x != null)));
             // What LMU Drive reads of the car and the session (Telemetry.cs, plugin 2.5), from the last reading.
             foreach (var (name, get) in Telemetry.Properties) this.AttachDelegate(name, () => latest is Sample s ? get(s) : null);
-            this.AttachDelegate("StreamDeck.PitRequestState", () => Telemetry.PitRequestStateFromScoring(deckPitScoring));
-            this.AttachDelegate("StreamDeck.PitScoringRaw", () => deckPitScoring);
-            this.AttachDelegate("StreamDeck.WiperState", () => latest is Sample s && s.Wipers >= 0 && s.Wipers <= 3 ? s.Wipers : -1);
-            this.AttachDelegate("StreamDeck.RegenLevelText", () =>
+            AttachNamedProperty("StreamDeck.PitRequestState", () => Telemetry.PitRequestStateFromScoring(deckPitScoring));
+            AttachNamedProperty("StreamDeck.PitScoringRaw", () => deckPitScoring);
+            AttachNamedProperty("StreamDeck.WiperState", () => latest is Sample s && s.Wipers >= 0 && s.Wipers <= 3 ? s.Wipers : -1);
+            AttachNamedProperty("StreamDeck.RegenLevelText", () =>
             {
                 deckRegenSeen.Seen();
                 return latest is Sample s && s.MotorState > 0 ? GameApi.RegenText(Game.DeckRegenLevel(GameApi.RegenKey(s))) : "—";
             });
-            this.AttachDelegate("StreamDeck.RegenLevel", () => latest is Sample s && s.MotorState > 0 ? Game.DeckRegenLevel(GameApi.RegenKey(s)) : null);
+            AttachNamedProperty("StreamDeck.RegenLevel", () => latest is Sample s && s.MotorState > 0 ? Game.DeckRegenLevel(GameApi.RegenKey(s)) : null);
             // Where the regen value comes from: LMU gives it in the pits and at the pit exit only, never live on track.
-            this.AttachDelegate("StreamDeck.RegenSource", () => latest is Sample s && s.MotorState > 0 && Game.DeckRegen is GameApi.RegenReading r && r.Key == GameApi.RegenKey(s)
+            AttachNamedProperty("StreamDeck.RegenSource", () => latest is Sample s && s.MotorState > 0 && Game.DeckRegen is GameApi.RegenReading r && r.Key == GameApi.RegenKey(s)
                 ? (r.AtPitExit ? "sortie des stands " : "stand ") + r.At.ToString("HH:mm") : "");
-            this.AttachDelegate("StreamDeck.Penalty.Type", () => Settings.CompanionOn && GameState == "track" ? penalties.View.Type : "—");
-            this.AttachDelegate("StreamDeck.Penalty.Text", () => Settings.CompanionOn && GameState == "track" ? penalties.View.Text : "—");
-            this.AttachDelegate("StreamDeck.Penalty.Pending", () => Settings.CompanionOn && GameState == "track" && penalties.View.Pending);
-            this.AttachDelegate("StreamDeck.Penalty.EstimatedLaps", () => Settings.CompanionOn && GameState == "track" ? penalties.View.EstimatedLaps ?? -1 : -1);
-            this.AttachDelegate("Voiture.TourOptimal", () => Computed.Optimal);
-            this.AttachDelegate("Voiture.TourPrevu", () => Computed.Predicted);
-            this.AttachDelegate("Voiture.ChocsRelais", () => Computed.Impacts);
-            this.AttachDelegate("Voiture.BlocagesDernierTour", () => Computed.LockupsLastLap);
-            this.AttachDelegate("Voiture.PlacePrevue", () => Computed.PredictedPlace);
-            this.AttachDelegate("Voiture.Sortie.TempsPerdu", () => Computed.RejoinLoss);
-            this.AttachDelegate("Voiture.Sortie.Place", () => Computed.RejoinPlace);
-            this.AttachDelegate("Voiture.Sortie.EcartDevant", () => Computed.RejoinAhead);
-            this.AttachDelegate("Voiture.Sortie.VoitureDevant", () => Computed.RejoinAheadCar);
-            this.AttachDelegate("Voiture.Sortie.EcartDerriere", () => Computed.RejoinBehind);
-            this.AttachDelegate("Voiture.Sortie.VoitureDerriere", () => Computed.RejoinBehindCar);
-            this.AttachDelegate("Voiture.MicroSecteurs.Optimal", () => Computed.MicroOptimal);
-            for (int k = 0; k < Computed.Micro; k++) { int part = k; this.AttachDelegate("Voiture.MicroSecteurs.Ecart" + (part + 1), () => Computed.MicroDelta[part]); }
+            AttachNamedProperty("StreamDeck.Penalty.Type", () => Settings.CompanionOn && GameState == "track" ? penalties.View.Type : "—");
+            AttachNamedProperty("StreamDeck.Penalty.Text", () => Settings.CompanionOn && GameState == "track" ? penalties.View.Text : "—");
+            AttachNamedProperty("StreamDeck.Penalty.Pending", () => Settings.CompanionOn && GameState == "track" && penalties.View.Pending);
+            AttachNamedProperty("StreamDeck.Penalty.EstimatedLaps", () => Settings.CompanionOn && GameState == "track" ? penalties.View.EstimatedLaps ?? -1 : -1);
+            AttachNamedProperty("Voiture.TourOptimal", () => Computed.Optimal);
+            AttachNamedProperty("Voiture.TourPrevu", () => Computed.Predicted);
+            AttachNamedProperty("Voiture.ChocsRelais", () => Computed.Impacts);
+            AttachNamedProperty("Voiture.BlocagesDernierTour", () => Computed.LockupsLastLap);
+            AttachNamedProperty("Voiture.PlacePrevue", () => Computed.PredictedPlace);
+            AttachNamedProperty("Voiture.Sortie.TempsPerdu", () => Computed.RejoinLoss);
+            AttachNamedProperty("Voiture.Sortie.Place", () => Computed.RejoinPlace);
+            AttachNamedProperty("Voiture.Sortie.EcartDevant", () => Computed.RejoinAhead);
+            AttachNamedProperty("Voiture.Sortie.VoitureDevant", () => Computed.RejoinAheadCar);
+            AttachNamedProperty("Voiture.Sortie.EcartDerriere", () => Computed.RejoinBehind);
+            AttachNamedProperty("Voiture.Sortie.VoitureDerriere", () => Computed.RejoinBehindCar);
+            AttachNamedProperty("Voiture.MicroSecteurs.Optimal", () => Computed.MicroOptimal);
+            for (int k = 0; k < Computed.Micro; k++) { int part = k; AttachNamedProperty("Voiture.MicroSecteurs.Ecart" + (part + 1), () => Computed.MicroDelta[part]); }
             running = true;
             // Below the game and SimHub: when the PC is busy, these threads wait, never the game.
             reader = new Thread(ReadGame) { IsBackground = true, Name = "EnduranceManager.Read", Priority = ThreadPriority.BelowNormal };

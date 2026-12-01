@@ -34,6 +34,24 @@ namespace EnduranceManager.SimHub.Replay
             static string Show(double? x) => x.HasValue ? x.Value.ToString("0.###", CultureInfo.InvariantCulture) : "rien";
         }
 
+        static bool PluginPropertyCatalogue()
+        {
+            var names = PluginPropertyNames.All;
+            var all = Telemetry.Properties.Select(p => p.Name)
+                .Concat(Course.Properties.Select(p => p.Name))
+                .Concat(WallProperties.All.Select(p => p.Name))
+                .Concat(new BlackBoxPages(new BlackBox()).Properties().Select(p => p.name))
+                .Concat(names.Keys).Concat(names.Values).ToArray();
+            bool ok = names.Count == 150
+                && all.Distinct(StringComparer.OrdinalIgnoreCase).Count() == all.Length
+                && names["Rotary.4.Position"] == "Commandes.Rotaries.Rotary4.Position"
+                && names["Profils.6.Nom"] == "Reglages.Profils.Profil6.Nom"
+                && names["Essais.Usure.Nombre"] == "Affichage.Overlays.UsurePneus.ValeurNumerique"
+                && names["Voiture.MicroSecteurs.Ecart10"] == "Calculs.Chronometrage.MicroSecteurs.Secteur10.Delta_s";
+            Console.WriteLine(ok ? "OK catalogue global des propriétés" : "ÉCHEC catalogue global des propriétés");
+            return ok;
+        }
+
         static bool CoursePropertyNames()
         {
             var props = Course.Properties;
@@ -99,7 +117,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run();
+            bool allOk = PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);
