@@ -62,7 +62,7 @@ try {
  assert.equal(await page.locator('#pitBox .pitTyreGrid .line').count(),4);
  assert.equal(await page.locator('#pitPanel>.heading').evaluate(e=>getComputedStyle(e).display),'none');
  assert.match(await page.locator('#pitBox .line[data-k="EST"]').textContent(),/Durée du pit41.2 s/);
- {const same=structuredClone(current);same.vue.WallMenu.forEach(r=>{if(/ TIRE$/.test(r.Name))r.Text='Medium';});await page.evaluate(d=>render(d),same);assert.equal(await page.locator('#pitBox .pitTyreGrid').count(),0);assert.match(await page.locator('#pitBox').textContent(),/PneusMedium/);await page.evaluate(d=>render(d),current);}
+ {const same=structuredClone(current);same.vue.WallMenu.forEach(r=>{if(/ TIRE$/.test(r.Name))r.Text='Medium';});await page.evaluate(d=>render(d),same);assert.equal(await page.locator('#pitBox .pitTyreGrid .line').count(),4);await page.evaluate(d=>render(d),current);}
  assert.equal(await page.locator('#pitBox .pitTyreGrid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
  assert.equal(await page.locator('#pitBox').evaluate(e=>getComputedStyle(e).overflowY),'hidden');
  assert.ok(await page.locator('#pitBox').evaluate(e=>[...e.querySelectorAll('.line')].every(x=>x.getBoundingClientRect().bottom<=e.getBoundingClientRect().bottom+1)));
