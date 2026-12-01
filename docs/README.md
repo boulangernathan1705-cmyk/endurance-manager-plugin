@@ -23,3 +23,5 @@
 | [tests-manuels-0.3.0.md](tests-manuels-0.3.0.md) | Sessions d'essai sur le PC (A à D) |
 | [api-lmu.md](api-lmu.md) | Inventaire des données de Le Mans Ultimate (API locale, mémoire partagée) |
 | [fonctionnement.md](fonctionnement.md) | Description technique détaillée, version par version (ancien README du plugin) |
+
+- [Nomenclature des propriétés SimHub — télémétrie](nomenclature-simhub.md) : correspondances et enrichissements.

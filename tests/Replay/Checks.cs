@@ -34,9 +34,36 @@ namespace EnduranceManager.SimHub.Replay
             static string Show(double? x) => x.HasValue ? x.Value.ToString("0.###", CultureInfo.InvariantCulture) : "rien";
         }
 
+        static bool TelemetryNames()
+        {
+            var props = Telemetry.Properties;
+            var canonical = props.Where(p => p.Name.StartsWith("Telemetrie.", StringComparison.Ordinal)).ToArray();
+            var legacy = props.Where(p => !p.Name.StartsWith("Telemetrie.", StringComparison.Ordinal)).ToArray();
+            bool ok = props.Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() == props.Length
+                && legacy.All(p => canonical.Count(a => ReferenceEquals(a.Get, p.Get)) == 1);
+            var zones = new[] { "Avant", "AvantGauche", "Gauche", "ArriereGauche", "Arriere", "ArriereDroit", "Droite", "AvantDroit" };
+            for (int i = 0; i < zones.Length; i++)
+            {
+                var get = props.Single(p => p.Name == "Telemetrie.Degats.Carrosserie." + zones[i] + ".Niveau").Get;
+                var dents = new int[8]; dents[i] = 2;
+                ok &= Equals(get(new Sample { Dents = dents }), 2)
+                    && Equals(get(new Sample { Dents = new int[8] }), 0)
+                    && get(new Sample()) == null
+                    && get(new Sample { Dents = new int[7] }) == null;
+                dents[i] = 255;
+                ok &= get(new Sample { Dents = dents }) == null;
+            }
+            var tc = props.Single(p => p.Name == "Telemetrie.Electronique.TractionControl.Niveau").Get;
+            ok &= Equals(tc(new Sample { TC = 0, TCMax = 10 }), 0) && tc(new Sample()) == null;
+            var slip = props.Single(p => p.Name == "Telemetrie.Pneus.AVG.GlissementLongitudinal_Fraction").Get;
+            ok &= slip(new Sample()) == null && Equals(slip(new Sample { Wheels = new[] { new Wheel { Slip = -0.5 }, new Wheel(), new Wheel(), new Wheel() } }), -0.5);
+            Console.WriteLine(ok ? "OK nomenclature télémétrie" : "ÉCHEC nomenclature télémétrie");
+            return ok;
+        }
+
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run();
+            bool allOk = TelemetryNames() & Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);
