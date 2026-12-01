@@ -96,6 +96,23 @@ try {
  assert.ok(Math.min(checks.midpoint,7000-checks.midpoint)<.01);assert.equal(checks.stale,10);assert.equal(checks.unconfirmed,null);assert.ok(Math.abs(checks.confirmed.span-450)<1);assert.ok(checks.width>0&&checks.width<300);
  // Entrée officielle : la bande va jusqu'au dernier box (+25 m) ou jusqu'à la sortie observée si elle est plus loin.
  assert.equal(checks.official.entry,6800);assert.ok(checks.official.official);assert.ok(Math.abs(checks.official.span-451)<1);assert.ok(Math.abs(checks.noBoxes.span-451)<1);
+ // Secteurs : géométrie non divisée en tiers, bouclage, code S3=0, limites observées.
+ const sectorChecks=await page.evaluate(()=>{
+  const saved=boundaries;boundaries=[[0,'DÉPART / ARRIVÉE','finish'],[1200,'S2',''],[4500,'S3','']];
+  const geometry=sectorGeometry(7000),pieces=sectorPieces(7000,100,500,geometry);
+  const none=sectorPieces(7000,100,500,null);
+  observeSector('testA',1,1190,false,1,7000);observeSector('testA',1.2,1210,false,2,7000);
+  observeSector('testB',2,1192,false,1,7000);observeSector('testB',2.2,1212,false,2,7000);
+  const observed=sectorGeometry(7000)[1];
+  sectorSamples.clear();sectorEdges[2].length=sectorEdges[3].length=0;boundaries=saved;
+  return {geometry,pieces,none,observed,mapped:[sectorNumber(1),sectorNumber(2),sectorNumber(0),sectorNumber(-1)]};
+ });
+ assert.deepEqual(sectorChecks.geometry,[0,1200,4500,7000]);assert.deepEqual(sectorChecks.mapped,[1,2,3,null]);
+ assert.equal(sectorChecks.pieces[0].sector,3);assert.equal(sectorChecks.pieces[1].sector,1);assert.deepEqual(sectorChecks.none,[]);assert.ok(Math.abs(sectorChecks.observed-1201)<1);
+ current.vue.TrackLength=7000;current.vue.LineAt=0;current.vue.Sector1At=1200/7000;current.vue.Sector2At=4500/7000;await page.evaluate(d=>render(d),current);
+ traffic.cars=[[3,1000,0,false,1,220],[1,1800,0,false,2,220]];
+ await page.waitForFunction(()=>document.querySelector('#currentSector').textContent==='SECTEUR 1'&&document.querySelector('.sectorBand.active[data-sector="1"]:not([hidden])'));
+ assert.equal(await page.locator('.sectorBand[data-sector="2"]:visible').count(),1);
  // Jaune officiel toujours visible, même si l'incident estimé est loin ; préalerte uniquement à 200 m.
  traffic.sectors=[1,0,0];traffic.cars=[[3,1000,0,false,0,220],[1,1400,0,true,0,0],[2,1100,1,true,0,0]];
  await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="1"].hazard'));
