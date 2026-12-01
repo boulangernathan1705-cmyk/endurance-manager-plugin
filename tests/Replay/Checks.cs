@@ -34,6 +34,23 @@ namespace EnduranceManager.SimHub.Replay
             static string Show(double? x) => x.HasValue ? x.Value.ToString("0.###", CultureInfo.InvariantCulture) : "rien";
         }
 
+        static bool DisplayPropertyNames()
+        {
+            var wall = WallProperties.All;
+            var blackBox = new BlackBoxPages(new BlackBox()).Properties().ToArray();
+            var legacyWall = wall.Where(p => p.Name.StartsWith("Mur.", StringComparison.Ordinal)).ToArray();
+            var aliasesWall = wall.Where(p => p.Name.StartsWith("Affichage.Mur.", StringComparison.Ordinal)).ToArray();
+            var legacyBox = blackBox.Where(p => p.name.StartsWith("BlackBox.", StringComparison.Ordinal)).ToArray();
+            var aliasesBox = blackBox.Where(p => p.name.StartsWith("Affichage.BlackBox.", StringComparison.Ordinal)).ToArray();
+            bool ok = wall.Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() == wall.Length
+                && blackBox.Select(p => p.name).Distinct(StringComparer.OrdinalIgnoreCase).Count() == blackBox.Length
+                && legacyWall.Length == aliasesWall.Length && legacyBox.Length == aliasesBox.Length
+                && legacyWall.All(p => aliasesWall.Count(a => ReferenceEquals(a.Get, p.Get)) == 1)
+                && legacyBox.All(p => aliasesBox.Count(a => ReferenceEquals(a.get, p.get)) == 1);
+            Console.WriteLine(ok ? "OK nomenclature affichage" : "ÉCHEC nomenclature affichage");
+            return ok;
+        }
+
         static bool TelemetryNames()
         {
             var props = Telemetry.Properties;
@@ -63,7 +80,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = TelemetryNames() & Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run();
+            bool allOk = DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);
