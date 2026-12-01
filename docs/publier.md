@@ -25,9 +25,13 @@ Le zip de la Release s'installe aussi tout seul : son installeur prend la DLL po
 
 Chaque version affiche son identité « x.y.z (commit) » dans l'onglet Général.
 
-## Clé de signature des mises à jour (0.3.0, une seule fois)
+## Clé de signature des mises à jour (facultative)
 
-Sans elle, les plugins 0.3.0 annoncent les versions mais ne les installent pas seuls (installation à la main).
+Choix de Nathan (01/12/2026) : on fait confiance au site. Sans clé, depuis la 0.4.1, le plugin installe seul la
+version annoncée par `plugin.json` du site (https, sans redirection), si la DLL a exactement la taille et l'empreinte
+SHA-256 annoncées. Les plugins 0.3.0 à 0.4.0 s'installent une dernière fois à la main.
+
+Pour ajouter plus tard une signature (un site piraté ne pourrait plus servir de DLL piégée) :
 
 1. Sur le PC de Nathan, PowerShell : `tools\signature\Creer-cle.ps1`. La clé privée part dans le presse-papiers (une
    sauvegarde chiffrée pour ce compte Windows est faite dans `Documents\Endurance Manager\Signature`) et la clé
