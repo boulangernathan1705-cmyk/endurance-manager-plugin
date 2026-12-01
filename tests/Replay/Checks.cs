@@ -36,12 +36,12 @@ namespace EnduranceManager.SimHub.Replay
 
         static bool WallDataSources()
         {
-            bool ok = Wall.OpponentLevel(null, .76, 80, out var rest) == 76 && rest == "watch/standings LMU"
-                && Wall.OpponentLevel(.5, .76, 80, out var live) == 50 && live == "LiveStandings LMU"
-                && Wall.OpponentLevel(0, .76, 80, out _) == 0
-                && Wall.OpponentLevel(null, null, 65, out var scoring) == 65 && scoring.StartsWith("Scoring")
-                && Wall.OpponentLevel(null, null, 0, out _) == null
-                && Wall.SuspensionFraction(.296) == .296 && Wall.SuspensionFraction(2) == null && Wall.SuspensionFraction(null) == null;
+            bool ok = EnduranceManager.SimHub.Wall.OpponentLevel(null, .76, 80, out var rest) == 76 && rest == "watch/standings LMU"
+                && EnduranceManager.SimHub.Wall.OpponentLevel(.5, .76, 80, out var live) == 50 && live == "LiveStandings LMU"
+                && EnduranceManager.SimHub.Wall.OpponentLevel(0, .76, 80, out _) == 0
+                && EnduranceManager.SimHub.Wall.OpponentLevel(null, null, 65, out var scoring) == 65 && scoring.StartsWith("Scoring")
+                && EnduranceManager.SimHub.Wall.OpponentLevel(null, null, 0, out _) == null
+                && EnduranceManager.SimHub.Wall.SuspensionFraction(.296) == .296 && EnduranceManager.SimHub.Wall.SuspensionFraction(2) == null && EnduranceManager.SimHub.Wall.SuspensionFraction(null) == null;
             Console.WriteLine(ok ? "OK sources mur pilote" : "ÉCHEC sources mur pilote");
             return ok;
         }
