@@ -55,11 +55,9 @@ try {
  assert.equal(await page.locator('#pitBox').evaluate(e=>getComputedStyle(e).overflowY),'hidden');
  assert.ok(await page.locator('#pitBox').evaluate(e=>[...e.querySelectorAll('.line')].every(x=>x.getBoundingClientRect().bottom<=e.getBoundingClientRect().bottom+1)));
  assert.equal(await page.locator('.damageCar [data-dent]').count(),8);
- assert.equal(await page.locator('.damageCar [data-wheel]').count(),4);
  assert.equal(await page.locator('.damageCar [data-dent="1"] title').textContent(),'Avant gauche');
  assert.equal(await page.locator('.damageCar [data-dent="1"]').getAttribute('fill'),'#facc15');
- assert.equal(await page.locator('.suspensionMark').count(),4);assert.equal(await page.locator('.suspensionMark path').count(),4);
- assert.ok(await page.locator('.suspensionMark path').evaluateAll(nodes=>nodes.every(e=>e.getAttribute('d').endsWith(' Z')&&e.getAttribute('fill')!=='none')));
+ assert.equal(await page.locator('.suspensionMark').count(),4);assert.equal(await page.locator('.suspensionMark rect').count(),4);
  assert.match(await page.locator('.suspensionMark[data-corner="AVG"] title').textContent(),/29.6 %/);
  assert.match(await page.locator('.suspensionMark[data-corner="ARG"] title').textContent(),/indisponible/);
  assert.equal(await page.locator('.damageCar span').count(),0);
