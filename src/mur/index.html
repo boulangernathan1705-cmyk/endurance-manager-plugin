@@ -328,6 +328,8 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 .timing .tank small{display:inline;font-size:10px;margin-left:3px;color:inherit}
 #electronicsBox .line,#pitBox .line{font-size:15px;min-height:19px;line-height:1.13}
 #electronicsBox .line b,#pitBox .line b{font-size:16px}
+#electronicsBox .line>span{color:#7dd3fc}
+#electronicsBox .line b{color:#f8fafc}
 #pitBox .pitTyreGrid .line span{color:#94a3b8;font-size:12px}
 #electronicsBox .group h3,#pitBox .group h3{font-size:13px;line-height:15px}
 .cockpit .damageCar svg{width:86px;height:196px}
@@ -743,7 +745,8 @@ function renderRelative(rows){
 }
 function cockpit(v){
 renderRelative(fastRelative(v)??v.WallRelative);
-const groups=[['Traction',[]],['Freinage',[]],['Châssis',[]],['Moteur / hybride',[]]];for(const r of v.WallSettings||[]){const k=String(r.Key),n=String(r.Name),idx=/^TC/i.test(k)?0:/ABS|Bias|Mig|Frein/i.test(k+' '+n)?1:/ARB|sway|châssis/i.test(k+' '+n)?2:3;const label={TC:'TC',TC2:'TC Cut',TCSlip:'TC Slip',Bias:'Répartition',FrontARB:'ARB avant',RearARB:'ARB arrière',MotorMap:'Cartographie'}[k]||n;groups[idx][1].push([k,label,r.Value]);}grouped('electronicsBox',groups);
+const groups=[['Traction',[]],['Freinage',[]],['Châssis',[]],['Moteur / hybride',[]]];for(const r of v.WallSettings||[]){const k=String(r.Key),n=String(r.Name),idx=/^TC/i.test(k)?0:/ABS|Bias|Mig|Frein/i.test(k+' '+n)?1:/ARB|sway|châssis/i.test(k+' '+n)?2:3;// Noms exacts du menu Électronique de LMU.
+const label={TC:'Contrôle de traction',TC2:'TC Power cut',TCSlip:'TC Slip angle',Bias:'Répartition des freins',FrontARB:'ARB avant',RearARB:'ARB arrière',MotorMap:'Cartographie moteur'}[k]||n;groups[idx][1].push([k,label,r.Value]);}grouped('electronicsBox',groups);
 const raw=(v.WallMenu||[]).filter(r=>r.Name&&r.Text), menu=[];
 const get=k=>raw.find(r=>r.Name===k),push=(k,label)=>{const a=get(k);if(a)menu.push([k,label,a.Text]);},pair=(a,b,label)=>{const x=get(a),y=get(b);if(x||y)menu.push([a+'|'+b,label,x&&y&&x.Text===y.Text?x.Text:[x?.Text||'—',y?.Text||'—'].join(' / ')]);};
 push('VIRTUAL ENERGY','Énergie virt.');push('FUEL RATIO','Ratio carburant');push('FUEL','Ravitaillement');if(['FL TIRE','FR TIRE','RL TIRE','RR TIRE'].some(k=>get(k))){push('FL TIRE','AVG');push('FR TIRE','AVD');push('RL TIRE','ARG');push('RR TIRE','ARD');}else push('TIRES','Pneus');push('DAMAGE','Réparations');push('R WING','Aileron');push('GRILLE','Grilles');pair('F BRAKE DUCT','R BRAKE DUCT','Ducts AV / AR');push('REPLACE BRAKES','Freins');if(raceMode(v))push('DRIVER','Pilote');
