@@ -34,7 +34,7 @@ try {
   const visible=[...document.querySelectorAll('#board tr')].filter(e=>e.getBoundingClientRect().bottom<=scroll.bottom+0.5).length;
   return {timing:dims('.timing'),strategy:dims('.strategy78'),electronics:dims('#electronicsPanel'),pit:dims('#pitPanel'),traffic:dims('.lanePanel'),relative:dims('#relativeBox').map((x,i)=>i?x+36+2:x),tyres:dims('#tyres'),energy:dims('#energy78'),inputs:dims('#cockpit>section:last-child'),visible,nav:getComputedStyle(document.querySelector('.tabs')).display,footer:!!document.querySelector('footer')};
  });
- assert.deepEqual(sizes.timing,[1430,546]);assert.deepEqual(sizes.strategy,[457,104]);assert.deepEqual(sizes.electronics,[457,206]);assert.deepEqual(sizes.pit,[457,218]);assert.deepEqual(sizes.traffic,[1896,150]);assert.deepEqual(sizes.inputs,[457,273]);assert.equal(sizes.nav,'none');assert.equal(sizes.footer,false);assert.equal(sizes.visible,10,JSON.stringify(sizes));
+ assert.deepEqual(sizes.timing,[1430,533]);assert.deepEqual(sizes.strategy,[457,104]);assert.deepEqual(sizes.electronics,[1896,34]);assert.deepEqual(sizes.pit,[457,420]);assert.deepEqual(sizes.traffic,[1896,150]);assert.deepEqual(sizes.inputs,[457,230]);assert.equal(sizes.nav,'none');assert.equal(sizes.footer,false);assert.equal(sizes.visible,10,JSON.stringify(sizes));
  if(photos){mkdirSync(photos,{recursive:true});await page.screenshot({path:photos+'/mur-v78-course.png'});}
  await page.locator('[data-stop="1"]').click();assert.ok(await page.locator('#pitpop').isVisible());await page.keyboard.press('2');assert.ok(await page.locator('#fuel').isVisible());assert.ok(!(await page.locator('#race').isVisible()));await page.keyboard.press('1');assert.ok(await page.locator('#race').isVisible());
  for(const session of [0,5,10])for(const [cls,ve] of [['LMH',true],['LMDh',true],['Hypercar',true],['LMGT3',true],['LMP2',false],['LMP3',false],['GTE',false]]){
@@ -56,12 +56,12 @@ try {
  assert.ok(await page.locator('#pitBox').evaluate(e=>[...e.querySelectorAll('.line')].every(x=>x.getBoundingClientRect().bottom<=e.getBoundingClientRect().bottom+1)));
  assert.equal(await page.locator('.damageCar [data-dent]').count(),8);
  assert.equal(await page.locator('.damageCar [data-dent="1"] title').textContent(),'Avant gauche');
- assert.equal(await page.locator('.damageCar [data-dent="1"]').getAttribute('fill'),'#facc15');
+ assert.equal(await page.locator('.damageCar [data-dent="1"]').getAttribute('stroke'),'#f59e0b');
  assert.equal(await page.locator('.suspensionMark').count(),4);
  assert.match(await page.locator('.suspensionMark[data-corner="AVG"] title').textContent(),/29.6 %/);
  assert.match(await page.locator('.suspensionMark[data-corner="ARG"] title').textContent(),/indisponible/);
  assert.equal(await page.locator('.damageCar span').count(),0);
- assert.ok(await page.locator('#electronicsBox .group').count()>0);assert.ok(await page.locator('#pitBox .group').count()>0);
+ assert.ok(await page.locator('#electronicsBox .elec').count()>0);assert.equal(await page.locator('#electronicsBox .elec span').first().textContent(),'TC');assert.equal(await page.locator('#pitBox').evaluate(e=>e.scrollHeight<=e.clientHeight),true);assert.ok(await page.locator('#pitBox .group').count()>0);
  traffic={track:'Spa-Francorchamps',session:10,length:7000,me:3,dist:1000,sector:0,sectors:[0,0,0],yellow:false,cars:[[3,1000,0,false,0],[1,1400,0,false,0],[2,900,1,false,0]],inputs:[72,19,-8,220]};
  await page.waitForFunction(()=>document.querySelectorAll('.trafficItem').length===3&&document.querySelector('#inputStats').textContent.includes('72'));
  // Fast relative must update without changing the slower vue snapshot, and survive a slow redraw.
@@ -90,8 +90,10 @@ try {
  traffic.cars=[[3,1000,0,false,0],[1,1001,0,false,0],[4,1002,0,false,0],[5,1003,0,false,0],[2,900,1,false,0]];
  await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="4"]')&&document.querySelector('.trafficItem[data-id="5"]'));
  const classTops=await page.locator('.trafficItem:not(.pit)').evaluateAll(es=>Object.fromEntries(es.map(e=>[e.dataset.id,e.offsetTop])));
- assert.ok(classTops['1']<classTops['3']&&classTops['3']<classTops['4'],JSON.stringify(classTops));
- assert.equal(await page.locator('.trafficItem.crowded:not(.pit)').count(),1);
+ // Les autres catégories : un petit rond juste au-dessus de la ligne, sans numéro (nous sommes la catégorie la plus rapide).
+ assert.ok(classTops['1']<classTops['3']&&classTops['4']===47&&classTops['5']===47,JSON.stringify(classTops));
+ assert.equal(await page.locator('.trafficItem.other').count(),2);assert.equal(await page.locator('.trafficItem.other .tag').evaluateAll(es=>es.map(e=>e.textContent).join('')),'');
+ assert.equal(await page.locator('.trafficItem[data-id="3"] .tag').textContent(),'4');
  assert.equal(await page.locator('.classLane').count(),0);
  // Mixed category view: one value per car and explicit energy type.
  current.vue.FullStanding[5].TankKind='FUEL';await page.evaluate(d=>render(d),current);await page.locator('[data-filter="all"]').click();

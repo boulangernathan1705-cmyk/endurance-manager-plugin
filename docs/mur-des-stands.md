@@ -71,6 +71,11 @@ Pour chaque voiture : gomme par roue (mémoire LMU, roue de télémétrie à t+8
   les passages ; la voie confirmée est gardée par circuit dans `Documents\Endurance Manager\Stands.json` (route `/pits`,
   `PitMemory.cs`) et relue à la séance suivante. Classement : 10 lignes, les 3 premiers puis 3 devant nous, nous et 3 derrière.
   Badge des stands après le nom.
+- Mur pilote, suite (01/12/2026, Nathan) : sur le trafic, notre catégorie en carrés avec la position dans la catégorie ; les
+  autres catégories en petits ronds juste au-dessus de la ligne, sans numéro, sauf le leader de la catégorie la plus rapide
+  (« 1 ») quand ce n'est pas la nôtre. Électronique sur une ligne en bas de l'écran (façon Lovely), Prochain arrêt sur toute
+  la colonne de droite, sans défilement. Dégâts dessinés comme l'écran de LMU : contour en huit tronçons, roues, suspensions
+  en triangle (« > < »), aileron.
 - Tests navigateur : dimensions, visibilité des lignes, niveaux stables, interpolation circulaire, bornes inconnues/estimées. Fluidité réelle et bornes à valider en session LMU. Aucune modification du flux partagé au site.
 
 ## Pit Wall Foundation (01/12/2026)
