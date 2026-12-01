@@ -47,3 +47,7 @@ Ajouter --show au second appel pour voir le vrai écran pendant le rejeu (néces
 2. Enregistrer des extraits de chaque scénario manquant et conserver des résultats comparables. Mesurer les deux murs en conditions réelles.
 3. Auditer drapeaux et géométrie des stands en lecture seule : vérifier type/coordonnées de watch/trackmap, distance dans le tour, flags exacts ; aucune source officielle présumée. Ne pas changer le rendu avant preuve.
 4. Consolider la chaîne des branches vers une seule PR de publication sur main lorsque les essais sont terminés ; pas de fusion automatique. Ne pas rouvrir de refonte graphique.
+
+## Ajustements pilote du 01/12/2026
+
+Badges PIT/SORTIE/GARAGE orange après le pilote ; gommes 2×2 dans le classement et menu d'arrêt. Le mur conserve indépendamment watch/standings et LiveStandings, priorité à la valeur présente et valide, secours scoring déjà lu (niveau du réservoir dont le type doit être confirmé, infobulle explicite ; zéro scoring seul non interprété). Les suspensions utilisent la réponse getVehicleCondition déjà interrogée, seulement si reçue depuis moins de 12 s, valeurs 0–1 ; gris si absentes, seuils couleur visuels non officiels. Aucun nouveau polling ni modification du flux équipage. Validation réelle de la disponibilité et des unités nécessaire.

@@ -43,9 +43,19 @@ try {
    assert.equal(v.headers.includes('LIMITES'),session===10);if(session===10)assert.equal(v.headers.at(-1),'LIMITES');
    assert.equal(v.wear>0,session===0);assert.equal(v.ve,ve);assert.equal(v.energy.includes('Moyenne relais'),session!==5);assert.ok(!v.energy.includes('Autonomie'));assert.equal(v.strategy.includes('Marge'),session===10);assert.ok(v.counts);
  }
- current=make(10);current.vue.FullStanding[0].Car='BMW M Team WRT 2026 #15:WEC';current.vue.WallMenu[0].Text='100% 49 laps';await page.evaluate(d=>render(d),current);
+ current=make(10);current.vue.FullStanding[0].Pit='AUX STANDS';current.vue.FullStanding[0].TankSource='watch/standings LMU';current.vue.SuspensionDamage=[.296,.223,null,.026];current.vue.FullStanding[0].Car='BMW M Team WRT 2026 #15:WEC';current.vue.WallMenu[0].Text='100% 49 laps';await page.evaluate(d=>render(d),current);
  assert.match(await page.locator('#board tr').first().textContent(),/BMW M Hybrid V8/);
  assert.ok(!(await page.locator('#board tr').first().textContent()).includes('Team WRT'));
+ assert.equal(await page.locator('#board tr').first().locator('.pilotline').locator(':scope > *').first().getAttribute('class'),'pilotname');
+ assert.equal(await page.locator('#board tr').first().locator('.pitstate').count(),1);
+ assert.equal(await page.locator('#board tr').first().locator('.tank').getAttribute('title'),'VE · watch/standings LMU');
+ assert.equal(await page.locator('#board tr').first().locator('.compounds4').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
+ assert.equal(await page.locator('#pitBox .pitTyreGrid .line').count(),4);
+ assert.equal(await page.locator('#pitBox .pitTyreGrid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
+ assert.equal(await page.locator('.suspensionMark').count(),4);
+ assert.match(await page.locator('.suspensionMark[data-corner="AVG"] title').textContent(),/29.6 %/);
+ assert.match(await page.locator('.suspensionMark[data-corner="ARG"] title').textContent(),/indisponible/);
+ assert.equal(await page.locator('.damageCar span').count(),0);
  assert.ok(await page.locator('#electronicsBox .group').count()>0);assert.ok(await page.locator('#pitBox .group').count()>0);
  traffic={track:'Spa-Francorchamps',session:10,length:7000,me:3,dist:1000,sector:0,sectors:[0,0,0],yellow:false,cars:[[3,1000,0,false,0],[1,1400,0,false,0],[2,900,1,false,0]],inputs:[72,19,-8,220]};
  await page.waitForFunction(()=>document.querySelectorAll('.trafficItem').length===3&&document.querySelector('#inputStats').textContent.includes('72'));

@@ -34,6 +34,18 @@ namespace EnduranceManager.SimHub.Replay
             static string Show(double? x) => x.HasValue ? x.Value.ToString("0.###", CultureInfo.InvariantCulture) : "rien";
         }
 
+        static bool WallDataSources()
+        {
+            bool ok = Wall.OpponentLevel(null, .76, 80, out var rest) == 76 && rest == "watch/standings LMU"
+                && Wall.OpponentLevel(.5, .76, 80, out var live) == 50 && live == "LiveStandings LMU"
+                && Wall.OpponentLevel(0, .76, 80, out _) == 0
+                && Wall.OpponentLevel(null, null, 65, out var scoring) == 65 && scoring.StartsWith("Scoring")
+                && Wall.OpponentLevel(null, null, 0, out _) == null
+                && Wall.SuspensionFraction(.296) == .296 && Wall.SuspensionFraction(2) == null && Wall.SuspensionFraction(null) == null;
+            Console.WriteLine(ok ? "OK sources mur pilote" : "ÉCHEC sources mur pilote");
+            return ok;
+        }
+
         static bool SessionReviewProperties()
         {
             var review = new SessionReview();
@@ -147,7 +159,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run();
+            bool allOk = WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);

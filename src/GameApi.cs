@@ -20,6 +20,15 @@ namespace EnduranceManager.SimHub
         public volatile JObject State, Estimate;
         // Every 5 s: car condition and session info (clock, wetness, session name).
         public volatile JObject Condition, Info;
+        sealed class ConditionReading { public JObject Data; public DateTime At; }
+        volatile ConditionReading freshCondition;
+        public JArray FreshSuspension()
+        {
+            var reading = freshCondition;
+            if (reading == null || DateTime.UtcNow - reading.At > TimeSpan.FromSeconds(12)) return null;
+            var values = reading.Data["suspensionDamage"] as JArray;
+            return values?.Count == 4 ? (JArray)values.DeepClone() : null;
+        }
         // Once per session: forecast, session settings, car and track, tyres (optimal temperatures, inventory).
         public volatile JObject Weather, Settings, Loading, Tyres;
         // The setup screen (about 45 KB), once per session with the car standing in the pits or the garage.
@@ -111,7 +120,8 @@ namespace EnduranceManager.SimHub
                 if (now - conditionAt >= TimeSpan.FromSeconds(5))
                 {
                     conditionAt = now;
-                    Condition = Get("rest/garage/getVehicleCondition") ?? Condition;
+                    var condition = Get("rest/garage/getVehicleCondition");
+                    if (condition != null) { Condition = condition; freshCondition = new ConditionReading { Data = condition, At = DateTime.UtcNow }; }
                 }
                 if (now - infoAt >= TimeSpan.FromSeconds(5))
                 {
