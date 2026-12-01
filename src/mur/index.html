@@ -288,10 +288,14 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 .trafficItem.pit .tag{top:0;font-size:15px;line-height:17px}
 .trafficItem.crowded .tag{top:3px;height:16px}
 .right .grouped .group h3{font-size:12px}
-#electronicsBox{grid-template-rows:auto auto;grid-auto-rows:auto}
-#electronicsBox .group:has(>.line:nth-of-type(4)){grid-column:1/-1;columns:2;column-gap:10px}
-#electronicsBox .group:has(>.line:nth-of-type(4)) h3{column-span:all}
-#electronicsBox .line{break-inside:avoid}
+#electronicsBox{grid-template-rows:auto auto;grid-auto-rows:auto;grid-template-columns:minmax(0,1.35fr) minmax(0,.8fr)}
+/* Moteur / hybride : TC à gauche (valeurs courtes), cartographie et recharge à droite (valeurs longues). */
+#electronicsBox .group:has(>.line:nth-of-type(4)){grid-column:1/-1;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);grid-template-rows:auto repeat(3,auto);grid-auto-flow:column;column-gap:12px;align-content:start}
+#electronicsBox .group:has(>.line:nth-of-type(4)) h3{grid-column:1/-1;grid-row:1}
+#electronicsBox .line{align-items:center}
+#electronicsBox .line span,#electronicsBox .line b{white-space:nowrap;overflow-wrap:normal}
+#electronicsBox .line span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#electronicsBox .line b{flex:none;max-width:none}
 .cockpit .wheel .brake{white-space:nowrap}
 .cockpit .damageCar span{font-size:12px}
 .track .pitRoad:before{left:5px;white-space:nowrap;font-size:12px}
