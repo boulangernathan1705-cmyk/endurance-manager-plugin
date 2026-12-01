@@ -1373,3 +1373,7 @@ Les propriétés enregistrées directement dans Plugin.Init utilisent le même d
 | Voiture.MicroSecteurs.Ecart10 | Calculs.Chronometrage.MicroSecteurs.Secteur10.Delta_s |
 
 Le test de catalogue global vérifie l'absence de collision (y compris casse) entre les quatre registres et les propriétés de Plugin.Init. Aucun retrait de propriété. Les enrichissements nécessitant de nouvelles sources, la validation en jeu et la mesure d'impact des alias restent à traiter séparément.
+
+## Consolidation de la version de test
+
+Fusion de la PR #43 (mur V9.1, trafic sur horloge scoring, vitesse native, entrée stands officielle et corrections visuelles) dans la branche de référence #41, sans main. Les aperçus et profils générés de #41 sont conservés jusqu'à leur régénération CI. L'alerte locale jaune conserve le drapeau secteur officiel même si un incident estimé est loin ; confirmation de 0,4 s, bande de proximité à 200 m maximum, fin de proximité au passage. La localisation reste une estimation, pas une position de drapeau certifiée. Les tests navigateur couvrent l'approche, le dépassement, les stands et le retour au vert. Les unités API mécaniques, les nouveaux calculs de bilan de tour et l'historique détaillé d'incidents restent à valider séparément ; aucune donnée fictive.

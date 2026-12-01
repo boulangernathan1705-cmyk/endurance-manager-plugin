@@ -34,7 +34,7 @@ try {
   const visible=[...document.querySelectorAll('#board tr')].filter(e=>e.getBoundingClientRect().bottom<=scroll.bottom+0.5).length;
   return {timing:dims('.timing'),strategy:dims('.strategy78'),electronics:dims('#electronicsPanel'),pit:dims('#pitPanel'),traffic:dims('.lanePanel'),relative:dims('#relativeBox').map((x,i)=>i?x+36+2:x),tyres:dims('#tyres'),energy:dims('#energy78'),inputs:dims('#cockpit>section:last-child'),visible,nav:getComputedStyle(document.querySelector('.tabs')).display,footer:!!document.querySelector('footer')};
  });
- assert.deepEqual(sizes.timing,[1430,546]);assert.deepEqual(sizes.strategy,[457,100]);assert.deepEqual(sizes.electronics,[457,206]);assert.deepEqual(sizes.pit,[457,222]);assert.deepEqual(sizes.traffic,[1896,150]);assert.deepEqual(sizes.inputs,[322,273]);assert.equal(sizes.nav,'none');assert.equal(sizes.footer,false);assert.ok(sizes.visible>=10,JSON.stringify(sizes));
+ assert.deepEqual(sizes.timing,[1430,546]);assert.deepEqual(sizes.strategy,[457,104]);assert.deepEqual(sizes.electronics,[457,206]);assert.deepEqual(sizes.pit,[457,218]);assert.deepEqual(sizes.traffic,[1896,150]);assert.deepEqual(sizes.inputs,[457,273]);assert.equal(sizes.nav,'none');assert.equal(sizes.footer,false);assert.ok(sizes.visible>=10,JSON.stringify(sizes));
  if(photos){mkdirSync(photos,{recursive:true});await page.screenshot({path:photos+'/mur-v78-course.png'});}
  await page.locator('[data-stop="1"]').click();assert.ok(await page.locator('#pitpop').isVisible());await page.keyboard.press('2');assert.ok(await page.locator('#fuel').isVisible());assert.ok(!(await page.locator('#race').isVisible()));await page.keyboard.press('1');assert.ok(await page.locator('#race').isVisible());
  for(const session of [0,5,10])for(const [cls,ve] of [['LMH',true],['LMDh',true],['Hypercar',true],['LMGT3',true],['LMP2',false],['LMP3',false],['GTE',false]]){
@@ -47,7 +47,7 @@ try {
  assert.match(await page.locator('#board tr').first().textContent(),/BMW M Hybrid V8/);
  assert.ok(!(await page.locator('#board tr').first().textContent()).includes('Team WRT'));
  assert.ok(await page.locator('#electronicsBox .group').count()>0);assert.ok(await page.locator('#pitBox .group').count()>0);
- traffic={track:'Spa-Francorchamps',session:10,length:7000,me:3,dist:1000,sector:0,sectors:[0,0,0],yellow:false,cars:[[3,1000,0,false,0],[1,1150,0,false,0],[2,900,1,false,0]],inputs:[72,19,-8,220]};
+ traffic={track:'Spa-Francorchamps',session:10,length:7000,me:3,dist:1000,sector:0,sectors:[0,0,0],yellow:false,cars:[[3,1000,0,false,0],[1,1400,0,false,0],[2,900,1,false,0]],inputs:[72,19,-8,220]};
  await page.waitForFunction(()=>document.querySelectorAll('.trafficItem').length===3&&document.querySelector('#inputStats').textContent.includes('72'));
  assert.ok(await page.locator('.trafficItem.pit').count()===1);
  assert.equal(await page.locator('.lanePanel .heading').count(),0);
@@ -56,20 +56,22 @@ try {
  assert.ok(await page.locator('#pitUnmapped').isVisible());
  const tops=await page.locator('.trafficItem').evaluateAll(nodes=>nodes.map(e=>({pit:e.classList.contains('pit'),top:e.offsetTop})));
  assert.ok(tops.filter(x=>!x.pit).every(x=>x.top===49));assert.ok(tops.filter(x=>x.pit).every(x=>x.top===113));
- // Une voiture très proche reste sur la même voie, même si son numéro est compacté.
+ // Une seule ligne : une voiture collée à la nôtre passe au-dessus (quinconce), sans être compactée.
  traffic.cars=[[3,1000,0,false,0],[1,1001,0,false,0],[2,900,1,false,0]];
- await page.waitForFunction(()=>document.querySelector('.trafficItem.crowded:not(.pit)'));
- assert.equal(await page.locator('.trafficItem.crowded:not(.pit)').evaluate(e=>e.offsetTop),49);
- assert.equal(await page.locator('.trafficItem.alt').count(),0);
- traffic.cars=[[3,1000,0,false,0],[1,1800,0,false,0],[2,900,1,false,0]];
- await page.waitForFunction(()=>!document.querySelector('.trafficItem.crowded:not(.pit)'));
- assert.equal(await page.locator('.trafficItem:not(.pit):not(.us)').evaluate(e=>e.offsetTop),49);
- // Catégories adverses sur deux niveaux stables.
- current.vue.FullStanding[4].ClassName='LMGT3';current.vue.FullStanding[5].ClassName='LMP2';await page.evaluate(d=>render(d),current);
- traffic.cars.push([4,1500,0,false,0],[5,2200,0,false,0]);
- await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="4"].laneAbove')&&document.querySelector('.trafficItem[data-id="5"].laneBelow'));
- const classTops=await page.locator('.trafficItem[data-id="4"],.trafficItem[data-id="5"]').evaluateAll(es=>es.map(e=>e.offsetTop).sort((a,b)=>a-b));
- assert.deepEqual(classTops,[19,79]);
+ await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="1"].laneAbove'));
+ assert.equal(await page.locator('.trafficItem[data-id="1"]').evaluate(e=>e.offsetTop),19);
+ assert.equal(await page.locator('.trafficItem.crowded:not(.pit)').count(),0);
+ // Une troisième voiture au même endroit passe au-dessous.
+ current.vue.FullStanding[4].ClassName='LMGT3';await page.evaluate(d=>render(d),current);
+ traffic.cars=[[3,1000,0,false,0],[1,1001,0,false,0],[4,1002,0,false,0],[2,900,1,false,0]];
+ await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="4"].laneBelow'));
+ assert.equal(await page.locator('.trafficItem[data-id="4"]').evaluate(e=>e.offsetTop),85);
+ // Écartées, elles reviennent sur la ligne, quelle que soit leur catégorie.
+ current.vue.FullStanding[5].ClassName='LMP2';await page.evaluate(d=>render(d),current);
+ traffic.cars=[[3,1000,0,false,0],[1,1800,0,false,0],[2,900,1,false,0],[4,1500,0,false,0],[5,2200,0,false,0]];
+ await page.waitForFunction(()=>document.querySelectorAll('.trafficItem.laneAbove,.trafficItem.laneBelow').length===0&&document.querySelector('.trafficItem[data-id="5"]'));
+ const lineTops=await page.locator('.trafficItem:not(.pit)').evaluateAll(es=>es.map(e=>e.offsetTop));
+ assert.ok(lineTops.every(t=>t===49));
  // Bouclage du tour et bornes estimées après deux observations concordantes.
  const checks=await page.evaluate(()=>{
    const s=[{et:1,d:6990,pit:false},{et:1.2,d:10,pit:false}];
@@ -78,9 +80,25 @@ try {
    pitEdges.entry.push(6802);pitEdges.exit.push(252);const confirmed=pitSpan(7000);
    renderPitRoad(7000,0,3500,d=>930+d/3500*906);
    const width=[...document.querySelectorAll('.pitRoad')].filter(e=>!e.hidden).reduce((sum,e)=>sum+e.offsetWidth,0);
-   return {midpoint,stale,unconfirmed,confirmed,width};
+   const saved=traffic;traffic={...saved,pit:{entry:6800,boxes:300}};const official=pitSpan(7000);traffic={...saved,pit:{entry:6800,boxes:null}};const noBoxes=pitSpan(7000);traffic=saved;
+   return {midpoint,stale,unconfirmed,confirmed,width,official,noBoxes};
  });
  assert.ok(Math.min(checks.midpoint,7000-checks.midpoint)<.01);assert.equal(checks.stale,10);assert.equal(checks.unconfirmed,null);assert.ok(Math.abs(checks.confirmed.span-450)<1);assert.ok(checks.width>0&&checks.width<300);
+ // Entrée officielle : la bande va jusqu'au dernier box (+25 m) ou jusqu'à la sortie observée si elle est plus loin.
+ assert.equal(checks.official.entry,6800);assert.ok(checks.official.official);assert.ok(Math.abs(checks.official.span-451)<1);assert.ok(Math.abs(checks.noBoxes.span-451)<1);
+ // Jaune officiel toujours visible, même si l'incident estimé est loin ; préalerte uniquement à 200 m.
+ traffic.sectors=[1,0,0];traffic.cars=[[3,1000,0,false,0,220],[1,1400,0,true,0,0],[2,1100,1,true,0,0]];
+ await page.waitForFunction(()=>document.querySelector('.trafficItem[data-id="1"].hazard'));
+ assert.match(await page.locator('#yellowNotice').textContent(),/JAUNE S1/);
+ assert.equal(await page.locator('#yellowBand').isVisible(),false);
+ assert.equal(await page.locator('.trafficItem[data-id="2"].hazard').count(),0);
+ traffic.dist=1250;traffic.cars=[[3,1250,0,false,0,220],[1,1400,0,true,0,0],[2,1100,1,true,0,0]];
+ await page.waitForFunction(()=>document.querySelector('#yellowNotice').textContent.includes('INCIDENT EST.'));
+ assert.ok(await page.locator('#yellowBand').isVisible());
+ traffic.dist=1450;traffic.cars=[[3,1450,0,false,0,220],[1,1400,0,true,0,0],[2,1100,1,true,0,0]];
+ await page.waitForFunction(()=>document.querySelector('#yellowNotice').textContent==='⚑ JAUNE S1'&&document.querySelector('#yellowBand').hidden);
+ traffic.sectors=[0,0,0];traffic.cars=[[3,1450,0,false,0,220],[1,1400,0,false,0,0],[2,1100,1,false,0,0]];
+ await page.waitForFunction(()=>document.querySelector('#yellowNotice').textContent===''&&!document.querySelector('.trafficItem.hazard'));
  const cycle=page.locator('#rangeCycle');
  for(const label of ['±500 m','±1 km','±2 km','Tour complet']){await cycle.click();assert.equal(await cycle.textContent(),label);}
  await cycle.click();assert.equal(await page.evaluate(()=>localStorage.getItem('pitwallRange')),'500');
