@@ -466,6 +466,17 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 .trafficItem.pit{top:111px;z-index:4}
 .trafficItem.us:not(.pit) .tag,.trafficItem.us .tag{box-sizing:border-box;width:30px;height:30px;min-width:30px;top:-3.5px;line-height:22px;font-size:18px;font-weight:900;color:#fff;background:var(--cat);border:4px solid #38bdf8;border-radius:4px;outline:0;filter:brightness(1.15) saturate(1.15);box-shadow:0 0 0 2px #04070b,0 0 8px 2px #38bdf866}
 .trafficItem.us{z-index:9}
+/* Cadres du bas sans titre, Classement plus grand (01/12/2026). */
+.cockpit .panel>.heading{display:none}
+.cockpit .panel:has(#damage:not(:empty))>.heading{display:flex}
+.timing td{height:46px;line-height:22px}
+.timing td:nth-child(3){font-size:24px}
+#relativeBox .relativeLine,#relativeBox .relativeLine b{font-size:21px}
+#relativeBox{padding:4px 8px}
+.cockpit .wheel>svg{width:112px;height:112px}
+.cockpit .wheel .temps strong{font-size:32px}
+.cockpit .wheel .temps small{font-size:17px}
+.cockpit .inputChart{height:178px}
 </style></head>
 <body class="pw-body"><main id="dash" class="wall offline"><div id="waiting" role="status">En attente d'une séance LMU</div>
 <header class="panel header"><div class="brand" aria-label="FMT">FMT</div><div id="headerFacts" style="display:flex;gap:26px;align-items:center"></div><div class="hfact setupfact"><span>Setup</span><b id="setup">—</b><small id="car" class="carLabel"></small></div><div id="live" class="live">● HORS LIGNE</div><b id="remaining" class="remaining mono">—</b></header>
@@ -475,6 +486,15 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 <section class="panel lanePanel" aria-label="Trafic en piste"><div class="track" id="lane"><div class="road"></div><div id="sectorBands" aria-hidden="true"></div><div id="classLanes" aria-hidden="true"></div><span id="currentSector" hidden></span><svg id="pitSvg" aria-hidden="true"><defs><linearGradient id="pitAsphalt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#232d3b"/><stop offset="1" stop-color="#1b2430"/></linearGradient><pattern id="pitHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="#e2e8f0cc"/></pattern></defs></svg><div class="pitRoad" id="pitRoad0" hidden></div><div class="pitRoad" id="pitRoad1" hidden></div><span id="pitUnmapped" hidden>STANDS · MESURE EN COURS</span><div class="centerline"></div><div class="yellowBand" id="yellowBand" hidden></div><span class="yellowNotice" id="yellowNotice" aria-live="polite"></span><button type="button" id="rangeCycle" title="Changer la distance affichée" aria-label="Changer la distance affichée">Tour complet</button></div></section>
 <div id="cockpit" class="cockpit"><section class="panel"><div class="heading">RELATIF <span class="small">Black Box</span></div><div class="compact" id="relativeBox"></div></section><section class="panel"><div class="heading">PNEUMATIQUES <span class="small" id="damage"></span></div><div class="tyregrid" id="tyres"></div></section><section class="panel"><div class="heading">ÉNERGIE &amp; CONSOMMATION</div><div class="energybody" id="energy78"></div></section><section class="panel"><div class="heading">COMMANDES <span class="small">10 dernières secondes</span></div><div class="compact"><canvas id="inputChart" class="inputChart" width="600" height="240"></canvas><div id="inputStats" class="inputStats"></div><div id="inputMeta" class="inputMeta"></div></div></section></div>
 <div id="pitpop" class="pitpop" hidden role="status"></div></main><script>
+// Durée du pit = traversée de la voie (temps voie - temps à l'arrêt, médiane des arrêts vus) + arrêt estimé par le jeu.
+// Sans arrêt vu sur ce circuit : l'arrêt seul.
+const laneDrives=new Map();
+function pitTotal(v){
+ const key=v.Track||'';for(const r of v.FullStanding||[])if(r.PitLane>r.PitBox&&r.PitBox>=0&&r.PitLap!=null){let m=laneDrives.get(key);if(!m)laneDrives.set(key,m=new Map());m.set(r.Id+'|'+r.PitLap,r.PitLane-r.PitBox);if(m.size>40)m.delete(m.keys().next().value);}
+ const drives=[...(laneDrives.get(key)?.values()||[])].sort((a,b)=>a-b),drive=drives.length?drives[drives.length>>1]:null;
+ if(v.WallPitEstimate==null)return null;return drive==null?v.WallPitEstimate:Math.round((drive+v.WallPitEstimate)*10)/10;
+}
+
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), val=s=>s==null||s===''?'—':s;
 const num=s=>{if(s==null||s==='')return null;const n=parseFloat(String(s).replace(',','.'));return Number.isFinite(n)?n:null;};
 const css=s=>/^#[0-9a-f]{8}$/i.test(s||'')?'#'+s.slice(3):/^#[0-9a-f]{6}$/i.test(s||'')?s:'#94a3b8';
@@ -635,8 +655,8 @@ function pitSpan(l){
  // Les passages observés en piste fixent la voie ; en attendant : les stands gardés de ce circuit, sinon la mesure LMU.
  if(pitFixedExit==null&&observedExit!=null)pitFixedExit=observedExit;
  if(pitFixedEntry==null&&observedEntry!=null){
-  const valid=Number.isFinite(official?.entry)&&official.entry>=0&&official.entry<l&&Math.abs(wrap(official.entry-observedEntry,l))<=30;
-  const entry=valid?official.entry:observedEntry;
+  // Le point du jeu (PitEntryDist) tombe après le vrai début de la bretelle (Long Beach, 01/12/2026) : les passages vus en piste priment.
+  const valid=false,entry=observedEntry;
   if(pitFixedExit==null||(mod(pitFixedExit-entry,l)>5&&mod(pitFixedExit-entry,l)<l/2)){pitFixedEntry=entry;pitOfficialEntry=valid?entry:null;}
  }
  if(pitFixedEntry==null||pitFixedExit==null)return pitSaved||apiPit(official,l);
@@ -887,7 +907,7 @@ const get=k=>raw.find(r=>r.Name===k),push=(k,label)=>{const a=get(k);if(a)menu.p
 if(['FL TIRE','FR TIRE','RL TIRE','RR TIRE'].some(get)){push('FL TIRE','AVG');push('FR TIRE','AVD');push('RL TIRE','ARG');push('RR TIRE','ARD');}else push('TIRES','Pneus');push('DAMAGE','Dégâts');push('R WING','Aileron');push('GRILLE','Grille');push('F BRAKE DUCT','Conduit frein avant');push('R BRAKE DUCT','Conduit frein arr');push('REPLACE BRAKES','Remplacer les freins');if(raceMode(v))push('DRIVER','Pilote');
 const used=new Set(['VIRTUAL ENERGY','FUEL RATIO','FUEL','TIRES','FL TIRE','FR TIRE','RL TIRE','RR TIRE','DAMAGE','R WING','GRILLE','F BRAKE DUCT','R BRAKE DUCT','REPLACE BRAKES','DRIVER','FL PRESS','FR PRESS','RL PRESS','RR PRESS']);
 for(const x of raw)if(!used.has(x.Name))menu.push([x.Name,x.Label||x.Name,x.Text]);
-const pitGroups=[['Ravitaillement',[]],['Pneumatiques',[]],['Réparations',[]],['Réglages',[]]];for(const [k,n,value] of menu){const i=/ENERGY|FUEL/.test(k)?0:/TIRE/.test(k)?1:/DAMAGE|REPLACE BRAKES/.test(k)?2:3;pitGroups[i][1].push([k,n.replace('Pneus AVG / AVD','AVG / AVD').replace('Pneus ARG / ARD','ARG / ARD'),String(value).replace(/Aucun changement/gi,'Inchangé')]);}pitGroups.push(['Arrêt',[['EST','Durée du pit',fmt(v.WallPitEstimate,'s')]]]);grouped('pitBox',pitGroups);fitPitLines();
+const pitGroups=[['Ravitaillement',[]],['Pneumatiques',[]],['Réparations',[]],['Réglages',[]]];for(const [k,n,value] of menu){const i=/ENERGY|FUEL/.test(k)?0:/TIRE/.test(k)?1:/DAMAGE|REPLACE BRAKES/.test(k)?2:3;pitGroups[i][1].push([k,n.replace('Pneus AVG / AVD','AVG / AVD').replace('Pneus ARG / ARD','ARG / ARD'),String(value).replace(/Aucun changement/gi,'Inchangé')]);}pitGroups.push(['Arrêt',[['EST','Durée du pit',fmt(pitTotal(v),'s')]]]);grouped('pitBox',pitGroups);fitPitLines();
 $('pitPanel').classList.toggle('alert',(v.FullStanding||[]).some(r=>r.Us&&r.Pit==='AUX STANDS'));$('tyres').closest('.panel').classList.toggle('critical',!!v.DamageAlert);$('context').closest('.panel').classList.toggle('critical',!!v.EnergyAlert);$('lane').closest('.panel').classList.toggle('alert',!!v.Yellow);
 if(!v.Live)inputHistory=[];if(v.Live&&traffic&&performance.now()-trafficAt<500&&Array.isArray(traffic.inputs))updateInputs({...v,Throttle:traffic.inputs[0],Brake:traffic.inputs[1],Steer:traffic.inputs[2],Speed:traffic.inputs[3]});else updateInputs(v);
 }
