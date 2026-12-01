@@ -208,7 +208,7 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 .cockpit .inputMeta{font-size:13px}
 /* V8 */ .wall{grid-template-rows:60px 546px 174px 249px}
 .header{padding:3px 18px}
-.right{gap:9px;grid-template-rows:104px 150px 274px}
+.right{gap:9px;grid-template-rows:104px 172px 252px}
 .timing th{font-size:13px;color:#cfdae8}
 .cockpit{gap:9px;grid-template-columns:380px 580px 452px 457px}
 .cockpit .tyregrid{flex:1;height:auto;grid-template-columns:minmax(0,1fr) 86px minmax(0,1fr);padding:4px 12px;gap:2px 6px}
@@ -417,7 +417,11 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 #pitPanel #pitEstimate{position:absolute;top:3px;right:9px;z-index:1;font:700 16px/16px var(--pw-mono);background:#10161e;padding-left:6px}
 #pitBox .pitTyres{display:flex;flex-direction:column;gap:3px}
 #pitBox .pitTyres .group{width:100%}
-#pitBox .line{font-size:16px;min-height:26px}
+#pitBox .line{font-size:15px;min-height:25px}
+#pitBox .line b{font-size:17px}
+#electronicsBox .line{font-size:16px;min-height:22px}
+#electronicsBox .line b{font-size:17px}
+#electronicsBox{row-gap:6px}
 #pitBox .line b{font-size:17px;white-space:nowrap}
 #pitBox .pitColumn .line span,#pitBox .group>.line span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pitBox .group>.line{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -762,7 +766,7 @@ let inputHistory=[],inputKey='',inputAt=0;const changedValues=new Map();
 function lines(id,rows){const now=performance.now();set(id,rows.length?rows.map(([key,name,value])=>{const k=id+key,old=changedValues.get(k);const until=old&&old.value!==value?now+2000:old?.until||0;changedValues.set(k,{value,until});return '<div class="line '+(until>now?'changed':'')+'"><span title="'+esc(name)+'">'+esc(name)+'</span><b>'+esc(val(value))+'</b></div>';}).join(''):'<span class="small">En attente de données LMU</span>');}
 function grouped(id,groups){const now=performance.now();const renderGroup=([title,rows])=>rows.length?'<section class="group"><h3>'+esc(title)+'</h3>'+(id==='pitBox'&&title==='Pneumatiques'&&rows.some(r=>/^[FR][LR] TIRE$/.test(r[0]))?'<div class="pitTyreGrid">':'')+rows.map(([key,name,value])=>{const k=id+key,old=changedValues.get(k),until=old&&old.value!==value?now+2000:old?.until||0;changedValues.set(k,{value,until});return '<div class="line '+(until>now?'changed':'')+'"><span>'+esc(name)+'</span><b>'+esc(val(value))+'</b></div>';}).join('')+(id==='pitBox'&&title==='Pneumatiques'&&rows.some(r=>/^[FR][LR] TIRE$/.test(r[0]))?'</div>':'')+'</section>':'';
 const empty='<span class="small">En attente de données LMU</span>';if(id!=='pitBox'){set(id,groups.map(renderGroup).join('')||empty);return;}
-const [fuel,tyres,repairs,settings]=groups.map(renderGroup);set(id,fuel||tyres||repairs||settings?'<div class="pitTyres">'+tyres+fuel+'</div><div class="pitColumn">'+repairs+'</div><div class="pitColumn">'+settings+'</div>':empty);}
+const [fuel,tyres,repairs,settings]=groups.map(renderGroup);const grid=tyres.includes('pitTyreGrid');set(id,fuel||tyres||repairs||settings?(grid?'<div class="pitTyres">'+tyres+'</div><div class="pitColumn">'+fuel+repairs:'<div class="pitColumn">'+tyres+fuel+repairs)+'</div><div class="pitColumn">'+settings+'</div>':empty);}
 // The fast scoring frame owns the relative while fresh; slow snapshots cannot overwrite it.
 function fastRelative(v){
  return traffic&&v.Live&&traffic.track===v.Track&&traffic.session===v.SessionCode&&performance.now()-trafficAt<=1500&&Array.isArray(traffic.relative)?traffic.relative:null;
@@ -778,7 +782,7 @@ const full={TC:'Contrôle de traction',TC2:'TC Power cut',TCSlip:'TC Slip angle'
 const label={'Répartition des freins':'Répartition','Niveau de recharge':'Recharge'}[full]||full;groups[idx][1].push([k,label,r.Value]);}grouped('electronicsBox',groups);
 const raw=(v.WallMenu||[]).filter(r=>r.Name&&r.Text), menu=[];
 const get=k=>raw.find(r=>r.Name===k),push=(k,label)=>{const a=get(k);if(a)menu.push([k,label,a.Text]);},pair=(a,b,label)=>{const x=get(a),y=get(b);if(x||y)menu.push([a+'|'+b,label,x&&y&&x.Text===y.Text?x.Text:[x?.Text||'—',y?.Text||'—'].join(' / ')]);};
-push('VIRTUAL ENERGY','Énergie Virtuelle');push('FUEL RATIO','Ratio carburant');push('FUEL','Ravitaillement');const four=['FL TIRE','FR TIRE','RL TIRE','RR TIRE'].map(get);if(four.every(t=>t)&&four.every(t=>t.Text===four[0].Text))menu.push(['TIRES','Pneus',four[0].Text]);else if(four.some(t=>t)){push('FL TIRE','AVG');push('FR TIRE','AVD');push('RL TIRE','ARG');push('RR TIRE','ARD');}else push('TIRES','Pneus');push('DAMAGE','Dégâts');push('R WING','Aileron');push('GRILLE','Grille');pair('F BRAKE DUCT','R BRAKE DUCT','Ducts AV / AR');push('REPLACE BRAKES','Remplacer les freins');if(raceMode(v))push('DRIVER','Pilote');
+{const e=get('VIRTUAL ENERGY');if(e)menu.push(['VIRTUAL ENERGY','Énergie Virtuelle',String(e.Text).replace(/\s*(\d+)\s*laps?\b/i,' $1T')]);}push('FUEL RATIO','Ratio carburant');push('FUEL','Ravitaillement');const four=['FL TIRE','FR TIRE','RL TIRE','RR TIRE'].map(get);if(four.every(t=>t)&&four.every(t=>t.Text===four[0].Text))menu.push(['TIRES','Pneus',four[0].Text]);else if(four.some(t=>t)){push('FL TIRE','AVG');push('FR TIRE','AVD');push('RL TIRE','ARG');push('RR TIRE','ARD');}else push('TIRES','Pneus');push('DAMAGE','Dégâts');push('R WING','Aileron');push('GRILLE','Grille');pair('F BRAKE DUCT','R BRAKE DUCT','Ducts AV / AR');push('REPLACE BRAKES','Remplacer les freins');if(raceMode(v))push('DRIVER','Pilote');
 const used=new Set(['VIRTUAL ENERGY','FUEL RATIO','FUEL','TIRES','FL TIRE','FR TIRE','RL TIRE','RR TIRE','DAMAGE','R WING','GRILLE','F BRAKE DUCT','R BRAKE DUCT','REPLACE BRAKES','DRIVER','FL PRESS','FR PRESS','RL PRESS','RR PRESS']);
 for(const x of raw)if(!used.has(x.Name))menu.push([x.Name,x.Label||x.Name,x.Text]);
 const pitGroups=[['Ravitaillement',[]],['Pneumatiques',[]],['Réparations',[]],['Réglages',[]]];for(const [k,n,value] of menu){const i=/ENERGY|FUEL/.test(k)?0:/TIRE/.test(k)?1:/DAMAGE|REPLACE BRAKES/.test(k)?2:3;pitGroups[i][1].push([k,n.replace('Pneus AVG / AVD','AVG / AVD').replace('Pneus ARG / ARD','ARG / ARD'),String(value).replace(/Aucun changement/gi,'Inchangé')]);}grouped('pitBox',pitGroups);txt('pitEstimate',fmt(v.WallPitEstimate,'s'));
