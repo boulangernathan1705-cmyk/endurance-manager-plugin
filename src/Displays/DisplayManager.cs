@@ -26,6 +26,7 @@ namespace EnduranceManager.SimHub
         Screen[] screens = new Screen[0];
         DateTime nextScreens;
         bool stopped;
+        readonly TrackEntry trackEntry = new TrackEntry();
 
         public DisplayManager(EnduranceManagerPlugin plugin, Dispatcher dispatcher)
         {
@@ -95,6 +96,11 @@ namespace EnduranceManager.SimHub
                 Refresh();
             });
         }
+
+        public void FromButton(bool launch) => dispatcher.BeginInvoke(new Action(() => {
+            try { if (launch) Launch("all"); else Close("all"); }
+            catch (Exception e) { Report.Error("Commande cockpit", e); }
+        }), DispatcherPriority.Background);
 
         public void Close(string tool)
         {
@@ -180,7 +186,12 @@ namespace EnduranceManager.SimHub
         {
             if (stopped) return;
             try {
-                if (wanted.Count>0 && DateTime.UtcNow>=nextScreens) Scan();
+                var nowUtc = DateTime.UtcNow;
+                var automatic = Config.Where(a=>a.AutoTrack && !string.IsNullOrEmpty(a.Monitor)).ToArray();
+                if (automatic.Length == 0) trackEntry.Reset();
+                else if (trackEntry.Update(plugin.CockpitOnTrack, nowUtc))
+                    foreach (var a in automatic.Where(a=>Enabled(a.Tool))) { errors.Remove(a.Tool); wanted.Add(a.Tool); }
+                if (wanted.Count>0 && nowUtc>=nextScreens) Scan();
                 foreach (var key in wanted.ToArray()) {
                     var a=Config.FirstOrDefault(x=>x.Tool==key);
                     if (a==null || !Enabled(key)) { wanted.Remove(key); CloseWindow(key); continue; }
@@ -216,8 +227,9 @@ namespace EnduranceManager.SimHub
                 }
             } catch(Exception e) { Report.Error("Gestionnaire d'écrans",e); }
             timer.Interval=TimeSpan.FromMilliseconds(wanted.Any(k=>k.StartsWith("rotary"))?100:500);
-            if(wanted.Count>0 && !timer.IsEnabled)timer.Start();
-            else if(wanted.Count==0)timer.Stop();
+            bool needed = wanted.Count>0 || Config.Any(a=>a.AutoTrack && !string.IsNullOrEmpty(a.Monitor));
+            if(needed && !timer.IsEnabled)timer.Start();
+            else if(!needed)timer.Stop();
         }
 
         public void Stop()

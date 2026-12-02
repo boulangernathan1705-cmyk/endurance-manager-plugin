@@ -87,3 +87,10 @@ Lecture immédiate à la navigation, une seule requête locale en vol, précharg
 - La lecture des manifestes Stream Deck (cache FMT 15 s) se fait sur le fil de la requête HTTP avant le passage sur le dispatcher. Le cache partagé FMT est synchronisé. Les lectures Control Mapper et les commandes restent sur leur fil habituel. Le secours WPF FMT conserve son ancien chemin ; ses mesures ne sont pas couvertes ici.
 - Les notes de la version installée sont mémorisées 30 s dans l'écran. Les files d'envoi et sauvegardes restent lues comme avant : leur coût mesuré est faible et leur fraîcheur est importante. Pas de modification du rendu HTML, du moteur LMU ou des fréquences.
 - Mesure avancée : `9f commandes FMT · profils Stream Deck (hors fil SimHub)` isole le coût du scan, `9b` mesure désormais uniquement le travail restant sur le fil graphique.
+
+
+## Simplification ergonomique (chantier)
+
+- Titres Chakra Petch (ressource locale du mur), texte Segoe UI, surfaces neutres et boutons plats. Anciens identifiants de pages redirigés vers les pages regroupées.
+- Assistance : signalement et diagnostic réunis ; outils de mesure, valeurs brutes, capture et inventaire USB réservés à une bascule développeur de session. Secours conservés.
+- Affichages : retrait dans le brouillon, confirmé par Enregistrer ; trois modes manuel / démarrage SimHub / entrée en piste. Réutilise l'état LMU hors garage. Actions CockpitFermer et CockpitLancer conservées ; réarmement après deux secondes hors piste. Le mode piste seul peut maintenir la lecture LMU active. À vérifier dans SimHub réel.

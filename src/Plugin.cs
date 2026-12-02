@@ -183,7 +183,8 @@ namespace EnduranceManager.SimHub
         volatile int deckPitScoring = -1;
         public string Status => !Settings.Enabled ? "En pause" : uploader?.Status ?? "";
         // The game is read while one module at least needs it.
-        bool Reading => Settings.Enabled || Settings.Share || Settings.Overlays || Settings.Wall || Settings.Profiles || Settings.CompanionOn;
+        bool Reading => Settings.Enabled || Settings.Share || Settings.Overlays || Settings.Wall || Settings.Profiles || Settings.CompanionOn || Settings.Displays?.Any(a => a.AutoTrack && !string.IsNullOrEmpty(a.Monitor)) == true;
+        public bool CockpitOnTrack => GameState == "track" && latest is Sample s && !s.Garage;
         // The race figures for the dashs (Course.cs): no switch of their own, they run for the overlay and the mur des stands.
         public bool CourseOn => Settings.Overlays || Settings.Wall;
         // The screens open now (Watched.cs): what nobody shows is not worked out. The race figures, the wheel's black
@@ -642,10 +643,7 @@ namespace EnduranceManager.SimHub
 
         void CockpitAction(bool launch)
         {
-            System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() => {
-                try { if (launch) Displays?.Launch("all"); else Displays?.Close("all"); }
-                catch (Exception e) { EnduranceManager.SimHub.Report.Error("Commande cockpit", e); }
-            }));
+            Displays?.FromButton(launch);
         }
 
         public void SaveDisplays(DisplayAssignment[] requested)

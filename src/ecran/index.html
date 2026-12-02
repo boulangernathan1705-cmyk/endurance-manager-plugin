@@ -175,6 +175,20 @@ table.perf th{color:var(--muted);font-weight:700}
   main{padding:20px 18px 30px}
   .g3,.two{grid-template-columns:minmax(0,1fr)}
 }
+/* Cockpit compact */
+@font-face{font-family:Chakra Petch;src:url("../fonts/chakra-petch-600.woff2") format("woff2");font-weight:600;font-display:swap}
+:root{--bg:#101214;--panel:#1b1e22;--panel2:#22262a;--line:#343a40;--line2:#30353a;--text:#e9ebed;--cream:#e9ebed;--muted:#a3aab1;--accent:#59d3d8}
+body{font:14px/1.45 "Segoe UI",sans-serif;background:var(--bg)}
+h1,h2,.wbox h1{font-family:"Chakra Petch","Bahnschrift","Segoe UI",sans-serif;font-weight:600}
+h1{font-size:27px}.card h2{font-size:18px}.eb,.cap,.grp{font:600 11px/1.4 "Segoe UI",sans-serif;letter-spacing:.06em;color:var(--muted)}
+.banner{height:clamp(43px,5vw,70px)}.banner i{left:max(0px,calc(50% - 6.03 * clamp(43px,5vw,70px)))}.banner::before{filter:brightness(.5)}.stripes{height:3px}
+nav{width:205px;background:#15181b;border-color:var(--line);padding:12px 9px}.nv{border-radius:3px;font-weight:500;min-height:36px}.nv[aria-current="page"]{background:#242d31;border-color:transparent;border-left:3px solid var(--accent);box-shadow:none;color:var(--accent)}
+main{padding:20px 24px 32px}.page{gap:12px}.card,.state,.tile,.dialog,.field,.addr,.pop{border-radius:4px;box-shadow:none}.card{background-image:none;padding:14px 16px}.state,.tile{background:var(--panel)}
+.btn{border-radius:3px;background:#25292d;border-color:#41474c;font-size:13px;font-weight:500;min-height:34px;padding:0 12px}.btn.p{background:var(--accent);color:#101214;border-color:transparent;box-shadow:none}.btn.s{min-height:30px;font-size:12px}.btn:hover{background:#30373d;border-color:#718087}.btn.p:hover{background:#7de0e3}.btns{gap:8px}
+.tab{border-radius:0;font-weight:500;min-height:34px;padding:0 12px}.tab[aria-selected="true"]{background:none;border-color:transparent;border-bottom:2px solid var(--accent);color:var(--accent)}.tabs{padding-bottom:0;gap:3px}.section-tabs{margin-bottom:12px}
+.pill,.chip,.tag{border-radius:3px;font-weight:500}.sw[aria-checked="true"]{background:var(--accent)}.sw{height:22px;width:40px}.sw span{width:16px;height:16px}.bar i{background:var(--accent)}
+.row{padding:9px 0}.stack{gap:10px}.met div,.cmd{border-radius:3px}.fold>button{font-weight:600}.danger-link{color:var(--danger-text)}
+@media(max-width:900px){nav{width:64px;padding:12px 8px}main{padding:16px 14px 24px}}
 </style>
 </head>
 <body>
@@ -225,10 +239,11 @@ const SOLO = ['relais', 'profils', 'bb', 'mur'], TEAM = ['memo', 'equipe', 'dev'
 const NAV = [
   {key:'home',label:'Accueil',pages:[['home','Accueil']]},
   {key:'displays',label:'Affichages',pages:[['displays','Mes affichages'],['relais','Dashs & overlays'],['mur','Tablette & secours']]},
-  {key:'bb',label:'Commandes',pages:[['commands','Mes commandes'],['bb','Volant & Black Box'],['profils','Profils voiture'],['deck','Stream Deck'],['rotary','Rotaries']]},
-  {key:'site',label:'Mon équipe',pages:[['team','Mon équipe'],['site','Connexion'],['memo','Fiches mémo'],['equipe','Partage en direct']]},
-  {key:'maj',label:'Paramètres',pages:[['settings','Modules'],['maj','Mises à jour'],['support','Assistance'],['diagnostic','Diagnostic'],['guide','Guide'],['dev','Développement'],['souci','Signaler un souci']]}
+  {key:'bb',label:'Commandes',pages:[['bb','Volant & Black Box'],['profils','Profils voiture'],['deck','Stream Deck'],['rotary','Rotaries']]},
+  {key:'site',label:'Mon équipe',pages:[['team','Connexion & partages']]},
+  {key:'maj',label:'Paramètres',pages:[['settings','Modules'],['maj','Mises à jour'],['diagnostic','Assistance']]}
 ];
+const canonicalPage = page => ({commands:'bb',site:'team',memo:'team',equipe:'team',support:'diagnostic',guide:'diagnostic',dev:'diagnostic',souci:'diagnostic'})[page] || page;
 const sectionOf = page => NAV.find(n=>n.pages.some(([key])=>key===page)) || NAV[0];
 
 // ── State ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -255,6 +270,7 @@ function requestRefresh() {
   if (!document.hidden) return poll(); else pollTimer = setTimeout(poll, 1500);
 }
 function navigate(page) {
+  page=canonicalPage(page);
   if(UI.page==='rotary' && page!=='rotary' && UI.rotLearn){UI.rotLearn=null;act({do:'rotaryCancel'},true);}
   const wasCommands = wantsCommands();
   UI.page = page; save('page', page); $('main').scrollTop = 0;
@@ -393,7 +409,7 @@ async function poll() {
   const prefetch = !WIN && !bbPrefetched && !!S?.bb?.running;
   const askBB = wantsCommands() || prefetch;
   const askDash = !WIN && requestedPage === 'relais';
-  const query = [askBB ? 'bb=1' : '', askBB && requestedPage === 'bb' ? 'rows=1' : '', askDash ? 'dash=1' : '', !WIN && ['home','displays'].includes(requestedPage) ? 'displays=1' : '', !WIN && ['rotary','commands'].includes(requestedPage) ? 'rotary=1' : '', !WIN && requestedPage === 'diagnostic' ? 'deckdiag=1&perf=1' : '', !WIN && requestedPage === 'deck' ? 'deck=1' : '', !WIN ? uiQuery() : ''].filter(Boolean).join('&');
+  const query = [askBB ? 'bb=1' : '', askBB && requestedPage === 'bb' ? 'rows=1' : '', askDash ? 'dash=1' : '', !WIN && ['home','displays'].includes(requestedPage) ? 'displays=1' : '', !WIN && ['rotary','commands'].includes(requestedPage) ? 'rotary=1' : '', !WIN && requestedPage === 'diagnostic' && UI.developer ? 'deckdiag=1&perf=1' : '', !WIN && requestedPage === 'deck' ? 'deck=1' : '', !WIN ? uiQuery() : ''].filter(Boolean).join('&');
   const seq = actSeq;
   try {
     const next = await fetchJson('/etat' + (query ? '?' + query : ''), { headers: { 'X-EM': '1' } }, POLL_MS);
@@ -506,7 +522,7 @@ function renderWin() {
 function renderNav() {
   const active=sectionOf(UI.page);
   const markup=NAV.map(n=>{
-    const target=({bb:'commands',site:'team',maj:'settings'})[n.key]||n.key;
+    const target=({bb:'bb',site:'team',maj:'settings'})[n.key]||n.key;
     return `<button type="button" class="nv" data-go="${target}" aria-label="${esc(n.label)}" ${active===n?'aria-current="page"':''}>${svg(n.key)}<span class="lb">${esc(n.label)}</span>${n.key==='maj'&&S.update?'<span class="dot on"></span>':''}</button>`;
   }).join('')+`<div class="ver">Endurance Manager ${esc(S.build)}</div>`;
   const nav=$('nav'); if(nav._emHtml!==markup){const focus=document.activeElement;const key=focus&&nav.contains(focus)?focus.dataset.go:null;nav.innerHTML=markup;nav._emHtml=markup;if(key){const next=Array.from(nav.querySelectorAll('button')).find(x=>x.dataset.go===key);if(next)next.focus({preventScroll:true});}}
@@ -514,7 +530,7 @@ function renderNav() {
 function sectionTabs(){
   const n=sectionOf(UI.page);
   if(n.key==='home')return '';
-  const visible=n.key==='maj'?n.pages.filter(([k])=>['settings','maj','support'].includes(k)||k===UI.page):n.pages;
+  const visible=n.pages;
   return '<div class="tabs section-tabs" aria-label="'+esc(n.label)+'">'+visible.map(([k,name])=>'<button type="button" class="tab" data-go="'+k+'" '+(UI.page===k?'aria-selected="true"':'aria-selected="false"')+'>'+esc(name)+'</button>').join('')+'</div>';
 }
 function cockpitButtons(){
@@ -632,7 +648,7 @@ function deckPage() {
   return `<div class="page">${plain('Mon cockpit', 'Stream Deck', 'Installer le profil Racing existant, sans modifier tes touches.')}
 ${k.deck ? '' : `<section class="card" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>Ajouter le Stream Deck au suivi de l’accueil</b><div class="mut small">Ses étapes n’apparaissent que si tu en as un.</div></div><button type="button" class="btn s" data-setup="deck" data-on="1">J’ai un Stream Deck</button></section>`}
 <section class="card stack"><h2>1. Vérifier les prérequis</h2>${found}</section>
-<section class="card stack"><h2>2. Activer les commandes</h2><div class="row"><div class="t"><b>Commandes voiture et stands</b><div class="mut small">${b.pending ? 'Redémarrage requis' : b.running ? 'Moteur démarré' : 'Moteur arrêté'}</div></div>${sw('bb')}</div><div class="row"><div class="t"><b>Profils voiture (Sec, Inter, Pluie)</b></div>${sw('profils')}</div><button class="btn s" type="button" data-go="bb" data-commandmode="commands">Préparer LMU et les commandes</button></section>
+<section class="card stack"><h2>2. Activer les commandes</h2><div class="row"><div class="t"><b>Commandes voiture et stands</b><div class="mut small">${b.pending ? 'Redémarrage requis' : b.running ? 'Moteur démarré' : 'Moteur arrêté'}</div></div>${sw('bb')}</div><div class="row"><div class="t"><b>Profils voiture (Sec, Inter, Pluie)</b></div>${sw('profils')}</div></section>
 <section class="card stack"><h2>3. Exporter et importer</h2><div class="btns"><button class="btn p" type="button" data-bb="bbDeck" ${b.running && g && !g.error && !UI.bbStale && !UI.offline ? '' : 'disabled'}>Exporter le profil Racing</button><button class="btn" type="button" data-bb="bbDeckFolder">Ouvrir le dossier</button></div><p class="mut">Le plugin ne voit pas l’import. Dans Stream Deck, vérifie que le profil apparaît, puis sélectionne-le. Sauvegarde ton profil personnalisé avant de le remplacer.</p>${confirm('deckImported', 'Le profil Racing est importé dans Stream Deck')}</section>
 <section class="card stack"><h2>4. Tester dans LMU</h2><p class="mut">Au garage, essaie une commande simple, les valeurs dynamiques et les touches de profil.</p>${confirm('deckTested', 'J’ai essayé les touches dans LMU')}</section>
 <section class="card stack"><h2>Besoin d’aide ?</h2><details><summary>Mes touches affichent SH</summary><p class="mut">Vérifie que SimHub tourne et que Dynamic Button est installé. Ouvre Edit in SimHub. N’ajoute pas d’icône fixe : elle masque le rendu dynamique.</p></details><details><summary>Mon profil n’apparaît pas</summary><p class="mut">Ouvre le dossier exporté, importe le fichier .streamDeckProfile dans Stream Deck, puis vérifie la liste des profils.</p></details><details><summary>Mes touches ne réagissent pas</summary><p class="mut">Vérifie le moteur de commandes, le Control Mapper et la préparation LMU sur la page Commandes volant.</p></details><details><summary>Une touche affiche « — »</summary><p class="mut">LMU ne donne pas cette valeur pour cette voiture ou à ce moment (moteur coupé, voiture sans hybride). Le plugin n’invente jamais une valeur : « — » n’est pas 0.</p></details><details><summary>La recharge (regen) ne change pas en piste</summary><p class="mut">LMU met la recharge à jour au stand et en sortie des stands seulement. La touche montre la dernière valeur lue, avec son moment dans Diagnostic et aide.</p></details></section></div>`;
@@ -650,7 +666,7 @@ function rotaryPage(){
   }).join('');
   return `<div class="page">${plain('Commandes','Mes rotaries','Affiche le nom de la fonction sélectionnée, sans modifier tes boutons.')}
     <section class="card stack"><div class="row"><div class="t"><b>Sélecteurs utilisés</b><div class="mut small">Configure jusqu’à quatre rotaries.</div></div><select class="field" style="width:auto" aria-label="Nombre de rotaries" data-rot-count ${busy?'disabled':''}>${Array.from({length:5},(_,i)=>choice(i,cfg.length,i)).join('')}</select></div>
-    <div class="grid two">${rows}</div>${cfg.length<4?`<div><button type="button" class="btn ${!cfg.length?'p':''}" data-rot-add ${busy?'disabled':''}>Ajouter un rotary</button></div>`:''}</section>
+    <div class="grid two">${rows}</div></section>
     ${current?`<section class="card stack"><h2>${esc(current.Name||'Rotary '+(sel+1))}</h2>
     ${field(sel,-1,'Name',current.Name,'Nom du sélecteur',80)}
     <div class="grid duo"><label>Nombre de positions<select class="field" data-rot-size="${sel}" ${busy?'disabled':''}>${Array.from({length:11},(_,j)=>choice(j+2,ps.length,j+2)).join('')}</select></label>
@@ -660,10 +676,10 @@ function rotaryPage(){
     <div class="grid two">${ps.map((v,j)=>`<button type="button" class="btn s" style="justify-content:flex-start;min-width:0;text-align:left;white-space:normal;overflow-wrap:anywhere;${j===pos?'border-color:var(--accent)':''}" data-rot-position="${j}"><span class="mut">${String(j+1).padStart(2,'0')}</span> <span style="flex:1">${esc(v.Label||'Position '+(j+1))}</span><span style="color:${v.Input?'var(--ok)':'var(--muted)'}">${v.Input?'✓':'—'}</span></button>`).join('')}</div>
     ${p?`<section class="card stack"><div class="cap">Position ${pos+1} sur ${ps.length}</div>${field(sel,pos,'Label',p.Label,'Nom affiché',80)}
     ${rotaryLearnButtons(sel,pos)}
-    <div class="btns"><button type="button" class="btn s" data-rot-position="${pos-1}" ${pos===0?'disabled':''}>Précédente</button><button type="button" class="btn s" data-rot-position="${pos+1}" ${pos===ps.length-1?'disabled':''}>Suivante</button></div>
+    
     <details data-rot-advanced ${UI.rotAdvanced?'open':''}><summary>Réglages avancés de cette position</summary><div class="stack">${field(sel,pos,'Input',p.Input,'Propriété SimHub (saisie manuelle)',250)}${field(sel,pos,'Widget',p.Widget,'Identifiant du widget (facultatif)',80)}</div></details></section>`:''}</section>`:''}
     ${UI.rotDraft?`<section class="card"><div class="btns"><button type="button" class="btn p" data-rot-save ${busy?'disabled':''}>Enregistrer</button><button type="button" class="btn" data-rot-cancel ${UI.rotSaving?'disabled':''}>Annuler</button></div></section>`:''}
-    <div><button type="button" class="btn s" data-go="displays">Placer mes afficheurs</button></div></div>`;
+    <div></div></div>`;
 }
 
 function rotaryLearnButtons(i,j){
@@ -714,18 +730,19 @@ function displayPage(){
       '<label class="mut small">Écran<select class="field" data-display-field="Monitor" data-tool="'+t.id+'" '+(busy||conflict?'disabled':'')+'>'+options(a)+'</select></label>'+
       (t.id==='wall'?'<span class="mut small">Plein écran sans bordure · clics traversants</span>':'<label class="mut small">Emplacement<select class="field" data-display-field="Corner" data-tool="'+t.id+'" '+(busy||conflict?'disabled':'')+'>'+[['topLeft','Haut gauche'],['topRight','Haut droite'],['bottomLeft','Bas gauche'],['bottomRight','Bas droite'],['free','Placement libre']].map(([v,n])=>'<option value="'+v+'" '+(a.Corner===v?'selected':'')+'>'+n+'</option>').join('')+'</select></label>')+
       (t.id==='wall'?'':displayPlacement(a,busy||conflict))+
-      '<label><input type="checkbox" data-display-field="Auto" data-tool="'+t.id+'" '+(a.Auto?'checked ':'')+(busy||!a.Monitor||conflict?'disabled':'')+'> Au démarrage de SimHub</label>'+
+      '<label class="mut small">Lancement automatique<select class="field" data-display-field="LaunchMode" data-tool="'+t.id+'" '+(busy||!a.Monitor||conflict?'disabled':'')+'><option value="manual" '+(!a.Auto&&!a.AutoTrack?'selected':'')+'>Manuel</option><option value="startup" '+(a.Auto?'selected':'')+'>Au démarrage de SimHub</option><option value="track" '+(a.AutoTrack?'selected':'')+'>À l’entrée en piste</option></select></label>'+
+       '<button type="button" class="btn s danger-link" data-display-remove="'+t.id+'" '+(busy?'disabled':'')+'>Retirer cet affichage</button>'+
       controls+'</section>';
   }).join('');
   const candidates=d.tools.filter(t=>t.available&&!cfg.some(a=>a.Tool===t.id&&a.Monitor)&&UI.displayAdd!==t.id&&!(t.id==='rotary'?separate:t.id!=='wall'&&!!group));
   const add=UI.displayPicker?'<section class="card stack"><h2>Ajouter un affichage</h2>'+ (candidates.map(t=>'<button type="button" class="btn" data-display-add="'+t.id+'">'+esc(labels[t.id])+'</button>').join('')||'<p class="mut small">Aucun autre affichage natif disponible. Active un outil ci-dessous ou retire une affectation existante.</p>')+'<button type="button" class="btn s" data-display-picker>Annuler</button></section>':'<div><button class="btn" type="button" data-display-picker '+(busy?'disabled':'')+'>+ Ajouter un affichage</button></div>';
   return '<div class="page">'+plain('Mon cockpit','Mes affichages','Lance et organise tes affichages depuis un seul endroit.')+
-    '<section class="card stack">'+cockpitButtons()+'<div class="mut small">Pour les fenêtres natives Endurance Manager. Les dashs USB dédiés et les anciens overlays restent gérés dans SimHub.</div></section>'+
+    '<section class="card stack">'+cockpitButtons()+'<div class="mut small">Fenêtres natives Endurance Manager. Dans Contrôles et événements, associe CockpitFermer à un bouton pour tout fermer et CockpitLancer pour rouvrir. Les dashs USB restent gérés dans SimHub.</div></section>'+
     '<details class="card" data-display-monitors '+(UI.displayMonitors?'open':'')+'><summary>Mes écrans · '+d.monitors.length+' détecté(s)</summary><div class="stack" style="margin-top:12px"><div class="grid g3">'+tiles+'</div><div><button type="button" class="btn" data-display-identify '+(busy?'disabled':'')+'>Identifier les écrans</button></div><p class="mut small">Évite de choisir l’écran de LMU pour le mur plein écran.</p></div></details>'+
     
     '<div class="stack">'+(rows||'<p class="mut">Aucun affichage natif configuré.</p>')+'</div>'+add+
     (UI.displayDraft?'<section class="card stack"><div class="btns"><button class="btn p" type="button" data-display-save '+(busy?'disabled':'')+'>Enregistrer</button><button type="button" class="btn" data-display-cancel '+(busy?'disabled':'')+'>Annuler</button></div></section>':'')+
-    '<details class="card" data-display-extra '+(UI.displayExtra?'open':'')+'><summary>Autres outils d’affichage</summary><div style="margin-top:12px">'+moduleRows(['mur','relais'])+'<div class="btns"><button class="btn s" data-go="rotary">Configurer les rotaries</button><button class="btn s" data-go="relais">Dashs &amp; overlays SimHub</button><button class="btn s" data-go="mur">Tablette et secours navigateur</button></div></div></details></div>';
+    '<details class="card" data-display-extra '+(UI.displayExtra?'open':'')+'><summary>Autres outils d’affichage</summary><div style="margin-top:12px">'+moduleRows(['mur','relais'])+'</div></details></div>';
 }
 function displayPlacement(a,disabled){
   const range=(field,label,min,max,value)=>'<label class="mut small">'+label+' · '+value+' %<input style="width:100%;accent-color:var(--accent)" type="range" min="'+min+'" max="'+max+'" step="1" value="'+value+'" data-display-field="'+field+'" data-tool="'+a.Tool+'" '+(disabled?'disabled':'')+'></label>';
@@ -740,8 +757,9 @@ function displayEdit(t){
   const id=t.dataset.tool;
   let a=UI.displayDraft.find(x=>x.Tool===id);
   if(!a){a={Tool:id,Monitor:'',Auto:false,Corner:'topRight'};UI.displayDraft.push(a);}
-  a[t.dataset.displayField]=t.type==='checkbox'?t.checked:t.type==='range'?+t.value:t.value;
-  if(!a.Monitor)a.Auto=false;
+  if(t.dataset.displayField==='LaunchMode'){a.Auto=t.value==='startup';a.AutoTrack=t.value==='track';}
+  else a[t.dataset.displayField]=t.type==='checkbox'?t.checked:t.type==='range'?+t.value:t.value;
+  if(!a.Monitor){a.Auto=false;a.AutoTrack=false;}
   return true;
 }
 
@@ -751,7 +769,7 @@ const PAGES = {
   deck: deckPage,
   site() { const s = S.site; return `<div class="page">${plain('Mon équipe','Connexion au site','Facultatif : les outils personnels fonctionnent sans compte.')}${stateCard('Site de l’équipe',esc(s.detail),s.state,s.title)}<section class="card stack"><h2>Associer mon compte</h2><p class="mut">Sur le site, ouvre Fiches combo → Relier SimHub → Créer mon code, puis reviens ici. Le code enregistré ne confirme pas encore la connexion.</p><div class="btns"><button class="btn p" data-site="/fiches-combo.html">Ouvrir le site</button><button class="btn" data-act="paste">Coller mon code</button></div><p class="mut small">Active uniquement les partages souhaités dans Télémétrie Mémo ou Partage en direct.</p>${s.linked ? '<div class="btns"><button class="btn s" data-act="linkCheck">Vérifier maintenant</button></div>' : ''}</section>${syncCard()}</div>`; },
   diagnostic() { const b=S.bb||{}, g=b.page; return `<div class="page">${plain('Assistance','Diagnostic et aide','Les états vérifiés par le plugin, sans supposer que tes périphériques fonctionnent.') }<section class="card stack">${health('Plugin', UI.offline ? 'Données figées' : 'Chargé', S.build + (S.commit ? ' · ' + S.commit : ''))}${health('LMU',S.game.title,S.game.detail)}${health('Site',S.site.title,S.site.detail)}${health('Moteur de commandes (FMT Companion)', b.pending ? 'Redémarrage requis' : b.running ? 'Démarré' : 'Arrêté',(b.status||'') + (g?.version ? ' · version ' + g.version : '') + (UI.bbError ? ' · ' + UI.bbError : ''))}${health('Control Mapper',!UI.bbStale && !UI.offline && g?.mapper?.ready ? 'Accessible' : 'À vérifier',g?.mapper?.status||'Active les commandes si nécessaire')}${health('Mur des stands',S.mur.running?'Serveur démarré':S.modules.mur?'À vérifier':'Désactivé',S.mur.status)}${health('Stream Deck', S.setup?.deckTested && !S.setup.deckTested.stale ? 'Essayé le ' + S.setup.deckTested.at : 'À confirmer sur le matériel', 'L’export ne confirme pas l’import ou le fonctionnement des touches.')}${health('Mises à jour', 'Canal ' + (S.upd.channel || 'stable'), S.upd.checkError || (S.update ? 'Version ' + S.update + ' disponible.' : S.upd.checkedOk ? 'À jour.' : 'Vérification…'))}${UI.lastError ? health('Dernière erreur','À vérifier',UI.lastError) : ''}
-  <div class="btns"><button class="btn p s" type="button" data-act="diagCopy">Copier mon diagnostic</button><span class="mut small" style="align-self:center">Sans ton code, ton nom ni tes dossiers.</span></div></section><details class="card" data-diag-advanced ${UI.diagAdvanced?'open':''}><summary>Informations techniques et performances</summary><div class="stack" style="margin-top:12px">${syncCard()}${S.deckDiagnostic ? `<section class="card stack"><h2>Valeurs Stream Deck · LMU</h2><p class="mut small">Compare ces données avec le MFD en changeant les réglages dans le jeu, voiture en piste. Le réglage garage n’est pas confirmé en temps réel.</p>${health('Demande stand',S.deckDiagnostic.pitRequest === 1 ? 'ON' : S.deckDiagnostic.pitRequest === 0 ? 'OFF' : '—','Scoring brut : ' + String(S.deckDiagnostic.pitRaw ?? '—') + ' · -1 : joueur non identifié ; 0–4 : état LMU ; autre : inconnu')}${health('Essuie-glaces · état brut',String(S.deckDiagnostic.wiper ?? '—'),'0 OFF · 1 AUTO · 2 LENT · 3 RAPIDE')}${health('Recharge · dernière valeur connue',String(S.deckDiagnostic.garageLevel ?? '—'),(S.deckDiagnostic.garageText || '') + (S.deckDiagnostic.regenSource ? ' · ' + S.deckDiagnostic.regenSource : ' · pas encore lue') + '. ' + (S.deckDiagnostic.regenNote || ''))}${health('mRegen · valeur brute mémoire',S.deckDiagnostic.rawRegen == null ? '—' : String(S.deckDiagnostic.rawRegen)+' kW','Ne pas confondre avec le niveau sélectionné.')}${health('Moteur hybride',String(S.deckDiagnostic.motorState ?? '—'),'0 absent · 1 inactif · 2 propulsion · 3 régénération')}</section>` : ''}${perfCard()}<div><button type="button" class="btn s" data-act="usbDisplayProbe" ${UI.offline||S.game.state==='ok'?'disabled':''}>Copier le diagnostic USB SimHub</button></div></div></details><div class="btns"><button class="btn p" data-go="deck">Aide Stream Deck</button><button class="btn" data-go="souci">Signaler un souci</button><button class="btn" data-go="guide">Guide</button></div></div>`; },
+  <div class="btns"><button class="btn p s" type="button" data-act="diagCopy">Copier mon diagnostic</button><span class="mut small" style="align-self:center">Sans ton code, ton nom ni tes dossiers.</span></div></section>${UI.developer? `<details class="card" data-diag-advanced ${UI.diagAdvanced?'open':''}><summary>Informations techniques et performances</summary><div class="stack" style="margin-top:12px">${syncCard()}${S.deckDiagnostic ? `<section class="card stack"><h2>Valeurs Stream Deck · LMU</h2><p class="mut small">Compare ces données avec le MFD en changeant les réglages dans le jeu, voiture en piste. Le réglage garage n’est pas confirmé en temps réel.</p>${health('Demande stand',S.deckDiagnostic.pitRequest === 1 ? 'ON' : S.deckDiagnostic.pitRequest === 0 ? 'OFF' : '—','Scoring brut : ' + String(S.deckDiagnostic.pitRaw ?? '—') + ' · -1 : joueur non identifié ; 0–4 : état LMU ; autre : inconnu')}${health('Essuie-glaces · état brut',String(S.deckDiagnostic.wiper ?? '—'),'0 OFF · 1 AUTO · 2 LENT · 3 RAPIDE')}${health('Recharge · dernière valeur connue',String(S.deckDiagnostic.garageLevel ?? '—'),(S.deckDiagnostic.garageText || '') + (S.deckDiagnostic.regenSource ? ' · ' + S.deckDiagnostic.regenSource : ' · pas encore lue') + '. ' + (S.deckDiagnostic.regenNote || ''))}${health('mRegen · valeur brute mémoire',S.deckDiagnostic.rawRegen == null ? '—' : String(S.deckDiagnostic.rawRegen)+' kW','Ne pas confondre avec le niveau sélectionné.')}${health('Moteur hybride',String(S.deckDiagnostic.motorState ?? '—'),'0 absent · 1 inactif · 2 propulsion · 3 régénération')}</section>` : ''}${perfCard()}<div><button type="button" class="btn s" data-act="usbDisplayProbe" ${UI.offline||S.game.state==='ok'?'disabled':''}>Copier le diagnostic USB SimHub</button></div><div class="row"><div class="t"><b>Enregistrer une séance de test</b><div class="mut small">${esc(S.record)}</div></div><button class="sw" role="switch" aria-checked="${!!S.recording}" aria-label="Enregistrer une séance" data-record><span></span></button></div><button class="btn s" data-act="folder">Dossier des journaux</button>${moduleRows(['dev'])}</div></details>` : ''}<section class="card stack"><h2>Signaler un problème</h2><textarea id="note" class="field" rows="3" placeholder="Décris le problème…">${esc(UI.note||'')}</textarea><p class="mut small">Joint la version, les modules et le journal du plugin.</p><div><button class="btn p" data-signal>Envoyer</button></div></section><section class="card stack"><h2>Maintenance</h2><div class="btns"><button class="btn s" data-guide>Guide de configuration</button><button class="btn s" data-act="oldScreen">Écran de secours</button></div><div class="row"><div class="t">Outils développeur</div><button class="sw" role="switch" aria-label="Outils développeur" aria-checked="${!!UI.developer}" data-developer><span></span></button></div></section></div>`; },
   home() {
     const game=S.game,site=S.site,d=S.displays, tasks=setupTasks(), pending=tasks.filter(t=>t.state!=='done');
     const configured=d?.config?.filter(a=>a.Monitor&&d.tools.some(t=>t.id===a.Tool&&t.available))||[];
@@ -759,10 +777,10 @@ const PAGES = {
     return `<div class="page">${plain('SimHub · Le Mans Ultimate','Accueil','Prépare ton cockpit et roule.')}
       ${S.update?stateCard('Nouvelle version '+S.update,'Une mise à jour est disponible.','wait','Disponible','<button class="btn s" data-go="maj">Voir</button>'):''}
       <section class="card stack"><div class="row"><div class="t"><h2>Mon cockpit</h2><p class="mut">${configured.length} affichage(s) natif(s) configuré(s) · ${active} lancé(s)</p></div><span class="pill${UI.offline?'':' on'}">${UI.offline?'Hors ligne':'Plugin chargé'}</span></div>
-      ${configured.length?cockpitButtons():'<div><button class="btn p" data-go="displays">Configurer mes affichages</button></div>'}
+      ${configured.length?cockpitButtons():'<div><span class="mut small">Aucun affichage configuré. Ouvre la rubrique Affichages.</span></div>'}
       <p class="mut small">Les affichages Dash Studio restent gérés par SimHub.</p></section>
-      <div class="grid duo">${stateCard('Le Mans Ultimate',esc(game.detail),game.state,game.title)}${stateCard('Mon équipe',site.state==='ok'?'Compte associé et vérifié.':'Le site est facultatif.',site.state,site.title,'<button class="btn s" data-go="team">Mon équipe</button>')}</div>
-      ${pending.length?`<section class="card stack"><h2>À terminer · ${pending.length}</h2><div class="mut small">Les étapes utiles à ton cockpit.</div>${taskList()}</section>`:''}
+      <div class="grid duo">${stateCard('Le Mans Ultimate',esc(game.detail),game.state,game.title)}${stateCard('Mon équipe',site.state==='ok'?'Compte associé et vérifié.':'Le site est facultatif.',site.state,site.title)}</div>
+      ${!S.guideFinished&&pending.length?`<section class="card stack"><h2>À terminer · ${pending.length}</h2><div class="mut small">Les étapes utiles à ton cockpit.</div>${taskList()}</section>`:''}
       ${S.guideFinished?'':'<div><button class="btn" data-guide>Reprendre le guide</button></div>'}
       </div>`;
   },
@@ -774,15 +792,15 @@ const PAGES = {
       hubTile('rotary','Rotaries','Nommer les fonctions de tes sélecteurs.',(S.rotary?.config?.length||0)+' configuré(s)')+'</div></div>';
   },
   team() {
-    return '<div class="page">'+plain('Mon équipe','Mon équipe','Les outils locaux fonctionnent sans compte.')+
-      stateCard('Connexion au site',esc(S.site.detail),S.site.state,S.site.title,'<button class="btn s" data-go="site">Gérer la connexion</button>')+
-      '<section class="card stack"><h2>Mes partages</h2>'+moduleRows(['memo','equipe'])+'</section><div class="grid two">'+
-      hubTile('memo','Fiches mémo','Consulter les séances et ouvrir les fiches.')+hubTile('equipe','Partage en direct','Voir ce que reçoit ton équipe.')+'</div></div>';
+    return '<div class="page">'+plain('','Mon équipe','Facultatif : les outils locaux fonctionnent sans compte.')+
+      stateCard('Connexion au site',esc(S.site.detail),S.site.state,S.site.title)+
+      '<section class="card stack"><h2>Compte</h2><div class="btns"><button class="btn p" data-act="paste">Coller mon code</button><button class="btn" data-site="/fiches-combo.html">Ouvrir le site</button>'+(S.site.linked?'<button class="btn s" data-act="linkCheck">Vérifier la connexion</button>':'')+'</div><p class="mut small">Sur le site : Fiches combo → Relier SimHub → Créer mon code.</p></section>'+
+      '<section class="card stack"><h2>Mes partages</h2>'+moduleRows(['memo','equipe'])+'<div class="row"><div class="t"><b>Télémétrie Mémo</b><div class="mut small">'+esc(S.memo)+'</div></div><button class="btn s" data-site="/fiches-combo.html" '+(S.site.linked?'':'disabled')+'>Voir les fiches</button></div><div class="row"><div class="t"><b>Mur équipages</b><div class="mut small">'+esc(S.equipe)+'</div></div><button class="btn s" data-site="/mur.html" '+(S.site.linked?'':'disabled')+'>Voir le mur</button></div></section>'+syncCard()+'</div>';
   },
   settings() {
     return '<div class="page">'+plain('Paramètres','Mes modules','Active uniquement ce dont tu as besoin.')+
       '<section class="card"><h2>Mon cockpit</h2>'+moduleRows(SOLO)+'</section><section class="card"><h2>Mon équipe</h2>'+moduleRows(['memo','equipe'])+'</section>'+
-      '<div class="grid two">'+hubTile('support','Assistance','Guide, diagnostic et signalement.')+hubTile('maj','Mises à jour','Version et canal de mise à jour.')+'</div></div>';
+      '</div>';
   },
   support() {
     return '<div class="page">'+plain('Paramètres','Assistance','Une aide quand tu en as besoin.')+'<div class="grid two">'+hubTile('guide','Guide','Reprendre la configuration ou ouvrir l’ancien écran.')+hubTile('diagnostic','Diagnostic','Vérifier le fonctionnement et copier les informations utiles.')+hubTile('souci','Signaler un souci','Envoyer un retour.')+hubTile('dev','Développement','Journal et enregistrement de séance.')+'</div></div>';
@@ -802,7 +820,7 @@ const PAGES = {
       const installed = catalogue.find(d => d.key === x.key);
       const status = !installed ? 'Vérification…' : installed.present ? 'Installé' : 'À installer';
       return `<div class="row" style="align-items:flex-start;flex-wrap:wrap"><img class="prev" src="dashs/${x.img}" alt="Aperçu : ${esc(x.name)}" loading="lazy" style="width:${x.key === 'banner' ? 260 : 150}px">
-        <div class="t" style="min-width:180px"><b>${esc(x.name)}</b><div class="mut small">${esc(x.desc)}</div><div class="btns" style="margin-top:8px;align-items:center"><span class="pill${installed?.present ? ' on' : ''}">${status}</span>${x.page ? '<button type="button" class="btn s" data-go="bb" data-commandmode="commands">Configurer les boutons</button>' : ''}</div></div></div>`;
+        <div class="t" style="min-width:180px"><b>${esc(x.name)}</b><div class="mut small">${esc(x.desc)}</div><div class="btns" style="margin-top:8px;align-items:center"><span class="pill${installed?.present ? ' on' : ''}">${status}</span>${x.page ? '' : ''}</div></div></div>`;
     };
     return `<div class="page">${plain('Pour moi · 01', 'Dashs & Overlays', 'Tes affichages Endurance Manager, au même endroit.')}
       <section class="card stack">
@@ -894,7 +912,7 @@ const PAGES = {
           <div class="btns"><button type="button" class="btn p" data-bb="bbPrepare" ${pr.busy ? 'disabled' : ''}>Préparer LMU${todo ? ' · ' + todo : ''}</button></div></section>
         <section class="card stepc"><div class="top"><span class="num">3</span><h2>Relie tes boutons</h2></div>
           <p class="mut small">Associe chaque commande à un bouton dans Control Mapper. Les noms existants y sont conservés (« FMT - famille - commande »).</p>
-          <div class="btns"><button type="button" class="btn" data-bb="bbMapper">Ouvrir Control Mapper</button><button type="button" class="btn" data-go="deck">Profil Stream Deck</button></div></section>
+          <div class="btns"><button type="button" class="btn" data-bb="bbMapper">Ouvrir Control Mapper</button></div></section>
       </div>
       ${prep}
       <section class="card stack">${bbTabs(rows)}
@@ -914,7 +932,7 @@ const PAGES = {
     const show = (u) => esc(String(u || '').replace(/^http:\/\//, '').replace(/\/$/, ''));
     return `<div class="page">${head('mur', '', 'Ta voiture et la course, sur un 2e écran ou une tablette.')}
       <div class="grid duo">
-        <section class="card stack"><h2>Sur ce PC</h2><p class="mut">Plein écran natif dans le gestionnaire, ou ancienne fenêtre navigateur en secours.</p><button class="btn p" data-go="displays">Gestionnaire d’écrans</button>
+        <section class="card stack"><h2>Sur ce PC</h2><p class="mut">Plein écran natif dans le gestionnaire, ou ancienne fenêtre navigateur en secours.</p>
           <div class="btns"><button type="button" class="btn p" data-act="wall" ${S.modules.mur ? '' : 'disabled'}>Ouvrir le mur</button><button type="button" class="btn" data-act="wallFull" ${S.modules.mur ? '' : 'disabled'}>Plein écran</button></div>
           ${m.local ? `<div class="kv"><span>Adresse sur ce PC</span><b>${show(m.local)}</b></div>` : ''}
           <p class="mut small">${esc(m.status)}</p></section>
@@ -1067,6 +1085,7 @@ function uiQuery() {
 }
 function renderNow() {
   if (WIN) { $('main').innerHTML = renderWin(); return; }
+  UI.page=canonicalPage(UI.page);
   if (!PAGES[UI.page]) UI.page = 'home';
   renderNav();
   // Never redrawn under the pilot's typing.
@@ -1090,6 +1109,7 @@ document.addEventListener('click', async (e) => {
   if (d.arm) { UI.arm = UI.arm === d.arm ? null : d.arm; render(); return; }
   if (d.confirmact) { UI.arm = null; render(); act({ do: d.confirmact }); return; }
   if (d.channel) { act({ do: 'channel', value: d.channel }); return; }
+  if (d.developer!==undefined) { UI.developer=!UI.developer;render();requestRefresh();return; }
   if (d.perf) { act({ do: 'perf', on: d.perf === '1', scenario: d.perf === '1' ? ($('perfScenario') || {}).value || '' : undefined }); return; }
   if (d.perfdo) { act({ do: d.perfdo }); return; }
   if (d.perfexport) { act({ do: 'perfExport', format: d.perfexport }); return; }
@@ -1137,6 +1157,7 @@ document.addEventListener('click', async (e) => {
   if(d.displayPicker!==undefined){UI.displayPicker=!UI.displayPicker;render();return;}
   if(d.displayAdd!==undefined){UI.displayAdd=d.displayAdd;UI.displayOpen=d.displayAdd;UI.displayPicker=false;render();return;}
   if(d.displayOpen!==undefined){UI.displayOpen=UI.displayOpen===d.displayOpen?null:d.displayOpen;if(UI.displayAdd===d.displayOpen)UI.displayAdd=null;render();return;}
+  if(d.displayRemove!==undefined){if(UI.displaySaving||UI.offline)return;UI.displayDraft=JSON.parse(JSON.stringify(UI.displayDraft||S.displays?.config||[])).filter(a=>a.Tool!==d.displayRemove);UI.displayOpen=null;UI.displayAdd=null;render();return;}
   if(d.displaySave!==undefined){if(UI.displaySaving||UI.offline||!UI.displayDraft)return; UI.displaySaving=true;const config=UI.displayDraft;render();const a=await act({do:'displaySave',config});UI.displaySaving=false;if(a.ok){if(S.displays)S.displays.config=config;UI.displayDraft=null;UI.displayAdd=null;UI.displayOpen=null;}render();return;}
   if(d.displayCancel!==undefined){UI.displayDraft=null;UI.displayAdd=null;UI.displayOpen=null;render();return;}
   if(d.displayPreview!==undefined){const assignment=(UI.displayDraft||S.displays?.config||[]).find(a=>a.Tool===d.displayPreview);if(assignment)act({do:'displayPreview',assignment});return;}
