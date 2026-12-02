@@ -110,3 +110,5 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 50 entrées et 50 sorties, 10 par direction dans les quatre familles Hypercar, LMP2 WEC/ELMS, LMP3, GT GTE/LMGT3, 3 sessions et 5 voitures, cohérence 95 % ±5 m (initiale). IA et humains, dédoublonnage des observations. Collecte facultative, arrêt après validation par layout. Phase 1 capture locale compacte, aucune modification du rendu et aucun envoi. Voir [collecte-stands.md](collecte-stands.md).
 
 - Collecte locale des stands activée par défaut, interrupteur et compteur de passages observés à l'accueil ; arrêt et masquage après validation globale future, pas après un simple compteur brut. Plafond de stockage sans suppression automatique. Aucun envoi au site en phase de capture.
+
+- Le moteur de collecte reste disponible pour les futurs DLC ; mise en veille par layout validé, reprise sur layout inconnu, géométrie publiée prioritaire, nettoyage ciblé des captures devenues inutiles. Ne jamais promouvoir les anciennes estimations locales en géométrie validée. Pas de retrait définitif du moteur.

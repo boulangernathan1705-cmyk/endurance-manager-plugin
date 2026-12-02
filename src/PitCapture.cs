@@ -25,6 +25,8 @@ namespace EnduranceManager.SimHub
         static string trackKey, file, failure;
         static double lastEt = double.NaN;
         static string autoKey, trackName;
+        static bool currentValidated;
+        static bool hasCurrentLayout;
         static double autoEt = double.NaN;
         static bool autoAttempted;
         static DateTime lastDriving;
@@ -41,8 +43,8 @@ namespace EnduranceManager.SimHub
                 (failure == null ? "" : " · " + failure); }
         }
         // The raw counter is for capture monitoring, not evidence that the actual bretelle is validated.
-        public static object Progress { get { lock (Gate) return new { track = trackName, frames, maps = mapCount, entries = passages.Entries, exits = passages.Exits, families = passages.Families(), complete = false }; } }
-        public static void Start()
+        public static object Progress { get { lock (Gate) return new { track = trackName, frames, maps = mapCount, entries = passages.Entries, exits = passages.Exits, families = passages.Families(), complete = hasCurrentLayout ? currentValidated : PitCatalog.Complete }; } }
+        public static void Start(string track, double length)
         {
             lock (Gate)
             {
@@ -56,8 +58,8 @@ namespace EnduranceManager.SimHub
                 {
                     writer = new StreamWriter(new GZipStream(stream, CompressionLevel.Fastest), new UTF8Encoding(false), 65536);
                     generation++; epoch = frames = mapCount = attempts = 0; mapBusy = false; maps.Clear();
-                    trackKey = failure = null; trackName = null; passages.Reset(); lastEt = double.NaN; nextMap = DateTime.MinValue; started = DateTime.UtcNow;
-                    Write(new { kind = "header", format = 1, capture = Guid.NewGuid().ToString("N"), started = started.ToString("o"),
+                    trackKey = failure = null; trackName = track; passages.Reset(); lastEt = double.NaN; nextMap = DateTime.MinValue; started = DateTime.UtcNow;
+                    Write(new { kind = "header", format = 1, singleLayout = true, track, length, capture = Guid.NewGuid().ToString("N"), started = started.ToString("o"),
                         fields = new[] { "slot", "class", "control", "lap", "lapDist", "x", "y", "z", "speedKmh", "inPits", "pitState", "garage", "finish", "sector" } });
                 }
                 catch { StopLocked(); throw; }
@@ -71,15 +73,19 @@ namespace EnduranceManager.SimHub
         {
             lock(Gate)
             {
-                if(!enabled) { if(writer!=null)StopLocked(); autoKey=null; autoEt=double.NaN; autoAttempted=false; return; }
+                if(!enabled && writer!=null)StopLocked();
                 if(!driving) { if(writer!=null && (DateTime.UtcNow-lastDriving).TotalSeconds>=10) { StopLocked(); autoAttempted=false; } return; }
                 if(b==null||b.Length<LmuMemory.Size||string.IsNullOrWhiteSpace(s.Track))return;
                 double et=D(b,LmuMemory.ScoringInfo+68), length=D(b,LmuMemory.ScoringInfo+88);
                 if(!Finite(et)||!Finite(length)||length<=100)return;
                 string key=PitMemory.Key(s.Track,length)+"|"+s.Session;
-                if(key!=autoKey || et<autoEt-.1) { if(writer!=null)StopLocked(); autoKey=key; autoAttempted=false; }
+                if(key!=autoKey || et<autoEt-.1) { if(writer!=null)StopLocked(); autoKey=key; autoAttempted=false; trackName=s.Track; }
                 autoEt=et; lastDriving=DateTime.UtcNow;
-                if(!autoAttempted) { autoAttempted=true; try { Start(); } catch { failure="Capture impossible (stockage)"; } }
+                hasCurrentLayout=true;
+                // No capture, coordinate extraction, map request or passage calculation for validated layouts.
+                currentValidated=PitCatalog.Get(s.Track,length)!=null;
+                if(currentValidated || !enabled) { if(writer!=null)StopLocked(); autoAttempted=false; return; }
+                if(!autoAttempted) { autoAttempted=true; try { Start(s.Track,length); } catch { failure="Capture impossible (stockage)"; } }
                 if(writer!=null)Observe(b,s);
             }
         }

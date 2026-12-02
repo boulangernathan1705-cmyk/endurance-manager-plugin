@@ -41,6 +41,7 @@ namespace EnduranceManager.SimHub
         // Kept only when it makes sense on that lap: inside the lap, and shorter than half of it.
         public static bool Save(string track, double length, double entry, double span)
         {
+            if (PitCatalog.Get(track,length)!=null) return false;
             if (string.IsNullOrWhiteSpace(track) || !(length > 100) || !(entry >= 0 && entry < length) || !(span > 5 && span < length / 2)) return false;
             lock (Gate)
             {
@@ -58,6 +59,7 @@ namespace EnduranceManager.SimHub
         // The limited zone needs the stands of that circuit first, and must sit inside the lane.
         public static bool SaveLimit(string track, double length, double limitIn, double limitOut)
         {
+            if(PitCatalog.Get(track,length)!=null)return false;
             lock (Gate)
             {
                 var all = All();
@@ -88,7 +90,9 @@ namespace EnduranceManager.SimHub
         {
             double length, entry, span, limitIn, limitOut;
             string track = query("track");
-            if (!double.TryParse(query("length"), NumberStyles.Float, CultureInfo.InvariantCulture, out length)) return null;
+            if (!double.TryParse(query("length"), NumberStyles.Float, CultureInfo.InvariantCulture, out length) || double.IsNaN(length) || double.IsInfinity(length)) return null;
+            var validated=PitCatalog.Get(track,length);
+            if(validated!=null)return new { entry=validated.Entry, span=validated.Span, slipIn=validated.SlipIn, slipOut=validated.SlipOut, validated=true, revision=validated.Revision };
             if (double.TryParse(query("entry"), NumberStyles.Float, CultureInfo.InvariantCulture, out entry) && double.TryParse(query("span"), NumberStyles.Float, CultureInfo.InvariantCulture, out span))
                 Save(track, length, entry, span);
             if (double.TryParse(query("limitIn"), NumberStyles.Float, CultureInfo.InvariantCulture, out limitIn) && double.TryParse(query("limitOut"), NumberStyles.Float, CultureInfo.InvariantCulture, out limitOut))

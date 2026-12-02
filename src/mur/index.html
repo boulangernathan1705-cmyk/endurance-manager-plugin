@@ -640,7 +640,7 @@ function apiPit(o,l){
 function loadPits(track,length,key){
  if(!track||!(length>0))return;
  fetch('pits?track='+encodeURIComponent(track)+'&length='+length,{cache:'no-store'}).then(r=>r.ok?r.json():null).then(p=>{
-  if(key===pitTrackKey&&p&&Number.isFinite(p.entry)&&Number.isFinite(p.span)){pitSaved={entry:p.entry,span:p.span,official:true,saved:true};if(Number.isFinite(p.limitIn)&&Number.isFinite(p.limitOut)){pitSaved.limitIn=p.limitIn;pitSaved.limitOut=p.limitOut;}}
+  if(key===pitTrackKey&&p&&Number.isFinite(p.entry)&&Number.isFinite(p.span)){pitSaved={entry:p.entry,span:p.span,official:true,saved:true};if(p.validated===true&&Number.isFinite(p.slipIn)&&p.slipIn>0&&Number.isFinite(p.slipOut)&&p.slipOut>0){pitSaved.validated=true;pitSaved.slipIn=p.slipIn;pitSaved.slipOut=p.slipOut;pitLocked=pitSaved;pitGeometryCache.set(key,pitSaved);}if(Number.isFinite(p.limitIn)&&Number.isFinite(p.limitOut)){pitSaved.limitIn=p.limitIn;pitSaved.limitOut=p.limitOut;}}
  }).catch(()=>{});
 }
 function savePits(pit){
@@ -670,13 +670,14 @@ function pitSpan(l){
 // des bretelles : l'entrée et la sortie observées sont les deux traits du limiteur, et les bretelles sont dessinées
 // avant et après (longueur à l'échelle de la voie, 50 à 120 m).
 const pitSlip=span=>Math.max(50,Math.min(120,span*.2));
+const slipIn=pit=>pit.validated?pit.slipIn:pitSlip(pit.span),slipOut=pit=>pit.validated?pit.slipOut:pitSlip(pit.span);
 function renderPitRoad(l,ownDist,extent,px){
  const pit=pitSpan(l),parts=[];
- const S=pit?pitSlip(pit.span):0;if(pit){const start=wrap(pit.entry-ownDist,l)-S;for(const shift of [-l,0,l]){const a=Math.max(-extent,start+shift),b=Math.min(extent,start+shift+pit.span+2*S);if(b>a)parts.push([a,b]);}}
+ const S=pit?slipIn(pit):0,E=pit?slipOut(pit):0;if(pit){const start=wrap(pit.entry-ownDist,l)-S;for(const shift of [-l,0,l]){const a=Math.max(-extent,start+shift),b=Math.min(extent,start+shift+pit.span+S+E);if(b>a)parts.push([a,b]);}}
  for(let i=0;i<2;i++){const el=$('pitRoad'+i),part=parts[i];el.hidden=!part;if(part){el.style.left=px(part[0]).toFixed(2)+'px';el.style.width=Math.max(1,px(part[1])-px(part[0])).toFixed(2)+'px';}}
  for(let i=0;i<2;i++){const el=$('pitRoad'+i);el.classList.toggle('official',!!pit?.official);el.classList.toggle('provisional',!!pit?.provisional);}
  $('pitUnmapped').hidden=!!pit;
- const lanes=[];if(pit){const start=wrap(pit.entry-ownDist,l)-S;for(const shift of [-l,0,l]){const a=start+shift,b=a+pit.span+2*S;if(b>-extent&&a<extent)lanes.push({xa:px(a),xl0:px(a+S),xl1:px(a+S+pit.span),xb:px(b)});}}
+ const lanes=[];if(pit){const start=wrap(pit.entry-ownDist,l)-S;for(const shift of [-l,0,l]){const a=start+shift,b=a+pit.span+S+E;if(b>-extent&&a<extent)lanes.push({xa:px(a),xl0:px(a+S),xl1:px(a+S+pit.span),xb:px(b)});}}
  return drawPitLane(lanes,!!pit?.provisional);
 }
 // Voie des stands (validée le 01/12/2026) : bretelles de largeur constante qui sortent de la piste et y reviennent,
@@ -728,13 +729,13 @@ function rememberPitExit(o,a,b,l){
  // A scoring reset must not carry a previous pit passage into the next lap.
  else if(o.pitExit&&!continuousPitSample(a,b,l))o.pitExit=null;
 }
-function pitOffset(d,pit,l){const slip=pitSlip(pit.span);return mod(d-pit.entry+slip,l)-slip;}
+function pitOffset(d,pit,l){const slip=slipIn(pit);return mod(d-pit.entry+slip,l)-slip;}
 function pitPathAt(o,absolute,l,pit,t){
  const {previous:s,next:n}=pitSampleAt(o.samples,t);
  if(!s)return {path:false,pit:false};
  if(!pit||pit.provisional)return {path:s.pit,pit:s.pit};
- const slip=pitSlip(pit.span),off=pitOffset(absolute,pit,l),end=pit.span;
- if(off < -slip || off > end+slip)return {path:false,pit:false};
+ const startSlip=slipIn(pit),endSlip=slipOut(pit),off=pitOffset(absolute,pit,l),end=pit.span;
+ if(off < -startSlip || off > end+endSlip)return {path:false,pit:false};
  const nearFuture=n&&continuousPitSample(s,n,l)&&n.et-t<=.5;
  const confirmedEntry=s.pit||s.state===2||nearFuture&&(n.pit||n.state===2);
  if(off<0)return {path:!!confirmedEntry,pit:s.pit};
@@ -743,7 +744,7 @@ function pitPathAt(o,absolute,l,pit,t){
  // On the exit slip, retain a coherent observed exit even after mInPits is cleared.
  // The spatial gate follows the circuit's drawn slip, not a fixed number of metres/seconds.
  const e=o.pitExit,exitOffset=e?pitOffset(e.d,pit,l)-end:Infinity;
- const exitSeen=e&&exitOffset>=-slip&&exitOffset<=slip&&t-e.et<=45&&t-e.et>=-.5;
+ const exitSeen=e&&exitOffset>=-endSlip&&exitOffset<=endSlip&&t-e.et<=45&&t-e.et>=-.5;
  return {path:!!(s.pit||s.state===4||exitSeen),pit:s.pit};
 }
 function pitPathTop(x,lanes,roadTop){

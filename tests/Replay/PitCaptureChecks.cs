@@ -41,6 +41,24 @@ namespace EnduranceManager.SimHub.Replay
             D(player+264,5000); b[player+198]=1;
             counter.Observe(PitCapture.Cars(b),1.6);
             ok &= counter.Entries==1 && PitCapture.PassageCounter.Family("GTE")==3 && PitCapture.PassageCounter.Family("LMP2 WEC")==1;
+            var valid=new PitCatalog.Geometry { Track="Test LMU",Length=7000,Revision="test-1",Entry=6900,Span=300,SlipIn=230,SlipOut=90,Validated=true };
+            try {
+                ok &= PitCatalog.Replace(new PitCatalog.Snapshot { Format=1,AllKnownValidated=true,Circuits=new[]{valid} });
+                ok &= PitCatalog.Complete && PitCatalog.Get("Test LMU",7000)!=null && PitCatalog.Get("Nouveau DLC",7000)==null && PitCatalog.Get("Test LMU",7001)==null;
+                ok &= !PitCatalog.Replace(new PitCatalog.Snapshot { Format=1,Circuits=new[]{new PitCatalog.Geometry { Track="invalide" }} });
+                ok &= !PitMemory.Save("Test LMU",7000,100,200);
+                var answer=JObject.FromObject(PitMemory.Answer(k=>k=="track"?"Test LMU":k=="length"?"7000":null));
+                ok &= (bool)answer["validated"] && (double)answer["slipIn"]==230 && (double)answer["slipOut"]==90;
+                string temp=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"em-pit-clean-"+Guid.NewGuid().ToString("N"));
+                System.IO.Directory.CreateDirectory(temp);
+                try {
+                    void Capture(string name,string header){using(var f=System.IO.File.Create(System.IO.Path.Combine(temp,name)))using(var gz=new System.IO.Compression.GZipStream(f,System.IO.Compression.CompressionMode.Compress))using(var w=new System.IO.StreamWriter(gz))w.WriteLine(header);}
+                    Capture("stands-valid.jsonl.gz","{\"kind\":\"header\",\"format\":1,\"singleLayout\":true,\"track\":\"Test LMU\",\"length\":7000}");
+                    Capture("stands-dlc.jsonl.gz","{\"kind\":\"header\",\"format\":1,\"singleLayout\":true,\"track\":\"Nouveau DLC\",\"length\":7000}");
+                    Capture("stands-legacy.jsonl.gz","{\"kind\":\"header\",\"format\":1}");
+                    ok &= PitCatalog.CleanupValidated(temp)==1 && System.IO.Directory.GetFiles(temp).Length==2;
+                } finally {System.IO.Directory.Delete(temp,true);}
+            } finally { PitCatalog.Replace(new PitCatalog.Snapshot {Format=1,Circuits=new PitCatalog.Geometry[0]}); }
             Console.WriteLine((ok?"OK":"ECHEC")+" · collecte stands : 4 catégories, IA, positions, état stands, carte tous types, bornes");
             return ok;
         }
