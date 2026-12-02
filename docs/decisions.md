@@ -108,3 +108,5 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 
 ### 02/12/2026 — Calibration communautaire des bretelles
 50 entrées et 50 sorties, 10 par direction dans les quatre familles Hypercar, LMP2 WEC/ELMS, LMP3, GT GTE/LMGT3, 3 sessions et 5 voitures, cohérence 95 % ±5 m (initiale). IA et humains, dédoublonnage des observations. Collecte facultative, arrêt après validation par layout. Phase 1 capture locale compacte, aucune modification du rendu et aucun envoi. Voir [collecte-stands.md](collecte-stands.md).
+
+- Collecte locale des stands activée par défaut, interrupteur et compteur de passages observés à l'accueil ; arrêt et masquage après validation globale future, pas après un simple compteur brut. Plafond de stockage sans suppression automatique. Aucun envoi au site en phase de capture.

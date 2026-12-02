@@ -140,6 +140,8 @@ namespace EnduranceManager.SimHub
                 dev = !s.Report ? "Module coupé : rien n'est noté." : "Journal en cours, écrit à la fin de chaque séance." + (files > 0 ? $" {files} fichier{(files > 1 ? "s" : "")} en attente." : "") + (Report.LastSent is string at ? $" Dernier envoi à {at}." : ""),
                 recording = Tape.Recording,
                 record = Tape.Status,
+                pitEnabled = s.PitCollect,
+                pitProgress = PitCapture.Progress,
                 pitRecording = PitCapture.Recording,
                 pitRecord = PitCapture.Status,
                 profiles,
@@ -304,7 +306,7 @@ namespace EnduranceManager.SimHub
                         }
                     case "folder": System.IO.Directory.CreateDirectory(Report.Folder); Process.Start(new ProcessStartInfo(Report.Folder) { UseShellExecute = true }); return Ok();
                     case "record": plugin.SetRecording(on); return Ok();
-                    case "pitrecord": if (on) PitCapture.Start(); else PitCapture.Stop(); return Ok();
+                    case "pitrecord": plugin.SetModule(x => x.PitCollect = on); if (!on) PitCapture.EndSession(); return Ok(on ? "Collecte automatique activée." : "Collecte désactivée.");
                     case "pitfolder": System.IO.Directory.CreateDirectory(PitCapture.Folder); Process.Start(new ProcessStartInfo(PitCapture.Folder) { UseShellExecute = true }); return Ok();
                     case "guideDone": plugin.SetModule(x => x.GuideDone = true); return Ok();
                     case "guideLater": guideLater = true; return Ok();

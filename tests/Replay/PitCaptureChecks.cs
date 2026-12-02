@@ -28,6 +28,19 @@ namespace EnduranceManager.SimHub.Replay
             var map=PitCapture.MapPoints(new JObject {["points"]=points}.ToString());
             ok &= map!=null && map.Count==120 && (string)map[119]["type"]=="unknown";
             I(LmuMemory.ScoringInfo+104,105);ok &= PitCapture.Cars(b).Length==0;
+            I(LmuMemory.ScoringInfo+104,4);
+            var counter=new PitCapture.PassageCounter();
+            counter.Observe(PitCapture.Cars(b),1);
+            int player=LmuMemory.VehScoring;
+            D(player+264,22); b[player+198]=1;
+            counter.Observe(PitCapture.Cars(b),1.2);
+            ok &= counter.Entries==1 && counter.Exits==0;
+            D(player+264,24); b[player+198]=0;
+            counter.Observe(PitCapture.Cars(b),1.4);
+            ok &= counter.Entries==1 && counter.Exits==1;
+            D(player+264,5000); b[player+198]=1;
+            counter.Observe(PitCapture.Cars(b),1.6);
+            ok &= counter.Entries==1 && PitCapture.PassageCounter.Family("GTE")==3 && PitCapture.PassageCounter.Family("LMP2 WEC")==1;
             Console.WriteLine((ok?"OK":"ECHEC")+" · collecte stands : 4 catégories, IA, positions, état stands, carte tous types, bornes");
             return ok;
         }

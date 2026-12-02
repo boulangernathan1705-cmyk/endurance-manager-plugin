@@ -62,6 +62,8 @@ namespace EnduranceManager.SimHub
         public int? MurH { get; set; }
         // Mur des stands (Wall.cs): our car on the dash « Endurance Manager · Mur », from this PC alone. Off by default.
         public bool Wall { get; set; } = false;
+        // Local calibration only, independent of site sharing; the pilot can disable it from Home.
+        public bool PitCollect { get; set; } = true;
         // FMT companion, whole, run by this plugin (Companion.cs). Not chosen yet: on when its DLL is already in our folder
         // (an older installer moved it there, or the module ran before); off for a new pilot, who turns it on. Takes effect at SimHub's next start.
         public bool? Companion { get; set; }
@@ -828,7 +830,9 @@ namespace EnduranceManager.SimHub
                             frozen = ok && sample.Realtime && sample.ET == lastEt ? frozen + 1 : 0;
                             lastEt = sample.ET;
                             bool driving = ok && sample.Realtime && frozen < 50;
-                            if (driving && PitCapture.Recording) PitCapture.Observe(buffer, sample);
+                            long pitPerf = Perf.Begin();
+                            PitCapture.AutoTick(running && Settings.PitCollect, driving, buffer, sample);
+                            Perf.End("Collecte locale des stands", pitPerf);
                             if (driving) hybridTelemetry.Apply(ref sample, simHubBattery, DateTime.UtcNow);
                             else { hybridTelemetry.Reset(); simHubBattery = null; }
                             var previousSession = recorder.Current;
@@ -954,6 +958,7 @@ namespace EnduranceManager.SimHub
                 catch (Exception e) { deckPitScoring = -1; EnduranceManager.SimHub.Report.Error("Lecture du jeu", e); Practice.Hide(); Thread.Sleep(5000); }
                 // A minute without driving: the session is over, and the memory is let go so the game can close cleanly.
                 deckPitScoring = -1;
+                PitCapture.EndSession();
                 recorder.Flush();
                 EnduranceManager.SimHub.Report.Close("fin de séance", Modules());
             }

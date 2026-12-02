@@ -66,6 +66,7 @@ const state = (over = {}) => Object.assign({
     mapper: { ready: true, roles: 40, status: null }, output: { usable: true, name: 'vJoy 1', bridge: false }, prepare: { summary: null, busy: false, log: [] } } },
   mur: { running: true, address: 'http://192.168.1.23:8686/?k=AbCdEfGhJk', local: 'http://localhost:8686/', network: 'http://192.168.1.23:8686/?k=AbCdEfGhJk', serving: 1, status: 'Mur prêt.' },
   memo: 'Dernière séance : Le Mans, 18 tours.', equipe: 'Partage actif · dernier envoi à 21:00:01', dev: 'Journal en cours.', recording: false, record: 'Coupé.',
+  pitEnabled:true, pitProgress:{track:'Le Mans',entries:12,exits:9,maps:1,complete:false}, pitRecording:false,
   profiles: { car: 'Porsche 963', track: 'Le Mans', tracks: ['Le Mans'], here: 'Le Mans', other: false, driving: false, active: 'Sec', wet: 0, notes: [],
     applying: null, result: 'partiel', resultMs: 2300, savedAt: '20:59:01', saveError: null, loadNote: null,
     slots: [{ i: 0, name: 'Sec', active: true, drive: [{ k: 'TC', v: '5' }, { k: 'ABS', v: '4' }], pit: [] }, { i: 1, name: 'Inter', active: false, drive: [], pit: [] }, { i: 2, name: 'Pluie', active: false, drive: [], pit: [] }] },
@@ -83,7 +84,7 @@ const server = createServer((req, res) => {
   }
   if (url.pathname === '/action') {
     let body = ''; req.on('data', (c) => { body += c; });
-    req.on('end', () => { const a = JSON.parse(body); actions.push(a); let result={ok:true}; if(a.do==='rotaryLearn'){const ticket=current.rotary.capture.ticket+1;current.rotary.capture={ticket,armed:false,property:'InputStatus.JoystickPlugin.GT_Neo_B'+String(ticket).padStart(2,'0')};result.ticket=ticket;} if(a.do==='displaySave')current.displays.config=a.config; if(a.do==='displayLaunch')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'&&current.displays.config.some(c=>c.Tool===t.id&&c.Monitor)){t.wanted=true;t.running=true;}}); if(a.do==='displayClose')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'){t.wanted=false;t.running=false;}}); if(a.do==='rotarySave')current.rotary.config=a.config; if(a.do==='rotaryCancel')current.rotary.capture={ticket:current.rotary.capture.ticket,armed:false,property:null}; setTimeout(() => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(result)); }, a.do === 'slow' ? 400 : 150); });
+    req.on('end', () => { const a = JSON.parse(body); actions.push(a); let result={ok:true}; if(a.do==='rotaryLearn'){const ticket=current.rotary.capture.ticket+1;current.rotary.capture={ticket,armed:false,property:'InputStatus.JoystickPlugin.GT_Neo_B'+String(ticket).padStart(2,'0')};result.ticket=ticket;} if(a.do==='pitrecord')current.pitEnabled=a.on; if(a.do==='displaySave')current.displays.config=a.config; if(a.do==='displayLaunch')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'&&current.displays.config.some(c=>c.Tool===t.id&&c.Monitor)){t.wanted=true;t.running=true;}}); if(a.do==='displayClose')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'){t.wanted=false;t.running=false;}}); if(a.do==='rotarySave')current.rotary.config=a.config; if(a.do==='rotaryCancel')current.rotary.capture={ticket:current.rotary.capture.ticket,armed:false,property:null}; setTimeout(() => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(result)); }, a.do === 'slow' ? 400 : 150); });
     return;
   }
   const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
@@ -121,6 +122,12 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 820 } });
   await page.goto(at('home'));
   await page.waitForSelector('#main .page');
+  check(await page.locator('[data-pitcard]').count()===1 && await page.locator('[data-pitcard] [data-pitrecord]').getAttribute('aria-checked')==='true' && /12 entrées · 9 sorties/.test(await page.locator('[data-pitcard]').textContent()),'accueil : collecte active par défaut et compteurs observés');
+  await page.click('[data-pitcard] [data-pitrecord]'); await page.waitForFunction(()=>document.querySelector('[data-pitcard] [data-pitrecord]')?.getAttribute('aria-checked')==='false');
+  check(actions.some(a=>a.do==='pitrecord'&&a.on===false),'accueil : collecte désactivable');
+  current.pitEnabled=true; current.pitProgress.complete=true; await page.goto(at('home')); await page.waitForSelector('#main .page');
+  check(await page.locator('[data-pitcard]').count()===0,'accueil : carte masquée quand la validation commune sera complète');
+  current.pitProgress.complete=false; await page.goto(at('home')); await page.waitForSelector('#main .page');
   // Setup: dash confirmed, deck steps « à refaire » (profile exported again since the import).
   check(await page.locator('#nav .nv').count()===5,'navigation : cinq entrées principales');
   const home = await page.textContent('#main');
