@@ -150,3 +150,5 @@ vrai SimHub (`dotnet run --project reference/ApiCheck -- --ecrire <dll>`).
 lisible dans la mémoire en roulant (seulement en kW).
 
 02/12/2026 — audit et consolidation : identifiants FMT, rôles, API directe, impulsions et profils conservés. L'écran distingue sélection, association physique et liaison LMU, y compris réutilisation à enregistrer et secondaire occupée. Vérification réelle au volant nécessaire. La maintenance destructive reste une opération exceptionnelle, à vérifier séparément avant utilisation.
+
+Maintenance explicite : sauvegarde commune avant retrait/reset, vérification après Undo avant déliaison, prévalidation du dossier et de la structure du mapping avant restauration, refus des opérations en piste. Pas de modification des endpoints ou de l'algorithme d'écriture FMT. Les sauvegardes historiques restent identifiées par leur structure et noms, non par GUID matériel ; test Windows indispensable.

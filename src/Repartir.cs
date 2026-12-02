@@ -36,6 +36,7 @@ namespace EnduranceManager.SimHub
         static bool busy;
         static string status;
         static bool waitPrepare;
+        public static bool Busy { get { lock(gate)return busy||waitPrepare; } }
 
         // For the screen: running, what it says, the last backup's date.
         public static object State(EnduranceManagerPlugin plugin)
@@ -54,7 +55,7 @@ namespace EnduranceManager.SimHub
 
         static DirectoryInfo Last()
         {
-            try { return Directory.Exists(Root) ? new DirectoryInfo(Root).GetDirectories().OrderByDescending(d => d.Name).FirstOrDefault() : null; } catch { return null; }
+            try { return Directory.Exists(Root) ? new DirectoryInfo(Root).GetDirectories().Where(d=>!d.Name.StartsWith(".pending-",StringComparison.Ordinal)&&File.Exists(Path.Combine(d.FullName,"control-mapper.json"))&&File.Exists(Path.Combine(d.FullName,"direct input.json"))).OrderByDescending(d => d.Name).FirstOrDefault() : null; } catch { return null; }
         }
 
         static void Say(string text) { lock (gate) status = text; Report.Log("repartir", text); }
@@ -62,7 +63,8 @@ namespace EnduranceManager.SimHub
         // ── Repartir de zéro ────────────────────────────────────────────────────────────────────────────────────────
         public static object Zero(EnduranceManagerPlugin plugin)
         {
-            lock (gate) { if (busy) return new { ok = false, message = "Déjà en cours." }; busy = true; status = "Sauvegarder…"; }
+            if(Nettoyage.Busy||plugin.CompanionPage.Preparing)return new {ok=false,message="Une autre maintenance est en cours."};
+            lock (gate) { if (busy||waitPrepare) return new { ok = false, message = "Déjà en cours." }; busy = true; status = "Sauvegarder…"; }
             waitPrepare = false;
             Task.Run(async () =>
             {
@@ -85,21 +87,7 @@ namespace EnduranceManager.SimHub
                 if (phase == 1 || phase == 2) { Say("LMU est en train d'affecter une touche : termine ou annule dans LMU, puis recommence."); return; }
 
                 // 1. Sauvegarder.
-                string folder = Path.Combine(Root, DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss"));
-                Directory.CreateDirectory(folder);
-                foreach (var name in LmuFiles)
-                    if (File.Exists(Path.Combine(player, name))) File.Copy(Path.Combine(player, name), Path.Combine(folder, name), true);
-                bool bridge = false;
-                OnScreen(() =>
-                {
-                    var settings = MapperSettings(plugin) ?? throw new InvalidOperationException("Control Mapper absent.");
-                    bridge = Nettoyage.Member(settings, "OutputMode")?.ToString() == "Bridge";
-                    var snapshot = new JObject { ["lmu"] = player, ["links"] = Links(settings), ["outputs"] = Outputs(settings) };
-                    var fmt = Nettoyage.Member(plugin.Companion.Instance, "Settings");
-                    snapshot["prepared"] = JToken.FromObject(Nettoyage.Member(fmt, "Prepared") ?? new object[0]);
-                    snapshot["reused"] = JToken.FromObject(Nettoyage.Member(fmt, "Reused") ?? new object());
-                    File.WriteAllText(Path.Combine(folder, "control-mapper.json"), snapshot.ToString(Formatting.Indented));
-                });
+                bool bridge=BackupForMaintenance(plugin);
 
                 // 2. Effacer dans LMU.
                 Say("Effacer les touches dans LMU…");
@@ -170,22 +158,57 @@ namespace EnduranceManager.SimHub
             }
         }
 
+        // Shared snapshot for both explicit maintenance actions. Publish the backup directory only after all copies succeed.
+        internal static bool BackupForMaintenance(EnduranceManagerPlugin plugin)
+        {
+            string player=LmuPlayer();
+            if(player==null||!File.Exists(Path.Combine(player,"direct input.json")))throw new InvalidOperationException("Fichier de commandes LMU introuvable : rien ne sera effacé.");
+            Directory.CreateDirectory(Root);
+            string name=DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss-fff");
+            string temp=Path.Combine(Root,".pending-"+Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(temp);
+            bool bridge=false;
+            try {
+                foreach(var file in LmuFiles)if(File.Exists(Path.Combine(player,file)))File.Copy(Path.Combine(player,file),Path.Combine(temp,file));
+                OnScreen(()=>{
+                    var settings=MapperSettings(plugin)??throw new InvalidOperationException("Control Mapper absent.");
+                    bridge=Nettoyage.Member(settings,"OutputMode")?.ToString()=="Bridge";
+                    var fmt=Nettoyage.Member(plugin.Companion.Instance,"Settings")??throw new InvalidOperationException("Réglages FMT absents.");
+                    var snapshot=new JObject {["lmu"]=player,["links"]=Links(settings),["outputs"]=Outputs(settings),["prepared"]=JToken.FromObject(Nettoyage.Member(fmt,"Prepared")??new object[0]),["reused"]=JToken.FromObject(Nettoyage.Member(fmt,"Reused")??new object()),["mode"]=Nettoyage.Member(settings,"OutputMode")?.ToString()};
+                    File.WriteAllText(Path.Combine(temp,"control-mapper.json"),snapshot.ToString(Formatting.Indented));
+                });
+                Directory.Move(temp,Path.Combine(Root,name));return bridge;
+            }catch{try{Directory.Delete(temp,true);}catch{}throw;}
+        }
+
         // ── Restaurer ───────────────────────────────────────────────────────────────────────────────────────────────
         public static object Restore(EnduranceManagerPlugin plugin)
         {
-            lock (gate) { if (busy) return new { ok = false, message = "Attends la fin de l'opération en cours." }; }
+            if(Nettoyage.Busy||plugin.CompanionPage.Preparing)return new {ok=false,message="Une maintenance est en cours."};
+            lock (gate) { if (busy||waitPrepare) return new { ok = false, message = "Attends la fin de l'opération en cours." }; }
             var last = Last();
             if (last == null) return new { ok = false, message = "Aucune sauvegarde." };
             if (Process.GetProcessesByName("Le Mans Ultimate").Length > 0) return new { ok = false, message = "Ferme LMU d'abord : il réécrit ses touches en quittant." };
+            lock(gate){if(busy||waitPrepare)return new {ok=false,message="Une maintenance est en cours."};busy=true;}
             try
             {
                 var snapshot = JObject.Parse(File.ReadAllText(Path.Combine(last.FullName, "control-mapper.json")));
                 string player = (string)snapshot["lmu"];
                 int files = 0;
-                if (player != null && Directory.Exists(player))
-                    foreach (var name in LmuFiles)
-                        if (File.Exists(Path.Combine(last.FullName, name))) { File.Copy(Path.Combine(last.FullName, name), Path.Combine(player, name), true); files++; }
-                string error = null;
+                if(player==null||!Directory.Exists(player)||!string.Equals(Path.GetFullPath(player),Path.GetFullPath(LmuPlayer()??""),StringComparison.OrdinalIgnoreCase))return new {ok=false,message="Dossier LMU différent de la sauvegarde : rien restauré."};
+                // Verify complete topology and output mode BEFORE changing either LMU files or Control Mapper.
+                string error=null;
+                OnScreen(()=>{
+                    var settings=MapperSettings(plugin);
+                    if(settings==null){error="Control Mapper absent.";return;}
+                    var links=Links(settings);var outputs=Outputs(settings);
+                    var savedLinks=snapshot["links"] as JArray;var savedOutputs=snapshot["outputs"] as JArray;
+                    if(savedLinks==null||savedOutputs==null||links.Count!=savedLinks.Count||outputs.Count!=savedOutputs.Count||((string)snapshot["mode"] is string mode&&mode!=Nettoyage.Member(settings,"OutputMode")?.ToString())){error="Configuration Control Mapper différente : rien restauré.";return;}
+                    string Shape(JToken t)=>string.Join("|",new[]{(string)t["s"],(string)t["name"],(string)t["list"],(string)t["n"]});
+                    if(!links.Select(Shape).SequenceEqual(savedLinks.Select(Shape))||!outputs.Select(Shape).SequenceEqual(savedOutputs.Select(Shape)))error="Périphériques ou entrées modifiés depuis la sauvegarde : rien restauré.";
+                });
+                if(error!=null)return new {ok=false,message=error};
+                foreach(var name in LmuFiles)if(File.Exists(Path.Combine(last.FullName,name))){File.Copy(Path.Combine(last.FullName,name),Path.Combine(player,name),true);files++;}
                 OnScreen(() =>
                 {
                     var settings = MapperSettings(plugin);
@@ -221,6 +244,7 @@ namespace EnduranceManager.SimHub
                 return new { ok = true, message = (string)null };
             }
             catch (Exception e) { return new { ok = false, message = "Restauration interrompue : " + (e.InnerException ?? e).Message }; }
+            finally {lock(gate)busy=false;}
         }
 
         // ── What is kept ────────────────────────────────────────────────────────────────────────────────────────────

@@ -155,7 +155,7 @@ namespace EnduranceManager.SimHub
                 string remembered = kind==LmuKey ? Text(reused?[role]) : "";
                 int virtualButton = kind==LmuKey && output!=null ? Convert.ToInt32(Call(output,"ButtonFor",role)) : 0;
                 string candidate = "";
-                bool reusePending = false, secondaryOccupied = false;
+                bool reusePending = false, secondaryOccupied = false, routeConflict = false;
                 if (kind == LmuKey && controls != null && mapperReady && outputUsable)
                 {
                     var args = new object[] { controls, f, roleOf, bridge, false };
@@ -163,7 +163,9 @@ namespace EnduranceManager.SimHub
                     ready = (bool)args[4];
                     candidate = Text(Call(Kind("Preparer"),"ReuseRole",controls,f,roleOf,bridge));
                     reusePending = ready==true && virtualButton==0 && candidate!="" && candidate!=remembered;
-                    if (reusePending) ready=false;
+                    // State also accepts a different output role; TestCore prefers our own output when it exists.
+                    routeConflict=ready==true && virtualButton>0 && lmu.StartsWith("Prêt — ton bouton",StringComparison.Ordinal);
+                    if (reusePending||routeConflict) ready=false;
                     secondaryOccupied = ready==false && !reusePending && Call(Kind("LmuControlsModel"),"Binding",controls,"Alternative Input",Text(Get(f,"LmuControl")))!=null;
                 }
                 // Read-only: reuse the existing full input description (one-based number, device, axis/POV).
@@ -173,12 +175,13 @@ namespace EnduranceManager.SimHub
                 if (virtualButton==0 && candidate!="") roles.Add(candidate);
                 if (legacy.Contains(id)) roles.Add(Text(Call(Kind("Catalog"),"LegacyRole",id)));
                 var buttons = new List<string>();
+                bool physicalAssociated=false;
                 foreach(string source in roles)
                 {
                     if(output!=null)
                     {
                         string inputs = Text(Call(output,"AssignedInputs",source));
-                        if(inputs!="") buttons.Add(inputs);
+                        if(inputs!="") { buttons.Add(inputs);physicalAssociated=true; }
                     }
                     if(deck.Contains(source))buttons.Add("Stream Deck (profil détecté)");
                 }
@@ -200,6 +203,8 @@ namespace EnduranceManager.SimHub
                     candidateRole = candidate!="" ? candidate : null,
                     reusePending,
                     secondaryOccupied,
+                    routeConflict,
+                    physicalAssociated,
                 });
             }
 
@@ -362,6 +367,32 @@ namespace EnduranceManager.SimHub
         // Reset already fetched and verified a fresh directInput after the explicit destructive operation.
         // Never use the page's pre-reset cache for this path.
         internal object PrepareAfterReset(object controls) => Prepare(false,false,controls);
+
+        // Called only by the explicit maintenance action on the HTTP worker. Do not unlink Control Mapper until
+        // the existing FMT undo has finished and its formerly owned bindings have actually disappeared from LMU.
+        internal bool UndoForCleanup(out string message)
+        {
+            var dispatcher=Application.Current?.Dispatcher;
+            if(dispatcher!=null&&dispatcher.CheckAccess()){message="Maintenance à lancer depuis l’écran web.";return false;}
+            var prepared=new List<(string Control,string Device,int Id)>();
+            OnScreen(()=>{
+                var items=Get(Get(P,"Settings"),"Prepared") as IEnumerable;
+                if(items!=null)foreach(var entry in items)prepared.Add((Text(Get(entry,"Control")),Text(Get(entry,"Device")),Convert.ToInt32(Get(entry,"LmuId"))));
+            });
+            var result=Newtonsoft.Json.Linq.JObject.FromObject(Prepare(true));
+            if((bool?)result["ok"]!=true){message=(string)result["message"];return false;}
+            var timer=System.Diagnostics.Stopwatch.StartNew();
+            while(Preparing&&timer.Elapsed.TotalSeconds<45)Thread.Sleep(100);
+            if(Preparing){message="Retrait LMU encore en cours ; aucune liaison Control Mapper effacée.";return false;}
+            if(!(PrepareSummary??"").StartsWith("Annulé :",StringComparison.Ordinal)){message=PrepareSummary??"Retrait LMU non confirmé.";return false;}
+            try {
+                var task=(Task)Call(Get(P,"Preparer"),"Controls",CancellationToken.None);
+                task.GetAwaiter().GetResult();
+                var di=Call(Kind("LmuControlsModel"),"DirectInput",task.GetType().GetProperty("Result").GetValue(task,null));
+                foreach(var e in prepared){var current=Call(Kind("LmuControlsModel"),"Binding",di,"Alternative Input",e.Control);if(current!=null&&Text(Get(current,"Device"))==e.Device&&Convert.ToInt32(Get(current,"Id"))==e.Id){message="LMU a conservé "+e.Control+" ; nettoyage Control Mapper annulé.";return false;}}
+                message=null;return true;
+            }catch(Exception e){message="Retrait LMU non vérifiable : "+Message(e);return false;}
+        }
         object Prepare(bool undo, bool associatedOnly=false, object resetControls=null)
         {
             object controls = resetControls ?? FreshControls();
@@ -396,12 +427,14 @@ namespace EnduranceManager.SimHub
                             int own=Convert.ToInt32(Call(output,"ButtonFor",role));
                             string remembered=Text(reused?[role]);
                             // A detected reusable binding is not ready for the plugin until its reuse is saved.
-                            var args=new object[]{controls,f,roleOf,bridge,false};state.Invoke(null,args);
+                            var args=new object[]{controls,f,roleOf,bridge,false};string description=Text(state.Invoke(null,args));
                             bool ready=(bool)args[4];
                             bool reuseNeeded=ready&&own==0&&candidate!=""&&candidate!=remembered;
                             bool occupied=!ready&&Call(Kind("LmuControlsModel"),"Binding",controls,"Alternative Input",Text(Get(f,"LmuControl")))!=null;
                             bool associated=Text(Call(output,"AssignedInputs",role))!=""||(remembered!=""&&Text(Call(output,"AssignedInputs",remembered))!="")||(candidate!=""&&Text(Call(output,"AssignedInputs",candidate))!="");
                             if(associatedOnly&&!associated)continue;
+                            bool conflict=ready&&own>0&&description.StartsWith("Prêt — ton bouton",StringComparison.Ordinal);
+                            if(conflict&&resetControls==null)continue; // never release a conflicting output automatically
                             if(resetControls!=null||reuseNeeded||(!ready&&!occupied))list.Add(f);
                         }
                         if(list.Count==0){blocked="Aucune nouvelle liaison à préparer dans cette sélection. Les liaisons existantes restent intactes.";return;}

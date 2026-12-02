@@ -223,6 +223,8 @@ namespace EnduranceManager.SimHub
             int i = (int?)a["i"] ?? -1;
             try
             {
+                if(new[]{"zero","restore","cleanup","bbPrepare","bbUndo","bbCheck"}.Contains(what)&&(Nettoyage.Busy||Repartir.Busy))return new {ok=false,message="Maintenance des commandes en cours."};
+                if(new[]{"zero","restore","cleanup","bbPrepare","bbUndo"}.Contains(what)&&plugin.GameState=="track")return new {ok=false,message="Sors de piste avant de modifier les liaisons."};
                 switch (what)
                 {
                     case "module": return Module((string)a["key"], on);
@@ -290,8 +292,8 @@ namespace EnduranceManager.SimHub
                         return Dashes.Catalog().All(d => d.present) ? Ok("Dashs disponibles sur le disque. Rouvre Dash Studio si nécessaire.") : new { ok = false, message = "Certains dashs sont absents. Vérifie le dossier et les droits SimHub." };
                     case "popup": plugin.PlacePopup(); return Ok();
                     case "rename": return Rename(i, (string)a["name"]);
-                    case "cleanup": Forget("bb"); return Nettoyage.Run(plugin);
-                    case "zero": Forget("bb"); return Repartir.Zero(plugin);
+                    case "cleanup": {var result=Nettoyage.Run(plugin);if((bool?)JObject.FromObject(result)["ok"]==true)Forget("bb");return result;}
+                    case "zero": {var result=Repartir.Zero(plugin);if((bool?)JObject.FromObject(result)["ok"]==true)Forget("bb");return result;}
                     case "restore": return Repartir.Restore(plugin);
                     case "track": { string t = (string)a["track"]; viewTrack = string.IsNullOrEmpty(t) ? null : t; return Ok(); }
                     case "memorise": System.Threading.ThreadPool.QueueUserWorkItem(_ => plugin.Profiles.Memorise(i)); return Ok();
