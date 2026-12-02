@@ -100,7 +100,7 @@ const browser = await chromium.launch();
 const failures = [];
 const check = (ok, text) => { console.log((ok ? 'OK    ' : 'ÉCHEC ') + text); if (!ok) failures.push(text); };
 try {
-  const pages = ['home', 'commands', 'team', 'settings', 'support', 'relais', 'profils', 'bb', 'deck', 'rotary', 'displays', 'mur', 'memo', 'equipe', 'site', 'diagnostic', 'guide', 'dev', 'souci', 'maj'];
+  const pages = ['home', 'commands', 'team', 'teamwall', 'settings', 'support', 'relais', 'profils', 'bb', 'deck', 'rotary', 'displays', 'mur', 'memo', 'equipe', 'site', 'diagnostic', 'guide', 'dev', 'souci', 'maj'];
   for (const width of [1280, 860]) {
     const page = await browser.newPage({ viewport: { width, height } });
     const errors = [];
@@ -164,6 +164,14 @@ try {
   list = await page.textContent('#bblist');
   check(/TC \+/.test(list) && /ABS \+/.test(list) && !/Carburant/.test(list), 'Commandes : filtre « Sans bouton associé »');
 
+  await page.goto(at('relais'));await page.waitForSelector('.dash-tile');
+  check(await page.locator('.dash-tile').count()===3&&await page.locator('[data-dashfilter]').count()===0,'dashs : trois aperçus sans filtres');
+  await page.goto(at('deck'));await page.waitForSelector('[data-bb="bbDeck"]');
+  check(await page.locator('[data-module]').count()===0&&await page.locator('h1').textContent()==='Installer le Stream Deck','stream deck : installation et états sans interrupteurs');
+  await page.goto(at('team'));await page.waitForSelector('[data-module="equipe"]');
+  check(await page.locator('h1').textContent()==='Partager'&&await page.locator('[data-site="/mur.html"]').count()===0,'partager : état et activation, pas de raccourci mur');
+  await page.goto(at('teamwall'));await page.waitForSelector('[data-site="/mur.html"]');
+  check(await page.locator('h1').textContent()==='Mur des stands équipage'&&await page.locator('[data-module]').count()===0,'mur équipage : onglet affichages dédié');
   // Rotary: four independent selectors, a user-defined label, and explicit capture confirmation.
   await page.goto(at('rotary'));
   await page.waitForSelector('[data-rot-count]');

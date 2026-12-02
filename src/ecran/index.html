@@ -210,6 +210,8 @@ details.card>summary{margin-top:0}.tile{padding:9px 11px;gap:3px}.section-tabs{m
 .display-help{margin:0}.display-help summary{margin:0;font-size:12px}.display-help p{margin:5px 0 0}.display-status .dot{display:inline-block;margin-right:5px;vertical-align:1px}
 @media(min-width:740px) and (max-width:900px){.two{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){main{padding:12px 10px 18px}.display-fields{grid-template-columns:1fr}.display-row{flex-wrap:wrap;gap:7px}.display-row>.display-kind{display:none}.display-info{min-width:120px}.display-status{max-width:100px}.display-monitor-grid{grid-template-columns:1fr}.display-footer details{margin-left:0}.display-edit-foot{gap:5px}}
+.dash-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.dash-tile{display:flex;flex-direction:column;gap:4px}.dash-image{height:138px;display:grid;place-items:center;background:var(--bg);border-radius:3px;overflow:hidden}.dash-image img{max-width:100%;max-height:100%;object-fit:contain}.relay-row{flex-wrap:wrap}.relay-row .stepper{gap:7px}.relay-row .stepper .n{font-size:23px;min-width:34px}.setup-check{display:flex;align-items:center;gap:8px}
+@media(max-width:700px){.dash-grid{grid-template-columns:1fr}.dash-image{height:110px}}
 </style>
 </head>
 <body>
@@ -252,7 +254,7 @@ const MOD = {
   relais: { name: 'Dashs & Overlays', line: 'Écrans et overlay relais.', group: 'Pour moi', n: '01' },
   profils: { name: 'Profils voiture', line: 'Un bouton par profil, par voiture et circuit.', group: 'Pour moi', n: '02' },
   bb: { name: 'Commandes volant & Black box', line: 'Volant, Stream Deck et Control Mapper.', group: 'Pour moi', n: '03' },
-  mur: { name: 'Mur des stands', line: 'Sur un 2e écran ou une tablette.', group: 'Pour moi', n: '04' },
+  mur: { name: 'Mur des stands pilote', line: 'Sur un 2e écran ou une tablette.', group: 'Pour moi', n: '04' },
   memo: { name: 'Télémétrie Mémo', line: 'Tes tours dans les fiches de l’équipe.', group: 'Avec mon équipe', n: '01' },
   equipe: { name: 'Partage en direct', line: 'Mur des stands équipages.', group: 'Avec mon équipe', n: '02' },
   dev: { name: 'Aide au développement', line: 'Facultatif, aide à corriger le plugin.', group: 'Avec mon équipe', n: '03' },
@@ -260,12 +262,12 @@ const MOD = {
 const SOLO = ['relais', 'profils', 'bb', 'mur'], TEAM = ['memo', 'equipe', 'dev'];
 const NAV = [
   {key:'home',label:'Accueil',pages:[['home','Accueil']]},
-  {key:'displays',label:'Affichages',pages:[['displays','Mes affichages'],['relais','Dashs & overlays'],['mur','Tablette & secours']]},
-  {key:'bb',label:'Commandes',pages:[['bb','Volant & Black Box'],['profils','Profils voiture'],['deck','Stream Deck'],['rotary','Rotaries']]},
-  {key:'site',label:'Mon équipe',pages:[['team','Connexion & partages']]},
+  {key:'displays',label:'Affichages',pages:[['displays','Mes affichages'],['relais','Dashs & overlays'],['mur','Mur des stands pilote'],['teamwall','Mur des stands équipage']]},
+  {key:'bb',label:'Commandes',pages:[['bb','Volant & Black Box'],['profils','Profils voiture'],['deck','Installer le Stream Deck'],['rotary','Rotaries']]},
+  {key:'site',label:'Partager',pages:[['team','Partager']]},
   {key:'maj',label:'Paramètres',pages:[['settings','Modules'],['maj','Mises à jour'],['diagnostic','Assistance']]}
 ];
-const canonicalPage = page => ({commands:'bb',site:'team',memo:'team',equipe:'team',support:'diagnostic',guide:'diagnostic',dev:'diagnostic',souci:'diagnostic'})[page] || page;
+const canonicalPage = page => ({commands:'bb',site:'team',memo:'team',equipe:'teamwall',support:'diagnostic',guide:'diagnostic',dev:'diagnostic',souci:'diagnostic'})[page] || page;
 const sectionOf = page => NAV.find(n=>n.pages.some(([key])=>key===page)) || NAV[0];
 
 // ── State ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -519,7 +521,7 @@ const stateCard = (title, sub, cls, text, extra) => `<div class="state ${cls}"><
 
 // ── What a version changes (Update.cs, src/changements.json) ─────────────────────────────────────────────────────
 const TAG = { nouveau: 'Nouveau', mieux: 'Mieux', corrige: 'Corrigé' };
-const PLACE = { home: 'Accueil', site: 'Mon équipe › Connexion au site', deck: 'Mon cockpit › Stream Deck', diagnostic: 'Assistance › Diagnostic et aide', guide: 'Assistance › Guide', souci: 'Assistance › Signaler un souci', maj: 'Assistance › Mises à jour' };
+const PLACE = { home: 'Accueil', site: 'Partager › Connexion au site', deck: 'Commandes › Installer le Stream Deck', diagnostic: 'Assistance › Diagnostic et aide', guide: 'Assistance › Guide', souci: 'Assistance › Signaler un souci', maj: 'Assistance › Mises à jour' };
 const where = (p) => (MOD[p] ? MOD[p].group + ' › ' + MOD[p].name : PLACE[p] || '');
 const changeList = (list, see) => (list || []).map((c) => `<div class="card chg"><div style="flex:1;min-width:0"><div><span class="tag ${esc(c.type)}">${esc(TAG[c.type] || c.type)}</span><b>${esc(c.text)}</b></div>`
   + `${where(c.page) ? `<div class="where">${esc(where(c.page))}</div>` : ''}</div>${see && where(c.page) ? `<button type="button" class="btn s" data-see="${esc(c.page)}">Voir</button>` : ''}</div>`).join('');
@@ -594,9 +596,9 @@ function setupTasks() {
   if (m.profils) tasks.push({ page: 'profils', title: 'Profils voiture', todo: 'Charger la voiture et mémoriser un profil', done: 'Un profil mémorisé pour ' + (p.car || 'la voiture'), state: (p.slots || []).some((x) => x.drive.length) ? 'done' : 'todo' });
   if (k.deck) {
     const st = (k.deckImported && k.deckImported.stale) || (k.deckTested && k.deckTested.stale) ? 'stale' : k.deckImported && k.deckTested ? 'done' : 'todo';
-    tasks.push({ page: 'deck', title: 'Stream Deck', todo: st === 'stale' ? 'Profil exporté à nouveau : réimporte-le et réessaie les touches' : !k.deckImported ? 'Exporter puis importer le profil Racing' : 'Essayer les touches dans LMU', done: 'Profil importé et touches essayées', state: st });
+    tasks.push({ page: 'deck', title: 'Installer le Stream Deck', todo: st === 'stale' ? 'Profil exporté à nouveau : réimporte-le et réessaie les touches' : !k.deckImported ? 'Exporter puis importer le profil Racing' : 'Essayer les touches dans LMU', done: 'Profil importé et touches essayées', state: st });
   }
-  if (m.mur) tasks.push({ page: 'mur', title: 'Mur des stands', todo: S.mur.running ? 'Ouvrir le mur sur ce PC ou une tablette' : 'Le serveur local ne démarre pas : voir la page du mur', done: 'Serveur local prêt', state: S.mur.running ? 'done' : 'blocked' });
+  if (m.mur) tasks.push({ page: 'mur', title: 'Mur des stands pilote', todo: S.mur.running ? 'Ouvrir le mur sur ce PC ou une tablette' : 'Le serveur local ne démarre pas : voir la page du mur', done: 'Serveur local prêt', state: S.mur.running ? 'done' : 'blocked' });
   if (m.memo || m.equipe) tasks.push({ page: 'site', title: 'Connexion au site', todo: S.site.title + ' : relier ou vérifier le compte', done: 'Connecté et vérifié', state: S.site.state === 'ok' ? 'done' : S.site.state === 'bad' ? 'blocked' : 'todo' });
   return tasks;
 }
@@ -669,21 +671,16 @@ function perfSections(f, n) {
 }
 function health(label, status, detail) { return `<div class="row"><div class="t"><b>${esc(label)}</b><div class="mut small">${esc(detail)}</div></div><span class="pill">${esc(status)}</span></div>`; }
 function deckPage() {
-  const b = S.bb || {}, g = b.page, k = S.setup || {}, d = S.deck;
-  const yes = (v, text) => v === true ? `<span class="pill on">✓ ${esc(text)}</span>` : v === false ? `<span class="pill warn">${esc(text)}</span>` : `<span class="pill">${esc(text)}</span>`;
-  const found = !d ? '<p class="mut small">Lecture de ce PC…</p>' : `
-    ${health('Stream Deck', d.app ? 'Version ' + d.app : 'Pas trouvé', d.app ? (d.appOk === false ? 'Mets Stream Deck à jour : 7.6 ou plus.' : d.running ? 'Lancé.' : 'Installé, pas lancé.') : 'Installe le logiciel Stream Deck d’Elgato (7.6 ou plus).')}
-    ${health('Extension SimHub Dynamic Button', d.plugin ? 'Installée' + (d.plugin !== 'installée' ? ' · ' + d.plugin : '') : 'Pas trouvée', d.plugin ? 'Elle dessine les touches depuis SimHub.' : d.installer ? 'Dossier de SimHub › _Addons › StreamDeckPlugins : double-clique sur com.wotever.simhubdynamicbutton.' : 'Elle est livrée avec SimHub 9.13.6 ou plus.')}
-    ${health('SimHub', d.simhub ? 'Version ' + d.simhub : 'Version inconnue', d.simhubOk === false ? 'Mets SimHub à jour : 9.13.6 ou plus.' : 'Les touches dynamiques demandent 9.13.6 ou plus.')}
-    ${health('Profil Racing exporté', d.exported ? 'Le ' + d.exported : 'Pas encore', d.exported ? 'Documents › FMT companion.' : 'Bouton « Exporter le profil Racing » ci-dessous.')}`;
-  const confirm = (key, text) => `<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-setup="${key}" ${k[key] ? 'checked' : ''}> ${text}${k[key] ? ` <span class="mut small">· ${esc(k[key].at)}</span>${k[key].stale ? ' <span class="pill warn">Profil exporté à nouveau depuis : à refaire</span>' : ''}` : ''}</label>`;
-  return `<div class="page">${plain('Mon cockpit', 'Stream Deck', 'Installer le profil Racing existant, sans modifier tes touches.')}
-${k.deck ? '' : `<section class="card" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>Ajouter le Stream Deck au suivi de l’accueil</b><div class="mut small">Ses étapes n’apparaissent que si tu en as un.</div></div><button type="button" class="btn s" data-setup="deck" data-on="1">J’ai un Stream Deck</button></section>`}
-<section class="card stack"><h2>1. Vérifier les prérequis</h2>${found}</section>
-<section class="card stack"><h2>2. Activer les commandes</h2><div class="row"><div class="t"><b>Commandes voiture et stands</b><div class="mut small">${b.pending ? 'Redémarrage requis' : b.running ? 'Moteur démarré' : 'Moteur arrêté'}</div></div>${sw('bb')}</div><div class="row"><div class="t"><b>Profils voiture (Sec, Inter, Pluie)</b></div>${sw('profils')}</div></section>
-<section class="card stack"><h2>3. Exporter et importer</h2><div class="btns"><button class="btn p" type="button" data-bb="bbDeck" ${b.running && g && !g.error && !UI.bbStale && !UI.offline ? '' : 'disabled'}>Exporter le profil Racing</button><button class="btn" type="button" data-bb="bbDeckFolder">Ouvrir le dossier</button></div><p class="mut">Le plugin ne voit pas l’import. Dans Stream Deck, vérifie que le profil apparaît, puis sélectionne-le. Sauvegarde ton profil personnalisé avant de le remplacer.</p>${confirm('deckImported', 'Le profil Racing est importé dans Stream Deck')}</section>
-<section class="card stack"><h2>4. Tester dans LMU</h2><p class="mut">Au garage, essaie une commande simple, les valeurs dynamiques et les touches de profil.</p>${confirm('deckTested', 'J’ai essayé les touches dans LMU')}</section>
-<section class="card stack"><h2>Besoin d’aide ?</h2><details><summary>Mes touches affichent SH</summary><p class="mut">Vérifie que SimHub tourne et que Dynamic Button est installé. Ouvre Edit in SimHub. N’ajoute pas d’icône fixe : elle masque le rendu dynamique.</p></details><details><summary>Mon profil n’apparaît pas</summary><p class="mut">Ouvre le dossier exporté, importe le fichier .streamDeckProfile dans Stream Deck, puis vérifie la liste des profils.</p></details><details><summary>Mes touches ne réagissent pas</summary><p class="mut">Vérifie le moteur de commandes, le Control Mapper et la préparation LMU sur la page Commandes volant.</p></details><details><summary>Une touche affiche « — »</summary><p class="mut">LMU ne donne pas cette valeur pour cette voiture ou à ce moment (moteur coupé, voiture sans hybride). Le plugin n’invente jamais une valeur : « — » n’est pas 0.</p></details><details><summary>La recharge (regen) ne change pas en piste</summary><p class="mut">LMU met la recharge à jour au stand et en sortie des stands seulement. La touche montre la dernière valeur lue, avec son moment dans Diagnostic et aide.</p></details></section></div>`;
+  const b=S.bb||{},g=b.page,k=S.setup||{},d=S.deck,complete=!!(k.deckImported&&!k.deckImported.stale&&k.deckTested&&!k.deckTested.stale);
+  const status=(name,value,cls='idle')=>'<div class="row"><div class="t">'+esc(name)+'</div><span class="st '+cls+'">'+esc(value)+'</span></div>';
+  const confirm=(key,label)=>'<label class="setup-check"><input type="checkbox" data-setup="'+key+'" '+(k[key]?'checked':'')+'> '+label+(k[key]?.stale?' <span class="mut small">· À refaire</span>':'')+'</label>';
+  return `<div class="page">${plain('','Installer le Stream Deck')}
+    <section class="card stack"><div class="row"><div class="t"><h2>Profil Endurance Manager — Racing</h2><div class="mut small">${d?.exported?'Dernier export : '+esc(d.exported):'Pas encore exporté'}</div></div></div>
+    <div class="btns"><button class="btn p" type="button" data-bb="bbDeck" ${b.running&&g&&!g.error&&!UI.bbStale&&!UI.offline?'':'disabled'}>Installer / actualiser le profil Racing</button><button class="btn" type="button" data-bb="bbDeckFolder">Ouvrir le dossier</button></div></section>
+    <section class="card stack"><h2>Compatibilité</h2>${d?status('Logiciel Stream Deck',d.app?'Version '+d.app:d.running?'Lancé · version inconnue':'Non détecté',d.appOk===true?'ok':d.appOk===false?'wait':'idle')+status('Extension Dynamic Button',d.plugin?'Installée · '+d.plugin:'Non détectée',d.plugin?'ok':'wait')+status('SimHub',d.simhub?'Version '+d.simhub:'Version non vérifiée',d.simhubOk===true?'ok':d.simhubOk===false?'wait':'idle'):'<p class="mut small">Vérification…</p>'}
+    ${status('Commandes voiture et stands',b.pending?'Redémarrage requis':b.running?'Actives':'Arrêtées',b.running&&!b.pending?'ok':'wait')}${status('Profils voiture',S.modules.profils?'Actifs':'Désactivés',S.modules.profils?'ok':'idle')}</section>
+    <details class="card" data-deck-confirm ${UI.deckConfirm===true||(!complete&&UI.deckConfirm!==false)?'open':''}><summary>${complete?'✓ Configuration confirmée':'Terminer l’installation'}</summary><div class="stack" style="margin-top:8px"><p class="mut small">Le plugin exporte le fichier ; importe-le dans Stream Deck, puis essaie les touches au garage dans LMU. Sauvegarde ton profil personnalisé avant de le remplacer.</p>${!k.deck?'<button type="button" class="btn s" data-setup="deck" data-on="1">J’ai un Stream Deck</button>':''}${confirm('deckImported','Le profil Racing est importé dans Stream Deck')}${confirm('deckTested','J’ai essayé les touches dans LMU')}</div></details>
+    <details class="card" data-deck-help ${UI.deckHelp?'open':''}><summary>Installation et dépannage</summary><p class="mut small">Stream Deck 7.6+ et SimHub 9.13.6+ sont recommandés. Active les modules nécessaires dans Paramètres.</p><details><summary>Mes touches affichent SH</summary><p class="mut">Vérifie que SimHub tourne et que Dynamic Button est installé. Ouvre Edit in SimHub. N’ajoute pas d’icône fixe : elle masque le rendu dynamique.</p></details><details><summary>Mon profil n’apparaît pas</summary><p class="mut">Ouvre le dossier exporté, importe le fichier .streamDeckProfile dans Stream Deck, puis vérifie la liste des profils.</p></details><details><summary>Mes touches ne réagissent pas</summary><p class="mut">Vérifie le moteur de commandes, le Control Mapper et la préparation LMU sur la page Commandes volant.</p></details><details><summary>Une touche affiche « — »</summary><p class="mut">LMU ne donne pas cette valeur pour cette voiture ou à ce moment (moteur coupé, voiture sans hybride). Le plugin n’invente jamais une valeur : « — » n’est pas 0.</p></details><details><summary>La recharge (regen) ne change pas en piste</summary><p class="mut">LMU met la recharge à jour au stand et en sortie des stands seulement. La touche montre la dernière valeur lue, avec son moment dans Diagnostic et aide.</p></details></details></div>`;
 }
 function rotaryPage(){
   if(!S.rotary)return '<div class="page">'+plain('Commandes','Rotaries','Chargement…')+'</div>';
@@ -747,7 +744,7 @@ function displayPage(){
   const d=S.displays;
   if(!d)return '<div class="page">'+plain('Mon cockpit','Mes affichages','Gestionnaire Windows indisponible ou en cours de chargement.')+'</div>';
   const cfg=UI.displayDraft||d.config||[], busy=UI.offline||UI.displaySaving, dirty=!!UI.displayDraft;
-  const labels={wall:'Mur des stands',rotary:'Rotaries regroupés',rotary1:'Rotary 1',rotary2:'Rotary 2',rotary3:'Rotary 3',rotary4:'Rotary 4'};
+  const labels={wall:'Mur des stands pilote',rotary:'Rotaries regroupés',rotary1:'Rotary 1',rotary2:'Rotary 2',rotary3:'Rotary 3',rotary4:'Rotary 4'};
   const group=cfg.find(a=>a.Tool==='rotary')?.Monitor;
   const separate=cfg.some(a=>a.Tool!=='rotary'&&a.Tool.startsWith('rotary')&&a.Monitor);
   const options=a=>'<option value="">Non affecté</option>'+d.monitors.map(m=>'<option value="'+esc(m.id)+'" '+(m.id===a.Monitor?'selected':'')+'>'+esc('Écran '+m.number+' · '+m.width+' × '+m.height+(m.primary?' · principal':''))+'</option>').join('')+(a.Monitor&&!d.monitors.some(m=>m.id===a.Monitor)?'<option selected value="'+esc(a.Monitor)+'">Écran absent</option>':'');
@@ -812,7 +809,7 @@ const PAGES = {
       <section class="card stack"><div class="row"><div class="t"><h2>Mon cockpit</h2><p class="mut">${configured.length} affichage(s) natif(s) configuré(s) · ${active} lancé(s)</p></div><span class="pill${UI.offline?'':' on'}">${UI.offline?'Hors ligne':'Plugin chargé'}</span></div>
       ${configured.length?cockpitButtons():'<div><span class="mut small">Aucun affichage configuré. Ouvre la rubrique Affichages.</span></div>'}
       <p class="mut small">Les affichages Dash Studio restent gérés par SimHub.</p></section>
-      <div class="grid duo">${stateCard('Le Mans Ultimate',esc(game.detail),game.state,game.title)}${stateCard('Mon équipe',site.state==='ok'?'Compte associé et vérifié.':'Le site est facultatif.',site.state,site.title)}</div>
+      <div class="grid duo">${stateCard('Le Mans Ultimate',esc(game.detail),game.state,game.title)}${stateCard('Partager',site.state==='ok'?'Compte associé et vérifié.':'Le site est facultatif.',site.state,site.title)}</div>
       ${!S.guideFinished&&pending.length?`<section class="card stack"><h2>À terminer · ${pending.length}</h2><div class="mut small">Les étapes utiles à ton cockpit.</div>${taskList()}</section>`:''}
       ${S.guideFinished?'':'<div><button class="btn" data-guide>Reprendre le guide</button></div>'}
       </div>`;
@@ -825,14 +822,13 @@ const PAGES = {
       hubTile('rotary','Rotaries','Nommer les fonctions de tes sélecteurs.',(S.rotary?.config?.length||0)+' configuré(s)')+'</div></div>';
   },
   team() {
-    return '<div class="page">'+plain('','Mon équipe','Facultatif : les outils locaux fonctionnent sans compte.')+
-      stateCard('Connexion au site',esc(S.site.detail),S.site.state,S.site.title)+
-      '<section class="card stack"><h2>Compte</h2><div class="btns"><button class="btn p" data-act="paste">Coller mon code</button><button class="btn" data-site="/fiches-combo.html">Ouvrir le site</button>'+(S.site.linked?'<button class="btn s" data-act="linkCheck">Vérifier la connexion</button>':'')+'</div><p class="mut small">Sur le site : Fiches combo → Relier SimHub → Créer mon code.</p></section>'+
-      '<section class="card stack"><h2>Mes partages</h2>'+moduleRows(['memo','equipe'])+'<div class="row"><div class="t"><b>Télémétrie Mémo</b><div class="mut small">'+esc(S.memo)+'</div></div><button class="btn s" data-site="/fiches-combo.html" '+(S.site.linked?'':'disabled')+'>Voir les fiches</button></div><div class="row"><div class="t"><b>Mur équipages</b><div class="mut small">'+esc(S.equipe)+'</div></div><button class="btn s" data-site="/mur.html" '+(S.site.linked?'':'disabled')+'>Voir le mur</button></div></section>'+syncCard(false)+'</div>';
+    return '<div class="page">'+plain('','Partager','Facultatif : les outils locaux fonctionnent sans compte.')+
+      '<section class="card stack"><div class="row"><div class="t"><h2>Connexion au site</h2><div class="mut small">'+esc(S.site.detail)+'</div></div><span class="st '+esc(S.site.state)+'">'+esc(S.site.title)+'</span></div><div class="btns"><button class="btn p" data-act="paste">Coller mon code</button><button class="btn" data-site="/fiches-combo.html">Ouvrir le site</button>'+(S.site.linked?'<button class="btn s" data-act="linkCheck">Vérifier la connexion</button>':'')+'</div><details><summary>Comment relier mon compte ?</summary><p class="mut small">Sur le site : Fiches combo → Relier SimHub → Créer mon code.</p></details></section>'+
+      '<section class="card stack"><h2>Mes partages</h2><div class="row"><div class="t"><b>Télémétrie Mémo</b><div class="mut small">'+esc(S.memo)+'</div></div><button class="btn s" data-site="/fiches-combo.html" '+(S.site.linked?'':'disabled')+'>Voir les fiches</button>'+sw('memo')+'</div><div class="row"><div class="t"><b>Partage en direct</b><div class="mut small">'+esc(S.equipe)+'</div></div>'+sw('equipe')+'</div></section>'+syncCard(false)+'</div>';
   },
   settings() {
     return '<div class="page">'+plain('Paramètres','Mes modules','Active uniquement ce dont tu as besoin.')+
-      '<section class="card"><h2>Mon cockpit</h2>'+moduleRows(SOLO)+'</section><section class="card"><h2>Mon équipe</h2>'+moduleRows(['memo','equipe'])+'</section>'+
+      '<section class="card"><h2>Mon cockpit</h2>'+moduleRows(SOLO)+'</section><section class="card"><h2>Partages</h2>'+moduleRows(['memo','equipe'])+'</section>'+
       '</div>';
   },
   support() {
@@ -840,35 +836,14 @@ const PAGES = {
   },
 
   relais() {
-    const per = (100 / S.laps).toFixed(1).replace('.', ',');
-    const catalogue = S.dashboards || [];
-    const filter = UI.dashFilter || 'all';
-    const items = [
-      { key: 'blackbox', name: 'Black box', desc: 'Écran volant · 800 × 480', type: 'dash', page: 'bb', img: 'black-box.jpg' },
-      { key: 'banner', name: 'Overlay relais · Bandeau', desc: 'Format horizontal · 1471 × 140', type: 'overlay', img: 'bandeau.jpg' },
-      { key: 'column', name: 'Overlay relais · Colonne', desc: 'Format vertical · 485 × 430', type: 'overlay', img: 'colonne.jpg' }
-    ];
-    const shown = items.filter(x => filter === 'all' || x.type === filter);
-    const row = x => {
-      const installed = catalogue.find(d => d.key === x.key);
-      const status = !installed ? 'Vérification…' : installed.present ? 'Installé' : 'À installer';
-      return `<div class="row" style="align-items:flex-start;flex-wrap:wrap"><img class="prev" src="dashs/${x.img}" alt="Aperçu : ${esc(x.name)}" loading="lazy" style="width:${x.key === 'banner' ? 260 : 150}px">
-        <div class="t" style="min-width:180px"><b>${esc(x.name)}</b><div class="mut small">${esc(x.desc)}</div><div class="btns" style="margin-top:8px;align-items:center"><span class="pill${installed?.present ? ' on' : ''}">${status}</span></div></div></div>`;
-    };
-    return `<div class="page">${plain('Pour moi · 01', 'Dashs & Overlays', 'Tes affichages Endurance Manager, au même endroit.')}
-      <section class="card stack">
-        <div class="tabs" role="tablist">${[['all','Tous'],['dash','Dashs'],['overlay','Overlays']].map(([k,n]) => `<button type="button" class="tab" role="tab" aria-selected="${filter === k}" data-dashfilter="${k}">${n}</button>`).join('')}</div>
-        ${shown.map(row).join('')}
-        <div class="btns"><button type="button" class="btn p" data-act="dashStudio">Ouvrir Dash Studio</button><button type="button" class="btn" data-act="dashInstall" ${S.game.state === 'ok' ? 'disabled' : ''}>Installer / mettre à jour</button><button type="button" class="btn" data-act="dashFolder">Dossier des dashs</button></div>
-        <p class="mut small">Aperçus dessinés depuis les vrais dashs, avec des valeurs d’exemple. Pour ces affichages, le lancement et le placement restent dans Dash Studio. Tes dashs personnalisés ne sont pas remplacés.</p>
-      </section>
-      <section class="card"><div class="row" style="border-top:0"><div class="t"><b>Overlay relais</b><div class="mut small">Temps, énergie et usure après chaque tour.</div></div>${sw('relais', 'Activer l’overlay relais')}</div></section>
-      <div class="grid duo">
-        <section class="card stack"><div class="tipw"><h2>Tours par relais</h2>${tip('laps', 'À quoi sert le nombre de tours', `Il donne l’énergie à tenir par tour : 100 % ÷ ${S.laps} tours = <b>${per} %</b>. En roulant : boutons A (+1) et B (−1) des dashs, ou les actions ToursParRelaisPlus et ToursParRelaisMoins.`)}</div>
-          <div class="stepper"><button type="button" class="btn" style="width:44px;padding:0" aria-label="Un tour de moins" data-laps="-1">−</button><span class="n">${S.laps}</span>
-          <button type="button" class="btn" style="width:44px;padding:0" aria-label="Un tour de plus" data-laps="1">+</button><span class="mut">Énergie à tenir : <b style="color:var(--accent)">${per} %</b> par tour</span></div></section>
-        
-      </div></div>`;
+    const per=(100/S.laps).toFixed(1).replace('.',','), catalogue=S.dashboards||[];
+    const items=[{key:'blackbox',name:'Black Box',desc:'800 × 480 · Écran volant',img:'black-box.jpg'},{key:'banner',name:'Relais — Bandeau',desc:'1471 × 140 · Horizontal',img:'bandeau.jpg'},{key:'column',name:'Relais — Colonne',desc:'485 × 430 · Vertical',img:'colonne.jpg'}];
+    const tiles=items.map(x=>{const installed=catalogue.find(d=>d.key===x.key);return `<article class="card dash-tile"><div class="dash-image"><img src="dashs/${x.img}" alt="Aperçu : ${esc(x.name)}"></div><b>${esc(x.name)}</b><span class="mut small">${esc(x.desc)}</span><span class="st ${installed?.present?'ok':'idle'}">${!installed?'Vérification…':installed.present?'✓ Installé':'À installer'}</span></article>`;}).join('');
+    return `<div class="page">${plain('','Dashs & Overlays')}
+      <div class="btns"><button type="button" class="btn p" data-act="dashStudio">Ouvrir Dash Studio</button><button type="button" class="btn" data-act="dashInstall" ${S.game.state==='ok'?'disabled':''}>Installer / actualiser</button><button type="button" class="btn icon-btn" data-act="dashFolder" title="Dossier des dashs" aria-label="Dossier des dashs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h7l2 2h9v12H3z"/></svg></button></div>
+      <div class="dash-grid">${tiles}</div>
+      <section class="card stack"><div class="row"><div class="t"><b>Overlay relais</b><div class="mut small">Temps, énergie et usure après chaque tour.</div></div>${sw('relais','Activer l’overlay relais')}</div><div class="row relay-row"><div class="t tipw"><b>Tours par relais</b>${tip('laps','À quoi sert le nombre de tours','Énergie par tour : 100 % ÷ nombre de tours. Boutons A (+1) et B (−1) ou actions ToursParRelaisPlus et ToursParRelaisMoins.')}</div><div class="stepper"><button type="button" class="btn s" aria-label="Un tour de moins" data-laps="-1">−</button><span class="n">${S.laps}</span><button type="button" class="btn s" aria-label="Un tour de plus" data-laps="1">+</button></div><div><span class="mut small">Énergie cible / tour</span><br><b style="color:var(--accent)">${per} %</b></div></div></section>
+      <details><summary>Compatibilité et installation</summary><p class="mut small">Aperçus des dashs avec valeurs d’exemple. Le lancement et le placement se font dans Dash Studio. Tes dashs personnalisés ne sont pas remplacés.</p></details></div>`;
   },
 
   profils() {
@@ -979,12 +954,9 @@ const PAGES = {
       </div></div>`;
   },
 
-  equipe() {
-    return `<div class="page">${head('equipe', '', 'Tes coéquipiers suivent ta voiture en direct sur le site.')}
-      <div class="grid duo">
-        <section class="card stack"><h2>En direct</h2><p class="mut">${esc(S.equipe)}</p><p class="mut small">Une fois par seconde, en essais et en course.</p></section>
-        <section class="card stack"><h2>Voir ce que voit l’équipe</h2><div><button type="button" class="btn p" data-site="/mur.html" ${S.site.linked ? '' : 'disabled'}>Ouvrir le mur sur le site</button></div></section>
-      </div></div>`;
+  teamwall() {
+    return '<div class="page">'+plain('','Mur des stands équipage','Suivre les voitures partagées par ton équipe sur le site.')+
+      '<section class="card stack"><div class="row"><div class="t"><h2>Mur en ligne</h2><div class="mut small">'+esc(S.equipe)+'</div></div><span class="st '+esc(S.site.state)+'">'+esc(S.site.title)+'</span></div><div class="btns"><button type="button" class="btn p" data-site="/mur.html" '+(S.site.linked?'':'disabled')+'>Ouvrir le mur équipage</button></div>'+(!S.site.linked?'<p class="mut small">Relie ton compte dans Partager.</p>':'')+'</section></div>';
   },
 
   dev() {
@@ -1237,7 +1209,7 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'bbq') { UI.bbq = e.target.value; const l = $('bblist'); if (l && S.bb.page && S.bb.page.rows) l.innerHTML = bbList(S.bb.page.rows); }
 });
 document.addEventListener('toggle', (e) => { if(e.target.dataset?.displayMonitors!==undefined)UI.displayMonitors=e.target.open; },true);
-document.addEventListener('toggle', (e) => { if (e.target.dataset && e.target.dataset.rotAdvanced !== undefined) UI.rotAdvanced=e.target.open; }, true);
+document.addEventListener('toggle', (e) => { if(e.target.dataset?.rotAdvanced!==undefined)UI.rotAdvanced=e.target.open;if(e.target.dataset?.deckConfirm!==undefined)UI.deckConfirm=e.target.open;if(e.target.dataset?.deckHelp!==undefined)UI.deckHelp=e.target.open; }, true);
 document.addEventListener('toggle', (e) => { if (e.target.dataset && e.target.dataset.bbmore !== undefined) UI.bbMore = e.target.open; }, true);
 document.addEventListener('toggle', (e) => { if(e.target.dataset?.diagAdvanced!==undefined)UI.diagAdvanced=e.target.open; },true);
 document.addEventListener('toggle', (e) => { if (e.target.dataset && e.target.dataset.perfopen !== undefined) UI.perfOpen = e.target.open; }, true);

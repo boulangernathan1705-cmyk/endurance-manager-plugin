@@ -97,3 +97,8 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 
 ## Distribution du plugin (02/12/2026)
 - Choix Stable/Bêta supprimé, y compris en mode développeur. Les mises à jour automatiques ne lisent que le site officiel, indépendamment de la liaison. Tests locaux par ZIP de PR ; après validation, publication normale sur dev puis main du site. Retour arrière conservé. La vérification taille/SHA-256 reste obligatoire ; décision du 01/12 de faire confiance au site en l'absence de clé de signature maintenue.
+
+
+## Ergonomie cockpit — validation du 02/12/2026
+- Une seule PR pour les pages validées ; Volant & Black Box à traiter à part, pas de modification de son moteur.
+- Les murs pilote et équipage sont distingués dans Affichages ; la connexion et les autorisations de partage restent dans Partager. Le mur équipage ouvre la page web existante.

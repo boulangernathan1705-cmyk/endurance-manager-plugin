@@ -76,7 +76,9 @@ namespace EnduranceManager.SimHub
         public static object State(string simhubFolder)
         {
             string exe = Path.Combine(ProgramFiles, "Elgato", "StreamDeck", "StreamDeck.exe");
-            string app = Version(exe);
+            bool running = Running();
+            string app = Version(exe) ?? Version(Path.Combine(ProgramFiles, "Elgato", "Stream Deck", "StreamDeck.exe"));
+            if (app == null && running) app = RunningVersion();
             string plugin = null;
             try
             {
@@ -84,7 +86,7 @@ namespace EnduranceManager.SimHub
                 if (File.Exists(manifest)) plugin = (string)JObject.Parse(File.ReadAllText(manifest))["Version"] ?? "installée";
             }
             catch { plugin = "installée"; }
-            string simhub = simhubFolder == null ? null : Version(Path.Combine(simhubFolder, "SimHubWPF.exe"));
+            string simhub = simhubFolder == null ? null : SimHubVersion(Path.Combine(simhubFolder, "SimHubWPF.exe"));
             DateTime? exported = null;
             try { if (File.Exists(ExportedFile)) exported = File.GetLastWriteTime(ExportedFile); } catch { }
             string installer = simhubFolder == null ? null : Path.Combine(simhubFolder, "_Addons", "StreamDeckPlugins", "com.wotever.simhubdynamicbutton.streamDeckPlugin");
@@ -92,7 +94,7 @@ namespace EnduranceManager.SimHub
             {
                 app,
                 appOk = AtLeast(app, 7, 6),
-                running = app != null && Running(),
+                running,
                 plugin,
                 simhub,
                 simhubOk = AtLeast(simhub, 9, 13, 6),
@@ -100,6 +102,25 @@ namespace EnduranceManager.SimHub
                 exported = exported?.ToString("dd/MM HH:mm"),
                 fingerprint = ProfileFingerprint(),
             };
+        }
+
+        static string RunningVersion()
+        {
+            try { foreach (var process in Process.GetProcessesByName("StreamDeck")) using (process) { try { var version = Version(process.MainModule.FileName); if (version != null) return version; } catch { } } } catch { }
+            return null;
+        }
+        public static string KnownSimHubVersion(string product, string file)
+        {
+            foreach (var raw in new[] { product, file })
+            {
+                var v = (raw ?? "").Split(' ', '+')[0];
+                if (System.Version.TryParse(v, out var parsed) && parsed.Major >= 6) return v;
+            }
+            return null;
+        }
+        static string SimHubVersion(string exe)
+        {
+            try { if (!File.Exists(exe)) return null; var info = FileVersionInfo.GetVersionInfo(exe); return KnownSimHubVersion(info.ProductVersion, info.FileVersion); } catch { return null; }
         }
 
         static string Version(string exe)

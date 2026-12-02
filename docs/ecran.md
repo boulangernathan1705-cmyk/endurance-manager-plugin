@@ -94,3 +94,8 @@ Lecture immédiate à la navigation, une seule requête locale en vol, précharg
 
 ### Densité et disposition des affichages (02/12/2026)
 Maquette compacte validée : barre d'actions en tête, une liste de lignes (statut, écran, mode et icônes avec titres accessibles), éditeur sous la ligne sur deux colonnes PC, une seule transaction à la fois, confirmation de retrait et sauvegarde/annulation dans l'éditeur. Écrans détectés en pied et aide contextuelle repliée. Suppression du doublon des interrupteurs de modules et de la répétition du logo (image unique). Espacements, champs et cartes réduits globalement ; deux colonnes lorsque la largeur le permet. La configuration, les actions SimHub et le moteur d'affichage restent inchangés. Tests navigateur : édition, retrait/annulation, absence de défilement pour deux affichages à 1280 × 820, capture de l'éditeur. Validation visuelle réelle et densité des autres écrans à poursuivre si nécessaire.
+
+
+### Pages validées ensemble (02/12/2026)
+- Dashs : trois aperçus existants côte à côte, sans filtres ; installation/Dash Studio/dossier, réglage relais dans un bloc. Stream Deck renommé Installer le Stream Deck, états compacts, confirmations existantes repliées si terminées ; correction de détection (processus lancé indépendant du chemin, version SimHub 1.0.0.0 non interprétée). Installation/export réel inchangé.
+- Partager : connexion et switches de partage ; Affichages comporte Mur des stands pilote (tablette et secours existants) et Mur des stands équipage (ouverture du mur web du site, pas de nouveau moteur local). Les autres pages déjà validées sont conservées ; Volant & Black Box sera un chantier distinct.

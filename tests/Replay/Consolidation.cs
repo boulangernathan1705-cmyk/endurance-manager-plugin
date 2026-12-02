@@ -382,6 +382,7 @@ namespace EnduranceManager.SimHub.Replay
             Is(old.Setup != null && old.Setup.Count == 0, "anciens réglages : suivi vide");
             Is(DeckCheck.AtLeast("7.6.1.21", 7, 6) == true && DeckCheck.AtLeast("7.5.9", 7, 6) == false && DeckCheck.AtLeast(null, 7, 6) == null, "Stream Deck 7.6 ou plus, inconnu ≠ trop vieux");
             Is(DeckCheck.AtLeast("9.13.7", 9, 13, 6) == true && DeckCheck.AtLeast("9.13.2", 9, 13, 6) == false && DeckCheck.AtLeast("10.0", 9, 13, 6) == true, "SimHub 9.13.6 ou plus");
+            Is(DeckCheck.KnownSimHubVersion("1.0.0.0", "9.13.9") == "9.13.9" && DeckCheck.KnownSimHubVersion("1.0.0.0", "1.0.0.0") == null, "métadonnées génériques SimHub ignorées");
             string dir = Temp();
             try
             {
