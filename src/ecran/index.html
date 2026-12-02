@@ -198,6 +198,7 @@ main{padding:20px 24px 32px}.page{gap:12px}.card,.state,.tile,.dialog,.field,.ad
 <nav aria-label="Menu du plugin" id="nav"></nav>
 <main id="main"><p class="empty">Chargement…</p></main>
 </div>
+<div id="updateOverlay"></div>
 <div id="overlay"></div>
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="persistentError" role="alert" hidden style="position:fixed;bottom:12px;left:12px;right:12px;z-index:30;max-width:720px;margin:auto;padding:12px;background:#392526;border:1px solid #b66b69;border-radius:8px;color:#fff"><span id="errorText"></span> <button class="btn s" type="button" data-dismisserror>Fermer</button></div>
@@ -503,10 +504,10 @@ const changeList = (list, see) => (list || []).map((c) => `<div class="card chg"
   + `${where(c.page) ? `<div class="where">${esc(where(c.page))}</div>` : ''}</div>${see && where(c.page) ? `<button type="button" class="btn s" data-see="${esc(c.page)}">Voir</button>` : ''}</div>`).join('');
 const updateLabel = () => ({ telechargement: 'Téléchargement…', redemarrage: 'SimHub redémarre…' })[S.upd.phase] || 'Mettre à jour';
 
-function renderWin() {
-  if (WIN === 'installee' || !S.update) {
-    const list = WIN === 'installee' ? S.installed || [] : [];
-    return `<div class="wbox"><div><div class="eb">${WIN === 'installee' ? 'C’est fait' : 'Mise à jour'}</div><h1>Tu as la version ${esc(S.version)}</h1>${list.length ? '<p class="lead">Voici où trouver les nouveautés.</p>' : ''}</div>
+function renderWin(mode = WIN) {
+  if (mode === 'installee' || !S.update) {
+    const list = mode === 'installee' ? S.installed || [] : [];
+    return `<div class="wbox"><div><div class="eb">${mode === 'installee' ? 'C’est fait' : 'Mise à jour'}</div><h1>Tu as la version ${esc(S.version)}</h1>${list.length ? '<p class="lead">Voici où trouver les nouveautés.</p>' : ''}</div>
       ${list.length ? `<div class="stack" style="gap:8px">${changeList(list, true)}</div>` : ''}<span style="flex:1"></span>
       <button type="button" class="btn p" data-later>OK</button><p class="mut small" style="text-align:center">Toujours dans Assistance › Mises à jour.</p></div>`;
   }
@@ -514,8 +515,18 @@ function renderWin() {
   return `<div class="wbox"><div><div class="eb">Mise à jour</div><h1>Version ${esc(S.update)} disponible</h1><p class="lead">Tu as la ${esc(S.version)}.</p></div>
     ${S.upd.changes.length ? `<div class="stack" style="gap:8px"><div class="cap">Ce qui change</div>${changeList(S.upd.changes, false)}</div>` : ''}<span style="flex:1"></span>
     ${S.upd.error ? `<p class="note" role="alert">${esc(S.upd.error)}</p>` : track ? '<p class="note">Termine d’abord ta séance : la mise à jour redémarre SimHub.</p>' : ''}
-    <div class="btns"><button type="button" class="btn p" style="flex:1" data-act="update" ${busy || track ? 'disabled' : ''}>${updateLabel()}</button><button type="button" class="btn" data-later ${busy ? 'disabled' : ''}>Plus tard</button></div>
+    <div class="btns">${S.upd.manual?'<button type="button" class="btn p" data-see="maj">Voir les instructions</button>':`<button type="button" class="btn p" style="flex:1" data-act="update" ${busy || track ? 'disabled' : ''}>${updateLabel()}</button>`}<button type="button" class="btn" data-later ${busy ? 'disabled' : ''}>Plus tard</button></div>
     <p class="mut small" style="text-align:center">SimHub redémarre tout seul. Tes réglages sont gardés.</p></div>`;
+}
+
+// The modal is contained by the embedded WebView; it cannot appear over another SimHub tab.
+function renderUpdateNotice() {
+  const box=$('updateOverlay');
+  const busy=!!S.upd.phase;
+  const show=!!S.update && !UI.guide && !UI.offline && !document.hidden &&
+    (busy || (S.game.state!=='ok' && UI.page!=='maj' && S.upd.dismissed!==S.update && UI.dismissUpdate!==S.update));
+  const html=show?`<div class="shade" style="z-index:49"><section class="dialog" role="dialog" aria-modal="true" aria-label="Mise à jour du plugin">${renderWin('maj')}</section></div>`:'';
+  if(box._emHtml!==html){box.innerHTML=html;box._emHtml=html;}
 }
 
 // ── Menu ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -981,7 +992,7 @@ const PAGES = {
     const busy = S.update && !!S.upd.phase;
     return `<div class="page" style="max-width:720px">${plain('Assistance', 'Mises à jour')}
       <section class="card" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><div style="flex:1"><div class="cap">Version installée</div><div style="font-size:22px;font-weight:700">${esc(S.build)}</div></div>
-        ${S.update ? `<span class="pill team">${esc(S.update)} disponible</span>${S.upd.manual ? '' : `<button type="button" class="btn p" data-act="update" ${busy ? 'disabled' : ''}>${updateLabel()}</button>`}` : S.upd.checkedOk ? '<span class="pill on">✓ À jour</span>' : `<span class="pill">${S.upd.checkError ? 'Non vérifié' : 'Vérification…'}</span>`}</section>
+        ${S.update ? `<span class="pill team">${esc(S.update)} disponible</span>${S.upd.manual ? '' : `<button type="button" class="btn p" data-act="update" ${busy || S.game.state==='ok' ? 'disabled' : ''}>${updateLabel()}</button>`}` : S.upd.checkedOk ? '<span class="pill on">✓ À jour</span>' : `<span class="pill">${S.upd.checkError ? 'Non vérifié' : 'Vérification…'}</span>`}</section>
       ${S.upd.checkError ? `<p class="note" role="alert">${esc(S.upd.checkError)}</p>` : ''}
       ${S.update && S.upd.manual ? '<p class="note">Cette version ne peut pas s’installer toute seule (pas de signature valable) : installe-la à la main depuis le site, avec « Installer le plugin.cmd ».</p>' : ''}
       ${S.update && S.upd.error ? `<p class="note" role="alert" style="margin-top:12px">${esc(S.upd.error)}</p>` : ''}
@@ -1082,6 +1093,7 @@ function renderNow() {
   const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && document.activeElement.type !== 'checkbox';
   if (!typing) { const main=$('main'); const output=(UI.offline ? '<p class="note" role="alert">Le plugin ne répond plus : les informations affichées peuvent être anciennes.</p>' : '') + sectionTabs() + PAGES[UI.page](); if (main._emHtml !== output) { const focus=document.activeElement; const key=focus && main.contains(focus) ? JSON.stringify(focus.dataset) : null; main.innerHTML=output; main._emHtml=output; if (S.perf && S.perf.on) { UIM.b++; const t1 = performance.now(); requestAnimationFrame(() => { if (UIM.f.length < 20) UIM.f.push(fix(performance.now() - t1)); }); } if (key && key !== '{}') { const next=Array.from(main.querySelectorAll('button,input,select')).find(x=>JSON.stringify(x.dataset)===key); if(next) next.focus({preventScroll:true}); } } }
   renderGuide();
+  if(!typing) renderUpdateNotice();
 }
 
 document.addEventListener('toggle', e => { if (e.target.dataset && e.target.dataset.resetopen !== undefined) UI.resetOpen=e.target.open; }, true);
@@ -1091,8 +1103,8 @@ document.addEventListener('click', async (e) => {
   const d = t.dataset;
   if (d.tip) { UI.tip = UI.tip === d.tip ? null : d.tip; render(); return; }
   if (UI.tip) UI.tip = null;
-  if (d.later !== undefined) { act({ do: 'later' }, true); return; }
-  if (d.see) { if (WIN) act({ do: 'see', page: d.see }, true); else navigate(d.see); return; }
+  if (d.later !== undefined) { if(!WIN){UI.dismissUpdate=S.update;render();} act({ do: 'later' }, true); return; }
+  if (d.see) { if (WIN) act({ do: 'see', page: d.see }, true); else { if(t.closest('#updateOverlay')){UI.dismissUpdate=S.update;act({do:'later'},true);} navigate(d.see); } return; }
   if (d.dismisserror !== undefined) { $('persistentError').hidden = true; return; }
   if (d.setup) { const on = t.type === 'checkbox' ? t.checked : d.on === '1'; S.setup = S.setup || {}; if (on) S.setup[d.setup] = S.setup[d.setup] || { at: 'maintenant', stale: false }; else delete S.setup[d.setup]; render(); act({ do: 'setup', key: d.setup, on }, true); return; }
   if (d.bbfilter) { UI.bbFilter = UI.bbFilter === d.bbfilter ? '' : d.bbfilter; UI.bbq = ''; render(); return; }
@@ -1213,7 +1225,7 @@ document.addEventListener('toggle', (e) => { if(e.target.dataset?.diagAdvanced!=
 document.addEventListener('toggle', (e) => { if (e.target.dataset && e.target.dataset.perfopen !== undefined) UI.perfOpen = e.target.open; }, true);
 // « Prochain arrêt » stays open across the screen's refreshes (each poll rebuilds the page).
 document.addEventListener('toggle', (e) => { const i = e.target.dataset && e.target.dataset.pitopen; if (i !== undefined) { UI.pitOpen = UI.pitOpen || {}; UI.pitOpen[i] = e.target.open; } }, true);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = ''; if (wantsCommands() && bbCache) UI.bbStale = true; requestRefresh(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = ''; if (wantsCommands() && bbCache) UI.bbStale = true; requestRefresh(); } else if(S&&!WIN) renderUpdateNotice(); });
 poll();
 </script>
 </body>

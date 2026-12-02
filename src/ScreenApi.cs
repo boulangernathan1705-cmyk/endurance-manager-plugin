@@ -101,7 +101,7 @@ namespace EnduranceManager.SimHub
                 version = Updater.Current.ToString(3),
                 build = Updater.Build,
                 update = plugin.Updater.Available?.ToString(3),
-                upd = new { changes = Lines(plugin.Updater.Changes), phase = plugin.Updater.Phase, error = plugin.Updater.Error, checkedOk = plugin.Updater.CheckSucceeded, checkError = plugin.Updater.CheckError, manual = plugin.Updater.ManualOnly, channel = plugin.Updater.ChannelName, rollback = plugin.Updater.CanRollBack, last = Updater.LastInstall },
+                upd = new { changes = Lines(plugin.Updater.Changes), phase = plugin.Updater.Phase, error = plugin.Updater.Error, checkedOk = plugin.Updater.CheckSucceeded, checkError = plugin.Updater.CheckError, manual = plugin.Updater.ManualOnly, channel = plugin.Updater.ChannelName, rollback = plugin.Updater.CanRollBack, last = Updater.LastInstall, dismissed = plugin.DismissedUpdate },
                 installed = installed != null ? Lines(installed.Value.Changes) : null,
                 go = new { n = plugin.GoCount, page = plugin.GoPage },
                 guideDone = s.GuideDone || guideLater,
@@ -249,7 +249,9 @@ namespace EnduranceManager.SimHub
                             plugin.Updater.Check(plugin.Link, force: true);
                             return Ok(c == "beta" ? "Canal bêta : versions de test du site dev." : "Canal stable.");
                         }
-                    case "later": UpdateWindow.Close(); return Ok();
+                    case "later":
+                        plugin.DismissedUpdate = plugin.Updater.Available?.ToString(3);
+                        UpdateWindow.Close(); return Ok();
                     case "see": plugin.See((string)a["page"] ?? "home"); return Ok();
                     case "displaySave":
                         if (plugin.Displays == null) return new { ok = false, message = "Gestionnaire Windows indisponible." };

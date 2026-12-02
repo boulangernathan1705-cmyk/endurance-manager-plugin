@@ -460,41 +460,18 @@ namespace EnduranceManager.SimHub
             if (Settings.CompanionOn || Settings.Profiles) Companion.Start(pluginManager, () => GameState != "closed");
             Menu.Shared = Companion.Offer;
             EnduranceManager.SimHub.Report.State("fmt companion", Companion.Status);
-            // Updates (Update.cs, UpdateWindow.cs): looked for at the start then every hour, shown in a small window.
+            // Updates: checked in the background; announced only inside the plugin screen.
             Updater.Tidy(home);
             updateTimer = new Timer(_ => UpdateTick(), null, 8000, 30000);
             Displays?.AutoStart();
         }
 
         Timer updateTimer;
-        bool installedShown;
-        Version shownFor;
+        // Notifications belong to the embedded plugin page, never a separate Windows window.
+        public volatile string DismissedUpdate;
         void UpdateTick()
         {
-            try
-            {
-                string current = Updater.Current.ToString(3);
-                if (!installedShown)
-                {
-                    installedShown = true;
-                    if (Settings.SeenVersion != current)
-                    {
-                        // A first install says nothing; an update shows what it brought.
-                        bool updated = Settings.SeenVersion != null && updater.Installed() != null;
-                        Settings.SeenVersion = current;
-                        this.SaveCommonSettings("GeneralSettings", Settings);
-                        if (updated) { UpdateWindow.Show(this, "installee"); return; }
-                    }
-                }
-                updater.Check(Link);
-                // Once per version and per SimHub start (« Plus tard »: at the next start), never on track.
-                var available = updater.Available;
-                if (available != null && !available.Equals(shownFor) && GameState != "track")
-                {
-                    shownFor = available;
-                    UpdateWindow.Show(this, "maj");
-                }
-            }
+            try { updater.Check(Link); }
             catch (Exception e) { EnduranceManager.SimHub.Report.Error("Mise à jour", e); }
         }
 

@@ -566,6 +566,11 @@ namespace EnduranceManager.SimHub.Replay
 
         static void UpdateSigned()
         {
+            var restart = Updater.RestartScript(123, 456, @"C:\SimHub\SimHubWPF.exe", @"C:\SimHub\redemarrage.log");
+            Is(restart.Contains("GetProcessById(123)") && restart.Contains("Ticks -eq 456") &&
+                restart.Contains("WaitForExit(30000)") && restart.Contains("$p.Kill()") &&
+                restart.Contains("WaitForExit(15000)") && restart.IndexOf("WaitForExit(15000)") < restart.IndexOf("Start-Process"),
+                "redémarrage : arrêt normal puis ciblé, vérification avant relance");
             string home = Temp();
             try
             {

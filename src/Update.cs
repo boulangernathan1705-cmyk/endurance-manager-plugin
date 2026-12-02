@@ -1,6 +1,6 @@
 // Mise à jour du plugin, toute dans SimHub (22/11/2026, maquette validée par Nathan) : le site publie la dernière version
 // (/downloads/simhub/v0/plugin.json : version, taille, empreinte, changements ; la DLL à côté). Une petite fenêtre
-// (UpdateWindow.cs) l'annonce avec ses changements ; « Mettre à jour » télécharge la DLL, la vérifie, la met à la place
+// (ecran/index.html) l'annonce dans le plugin avec ses changements ; « Mettre à jour » télécharge la DLL, la vérifie, la met à la place
 // de celle de SimHub (Windows laisse renommer une DLL chargée), puis SimHub se ferme et revient tout seul. Aucune fenêtre
 // noire ; Windows demande les droits seulement si le dossier de SimHub l'exige. Jamais pendant que le pilote roule.
 using System;
@@ -243,7 +243,7 @@ namespace EnduranceManager.SimHub
                 catch (Exception e)
                 {
                     Report.Error("Mise à jour", e);
-                    Error = "La mise à jour n'a pas marché (" + Plain(e) + "). Rien n'a changé.";
+                    Error = Phase == "redemarrage" ? "DLL installée, mais redémarrage impossible (" + Plain(e) + "). Ferme puis relance SimHub." : "La mise à jour n'a pas marché (" + Plain(e) + "). Rien n'a changé.";
                     Phase = null;
                     installing = 0;
                 }
@@ -313,20 +313,40 @@ namespace EnduranceManager.SimHub
                 catch (Exception e)
                 {
                     Report.Error("Retour à la version précédente", e);
-                    Error = "Retour impossible (" + Plain(e) + "). Rien n'a changé.";
+                    Error = "Retour ou redémarrage impossible (" + Plain(e) + "). Vérifie la version après relance.";
                     Phase = null;
                     installing = 0;
                 }
             });
         }
 
-        // SimHub closes and a hidden PowerShell starts it again once it is gone.
-        static void Restart(Action quit)
+        // A separate watchdog waits for the exact old process (not merely the window). Allow graceful
+        // shutdown first; if SimHub remains in the tray or hangs, stop only this PID and creation time.
+        // Never start the replacement if the original process has not exited.
+        public static string RestartScript(int pid, long startedUtcTicks, string executable, string log, int graceMs = 30000)
         {
-            var simhub = Process.GetCurrentProcess();
-            Hidden(Script(
-                $"Wait-Process -Id {simhub.Id} -Timeout 90 -ErrorAction SilentlyContinue",
-                $"Start-Process -FilePath {Quote(simhub.MainModule.FileName)} -WorkingDirectory {Quote(Path.GetDirectoryName(simhub.MainModule.FileName))}"), admin: false);
+            return Script(
+                "$ErrorActionPreference = 'Stop'",
+                $"$log = {Quote(log)}",
+                "function Write-RestartLog($message) { try { Add-Content -LiteralPath $log -Value ((Get-Date -Format o) + ' ' + $message) } catch {} }",
+                "try { " +
+                $"$p = $null; try {{ $p = [System.Diagnostics.Process]::GetProcessById({pid}) }} catch [System.ArgumentException] {{}}; " +
+                $"if ($null -ne $p) {{ try {{ $null = $p.Handle; $same = $p.StartTime.ToUniversalTime().Ticks -eq {startedUtcTicks} }} catch {{ if ($p.HasExited) {{ $same = $false }} else {{ throw }} }}; " +
+                $"if ($same -and -not $p.WaitForExit({graceMs})) {{ Write-RestartLog 'Arrêt forcé du processus SimHub après fermeture normale'; try {{ $p.Kill() }} catch {{ if (-not $p.HasExited) {{ throw }} }}; if (-not $p.WaitForExit(15000)) {{ throw 'SimHub est toujours actif' }} }}; $p.Dispose() }}; " +
+                $"Start-Process -FilePath {Quote(executable)} -WorkingDirectory {Quote(Path.GetDirectoryName(executable))} -ErrorAction Stop; Write-RestartLog 'SimHub relancé' " +
+                "} catch { Write-RestartLog ('Redémarrage impossible : ' + $_.Exception.Message); exit 1 }");
+        }
+
+        void Restart(Action quit)
+        {
+            using (var simhub = Process.GetCurrentProcess())
+            {
+                string script = RestartScript(simhub.Id, simhub.StartTime.ToUniversalTime().Ticks, simhub.MainModule.FileName, Path.Combine(folder, "redemarrage.log"));
+                using (var helper = Hidden(script, admin: false))
+                {
+                    if (helper == null) throw new IOException("impossible de lancer le processus de redémarrage");
+                }
+            }
             Thread.Sleep(600);
             quit();
         }

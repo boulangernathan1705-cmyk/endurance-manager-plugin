@@ -141,6 +141,17 @@ try {
   await page.waitForTimeout(2500);
   check(await page.evaluate(() => !document.querySelector('#main .note[role=alert]')), 'retour du plugin : l’avertissement disparaît');
 
+  // Update notification is in the plugin DOM, dismissible, never forced during driving.
+  current=state({update:'0.4.4',upd:{...state().upd,changes:[{type:'corrige',text:'Test'}]}});
+  await page.goto(at('home'));
+  await page.waitForSelector('#updateOverlay [data-later]');
+  check(await page.locator('#updateOverlay [role="dialog"]').count()===1,'mise à jour : notification intégrée à la page');
+  await page.click('#updateOverlay [data-later]');
+  check(await page.locator('#updateOverlay [role="dialog"]').count()===0,'mise à jour : Plus tard masque le dialogue');
+  current.game={state:'ok',title:'En piste',detail:''};
+  await page.goto(at('home')); await page.waitForSelector('#main .page');
+  check(await page.locator('#updateOverlay [role="dialog"]').count()===0,'mise à jour : aucun dialogue en piste');
+  current=state();
   // Commands: filters « À configurer » (TC+) and « Sans bouton associé » (TC+, ABS+).
   await page.goto(at('bb'));
   await page.waitForSelector('[data-bbfilter="todo"]');
