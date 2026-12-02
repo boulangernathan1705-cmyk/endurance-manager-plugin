@@ -138,6 +138,27 @@ try {
  // Avant confirmation en piste : la mesure LMU, en pointillés (entrée + dernier stand + 25 m).
  assert.deepEqual(checks.boxOnly,{entry:6800,span:325,official:false,provisional:true});assert.equal(checks.unconfirmed.provisional,true);assert.equal(checks.exitOnly.provisional,true);assert.equal(checks.confirmed.official,true);assert.equal(checks.fixedExit,251);assert.equal(checks.confirmed.entryOfficial,false);assert.equal(checks.confirmed.entry,6801);assert.equal(checks.confirmed.span,450);
  assert.ok(checks.width>0&&checks.width<300);assert.deepEqual(checks.stable,checks.confirmed);
+ // Exit flag clears at the limiter, but the marker must follow the entire exit slip.
+ const exitChecks=await page.evaluate(()=>{
+   const l=7000,pit={entry:6600,span:450,official:true},end=50,slip=pitSlip(pit.span);
+   const car={pit:false},normal={pit:false};
+   rememberPitExit(car,{et:1,d:48,pit:true},{et:1.2,d:52,pit:false},l);
+   const active=[exitSlipActive(car,48,l,pit,1.1),exitSlipActive(car,52,l,pit,1.2),exitSlipActive(car,end+slip/2,l,pit,2)];
+   const lanes=[{xa:-450,xl0:-400,xl1:50,xb:50+slip}];
+   const tops=[exitCarTop(50,lanes,51),exitCarTop(50+slip/2,lanes,51),exitCarTop(50+slip,lanes,51)];
+   const other=[exitCarTop(50,lanes,30),exitCarTop(50+slip,lanes,30)];
+   const done=exitSlipActive(car,end+slip,l,pit,3),ordinary=exitSlipActive(normal,60,l,pit,2);
+   const far={pit:false};rememberPitExit(far,{et:1,d:200,pit:true},{et:1.2,d:202,pit:false},l);
+   const invalid=exitSlipActive(far,202,l,pit,1.2);
+   const wrapPit={entry:6500,span:490,official:true},across={pit:false};
+   rememberPitExit(across,{et:1,d:6988,pit:true},{et:1.2,d:6992,pit:false},l);
+   const wrapActive=exitSlipActive(across,20,l,wrapPit,2);
+   const unknown={pit:false};rememberPitExit(unknown,{et:1,d:48,pit:true},{et:1.2,d:52,pit:false},l);
+   const provisional=exitSlipActive(unknown,52,l,{...pit,provisional:true},1.2);
+   return {active,tops,other,done,ordinary,invalid,wrapActive,provisional};
+ });
+ assert.deepEqual(exitChecks.active,[true,true,true]);assert.equal(exitChecks.tops[0],111);assert.ok(Math.abs(exitChecks.tops[1]-81)<.02);assert.equal(exitChecks.tops[2],51);
+ assert.deepEqual(exitChecks.other,[111,30]);assert.equal(exitChecks.done,false);assert.equal(exitChecks.ordinary,false);assert.equal(exitChecks.invalid,false);assert.equal(exitChecks.wrapActive,true);assert.equal(exitChecks.provisional,false);
  // Classement : les 3 premiers, puis 3 devant nous, nous, 3 derrière ; la fenêtre glisse en bas du classement.
  const windows=await page.evaluate(()=>{const list=n=>Array.from({length:24},(_,i)=>({i,Us:i===n}));const ids=a=>a.map(r=>r.i);
   return {top:ids(topAndAround(list(3))),middle:ids(topAndAround(list(15))),bottom:ids(topAndAround(list(23))),short:topAndAround(list(3).slice(0,8)).length};});
