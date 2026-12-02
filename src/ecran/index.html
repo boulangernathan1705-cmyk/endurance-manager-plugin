@@ -600,7 +600,9 @@ function setupTasks() {
   if (m.bb) {
     if (b.pending) tasks.push({ page: 'bb', title: 'Commandes volant', todo: 'Redémarrer SimHub pour démarrer les commandes', state: 'blocked' });
     else if (!b.running) tasks.push({ page: 'diagnostic', title: 'Commandes volant', todo: 'Le moteur de commandes ne répond pas : voir le diagnostic', state: 'blocked' });
-    else tasks.push({ page: 'bb', title: 'Commandes volant', todo: 'Relier tes boutons, puis les essayer dans LMU', done: 'Boutons essayés dans LMU', state: mark('bb'), confirm: 'bb', at: k.bb && k.bb.at });
+    else if(k.bb) tasks.push({ page:'bb',title:'Commandes volant',done:'Boutons essayés dans LMU',state:'done',confirm:'bb',at:k.bb.at });
+    else if(b.page?.mapper?.ready && !UI.bbStale && !UI.offline && (b.page.rows||[]).some(r=>r.on&&r.buttons?.length)) tasks.push({page:'bb',title:'Commandes volant',done:'Associations existantes détectées · essai en jeu non confirmé',state:'done'});
+    else tasks.push({ page:'bb',title:'Commandes volant',todo:'Vérifier tes associations existantes ou essayer les boutons dans LMU',done:'Boutons essayés dans LMU',state:'todo',confirm:'bb' });
   }
   if (m.profils) tasks.push({ page: 'profils', title: 'Profils voiture', todo: 'Charger la voiture et mémoriser un profil', done: 'Un profil mémorisé pour ' + (p.car || 'la voiture'), state: (p.slots || []).some((x) => x.drive.length) ? 'done' : 'todo' });
   if (k.deck) {
@@ -617,7 +619,7 @@ function taskList() {
   const sign = { done: '<span class="chk ok" aria-label="Prêt">✓</span>', todo: '<span class="chk" aria-label="À faire"></span>', stale: '<span class="chk wait" aria-label="À refaire">!</span>', blocked: '<span class="chk wait" aria-label="À corriger">!</span>' };
   const rows = tasks.map((t) => `<div class="row">${sign[t.state]}<div class="t"><b>${esc(t.title)}</b><div class="mut small">${esc(t.state === 'done' ? t.done + (t.at ? ' · ' + t.at : '') : t.todo)}</div></div>
     ${t.confirm ? (t.state === 'done' ? `<button class="btn s ghost" type="button" data-setup="${t.confirm}" data-on="0">Annuler</button>` : `<button class="btn s" type="button" data-setup="${t.confirm}" data-on="1">C’est fait</button>`) : ''}
-    ${t.state !== 'done' ? `<button class="btn s${t.confirm ? '' : ' p'}" type="button" data-go="${t.page}">${t.state === 'blocked' ? 'Voir' : 'Configurer'}</button>` : ''}</div>`).join('');
+    ${t.state !== 'done' ? `<button class="btn s${t.confirm ? '' : ' p'}" type="button" data-go="${t.page}">${t.state === 'blocked' || t.page === 'bb' ? 'Voir' : 'Configurer'}</button>` : ''}</div>`).join('');
   const deck = k.deck ? '' : `<p class="mut small">Tu as un Stream Deck ? <button type="button" class="link" data-setup="deck" data-on="1">Ajouter ses étapes</button></p>`;
   if (!tasks.length) return '<p class="mut">Aucun module à préparer. Active un module ci-dessous.</p>' + deck;
   return `<div style="display:flex;align-items:center;gap:12px"><div class="bar" style="flex:1"><i style="width:${Math.round(ready * 100 / tasks.length)}%"></i></div><b class="small">${ready} sur ${tasks.length} prêt${ready > 1 ? 's' : ''}</b></div>${rows}${deck}`;
@@ -917,11 +919,12 @@ const PAGES = {
       ${S.modules.bb && !b.running && !b.pending ? stateCard('Commandes indisponibles', 'Ouvre le diagnostic pour identifier le problème.', 'bad', 'À corriger') : ''}`;
     if (!b.running) return top + `<p class="mut small">${b.pending ? 'Redémarre SimHub pour appliquer ce réglage.' : S.modules.bb ? 'Le moteur de commandes ne répond pas. Consulte le diagnostic.' : 'Active le module pour utiliser tes commandes.'}</p>${S.modules.bb ? '<button class="btn s" data-go="diagnostic">Diagnostic et aide</button>' : ''}</div>`;
     if (!g || g.error) return top + (unavailable || UI.offline ? `${stateCard('Commandes indisponibles','Impossible de récupérer les informations. Réessaie ou ouvre le diagnostic.','bad','Erreur')}<div class="btns"><button class="btn p" data-refresh>Réessayer</button><button class="btn" data-go="diagnostic">Diagnostic et aide</button><button class="btn" data-act="companion">Ouvrir l’ancien écran</button></div>` : '<div class="card empty" role="status">Chargement des commandes…</div>') + '</div>';
-    const rows = g.rows, on = rows.filter((r) => r.on), todo = on.filter((r) => r.kind === 1 && r.ready !== true).length;
-    const lmu = g.lmu;
-    const lmuCard = lmu.connected
-      ? stateCard('LMU', esc((lmu.menu ? 'Menu des stands lu' : 'Menu des stands pas encore lu') + (lmu.version ? ' · version ' + lmu.version : '')), 'ok', 'Connecté')
-      : stateCard('LMU', 'Lance le jeu.', 'wait', 'Pas joignable');
+    const lmu = g.lmu, verifiable = lmu.controls === true && g.mapper.ready && g.output.usable && !stale;
+    const rows = (g.rows||[]).map(r=>r.kind===1&&!verifiable?{...r,ready:null}:r), on = rows.filter(r=>r.on), todo=on.filter(BBF.todo).length, unknown=on.filter(BBF.unknown).length;
+    const assigned=on.filter(r=>r.buttons?.length).length;
+    const lmuCard = lmu.connected || lmu.controls === true
+      ? stateCard('LMU', esc((lmu.controls===true?'Commandes lues':'Commandes non vérifiables')+' · '+(lmu.menu?'Menu des stands lu':'Menu des stands indisponible')+(lmu.version?' · version '+lmu.version:'')), 'ok', 'Connecté')
+      : stateCard('LMU', 'Associations conservées. Lance le jeu pour vérifier.', 'wait', 'Pas joignable');
     const mapCard = g.mapper.ready ? stateCard('Control Mapper', `${g.mapper.roles} commandes disponibles`, 'ok', 'Relié') : stateCard('Control Mapper', esc(g.mapper.status || 'Active Control Mapper dans SimHub.'), 'bad', 'Pas relié');
     const outCard = g.output.usable ? stateCard('Sortie manette', esc(g.output.name), 'ok', g.output.bridge ? 'Bridge SimHub' : 'vJoy')
       : stateCard('Sortie manette', esc(g.output.name) + ' · vJoy ou bridge SimHub, dans Control Mapper. Utile pour Voiture, Caméra et Poste.', 'wait', 'À choisir');
@@ -931,12 +934,13 @@ const PAGES = {
         <div class="sub">Ouvre le menu des stands au garage et vérifie qu’il est normal.</div>
         <div class="btns" style="margin-top:6px">${UI.bbGarage ? '<button type="button" class="btn p s" data-bb="bbGarage">Oui, tout est correct</button><button type="button" class="btn s" data-bbgarage="0">Pas encore</button>' : '<button type="button" class="btn s" data-bbgarage="1">J’ai vérifié au garage</button>'}</div></div>` : '';
     const pr = g.prepare;
-    const prep = pr.summary ? `<section class="card stack"><div style="display:flex;gap:10px;align-items:center"><b style="flex:1">${esc(pr.summary)}</b>${pr.busy ? '<span class="pill warn">En cours</span>' : ''}</div>
+    const prepText = String(pr.summary||'').replace(/An error occurred while sending the request\.?/gi,'Connexion à LMU impossible.');
+    const prep = pr.summary && (pr.busy || (verifiable && todo>0)) ? `<section class="card stack"><div style="display:flex;gap:10px;align-items:center"><b style="flex:1">${esc(prepText)}</b>${pr.busy ? '<span class="pill warn">En cours</span>' : ''}</div>
         ${pr.log.length ? `<details${pr.busy ? ' open' : ''}><summary>Détail</summary><pre class="log">${esc(pr.log.join('\n'))}</pre></details>` : ''}</section>` : '';
     return top + `${stale ? `<p class="note" role="status">${unavailable || UI.offline ? 'Données précédentes : actualisation impossible.' : 'Actualisation des commandes…'} Les actions sont temporairement indisponibles.</p><div class="btns"><button class="btn s" data-refresh>Actualiser</button><button class="btn s" data-go="diagnostic">Diagnostic</button></div>` : ''}<fieldset style="border:0;padding:0;margin:0;min-width:0;display:grid;gap:16px" ${stale ? 'disabled' : ''}>
       <div class="grid g3">${lmuCard}${mapCard}${outCard}</div>
       ${garage}
-      <section class="card stack"><div class="row"><div class="t"><b>${on.length} commandes sélectionnées</b><div class="mut small">${todo} à préparer · ${on.filter(BBF.nobutton).length} sans bouton associé</div></div><div class="btns"><button type="button" class="btn p" data-bb="bbPrepare" ${pr.busy?'disabled':''}>Préparer LMU${todo?' · '+todo:''}</button><button type="button" class="btn" data-bb="bbMapper">Ouvrir Control Mapper</button></div></div><details><summary>Première configuration</summary><p class="mut small">Coche les commandes souhaitées, prépare LMU (seule la colonne secondaire est utilisée), puis associe les boutons dans Control Mapper. Les commandes de stand sont disponibles directement.</p></details></section>
+      <section class="card stack"><div class="row"><div class="t"><b>${on.length} commandes sélectionnées</b><div class="mut small">${assigned} avec association · ${on.filter(BBF.nobutton).length} sans bouton (facultatif)<br>${verifiable?todo+' à préparer'+(unknown?' · '+unknown+' non vérifiables':''):unknown+' non vérifiables dans LMU'}</div></div><div class="btns"><button type="button" class="btn p" data-bb="bbPrepare" ${pr.busy||!verifiable||!todo?'disabled':''}>${verifiable&&todo===0?'LMU préparé':'Préparer LMU'+(todo?' · '+todo:'')}</button><button type="button" class="btn" data-bb="bbMapper">Ouvrir Control Mapper</button></div></div><details><summary>Première configuration</summary><p class="mut small">Coche les commandes souhaitées, prépare LMU (seule la colonne secondaire est utilisée), puis associe les boutons dans Control Mapper. Les commandes de stand sont disponibles directement. Il n’est pas obligatoire d’associer toutes les commandes.</p></details>${S.setup?.bb?'<p class="mut small">✓ Essai des boutons confirmé.</p>':'<div class="row"><div class="t mut small">Tes boutons fonctionnent déjà en jeu ? Confirme sans relancer la préparation.</div><button class="btn s" data-setup="bb" data-on="1">Mes boutons fonctionnent</button></div>'}</section>
       ${prep}
       <section class="card stack">${bbTabs(rows)}
         <div class="toolbar"><input class="field" id="bbq" placeholder="Rechercher une commande…" value="${esc(UI.bbq || '')}">${bbFilters(rows)}${g.test ? `<span class="mut small">${esc(g.test)}</span>` : ''}</div>
@@ -945,7 +949,7 @@ const PAGES = {
       <details class="card"${UI.bbMore ? ' open' : ''} data-bbmore><summary style="margin:0">Plus</summary>
         <div class="row" style="border-top:0"><div class="t"><b>Commandes du stand actives</b><div class="mut small">Coupé : les boutons du stand ne changent plus rien dans LMU.</div></div>
           <button type="button" class="sw" role="switch" aria-checked="${g.writes}" aria-label="Commandes du stand actives" data-bbwrites><span></span></button></div>
-        <div class="btns" style="margin-top:6px"><button type="button" class="btn" data-bb="bbUndo" ${pr.busy ? 'disabled' : ''}>Retirer les commandes ajoutées dans LMU</button><button type="button" class="btn" data-bb="bbBackup">Sauvegarder mes contrôles</button><button type="button" class="btn" data-act="companion">Ancien écran</button></div>
+        <div class="btns" style="margin-top:6px"><button type="button" class="btn" data-bb="bbUndo" ${pr.busy || lmu.controls!==true ? 'disabled' : ''}>Retirer les commandes ajoutées dans LMU</button><button type="button" class="btn" data-bb="bbBackup">Sauvegarder mes contrôles</button><button type="button" class="btn" data-act="companion">Ancien écran</button></div>
         ${g.checks.length ? `<div style="margin-top:10px">${g.checks.map((c) => `<div class="small" style="color:${c.ok ? 'var(--muted)' : 'var(--warn)'}">${c.ok ? '✓' : '✗'} ${esc(c.text)}</div>`).join('')}</div>` : ''}
       </details></fieldset></div>`;
   },
@@ -1059,16 +1063,16 @@ function bbPills(r) {
   else if (r.kind === 3) p.push('<span class="pill">Clavier</span>');
   else if (r.ready === true) p.push('<span class="pill on">Configurée dans LMU</span>');
   else if (r.ready === false) p.push(r.on ? '<span class="pill warn">À préparer</span>' : '<span class="pill">À préparer</span>');
-  else p.push('<span class="pill">En attente de LMU</span>');
+  else p.push('<span class="pill">Non vérifiable dans LMU</span>');
   if (r.buttons.length) p.push(`<span class="pill team">${esc(r.buttons.join(', '))}</span>`);
-  else if (r.on) p.push('<span class="pill">Pas encore sur un bouton</span>');
+  else if (r.on) p.push('<span class="pill">Sans bouton (facultatif)</span>');
   return p.join('');
 }
 // « À configurer »: checked, needs LMU's preparation and is not ready · « Sans bouton associé »: checked, on no button.
-const BBF = { todo: (r) => r.on && r.kind === 1 && r.ready !== true, nobutton: (r) => r.on && !r.buttons.length };
+const BBF = { todo: (r) => r.on && r.kind === 1 && r.ready === false, unknown: (r) => r.on && r.kind===1 && r.ready==null, nobutton: (r) => r.on && !r.buttons.length };
 function bbFilters(rows) {
   const n = (k) => rows.filter(BBF[k]).length;
-  return `<div class="btns" role="group" aria-label="Filtres">${[['todo', 'À configurer'], ['nobutton', 'Sans bouton associé']].map(([k, label]) => `<button type="button" class="chip" aria-pressed="${UI.bbFilter === k}" data-bbfilter="${k}">${label} <span class="mut">${n(k)}</span></button>`).join('')}</div>`;
+  return `<div class="btns" role="group" aria-label="Filtres">${[['todo', 'À préparer'], ['nobutton', 'Sans bouton associé']].map(([k, label]) => `<button type="button" class="chip" aria-pressed="${UI.bbFilter === k}" data-bbfilter="${k}">${label} <span class="mut">${n(k)}</span></button>`).join('')}</div>`;
 }
 function bbList(rows) {
   const q = (UI.bbq || '').trim().toLowerCase(), f = BBF[UI.bbFilter];
@@ -1235,7 +1239,7 @@ document.addEventListener('focusout', () => { last = ''; });
 document.addEventListener('input', (e) => {
   if(rotaryEdit(e.target))return;
   if (e.target.id === 'note') UI.note = e.target.value;
-  if (e.target.id === 'bbq') { UI.bbq = e.target.value; const l = $('bblist'); if (l && S.bb.page && S.bb.page.rows) l.innerHTML = bbList(S.bb.page.rows); }
+  if (e.target.id === 'bbq') { UI.bbq = e.target.value; const l = $('bblist'); if (l && S.bb.page && S.bb.page.rows) { const g=S.bb.page; const verified=g.lmu?.controls===true&&g.mapper?.ready&&g.output?.usable&&!UI.bbStale&&!UI.offline; l.innerHTML=bbList(g.rows.map(r=>r.kind===1&&!verified?{...r,ready:null}:r)); } }
 });
 document.addEventListener('toggle', (e) => { if(e.target.dataset?.displayMonitors!==undefined)UI.displayMonitors=e.target.open; },true);
 document.addEventListener('toggle', (e) => { if(e.target.dataset?.rotAdvanced!==undefined)UI.rotAdvanced=e.target.open;if(e.target.dataset?.deckConfirm!==undefined)UI.deckConfirm=e.target.open;if(e.target.dataset?.deckHelp!==undefined)UI.deckHelp=e.target.open; }, true);

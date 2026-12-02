@@ -112,3 +112,5 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - Collecte locale des stands activée par défaut, interrupteur et compteur de passages observés à l'accueil ; arrêt et masquage après validation globale future, pas après un simple compteur brut. Plafond de stockage sans suppression automatique. Aucun envoi au site en phase de capture.
 
 - Le moteur de collecte reste disponible pour les futurs DLC ; mise en veille par layout validé, reprise sur layout inconnu, géométrie publiée prioritaire, nettoyage ciblé des captures devenues inutiles. Ne jamais promouvoir les anciennes estimations locales en géométrie validée. Pas de retrait définitif du moteur.
+
+- Volant & Black Box : priorité absolue à la stabilité des boutons et de l'API LMU. Correction ciblée de la vérification à trois états et du suivi de configuration, aucune refonte du moteur FMT ou des appels API ; aucune préparation automatique.

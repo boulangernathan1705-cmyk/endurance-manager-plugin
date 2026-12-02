@@ -62,7 +62,7 @@ const state = (over = {}) => Object.assign({
   deckDiagnostic: { wiper: 0, garageLevel: 4, garageText: '80 kW', regenSource: 'lu en sortie des stands à 20:51:12', regenNote: 'LMU met à jour la recharge au stand et en sortie des stands seulement.', rawRegen: 0, motorState: 2 },
   bb: { running: true, pending: false, status: 'Démarré', buttons: { busy: false, status: null, backup: null }, page: {
     rows, version: '0.5', writes: true, test: null, checks: [{ ok: true, text: 'Commandes lues' }],
-    lmu: { connected: true, menu: true, version: '1.2', readOnly: null, notice: null },
+    lmu: { connected: true, controls: true, menu: true, version: '1.2', readOnly: null, notice: null },
     mapper: { ready: true, roles: 40, status: null }, output: { usable: true, name: 'vJoy 1', bridge: false }, prepare: { summary: null, busy: false, log: [] } } },
   mur: { running: true, address: 'http://192.168.1.23:8686/?k=AbCdEfGhJk', local: 'http://localhost:8686/', network: 'http://192.168.1.23:8686/?k=AbCdEfGhJk', serving: 1, status: 'Mur prêt.' },
   memo: 'Dernière séance : Le Mans, 18 tours.', equipe: 'Partage actif · dernier envoi à 21:00:01', dev: 'Journal en cours.', recording: false, record: 'Coupé.',
@@ -132,13 +132,17 @@ try {
   check(await page.locator('#nav .nv').count()===5,'navigation : cinq entrées principales');
   const home = await page.textContent('#main');
   check(/Affichage placé/.test(home) && /réimporte/.test(home) && /sur \d+ prêt/.test(home), 'accueil : suivi de configuration (confirmé, à refaire, progression)');
-  // « C'est fait » goes to the plugin, once, even on a double click.
+  await page.waitForFunction(()=>document.querySelector('#main')?.textContent.includes('Associations existantes détectées'));
+  check(await page.locator('[data-setup="bb"][data-on="1"]').count()===0,'accueil : associations existantes détectées sans reconfiguration forcée');
+  // Optional confirmation from the command page, no write to LMU.
+  await page.goto(at('bb')); await page.waitForSelector('[data-setup="bb"][data-on="1"]');
   actions.length = 0;
   const done = page.locator('button[data-setup="bb"][data-on="1"]');
   await done.dblclick();
   await page.waitForTimeout(400);
   check(actions.filter((a) => a.do === 'setup' && a.key === 'bb').length === 1, 'double clic sur « C’est fait » : une seule action envoyée');
 
+  await page.goto(at('home')); await page.waitForSelector('#main .page');
   // A reading that never comes back is dropped after its deadline, and the screen says so.
   hang = true;
   await page.waitForTimeout(6500);
@@ -171,6 +175,12 @@ try {
   list = await page.textContent('#bblist');
   check(/TC \+/.test(list) && /ABS \+/.test(list) && !/Carburant/.test(list), 'Commandes : filtre « Sans bouton associé »');
 
+  const online=current; current=state(); current.bb.page={...current.bb.page,lmu:{...current.bb.page.lmu,connected:false,controls:false,menu:false},prepare:{busy:false,summary:'Préparation arrêtée : An error occurred while sending the request.',log:[]},rows:rows.map(r=>({...r,buttons:r.id==='car.tc'?['B33']:r.buttons}))};
+  await page.goto(at('bb')); await page.waitForSelector('[data-bb="bbPrepare"]');
+  check(await page.locator('[data-bb="bbPrepare"]').isDisabled() && /0/.test(await page.locator('[data-bbfilter="todo"]').textContent()) && /non vérifiables dans LMU/.test(await page.locator('#main').textContent()) && !/An error occurred/.test(await page.locator('#main').textContent()),'LMU fermé : aucune fausse préparation, aucun ancien message anglais');
+  check(/B33/.test(await page.locator('#bblist').textContent()),'LMU fermé : association existante conservée');
+  await page.click('[data-bbfilter="todo"]');check(/Rien dans ce filtre/.test(await page.locator('#bblist').textContent()),'LMU fermé : filtre exclut les inconnues');
+  current=online; await page.goto(at('bb')); await page.waitForSelector('[data-bb="bbPrepare"]');check(await page.locator('[data-bb="bbPrepare"]').isEnabled(),'LMU lisible : préparation explicite encore disponible si nécessaire');
   await page.goto(at('relais'));await page.waitForSelector('.dash-tile');
   check(await page.locator('.dash-tile').count()===3&&await page.locator('[data-dashfilter]').count()===0,'dashs : trois aperçus sans filtres');
   await page.goto(at('deck'));await page.waitForSelector('[data-bb="bbDeck"]');

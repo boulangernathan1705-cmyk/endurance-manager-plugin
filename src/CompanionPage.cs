@@ -30,6 +30,9 @@ namespace EnduranceManager.SimHub
         object directInput;
         string lmuError;
         DateTime readAt = DateTime.MinValue;
+        DateTime controlsAt = DateTime.MinValue;
+        // A failed/unavailable read must never become evidence of missing bindings.
+        object FreshControls() { lock(gate) return DateTime.UtcNow-controlsAt <= TimeSpan.FromSeconds(10) ? directInput : null; }
         int reading;
         // « Préparer LMU » / « Annuler »: its lines, shown under the button while it runs and after.
         readonly List<string> log = new List<string>();
@@ -129,7 +132,10 @@ namespace EnduranceManager.SimHub
             var preparer = Get(p, "Preparer");
             bool bridge = output != null && (bool)Get(output, "Bridge");
             object controls; string error;
-            lock (gate) { controls = directInput; error = lmuError; }
+            controls = FreshControls();
+            lock (gate) { error = lmuError; }
+            bool mapperReady = mapper != null && (bool)Get(mapper, "Ready");
+            bool outputUsable = output != null && (bool)Get(output, "Usable");
             var stateMethod = Kind("Preparer").GetMethod("State", Any);
             Func<int, string> roleOf = i => Text(Call(output, "OutputRole", i));
 
@@ -151,7 +157,7 @@ namespace EnduranceManager.SimHub
                 if (deck.Contains(role)) buttons.Add("Stream Deck");
                 bool? ready = null;
                 string lmu = null;
-                if (kind == LmuKey && controls != null && output != null)
+                if (kind == LmuKey && controls != null && mapperReady && outputUsable)
                 {
                     var args = new object[] { controls, f, roleOf, bridge, false };
                     lmu = Text(stateMethod.Invoke(null, args));
@@ -195,8 +201,8 @@ namespace EnduranceManager.SimHub
                     error,
                 },
                 writes = service != null && (bool)Get(service, "WritesEnabled"),
-                mapper = new { ready = mapper != null && (bool)Get(mapper, "Ready"), roles = mapper == null ? 0 : Convert.ToInt32(Get(mapper, "RoleCount")), status = Text(mapper == null ? null : Get(mapper, "Status")) },
-                output = new { usable = output != null && (bool)Get(output, "Usable"), bridge, name = output == null ? "" : Text(Call(output, "Describe")) },
+                mapper = new { ready = mapperReady, roles = mapper == null ? 0 : Convert.ToInt32(Get(mapper, "RoleCount")), status = Text(mapper == null ? null : Get(mapper, "Status")) },
+                output = new { usable = outputUsable, bridge, name = output == null ? "" : Text(Call(output, "Describe")) },
                 checks,
                 rows,
                 prepare = new { busy = busy || (preparer != null && (bool)Get(preparer, "Running")), summary, log = lines },
@@ -224,11 +230,11 @@ namespace EnduranceManager.SimHub
                     await task.ConfigureAwait(false);
                     var all = task.GetType().GetProperty("Result").GetValue(task, null);
                     var di = Call(model, "DirectInput", all);
-                    lock (gate) { directInput = di; lmuError = null; }
+                    lock (gate) { directInput = di; controlsAt = DateTime.UtcNow; lmuError = null; }
                 }
                 catch (Exception e)
                 {
-                    lock (gate) { directInput = null; lmuError = ((e as TargetInvocationException)?.InnerException ?? e).Message; }
+                    lock (gate) { directInput = null; controlsAt = DateTime.MinValue; lmuError = ((e as TargetInvocationException)?.InnerException ?? e).Message; }
                 }
                 finally { Volatile.Write(ref reading, 0); }
             });
@@ -312,6 +318,26 @@ namespace EnduranceManager.SimHub
         // « Préparer LMU »: the LMU controls ticked (as its screen picks them); « Annuler »: what FMT added, only that.
         object Prepare(bool undo)
         {
+            // No automatic preparation or LMU writes. Only allow the existing explicit action with a recent successful controls read.
+            if (FreshControls() == null) { Read(); return new { ok = false, message = "Commandes LMU non vérifiables. Lance LMU et attends leur lecture." }; }
+            string blocked = null;
+            try
+            {
+                OnScreen(() =>
+                {
+                    var p = P; var controls = FreshControls(); var output = Get(p, "Output"); var mapper = Get(p, "Mapper");
+                    if (controls == null) { blocked = "Lecture des commandes LMU indisponible."; return; }
+                    if (!undo && (output == null || !(bool)Get(output, "Usable") || mapper == null || !(bool)Get(mapper, "Ready"))) { blocked = "Control Mapper ou sortie manette indisponible."; return; }
+                    if (undo) return;
+                    var visible = new HashSet<string>(((IEnumerable)Get(Get(p, "Settings"), "VisibleCommands") ?? new string[0]).Cast<object>().Select(Text));
+                    var state = Kind("Preparer").GetMethod("State", Any);
+                    bool bridge = (bool)Get(output, "Bridge"); Func<int,string> roleOf = i => Text(Call(output,"OutputRole",i));
+                    bool missing = Functions().Where(f => Convert.ToInt32(Get(f,"Kind")) == LmuKey && visible.Contains(Text(Get(f,"Id")))).Any(f => { var args = new object[] { controls, f, roleOf, bridge, false }; state.Invoke(null,args); return !(bool)args[4]; });
+                    if (!missing) blocked = "Les commandes sélectionnées sont déjà préparées dans LMU.";
+                });
+            }
+            catch (Exception e) { return new { ok = false, message = "Vérification des commandes impossible : " + Message(e) }; }
+            if (blocked != null) return new { ok = false, message = blocked };
             lock (gate)
             {
                 if (busy) return new { ok = false, message = "Préparation en cours : attendre." };
