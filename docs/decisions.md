@@ -114,3 +114,5 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - Le moteur de collecte reste disponible pour les futurs DLC ; mise en veille par layout validé, reprise sur layout inconnu, géométrie publiée prioritaire, nettoyage ciblé des captures devenues inutiles. Ne jamais promouvoir les anciennes estimations locales en géométrie validée. Pas de retrait définitif du moteur.
 
 - Volant & Black Box : priorité absolue à la stabilité des boutons et de l'API LMU. Correction ciblée de la vérification à trois états et du suivi de configuration, aucune refonte du moteur FMT ou des appels API ; aucune préparation automatique.
+
+- Volant & Black Box : expliquer chaque état en français et rendre les commandes décochées retrouvables ; catalogue complet, filtre Non sélectionnées, conservation de la ligne après changement de sélection. Aucune réécriture du moteur.

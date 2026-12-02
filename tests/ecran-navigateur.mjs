@@ -84,7 +84,7 @@ const server = createServer((req, res) => {
   }
   if (url.pathname === '/action') {
     let body = ''; req.on('data', (c) => { body += c; });
-    req.on('end', () => { const a = JSON.parse(body); actions.push(a); let result={ok:true}; if(a.do==='rotaryLearn'){const ticket=current.rotary.capture.ticket+1;current.rotary.capture={ticket,armed:false,property:'InputStatus.JoystickPlugin.GT_Neo_B'+String(ticket).padStart(2,'0')};result.ticket=ticket;} if(a.do==='pitrecord')current.pitEnabled=a.on; if(a.do==='displaySave')current.displays.config=a.config; if(a.do==='displayLaunch')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'&&current.displays.config.some(c=>c.Tool===t.id&&c.Monitor)){t.wanted=true;t.running=true;}}); if(a.do==='displayClose')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'){t.wanted=false;t.running=false;}}); if(a.do==='rotarySave')current.rotary.config=a.config; if(a.do==='rotaryCancel')current.rotary.capture={ticket:current.rotary.capture.ticket,armed:false,property:null}; setTimeout(() => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(result)); }, a.do === 'slow' ? 400 : 150); });
+    req.on('end', () => { const a = JSON.parse(body); actions.push(a); let result={ok:true}; if(a.do==='rotaryLearn'){const ticket=current.rotary.capture.ticket+1;current.rotary.capture={ticket,armed:false,property:'InputStatus.JoystickPlugin.GT_Neo_B'+String(ticket).padStart(2,'0')};result.ticket=ticket;} if(a.do==='pitrecord')current.pitEnabled=a.on; if(a.do==='bbCheck')current.bb.page.rows=current.bb.page.rows.map(r=>r.id===a.id?{...r,on:a.on}:r); if(a.do==='setup'&&a.on)current.setup[a.key]={at:'maintenant',stale:false}; if(a.do==='displaySave')current.displays.config=a.config; if(a.do==='displayLaunch')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'&&current.displays.config.some(c=>c.Tool===t.id&&c.Monitor)){t.wanted=true;t.running=true;}}); if(a.do==='displayClose')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'){t.wanted=false;t.running=false;}}); if(a.do==='rotarySave')current.rotary.config=a.config; if(a.do==='rotaryCancel')current.rotary.capture={ticket:current.rotary.capture.ticket,armed:false,property:null}; setTimeout(() => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(result)); }, a.do === 'slow' ? 400 : 150); });
     return;
   }
   const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
@@ -175,9 +175,23 @@ try {
   list = await page.textContent('#bblist');
   check(/TC \+/.test(list) && /ABS \+/.test(list) && !/Carburant/.test(list), 'Commandes : filtre « Sans bouton associé »');
 
+  // A checkbox changes only the selection, never removes the command from the catalogue.
+  await page.click('[data-bbfilter="selected"]');
+  await page.locator('[data-bbcheck="car.tc"]').uncheck();
+  await page.waitForFunction(()=>document.querySelector('[data-bbcheck="car.tc"]')?.checked===false);
+  check(await page.locator('[data-bbcheck="car.tc"]').count()===1,'commande décochée : reste visible même depuis un filtre');
+  await page.click('[data-bbfilter="unselected"]');
+  check(await page.locator('[data-bbcheck="car.tc"]').count()===1,'commande décochée : retrouvée dans Non sélectionnées');
+  await page.locator('[data-bbcheck="car.tc"]').check();
+  await page.waitForFunction(()=>document.querySelector('[data-bbcheck="car.tc"]')?.checked===true);
+  check(await page.locator('[data-bbcheck="car.tc"]').count()===1,'commande recochée : reste visible');
+  await page.click('[data-bbfilter="all"]'); await page.fill('#bbq','Caméra suivante');
+  check(await page.locator('[data-bbcheck="cam.next"]').count()===1,'recherche : retrouve une commande non sélectionnée dans une autre famille');
+  await page.fill('#bbq','');
   const online=current; current=state(); current.bb.page={...current.bb.page,lmu:{...current.bb.page.lmu,connected:false,controls:false,menu:false},prepare:{busy:false,summary:'Préparation arrêtée : An error occurred while sending the request.',log:[]},rows:rows.map(r=>({...r,buttons:r.id==='car.tc'?['B33']:r.buttons}))};
   await page.goto(at('bb')); await page.waitForSelector('[data-bb="bbPrepare"]');
   check(await page.locator('[data-bb="bbPrepare"]').isDisabled() && /0/.test(await page.locator('[data-bbfilter="todo"]').textContent()) && /non vérifiables dans LMU/.test(await page.locator('#main').textContent()) && !/An error occurred/.test(await page.locator('#main').textContent()),'LMU fermé : aucune fausse préparation, aucun ancien message anglais');
+  await page.click('[data-bbtab="Voiture"]');
   check(/B33/.test(await page.locator('#bblist').textContent()),'LMU fermé : association existante conservée');
   await page.click('[data-bbfilter="todo"]');check(/Rien dans ce filtre/.test(await page.locator('#bblist').textContent()),'LMU fermé : filtre exclut les inconnues');
   current=online; await page.goto(at('bb')); await page.waitForSelector('[data-bb="bbPrepare"]');check(await page.locator('[data-bb="bbPrepare"]').isEnabled(),'LMU lisible : préparation explicite encore disponible si nécessaire');
