@@ -1244,8 +1244,7 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('toggle', (e) => { if(e.target.dataset?.displayMonitors!==undefined)UI.displayMonitors=e.target.open; },true);
 document.addEventListener('toggle', (e) => { if(e.target.dataset?.rotAdvanced!==undefined)UI.rotAdvanced=e.target.open;if(e.target.dataset?.deckConfirm!==undefined)UI.deckConfirm=e.target.open;if(e.target.dataset?.deckHelp!==undefined)UI.deckHelp=e.target.open; }, true);
-document.addEventListener('toggle', (e) => { if (e.target.dataset && e.target.dataset.bbmore !== undefined) UI.bbMore = e.target.open; }, true);
-  if (e.target.matches && e.target.matches('[data-bbhelp]')) UI.bbHelp=e.target.open;
+document.addEventListener('toggle', (e) => { if (e.target.dataset?.bbmore !== undefined) UI.bbMore=e.target.open; if(e.target.dataset?.bbhelp!==undefined) UI.bbHelp=e.target.open; },true);
 document.addEventListener('toggle', (e) => { if(e.target.dataset?.diagAdvanced!==undefined)UI.diagAdvanced=e.target.open; },true);
 document.addEventListener('toggle', (e) => { if (e.target.dataset && e.target.dataset.perfopen !== undefined) UI.perfOpen = e.target.open; }, true);
 // « Prochain arrêt » stays open across the screen's refreshes (each poll rebuilds the page).
