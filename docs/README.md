@@ -11,6 +11,7 @@
 | [limites-simhub.md](limites-simhub.md) | Ce que l'écran d'un plugin SimHub et Dash Studio peuvent faire ou non |
 | [reglages-voiture.md](reglages-voiture.md) | Module Réglages voiture en course (profils de black box) et Black box sur boutons (FMT companion) |
 | [pit-wall-foundation.md](pit-wall-foundation.md) | Référence V9.1, registre des données, laboratoire visuel et validation des murs |
+| [collecte-stands.md](collecte-stands.md) | Capture locale et plan de calibration communautaire des bretelles |
 | [mur-des-stands.md](mur-des-stands.md) | Le mur des stands : dans SimHub (solo) et sur le site (équipage) |
 | [lien-avec-le-site.md](lien-avec-le-site.md) | Ce que le plugin échange avec le site : code de liaison, routes, formats, mise à jour |
 | [tests-et-ci.md](tests-et-ci.md) | Compiler sans SimHub, façade, ApiCheck, enregistreur, rejeu, photos de l'écran |

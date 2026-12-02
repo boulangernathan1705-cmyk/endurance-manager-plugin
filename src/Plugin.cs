@@ -586,6 +586,7 @@ namespace EnduranceManager.SimHub
             EnduranceManager.SimHub.Report.Close("SimHub fermé", Modules());
             this.SaveCommonSettings("GeneralSettings", Settings);
             Tape.Stop();
+            PitCapture.Stop();
             // SimHub closes: the session being driven is written to disk before the process goes.
             reader?.Join(3000);
         }
@@ -854,6 +855,7 @@ namespace EnduranceManager.SimHub
                             frozen = ok && sample.Realtime && sample.ET == lastEt ? frozen + 1 : 0;
                             lastEt = sample.ET;
                             bool driving = ok && sample.Realtime && frozen < 50;
+                            if (driving && PitCapture.Recording) PitCapture.Observe(buffer, sample);
                             if (driving) hybridTelemetry.Apply(ref sample, simHubBattery, DateTime.UtcNow);
                             else { hybridTelemetry.Reset(); simHubBattery = null; }
                             var previousSession = recorder.Current;
