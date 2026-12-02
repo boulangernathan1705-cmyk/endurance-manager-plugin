@@ -19,7 +19,6 @@ namespace EnduranceManager.SimHub
     {
         readonly HttpClient client;
         readonly string folder;
-        readonly Func<string> channelSetting;
         readonly IDictionary<string, (string X, string Y)> keys;
         DateTime checkedAt = DateTime.MinValue;
         int busy, installing;
@@ -70,20 +69,17 @@ namespace EnduranceManager.SimHub
         public volatile string Error;
         public volatile bool CheckSucceeded;
         public volatile string CheckError;
-        // The channel and site the last check used ("stable" / "beta").
-        public string ChannelName { get; private set; } = "stable";
         // The previous version kept by the last update, to go back to it (« Revenir à la version précédente »).
         public string Backup => Path.Combine(folder, "precedente", DllName);
         // After an update: did the DLL SimHub loaded match the one expected? null when there was no update to check.
         public static string LastInstall { get; private set; }
 
-        // channel: the setting (« stable », « beta » or empty = from the link). transport and keys: for the tests.
-        public Updater(string home, Func<string> channel = null, HttpMessageHandler transport = null, IDictionary<string, (string X, string Y)> keys = null)
+        // transport and keys: for the tests.
+        public Updater(string home, HttpMessageHandler transport = null, IDictionary<string, (string X, string Y)> keys = null)
         {
             folder = Path.Combine(home, "update");
-            channelSetting = channel ?? (() => null);
             this.keys = keys ?? UpdateTrust.Production;
-            // No redirect is followed: an update comes from the two sites themselves, or not at all.
+            // No redirect is followed: an update comes from the official site itself, or not at all.
             client = new HttpClient(new Perf.SiteHandler(transport)) { Timeout = TimeSpan.FromSeconds(60) };
         }
 
@@ -96,7 +92,6 @@ namespace EnduranceManager.SimHub
             .Select(c => new Change { Type = (string)c["type"] ?? "mieux", Text = (string)c["text"] ?? "", Page = (string)c["page"] })
             .Where(c => c.Text.Length > 0).ToList();
 
-        string Site(LinkCode code) { ChannelName = UpdateTrust.Channel(channelSetting(), code); return UpdateTrust.Site(ChannelName); }
 
         // One file of the update folder, from an allowed site only, no redirect, at most max bytes.
         byte[] Fetch(string url, long max)
@@ -125,7 +120,7 @@ namespace EnduranceManager.SimHub
             }
         }
 
-        // The signed manifest of the channel, verified (UpdateTrust.Verify). Without any trusted key (Nathan's choice,
+        // The signed manifest of the official site, verified (UpdateTrust.Verify). Without any trusted key (Nathan's choice,
         // 01/12/2026: « faire confiance au site »), plugin.json of the allowed site stands for it: version, size and
         // fingerprint are still checked against the DLL downloaded, on disk and in SimHub's folder.
         UpdateTrust.Manifest Manifest(string site, out List<Change> changes)
@@ -133,12 +128,12 @@ namespace EnduranceManager.SimHub
             if (keys == null || keys.Count == 0)
             {
                 var info = JObject.Parse(Encoding.UTF8.GetString(Fetch(site + Channel + "plugin.json", UpdateTrust.MaxManifest)).TrimStart('\uFEFF'));
-                var announced = UpdateTrust.FromSite(info, ChannelName);
+                var announced = UpdateTrust.FromSite(info);
                 changes = Read(info["changes"]);
                 return announced;
             }
             string envelope = Encoding.UTF8.GetString(Fetch(site + Channel + "manifeste.json", UpdateTrust.MaxManifest)).TrimStart('\uFEFF');
-            var manifest = UpdateTrust.Verify(envelope, ChannelName, keys);
+            var manifest = UpdateTrust.Verify(envelope, keys);
             var payload = JObject.Parse(Encoding.UTF8.GetString(Convert.FromBase64String((string)JObject.Parse(envelope)["payload"]))) ;
             changes = Read(payload["changes"]);
             return manifest;
@@ -156,7 +151,7 @@ namespace EnduranceManager.SimHub
         // The check itself (also for the tests, on the calling thread).
         public void CheckNow(LinkCode code)
         {
-            string site = Site(code);
+            string site = PublicSite;
             try
             {
                 try
@@ -255,7 +250,7 @@ namespace EnduranceManager.SimHub
         // that fails puts the previous DLL back. Returns the version installed.
         public Version Prepare(LinkCode code, string target)
         {
-            string site = Site(code);
+            string site = PublicSite;
             var manifest = Manifest(site, out var changes);
             // Never an older or the same version: a replayed old manifest cannot take a pilot back.
             if (Full(manifest.Version) <= Full(Current)) throw new UpdateRefused("version " + manifest.Version.ToString(3) + " pas plus récente que la " + Current.ToString(3));

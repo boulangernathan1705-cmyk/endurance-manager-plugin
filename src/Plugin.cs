@@ -71,8 +71,6 @@ namespace EnduranceManager.SimHub
         public bool GuideDone { get; set; } = false;
         // The version the pilot was told about (Update.cs): after an update, the window « Tu as la version… » shows once.
         public string SeenVersion { get; set; }
-        // Update channel: "stable", "beta", or empty = stable (beta for a plugin linked to the test site). Update.cs.
-        public string UpdateChannel { get; set; }
         // The key a tablet needs to open the mur (in its address and QR code). Made at first start; « Nouvelle clé » on the
         // mur's page makes another one (the tablets must scan again).
         public string WallKey { get; set; }
@@ -239,7 +237,7 @@ namespace EnduranceManager.SimHub
             home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EnduranceManager", "Combos");
             Directory.CreateDirectory(home);
             uploader = new Uploader(home);
-            updater = new Updater(home, () => Settings.UpdateChannel);
+            updater = new Updater(home);
             // The queues, read every 30 s while the Mesure avancée runs (Perf.cs).
             Perf.Watch("séances en attente d'envoi", () => uploader?.Waiting(Link) ?? 0);
             Perf.Watch("rapports en attente d'envoi", () => EnduranceManager.SimHub.Report.WaitingCount);

@@ -93,3 +93,7 @@ Ce que Nathan a décidé, avec la date. Les idées refusées ne sont pas à repr
 
 ## 01/12/2026 — Pit Wall Foundation
 Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphique. Consolider les acquis avant publication. Mêmes sources et règles de calcul pour les deux murs, interfaces distinctes, cadres fixes du pilote, pas de modification visuelle du mur équipages. Référentiel et procédure de validation : [pit-wall-foundation.md](pit-wall-foundation.md).
+
+
+## Distribution du plugin (02/12/2026)
+- Choix Stable/Bêta supprimé, y compris en mode développeur. Les mises à jour automatiques ne lisent que le site officiel, indépendamment de la liaison. Tests locaux par ZIP de PR ; après validation, publication normale sur dev puis main du site. Retour arrière conservé. La vérification taille/SHA-256 reste obligatoire ; décision du 01/12 de faire confiance au site en l'absence de clé de signature maintenue.

@@ -1000,10 +1000,7 @@ const PAGES = {
       ${!S.update && S.installed && S.installed.length ? `<div class="stack" style="gap:8px;margin-top:18px"><div class="cap">Nouveautés de ta version</div>${changeList(S.installed, true)}</div>` : ''}
       ${S.update ? '<p class="mut small" style="margin-top:12px">SimHub redémarre tout seul. Tes réglages sont gardés.</p>' : ''}
       ${S.upd.last ? `<p class="small" style="margin-top:12px">${esc(S.upd.last)}</p>` : ''}
-      <section class="card stack" style="margin-top:18px"><h2>Canal</h2>
-        <div class="btns" role="group" aria-label="Canal de mise à jour">${[['stable', 'Stable'], ['beta', 'Bêta']].map(([k, label]) => `<button type="button" class="chip" aria-pressed="${(S.upd.channel || 'stable') === k}" data-channel="${k}">${label}</button>`).join('')}</div>
-        <p class="mut small">Stable : les versions publiées. Bêta : les versions de test, pour les testeurs. Chaque version est signée : une version non signée ne s’installe jamais toute seule.</p>
-        ${S.upd.rollback ? `<div class="btns">${armed('rollback', 'Revenir à la version précédente', 'Confirmer : SimHub redémarre', S.game.state === 'ok' ? 'disabled' : '')}</div>` : ''}</section></div>`;
+      ${S.upd.rollback ? `<section class="card stack" style="margin-top:18px"><h2>Retour arrière</h2><div class="btns">${armed('rollback', 'Revenir à la version précédente', 'Confirmer : SimHub redémarre', busy || S.game.state === 'ok' ? 'disabled' : '')}</div></section>` : ''}</div>`;
   },
 };
 
@@ -1110,7 +1107,6 @@ document.addEventListener('click', async (e) => {
   if (d.bbfilter) { UI.bbFilter = UI.bbFilter === d.bbfilter ? '' : d.bbfilter; UI.bbq = ''; render(); return; }
   if (d.arm) { UI.arm = UI.arm === d.arm ? null : d.arm; render(); return; }
   if (d.confirmact) { UI.arm = null; render(); act({ do: d.confirmact }); return; }
-  if (d.channel) { act({ do: 'channel', value: d.channel }); return; }
   if (d.developer!==undefined) { UI.developer=!UI.developer;render();requestRefresh();return; }
   if (d.perf) { act({ do: 'perf', on: d.perf === '1', scenario: d.perf === '1' ? ($('perfScenario') || {}).value || '' : undefined }); return; }
   if (d.perfdo) { act({ do: d.perfdo }); return; }

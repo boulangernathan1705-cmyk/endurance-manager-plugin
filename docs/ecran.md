@@ -88,3 +88,5 @@ Lecture immédiate à la navigation, une seule requête locale en vol, précharg
 - Titres Chakra Petch (ressource locale du mur), texte Segoe UI, surfaces neutres et boutons plats. Anciens identifiants de pages redirigés vers les pages regroupées.
 - Assistance : signalement et diagnostic réunis ; outils de mesure, valeurs brutes, capture et inventaire USB réservés à une bascule développeur de session. Secours conservés.
 - Affichages : retrait dans le brouillon, confirmé par Enregistrer ; trois modes manuel / démarrage SimHub / entrée en piste. Réutilise l'état LMU hors garage. Actions CockpitFermer et CockpitLancer conservées ; réarmement après deux secondes hors piste. Le mode piste seul peut maintenir la lecture LMU active. À vérifier dans SimHub réel.
+
+- 02/12/2026 : suppression du choix Stable/Bêta, y compris les anciens réglages et l'action locale. Mise à jour automatique exclusivement depuis endurance-manager.app, même si le compte est relié à dev. Retour arrière conservé. Tests locaux via ZIP de PR ; publication après validation vers le site dev puis main.

@@ -49,8 +49,7 @@ réception antérieure (200). Les refus définitifs d’une séance restent dans
   le sert dans `/downloads/simhub/v0/`, et dans `/downloads/simhub/` avec la version `2.99.0` : les anciens plugins 2.x
   y voient une version plus récente et passent une fois à la 0.x ; une fois en 0.x, le plugin ne lit plus que `v0/`,
   donc pas de boucle. L'ancienne 2.2.0 (`release/`) a été retirée du site le 23/11/2026.
-- Le plugin lit `https://<site>/downloads/simhub/v0/plugin.json` au plus une fois par heure (le site du code de
-  liaison, ou `https://endurance-manager.app` sans liaison). Version plus récente : « Mettre à jour » télécharge la DLL
+- Le plugin lit `https://<site>/downloads/simhub/v0/plugin.json` au plus une fois par heure (site officiel exclusivement, même avec une liaison dev). Version plus récente : « Mettre à jour » télécharge la DLL
   du même dossier, la vérifie (taille + SHA-256 de `plugin.json`) et la met à la place, puis SimHub redémarre
   (`Update.cs`). La page Télémétrie Mémo donne l'installeur de `v0/` avec l'adresse du site écrite dedans.
 - Une vérification impossible (site injoignable, dossier absent) s'affiche « Non vérifié » dans Mises à jour.

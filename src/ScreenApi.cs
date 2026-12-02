@@ -101,7 +101,7 @@ namespace EnduranceManager.SimHub
                 version = Updater.Current.ToString(3),
                 build = Updater.Build,
                 update = plugin.Updater.Available?.ToString(3),
-                upd = new { changes = Lines(plugin.Updater.Changes), phase = plugin.Updater.Phase, error = plugin.Updater.Error, checkedOk = plugin.Updater.CheckSucceeded, checkError = plugin.Updater.CheckError, manual = plugin.Updater.ManualOnly, channel = plugin.Updater.ChannelName, rollback = plugin.Updater.CanRollBack, last = Updater.LastInstall, dismissed = plugin.DismissedUpdate },
+                upd = new { changes = Lines(plugin.Updater.Changes), phase = plugin.Updater.Phase, error = plugin.Updater.Error, checkedOk = plugin.Updater.CheckSucceeded, checkError = plugin.Updater.CheckError, manual = plugin.Updater.ManualOnly, rollback = plugin.Updater.CanRollBack, last = Updater.LastInstall, dismissed = plugin.DismissedUpdate },
                 installed = installed != null ? Lines(installed.Value.Changes) : null,
                 go = new { n = plugin.GoCount, page = plugin.GoPage },
                 guideDone = s.GuideDone || guideLater,
@@ -242,13 +242,6 @@ namespace EnduranceManager.SimHub
                         if (plugin.GameState == "track") return new { ok = false, message = "Termine d'abord ta séance : SimHub va redémarrer." };
                         plugin.Updater.RollBack(() => OnScreen(() => Application.Current?.Shutdown(), wait: false));
                         return Ok();
-                    case "channel":
-                        {
-                            string c = (string)a["value"];
-                            plugin.SetModule(x => x.UpdateChannel = c == "beta" ? "beta" : c == "stable" ? "stable" : null);
-                            plugin.Updater.Check(plugin.Link, force: true);
-                            return Ok(c == "beta" ? "Canal bêta : versions de test du site dev." : "Canal stable.");
-                        }
                     case "later":
                         plugin.DismissedUpdate = plugin.Updater.Available?.ToString(3);
                         UpdateWindow.Close(); return Ok();
@@ -401,7 +394,7 @@ namespace EnduranceManager.SimHub
             var p = plugin.Profiles;
             var lines = new List<string>
             {
-                "Endurance Manager " + Updater.Build + (Updater.Commit is string c && c != "" ? " (" + c + ")" : "") + " · canal " + plugin.Updater.ChannelName,
+                "Endurance Manager " + Updater.Build + (Updater.Commit is string c && c != "" ? " (" + c + ")" : ""),
                 "Windows " + Environment.OSVersion.Version + " · " + Environment.ProcessorCount + " cœurs · SimHub " + (System.Diagnostics.FileVersionInfo.GetVersionInfo(Process.GetCurrentProcess().MainModule.FileName).ProductVersion ?? "?"),
                 "Modules : " + string.Join(", ", new[] { ("relais", s.Overlays), ("profils", s.Profiles), ("commandes", s.CompanionOn), ("mur", s.Wall), ("mémo", s.Enabled), ("partage", s.Share), ("dév", s.Report) }.Where(x => x.Item2).Select(x => x.Item1)),
                 "LMU : " + plugin.GameState,

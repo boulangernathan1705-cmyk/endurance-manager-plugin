@@ -28,7 +28,7 @@ const rows = [
 ];
 const state = (over = {}) => Object.assign({
   version: '0.3.0', build: '0.3.0-beta.1', update: null, commit: 'abc1234',
-  upd: { changes: [], phase: null, error: null, checkedOk: true, checkError: null, manual: false, channel: 'stable', rollback: true, last: 'Version 0.3.0 installée et vérifiée.' },
+  upd: { changes: [], phase: null, error: null, checkedOk: true, checkError: null, manual: false, rollback: true, last: 'Version 0.3.0 installée et vérifiée.' },
   installed: [], go: { n: 0, page: null }, guideDone: true, guideFinished: true,
   setup: { dash: { at: '2026-11-28 21:10', stale: false }, deck: { at: '2026-11-28 21:12', stale: false }, deckImported: { at: '2026-11-28 21:15', stale: true } },
   deck: { app: '7.6.1', appOk: true, running: true, plugin: '1.4.2', simhub: '9.13.7', simhubOk: true, installer: true, exported: '28/11 21:14', fingerprint: 'aaaaaaaaaaaa' },
@@ -152,6 +152,8 @@ try {
   await page.goto(at('home')); await page.waitForSelector('#main .page');
   check(await page.locator('#updateOverlay [role="dialog"]').count()===0,'mise à jour : aucun dialogue en piste');
   current=state();
+  await page.goto(at('maj')); await page.waitForSelector('#main .page');
+  check(await page.locator('[data-channel]').count()===0 && await page.locator('[data-arm="rollback"]').count()===1,'mises à jour : aucun choix de canal, retour arrière conservé');
   // Commands: filters « À configurer » (TC+) and « Sans bouton associé » (TC+, ABS+).
   await page.goto(at('bb'));
   await page.waitForSelector('[data-bbfilter="todo"]');
