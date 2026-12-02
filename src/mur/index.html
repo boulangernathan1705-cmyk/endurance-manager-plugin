@@ -395,11 +395,11 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 .trafficItem.us:not(.pit) .tag{width:26px;height:26px;line-height:22px;font-size:17px}
 .trafficItem.us:not(.pit) .distance{top:28px}
 .trafficItem.other:not(.pit){top:43px;z-index:3}
-.trafficItem.other .tag,.trafficItem.other:not(.pit) .tag{box-sizing:border-box;width:10px;height:10px;min-width:10px;top:3px;padding:0;border-radius:50%;font-size:0;line-height:10px;text-align:center}
-.trafficItem.other.leader .tag,.trafficItem.other.leader:not(.pit) .tag{width:18px;height:18px;min-width:18px;top:0;font:700 12px/18px var(--pw-mono)}
+.trafficItem.other .tag,.trafficItem.other:not(.pit) .tag{box-sizing:border-box;width:20px;height:20px;min-width:20px;top:-2px;padding:0;border-radius:50%;font-size:0;line-height:20px;text-align:center}
+.trafficItem.other.leader .tag,.trafficItem.other.leader:not(.pit) .tag{width:26px;height:26px;min-width:26px;top:-4px;font:700 14px/26px var(--pw-mono)}
 .trafficItem.other.leader{z-index:6}
 .trafficItem.other .distance{display:none}
-.trafficItem.other.pit .tag{top:5px}
+.trafficItem.other.pit .tag{top:0}.trafficItem.other.leader.pit .tag{top:-3px}
 .trafficItem.hazard{z-index:7}
 .trafficItem.crowded:not(.pit):not(.other) .tag{width:23px;min-width:23px;height:23px;top:0;font-size:15px;line-height:23px}
 .trafficItem.crowded:not(.pit):not(.other){top:89px}
@@ -609,7 +609,7 @@ const sectorBands=[];for(let i=0;i<6;i++){const el=document.createElement('div')
 const wrap=(x,l)=>((x+l/2)%l+l)%l-l/2, mod=(x,l)=>((x%l)+l)%l;
 function clearTraffic(){set('classLanes','');$('pitUnmapped').hidden=true;for(const x of trafficNodes.values())x.el.remove();trafficNodes.clear();for(const x of markerNodes.values())x.remove();markerNodes.clear();histories.clear();traffic=null;lastEt=null;boundaries=[];hazards=[];ownSamples=[];playEt=null;frameAt=0;sectorSamples.clear();sectorEdges[2].length=sectorEdges[3].length=0;for(const el of sectorBands)el.hidden=true;$('currentSector').hidden=true;for(const id of ['pitRoad0','pitRoad1'])$(id).hidden=true;inputHistory=[];$('yellowNotice').textContent='';$('yellowBand').hidden=true;}
 // Positions absolues rendues sur la même horloge de jeu. Aucun saut au bouclage.
-function appendSample(samples,et,d,pit){samples.push({et,d,pit:!!pit});while(samples.length>2&&et-samples[0].et>1.5)samples.shift();}
+function appendSample(samples,et,d,pit,state=null){samples.push({et,d,pit:!!pit,state:Number.isInteger(state)&&state>=0&&state<=4?state:null});while(samples.length>2&&et-samples[0].et>1.5)samples.shift();}
 function sampleAt(samples,t,l,extrapolate=false){
  if(!samples.length)return null;
  if(t<=samples[0].et)return mod(samples[0].d,l);
@@ -709,25 +709,44 @@ function pitCarTop(x,lanes){
  let k=lanes.length?0:1;for(const g of lanes){if(x<g.xa-2||x>g.xb+2)continue;k=x<g.xl0?bretelle(x,g.xa,g.xl0):x>g.xl1?1-bretelle(x,g.xl1,g.xb):1;break;}
  return PIT.carRoad+(PIT.carPit-PIT.carRoad)*k;
 }
-// LMU clears its pit flag at the limiter line, before the exit slip ends. Only a car actually
-// observed leaving the pits may follow the exit curve; ordinary traffic on the same stretch must not.
+// Le scoring LMU fournit deux informations indépendantes : mInPits (limiteur) et
+// mPitState (0 rien, 1 demande, 2 entrée, 3 arrêt, 4 sortie). Ne jamais prendre une demande
+// de stand pour une entrée. Évaluer les états sur la même horloge que les positions dessinées.
+function pitSampleAt(samples,t){
+ let previous=null,next=null;
+ for(const s of samples){if(s.et<=t)previous=s;else{next=s;break;}}
+ return {previous:previous||next,next:previous?next:null};
+}
+function continuousPitSample(a,b,l){
+ if(!a||!b)return false;
+ const dt=b.et-a.et,delta=wrap(b.d-a.d,l);
+ return dt>0&&dt<=.5&&delta>=-2&&delta<=140*dt+8;
+}
 function rememberPitExit(o,a,b,l){
  if(b.pit){o.pitExit=null;return;}
- if(!a||!a.pit)return;
- const dt=b.et-a.et,delta=wrap(b.d-a.d,l);
- o.pitExit=dt>0&&dt<=.5&&delta>=0&&delta<=140*dt+8?{d:b.d,et:b.et}:null;
+ if(a?.pit)o.pitExit=continuousPitSample(a,b,l)?{d:b.d,et:b.et}:null;
+ // A scoring reset must not carry a previous pit passage into the next lap.
+ else if(o.pitExit&&!continuousPitSample(a,b,l))o.pitExit=null;
 }
-function exitSlipActive(o,absolute,l,pit,t){
- if(o.pit||!o.pitExit)return false;
- if(!pit||pit.provisional){o.pitExit=null;return false;}
- const end=mod(pit.entry+pit.span,l),slip=pitSlip(pit.span);
- const startOffset=wrap(o.pitExit.d-end,l),offset=wrap(absolute-end,l);
- // Reject unrelated pit-flag changes, resets/teleports, or stale exit state. The negative part is
- // needed because playEt intentionally trails the incoming scoring sample by 300 ms.
- if(Math.abs(startOffset)>30||offset < -80||offset>=slip||t-o.pitExit.et>20){o.pitExit=null;return false;}
- return true;
+function pitOffset(d,pit,l){const slip=pitSlip(pit.span);return mod(d-pit.entry+slip,l)-slip;}
+function pitPathAt(o,absolute,l,pit,t){
+ const {previous:s,next:n}=pitSampleAt(o.samples,t);
+ if(!s)return {path:false,pit:false};
+ if(!pit||pit.provisional)return {path:s.pit,pit:s.pit};
+ const slip=pitSlip(pit.span),off=pitOffset(absolute,pit,l),end=pit.span;
+ if(off < -slip || off > end+slip)return {path:false,pit:false};
+ const nearFuture=n&&continuousPitSample(s,n,l)&&n.et-t<=.5;
+ const confirmedEntry=s.pit||s.state===2||nearFuture&&(n.pit||n.state===2);
+ if(off<0)return {path:!!confirmedEntry,pit:s.pit};
+ // Within the limiter: a genuine entry/stop/exit state or a confirmed pit flag.
+ if(off<=end)return {path:!!(s.pit||s.state===2||s.state===3||s.state===4),pit:s.pit};
+ // On the exit slip, retain a coherent observed exit even after mInPits is cleared.
+ // The spatial gate follows the circuit's drawn slip, not a fixed number of metres/seconds.
+ const e=o.pitExit,exitOffset=e?pitOffset(e.d,pit,l)-end:Infinity;
+ const exitSeen=e&&exitOffset>=-slip&&exitOffset<=slip&&t-e.et<=45&&t-e.et>=-.5;
+ return {path:!!(s.pit||s.state===4||exitSeen),pit:s.pit};
 }
-function exitCarTop(x,lanes,roadTop){
+function pitPathTop(x,lanes,roadTop){
  const pitTop=pitCarTop(x,lanes);
  const k=Math.max(0,Math.min(1,(pitTop-PIT.carRoad)/(PIT.carPit-PIT.carRoad)));
  return roadTop+(PIT.carPit-roadTop)*k;
@@ -817,14 +836,14 @@ if(!Number.isFinite(f.et)||lastEt!=null&&f.et<=lastEt)return;trafficAt=performan
 appendSample(ownSamples,f.et,f.dist,false);if(playEt==null)playEt=f.et-RENDER_DELAY;lastEt=f.et;traffic=f;
 if(last?.vue&&fastRelative(last.vue)&&view==='race')renderRelative(f.relative);
 const l=f.length, meta=new Map((last?.vue?.FullStanding||[]).map(r=>[String(r.Id),r])), seenIds=new Set(), now=performance.now(), candidates=[], ownClass=classGroup(last?.vue?.Class||[...meta.values()].find(x=>x.Us)?.ClassName), fastest=classLayout(last?.vue)[0];
-for(const [id,d,pit,yellow,sector,gameSpeed] of f.cars||[]){
+for(const [id,d,pit,yellow,sector,gameSpeed,pitState] of f.cars||[]){
 if(!Number.isFinite(d))continue;const sid=String(id),r=meta.get(sid);observeSector(sid,f.et,d,pit,sector,l);if(!r&&id!==f.me)continue;seenIds.add(sid);
 const own=id===f.me,target=own?0:wrap(d-f.dist,l);
 let o=trafficNodes.get(sid);
 if(!o){const el=document.createElement('div');el.className='trafficItem';el.dataset.id=sid;el.innerHTML='<span class="tag"></span><span class="distance"></span>';$('lane').append(el);o={el,tag:el.firstChild,distanceEl:el.lastChild,samples:[],own,pit,id};trafficNodes.set(sid,o);}
-const prior=o.samples[o.samples.length-1];appendSample(o.samples,f.et,d,pit);const newest=o.samples[o.samples.length-1];observePitEdge(prior,newest,l);rememberPitExit(o,prior,newest,l);
+const prior=o.samples[o.samples.length-1];appendSample(o.samples,f.et,d,pit,pitState);const newest=o.samples[o.samples.length-1];observePitEdge(prior,newest,l);rememberPitExit(o,prior,newest,l);
 o.own=own;o.pit=!!pit;o.category=classGroup(r?.ClassName|| (own?last?.vue?.Class:null));const position=String(r?.Pos??(own?last?.vue?.Place:null)??"").match(/^P?\s*(\d+)$/i)?.[1];o.other=!own&&o.category!==ownClass;o.leader=o.other&&o.category===fastest&&position==="1";const color=css(r?.ClassColor||(own?[...meta.values()].find(x=>x.Us)?.ClassColor:null)),tag=o.other?(o.leader?"1":""):(pit?"P ":"")+(position||"—");
-if(o.color!==color){o.color=color;o.el.style.setProperty('--cat',color);}if(o.tag.textContent!==tag)o.tag.textContent=tag;o.tagWidth=o.other?(o.leader?18:10):own?26:pit?Math.max(28,10+tag.length*8):23;
+if(o.color!==color){o.color=color;o.el.style.setProperty('--cat',color);}if(o.tag.textContent!==tag)o.tag.textContent=tag;o.tagWidth=o.other?(o.leader?26:20):own?26:pit?Math.max(28,10+tag.length*8):23;
 let history=histories.get(sid)||[];history.push([f.et,d]);while(history.length>1&&f.et-history[0][0]>1.4)history.shift();histories.set(sid,history);
 const old=history[0],dt=f.et-old[0],speed=Number.isFinite(gameSpeed)?gameSpeed:dt>=.8?Math.abs(wrap(d-old[1],l))/dt*3.6:null;
 // Localisation is an estimate, never a game flag location. A slow on-track car must itself report yellow.
@@ -864,25 +883,26 @@ else playEt=Math.min(f.et+.08,playEt+elapsed*Math.max(0,Math.min(1.25,1+(target-
 const extrapolate=age<.3,ownDist=sampleAt(ownSamples,playEt,l,extrapolate);
 if(ownDist==null)return;renderSectors(f,l,ownDist,extent,px);const pitLanes=renderPitRoad(l,ownDist,extent,px);
 const pitGeometry=pitSpan(l);
-const positions=[];for(const o of trafficNodes.values()){const absolute=sampleAt(o.samples,playEt,l,extrapolate),d=o.own?0:wrap(absolute-ownDist,l),exiting=exitSlipActive(o,absolute,l,pitGeometry,playEt);if(Math.abs(d)>extent){if(!o.el.hidden)o.el.hidden=true;continue;}if(o.el.hidden)o.el.hidden=false;positions.push({o,d,x:px(d),exiting});}
+const positions=[];for(const o of trafficNodes.values()){const absolute=sampleAt(o.samples,playEt,l,extrapolate),d=o.own?0:wrap(absolute-ownDist,l),pitPath=pitPathAt(o,absolute,l,pitGeometry,playEt);if(Math.abs(d)>extent){if(!o.el.hidden)o.el.hidden=true;continue;}if(o.el.hidden)o.el.hidden=false;positions.push({o,d,x:px(d),pitPath});}
 // Main class: square position markers; other classes: small dots one row above.
 const ownClass=classGroup(last?.vue?.Class|| (last?.vue?.FullStanding||[]).find(r=>r.Us)?.ClassName);
 set('classLanes','');
 positions.sort((a,b)=>Number(b.o.own)-Number(a.o.own)||Number(!!b.o.hazard)-Number(!!a.o.hazard)||Number(b.o.leader)-Number(a.o.leader)||Math.abs(a.d)-Math.abs(b.d)||String(a.o.id).localeCompare(String(b.o.id)));
 const rows=[[],[],[]], distances=[];
-for(const {o,d,x,exiting} of positions){
- const left=x-o.tagWidth/2,right=x+o.tagWidth/2,row=o.pit?2:o.other?1:0;
+for(const {o,d,x,pitPath} of positions){
+ const onPitPath=pitPath.path;
+ const left=x-o.tagWidth/2,right=x+o.tagWidth/2,row=onPitPath?2:o.other?1:0;
  const crowded=!o.own&&!o.other&&rows[row].some(([lo,hi])=>left<hi+3&&right>lo-3);
  if(!crowded)rows[row].push([left,right]);
  const label=o.own?'':Math.round(Math.abs(d))+' m',dw=Math.max(28,label.length*6),dl=x-dw/2,dr=x+dw/2;
- const hideDistance=o.other||o.pit||crowded||(!o.own&&distances.some(([lo,hi])=>dl<hi+3&&dr>lo-3));
+ const hideDistance=o.other||onPitPath||crowded||(!o.own&&distances.some(([lo,hi])=>dl<hi+3&&dr>lo-3));
  if(!hideDistance)distances.push([dl,dr]);
- const cls='trafficItem'+(o.own?' us':'')+(o.pit?' pit':'')+(o.other?' other':'')+(o.leader?' leader':'')+(crowded?' crowded':'')+(hideDistance?' clustered':'')+(o.hazard?' hazard':'');
+ const cls='trafficItem'+(o.own?' us':'')+(onPitPath?' pit':'')+(o.other?' other':'')+(o.leader?' leader':'')+(crowded?' crowded':'')+(hideDistance?' clustered':'')+(o.hazard?' hazard':'');
  if(o.el.className!==cls)o.el.className=cls;
  o.el.dataset.category=o.category;
  o.el.style.transform='translate3d('+x.toFixed(2)+'px,0,0)';
  const roadTop=o.other?30:crowded?75:PIT.carRoad;
- const top=o.pit?pitCarTop(x,pitLanes).toFixed(1)+'px':exiting?exitCarTop(x,pitLanes,roadTop).toFixed(1)+'px':'';if(o.el.style.top!==top)o.el.style.top=top;
+ const top=onPitPath?pitPathTop(x,pitLanes,roadTop).toFixed(1)+'px':'';if(o.el.style.top!==top)o.el.style.top=top;
  if(o.distanceEl.textContent!==label&&(!o.labelAt||now-o.labelAt>=100)){o.distanceEl.textContent=label;o.labelAt=now;}
 }
 const liveMarkers=new Set();

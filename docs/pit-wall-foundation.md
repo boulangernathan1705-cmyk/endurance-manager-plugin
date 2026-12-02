@@ -68,3 +68,6 @@ Le relatif du mur reprend le calcul Black Box à chaque nouvelle trame scoring (
 
 ### Animation de sortie (02/12/2026)
 Le drapeau LMU `inPits` s'arrête à la ligne du limiteur, avant la fin de la bretelle. Après une transition réellement observée et cohérente avec cette ligne, le marqueur continue à suivre la courbe existante jusqu'à sa jonction avec la piste (y compris les autres catégories, au niveau de leur ligne normale). La position longitudinale, l'entrée, les bornes, la sauvegarde de la géométrie et les données de stands ne changent pas. Une voiture n'ayant pas quitté les stands ne suit jamais cette animation ; géométrie provisoire ou transition incohérente : aucun prolongement. Test navigateur de la courbe, du bouclage, de l'absence de faux positifs ; validation LMU réelle nécessaire.
+
+
+02/12/2026 : animation indépendante de la géométrie des stands, via mPitState scoring + inPits et interpolation spatiale sur la courbe existante. Pas de modification des bornes confirmées. Ronds intercatégories 20 px, leader 26 px. Tests synthétiques : entrée/sortie, demande de stand sans entrée, passage normal, différentes longueurs, bouclage et tracé provisoire. À confirmer sur des données de piste réelles.

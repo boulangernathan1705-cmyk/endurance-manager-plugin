@@ -138,27 +138,37 @@ try {
  // Avant confirmation en piste : la mesure LMU, en pointillés (entrée + dernier stand + 25 m).
  assert.deepEqual(checks.boxOnly,{entry:6800,span:325,official:false,provisional:true});assert.equal(checks.unconfirmed.provisional,true);assert.equal(checks.exitOnly.provisional,true);assert.equal(checks.confirmed.official,true);assert.equal(checks.fixedExit,251);assert.equal(checks.confirmed.entryOfficial,false);assert.equal(checks.confirmed.entry,6801);assert.equal(checks.confirmed.span,450);
  assert.ok(checks.width>0&&checks.width<300);assert.deepEqual(checks.stable,checks.confirmed);
- // Exit flag clears at the limiter, but the marker must follow the entire exit slip.
- const exitChecks=await page.evaluate(()=>{
+ // Both slips use the exact drawn curve, with the delayed scoring state and no false pit request.
+ const pitChecks=await page.evaluate(()=>{
    const l=7000,pit={entry:6600,span:450,official:true},end=50,slip=pitSlip(pit.span);
-   const car={pit:false},normal={pit:false};
-   rememberPitExit(car,{et:1,d:48,pit:true},{et:1.2,d:52,pit:false},l);
-   const active=[exitSlipActive(car,48,l,pit,1.1),exitSlipActive(car,52,l,pit,1.2),exitSlipActive(car,end+slip/2,l,pit,2)];
-   const lanes=[{xa:-450,xl0:-400,xl1:50,xb:50+slip}];
-   const tops=[exitCarTop(50,lanes,51),exitCarTop(50+slip/2,lanes,51),exitCarTop(50+slip,lanes,51)];
-   const other=[exitCarTop(50,lanes,30),exitCarTop(50+slip,lanes,30)];
-   const done=exitSlipActive(car,end+slip,l,pit,3),ordinary=exitSlipActive(normal,60,l,pit,2);
-   const far={pit:false};rememberPitExit(far,{et:1,d:200,pit:true},{et:1.2,d:202,pit:false},l);
-   const invalid=exitSlipActive(far,202,l,pit,1.2);
-   const wrapPit={entry:6500,span:490,official:true},across={pit:false};
-   rememberPitExit(across,{et:1,d:6988,pit:true},{et:1.2,d:6992,pit:false},l);
-   const wrapActive=exitSlipActive(across,20,l,wrapPit,2);
-   const unknown={pit:false};rememberPitExit(unknown,{et:1,d:48,pit:true},{et:1.2,d:52,pit:false},l);
-   const provisional=exitSlipActive(unknown,52,l,{...pit,provisional:true},1.2);
-   return {active,tops,other,done,ordinary,invalid,wrapActive,provisional};
+   const car=(d,pit,state,et=1)=>({samples:[{d,pit,state,et}]});
+   const path=(d,flag,state,g=pit)=>pitPathAt(car(d,flag,state),d,l,g,1).path;
+   const exiting=car(end+slip/2,false,0,2);
+   rememberPitExit(exiting,{et:1,d:48,pit:true},{et:1.2,d:52,pit:false},l);
+   const exitingOk=pitPathAt(exiting,end+slip/2,l,pit,2).path;
+   const requested=path(6600-slip/2,false,1),ordinary=path(end+slip/2,false,0);
+   const lanes=[{xa:-slip,xl0:0,xl1:450,xb:450+slip}];
+   const entryTops=[pitPathTop(-slip,lanes,51),pitPathTop(-slip/2,lanes,51),pitPathTop(0,lanes,51)];
+   const exitTops=[pitPathTop(450,lanes,51),pitPathTop(450+slip/2,lanes,51),pitPathTop(450+slip,lanes,51)];
+   const otherTops=[pitPathTop(-slip,lanes,30),pitPathTop(0,lanes,30),pitPathTop(450+slip,lanes,30)];
+   const delayed={samples:[{d:6597,pit:false,state:0,et:1},{d:6603,pit:true,state:2,et:1.2}]};
+   const delayedEntry=pitPathAt(delayed,6599,l,pit,1.1).path;
+   const lengths=[100,450,900].map(span=>{
+     const g={entry:6990,span,official:true},s=pitSlip(span),x=mod(g.entry-s/2,l),y=mod(g.entry+span+s/2,l);
+     return {s,entry:path(x,false,2,g),exit:path(y,false,4,g),normal:path(x,false,0,g),outside:path(mod(g.entry+span+s+1,l),false,4,g)};
+   });
+   return {entry:path(6600-slip/2,false,2),requested,ordinary,exitingOk,exitState:path(end+slip/2,false,4),entryTops,exitTops,otherTops,delayedEntry,lengths,provisional:path(6600-slip/2,false,2,{...pit,provisional:true})};
  });
- assert.deepEqual(exitChecks.active,[true,true,true]);assert.equal(exitChecks.tops[0],111);assert.ok(Math.abs(exitChecks.tops[1]-81)<.02);assert.equal(exitChecks.tops[2],51);
- assert.deepEqual(exitChecks.other,[111,30]);assert.equal(exitChecks.done,false);assert.equal(exitChecks.ordinary,false);assert.equal(exitChecks.invalid,false);assert.equal(exitChecks.wrapActive,true);assert.equal(exitChecks.provisional,false);
+ assert.equal(pitChecks.entry,true);assert.equal(pitChecks.requested,false);assert.equal(pitChecks.ordinary,false);
+ assert.equal(pitChecks.exitingOk,true);assert.equal(pitChecks.exitState,true);assert.equal(pitChecks.delayedEntry,true);assert.equal(pitChecks.provisional,false);
+ assert.equal(pitChecks.entryTops[0],51);assert.ok(Math.abs(pitChecks.entryTops[1]-81)<.02);assert.equal(pitChecks.entryTops[2],111);
+ assert.equal(pitChecks.exitTops[0],111);assert.ok(Math.abs(pitChecks.exitTops[1]-81)<.02);assert.equal(pitChecks.exitTops[2],51);
+ assert.deepEqual(pitChecks.otherTops,[30,111,30]);
+ assert.deepEqual(pitChecks.lengths.map(x=>x.s),[50,90,120]);assert.ok(pitChecks.lengths.every(x=>x.entry&&x.exit&&!x.normal&&!x.outside));
+ const dotSizes=await page.evaluate(()=>{
+   const el=document.createElement('div');el.className='trafficItem other';el.innerHTML='<span class="tag"></span>';document.querySelector('#lane').append(el);
+   const normal=parseFloat(getComputedStyle(el.firstChild).width);el.classList.add('leader');const leader=parseFloat(getComputedStyle(el.firstChild).width);el.remove();return {normal,leader};
+ });assert.deepEqual(dotSizes,{normal:20,leader:26});
  // Classement : les 3 premiers, puis 3 devant nous, nous, 3 derrière ; la fenêtre glisse en bas du classement.
  const windows=await page.evaluate(()=>{const list=n=>Array.from({length:24},(_,i)=>({i,Us:i===n}));const ids=a=>a.map(r=>r.i);
   return {top:ids(topAndAround(list(3))),middle:ids(topAndAround(list(15))),bottom:ids(topAndAround(list(23))),short:topAndAround(list(3).slice(0,8)).length};});
