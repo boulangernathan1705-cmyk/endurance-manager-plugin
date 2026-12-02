@@ -38,9 +38,11 @@ namespace EnduranceManager.SimHub
         readonly List<string> log = new List<string>();
         string summary;
         bool busy;
-        string lastTest;
+        volatile string lastTest;
+        readonly Func<Sample?> sample;
+        int testGeneration;
 
-        public CompanionPage(Companion companion) { this.companion = companion; }
+        public CompanionPage(Companion companion, Func<Sample?> sample = null) { this.companion = companion; this.sample = sample; }
 
         // « Préparer LMU » seen from elsewhere (Repartir.cs, menu « Mes boutons ») : running, and its last line.
         public bool Preparing { get { lock (gate) return busy; } }
@@ -139,6 +141,8 @@ namespace EnduranceManager.SimHub
             var stateMethod = Kind("Preparer").GetMethod("State", Any);
             Func<int, string> roleOf = i => Text(Call(output, "OutputRole", i));
 
+            var reused = Get(settings,"Reused") as IDictionary;
+            var legacy = new HashSet<string>(((IEnumerable)Get(Kind("Catalog"),"LegacyCommands") ?? new string[0]).Cast<object>().Select(Text));
             long perfRows = Perf.Begin();
             var rows = full ? new List<object>() : Volatile.Read(ref lastRows);
             if (full)
@@ -146,23 +150,39 @@ namespace EnduranceManager.SimHub
             {
                 string id = Text(Get(f, "Id")), role = Text(Get(f, "Role"));
                 int kind = Convert.ToInt32(Get(f, "Kind"));
-                var buttons = new List<string>();
-                if (output != null)
-                    foreach (var pair in ((IEnumerable)Call(output, "AssignedButtons", role) ?? new object[0]).Cast<object>())
-                    {
-                        string key = Text(Get(pair, "Key"));
-                        int value = Convert.ToInt32(Get(pair, "Value"));
-                        buttons.Add(key == "croix" || value <= 0 ? key : "B" + value);
-                    }
-                if (deck.Contains(role)) buttons.Add("Stream Deck");
                 bool? ready = null;
                 string lmu = null;
+                string remembered = kind==LmuKey ? Text(reused?[role]) : "";
+                int virtualButton = kind==LmuKey && output!=null ? Convert.ToInt32(Call(output,"ButtonFor",role)) : 0;
+                string candidate = "";
+                bool reusePending = false, secondaryOccupied = false;
                 if (kind == LmuKey && controls != null && mapperReady && outputUsable)
                 {
                     var args = new object[] { controls, f, roleOf, bridge, false };
                     lmu = Text(stateMethod.Invoke(null, args));
                     ready = (bool)args[4];
+                    candidate = Text(Call(Kind("Preparer"),"ReuseRole",controls,f,roleOf,bridge));
+                    reusePending = ready==true && virtualButton==0 && candidate!="" && candidate!=remembered;
+                    if (reusePending) ready=false;
+                    secondaryOccupied = ready==false && !reusePending && Call(Kind("LmuControlsModel"),"Binding",controls,"Alternative Input",Text(Get(f,"LmuControl")))!=null;
                 }
+                // Read-only: reuse the existing full input description (one-based number, device, axis/POV).
+                // Include historical roles and the actual remembered route, without creating or changing any mapping.
+                var roles = new HashSet<string>(StringComparer.Ordinal) { role };
+                if (virtualButton==0 && remembered!="") roles.Add(remembered);
+                if (virtualButton==0 && candidate!="") roles.Add(candidate);
+                if (legacy.Contains(id)) roles.Add(Text(Call(Kind("Catalog"),"LegacyRole",id)));
+                var buttons = new List<string>();
+                foreach(string source in roles)
+                {
+                    if(output!=null)
+                    {
+                        string inputs = Text(Call(output,"AssignedInputs",source));
+                        if(inputs!="") buttons.Add(inputs);
+                    }
+                    if(deck.Contains(source))buttons.Add("Stream Deck (profil détecté)");
+                }
+                buttons=buttons.Distinct().ToList();
                 rows.Add(new
                 {
                     id,
@@ -175,6 +195,11 @@ namespace EnduranceManager.SimHub
                     buttons,
                     ready,
                     lmu,
+                    virtualButton = virtualButton>0 ? (int?)virtualButton : null,
+                    reusedRole = remembered!="" ? remembered : null,
+                    candidateRole = candidate!="" ? candidate : null,
+                    reusePending,
+                    secondaryOccupied,
                 });
             }
 
@@ -207,6 +232,7 @@ namespace EnduranceManager.SimHub
                 rows,
                 prepare = new { busy = busy || (preparer != null && (bool)Get(preparer, "Running")), summary, log = lines },
                 test = lastTest,
+                pitStatus = Text(Get(serviceState,"Status")),
                 version = Text(Get(p, "Version")),
             };
             Perf.End("9e commandes FMT · état LMU, Control Mapper et vérifications", perfRest);
@@ -250,10 +276,10 @@ namespace EnduranceManager.SimHub
             switch (what)
             {
                 case "bbCheck":
-                    OnScreen(() => Call(P, "SetCommandVisible", id, on));
+                    OnScreen(() => Call(P, "SetCommandVisible", Text(Get(Function(id),"Id")), on));
                     return new { ok = true, message = (string)null };
                 case "bbTest": OnScreen(() => answer = Test(Function(id))); return answer;
-                case "bbPrepare": return Prepare(false);
+                case "bbPrepare": return Prepare(false, id == "associated");
                 case "bbUndo": return Prepare(true);
                 case "bbMapper":
                     OnScreen(() => { var mapper = Get(P, "Mapper"); if (mapper != null) Call(mapper, "OpenMapper"); });
@@ -280,13 +306,30 @@ namespace EnduranceManager.SimHub
             var mapper = Get(P, "Mapper");
             string label = Text(Get(f, "Label"));
             if (mapper == null) return Said("Control Mapper pas encore prêt.", false);
+            int token=Interlocked.Increment(ref testGeneration);
+            string id=Text(Get(f,"Id"));
+            Sample? before=sample?.Invoke();
             bool sent = (bool)Call(mapper, "Test", f);
             int kind = Convert.ToInt32(Get(f, "Kind"));
             if (kind == Combo)
                 return Said(Text(Get(Get(P, "Combo"), "Status")) is string status && status != "" ? status : "Test « " + label + " » : retourne dans LMU en vue cockpit, envoi dès qu'il est au premier plan (10 s max).", sent);
             string end = !sent ? (kind == Pit || kind == Api ? "commande indisponible." : "rien envoyé, préparer LMU d'abord ou vérifier la sortie.")
-                : kind == Pit || kind == Api ? "commande envoyée." : "impulsion envoyée par la sortie Control Mapper.";
-            return Said("Test « " + label + " » : " + end, sent);
+                : kind == Pit ? "demande transmise à la file du stand ; résultat dans l’état du menu." : kind==Api ? "demande API lancée ; effet non confirmé." : "impulsion envoyée ; effet non confirmé.";
+            var result=Said("Test « " + label + " » : " + end, sent);
+            if(sent && kind==LmuKey && before.HasValue && CommandFeedback.Value(id,before.Value).HasValue)
+                Task.Run(async()=>{
+                    var first=before.Value;
+                    for(int i=0;i<15;i++) {
+                        await Task.Delay(100).ConfigureAwait(false);
+                        if(token!=Volatile.Read(ref testGeneration))return;
+                        var after=sample?.Invoke();
+                        if(!after.HasValue||!CommandFeedback.SameContext(first,after.Value))return;
+                        string observed=CommandFeedback.Observed(id,first,after.Value);
+                        if(observed!=null) { lastTest="Test « "+label+" » : "+observed;return; }
+                    }
+                    if(token==Volatile.Read(ref testGeneration))lastTest="Test « "+label+" » : impulsion envoyée, aucun changement mesurable (limite ou commande non reçue).";
+                });
+            return result;
         }
 
         // One of FMT companion's commands by its id (« TC.Next »…), as its Tester does, for the wheel's black box
@@ -316,65 +359,75 @@ namespace EnduranceManager.SimHub
         object Said(string text, bool ok) { lastTest = text; return new { ok, message = text }; }
 
         // « Préparer LMU »: the LMU controls ticked (as its screen picks them); « Annuler »: what FMT added, only that.
-        object Prepare(bool undo)
+        // Reset already fetched and verified a fresh directInput after the explicit destructive operation.
+        // Never use the page's pre-reset cache for this path.
+        internal object PrepareAfterReset(object controls) => Prepare(false,false,controls);
+        object Prepare(bool undo, bool associatedOnly=false, object resetControls=null)
         {
-            // No automatic preparation or LMU writes. Only allow the existing explicit action with a recent successful controls read.
-            if (FreshControls() == null) { Read(); return new { ok = false, message = "Commandes LMU non vérifiables. Lance LMU et attends leur lecture." }; }
-            string blocked = null;
+            object controls = resetControls ?? FreshControls();
+            if (controls == null) { Read(); return new { ok=false,message="Commandes LMU non vérifiables. Lance LMU et attends leur lecture." }; }
+            lock(gate)
+            {
+                if(busy)return new {ok=false,message="Une opération de préparation est déjà en cours."};
+                busy=true;
+            }
+            Task work=null;
+            string blocked=null;
             try
             {
-                OnScreen(() =>
+                OnScreen(()=>
                 {
-                    var p = P; var controls = FreshControls(); var output = Get(p, "Output"); var mapper = Get(p, "Mapper");
-                    if (controls == null) { blocked = "Lecture des commandes LMU indisponible."; return; }
-                    if (!undo && (output == null || !(bool)Get(output, "Usable") || mapper == null || !(bool)Get(mapper, "Ready"))) { blocked = "Control Mapper ou sortie manette indisponible."; return; }
-                    if (undo) return;
-                    var visible = new HashSet<string>(((IEnumerable)Get(Get(p, "Settings"), "VisibleCommands") ?? new string[0]).Cast<object>().Select(Text));
-                    var state = Kind("Preparer").GetMethod("State", Any);
-                    bool bridge = (bool)Get(output, "Bridge"); Func<int,string> roleOf = i => Text(Call(output,"OutputRole",i));
-                    bool missing = Functions().Where(f => Convert.ToInt32(Get(f,"Kind")) == LmuKey && visible.Contains(Text(Get(f,"Id")))).Any(f => { var args = new object[] { controls, f, roleOf, bridge, false }; state.Invoke(null,args); return !(bool)args[4]; });
-                    if (!missing) blocked = "Les commandes sélectionnées sont déjà préparées dans LMU.";
+                    var p=P;var preparer=Get(p,"Preparer");var output=Get(p,"Output");var mapper=Get(p,"Mapper");
+                    if(preparer==null||(bool)Get(preparer,"Running")){blocked="Préparation LMU indisponible ou déjà en cours.";return;}
+                    if(!undo && (output==null || !(bool)Get(output,"Usable") || mapper==null || !(bool)Get(mapper,"Ready"))){blocked="Control Mapper ou sortie manette indisponible.";return;}
+                    Action<string> line=t=>{lock(gate){log.Add(t);summary=t;}};
+                    if(!undo)
+                    {
+                        var settings=Get(p,"Settings");
+                        var visible=new HashSet<string>(((IEnumerable)Get(settings,"VisibleCommands")??new string[0]).Cast<object>().Select(Text));
+                        var reused=Get(settings,"Reused") as IDictionary;
+                        var state=Kind("Preparer").GetMethod("State",Any);
+                        bool bridge=(bool)Get(output,"Bridge");Func<int,string> roleOf=i=>Text(Call(output,"OutputRole",i));
+                        var list=(IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(Kind("FmtFunction")));
+                        foreach(var f in Functions().Where(f=>Convert.ToInt32(Get(f,"Kind"))==LmuKey&&visible.Contains(Text(Get(f,"Id")))))
+                        {
+                            string role=Text(Get(f,"Role"));
+                            string candidate=Text(Call(Kind("Preparer"),"ReuseRole",controls,f,roleOf,bridge));
+                            int own=Convert.ToInt32(Call(output,"ButtonFor",role));
+                            string remembered=Text(reused?[role]);
+                            // A detected reusable binding is not ready for the plugin until its reuse is saved.
+                            var args=new object[]{controls,f,roleOf,bridge,false};state.Invoke(null,args);
+                            bool ready=(bool)args[4];
+                            bool reuseNeeded=ready&&own==0&&candidate!=""&&candidate!=remembered;
+                            bool occupied=!ready&&Call(Kind("LmuControlsModel"),"Binding",controls,"Alternative Input",Text(Get(f,"LmuControl")))!=null;
+                            bool associated=Text(Call(output,"AssignedInputs",role))!=""||(remembered!=""&&Text(Call(output,"AssignedInputs",remembered))!="")||(candidate!=""&&Text(Call(output,"AssignedInputs",candidate))!="");
+                            if(associatedOnly&&!associated)continue;
+                            if(resetControls!=null||reuseNeeded||(!ready&&!occupied))list.Add(f);
+                        }
+                        if(list.Count==0){blocked="Aucune nouvelle liaison à préparer dans cette sélection. Les liaisons existantes restent intactes.";return;}
+                        Call(mapper,"RefreshRoles");
+                        lock(gate){log.Clear();summary="Préparation de "+list.Count+" commande(s) explicitement choisies…";}
+                        work=Task.Run(()=>(Task)Call(preparer,"Prepare",list,line,CancellationToken.None));
+                    }
+                    else
+                    {
+                        lock(gate){log.Clear();summary="Annulation…";}
+                        work=Task.Run(()=>(Task)Call(preparer,"Undo",line,CancellationToken.None));
+                    }
                 });
             }
-            catch (Exception e) { return new { ok = false, message = "Vérification des commandes impossible : " + Message(e) }; }
-            if (blocked != null) return new { ok = false, message = blocked };
-            lock (gate)
+            catch(Exception e){blocked=Message(e);}
+            if(work==null){lock(gate){busy=false;}return new {ok=false,message=blocked??"Préparation indisponible."};}
+            work.ContinueWith(t=>
             {
-                if (busy) return new { ok = false, message = "Préparation en cours : attendre." };
-                busy = true;
-                log.Clear();
-                summary = undo ? "Annulation…" : "Préparation… ne touche pas au volant pendant l'écoute de LMU.";
-            }
-            Task work = null;
-            try
-            {
-                OnScreen(() =>
+                lock(gate)
                 {
-                    var p = P;
-                    var preparer = Get(p, "Preparer");
-                    Action<string> line = text => { lock (gate) { log.Add(text); summary = text; } };
-                    if (undo) { work = Task.Run(() => (Task)Call(preparer, "Undo", line, CancellationToken.None)); return; }
-                    var mapper = Get(p, "Mapper");
-                    if (mapper != null) Call(mapper, "RefreshRoles");
-                    var visible = new HashSet<string>(((IEnumerable)Get(Get(p, "Settings"), "VisibleCommands")).Cast<object>().Select(Text));
-                    var wanted = Functions().Where(f => Convert.ToInt32(Get(f, "Kind")) == LmuKey && visible.Contains(Text(Get(f, "Id")))).ToList();
-                    // Its Prepare takes IList<FmtFunction>: a list of that very type.
-                    var list = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(Kind("FmtFunction")));
-                    foreach (var f in wanted) list.Add(f);
-                    work = Task.Run(() => (Task)Call(preparer, "Prepare", list, line, CancellationToken.None));
-                });
-            }
-            catch (Exception e) { lock (gate) { busy = false; summary = Message(e); } return new { ok = false, message = summary }; }
-            work?.ContinueWith(t =>
-            {
-                lock (gate)
-                {
-                    busy = false;
-                    if (t.IsFaulted) summary = (undo ? "Annulation interrompue : " : "Préparation interrompue : ") + Message(t.Exception);
+                    busy=false;directInput=null;controlsAt=DateTime.MinValue;
+                    if(t.IsFaulted)summary=(undo?"Annulation interrompue : ":"Préparation interrompue : ")+Message(t.Exception);
                 }
-                readAt = DateTime.MinValue;
+                Volatile.Write(ref lastRows,null);readAt=DateTime.MinValue;
             });
-            return new { ok = true, message = (string)null };
+            return new {ok=true,message=(string)null};
         }
 
         static string Message(Exception e)

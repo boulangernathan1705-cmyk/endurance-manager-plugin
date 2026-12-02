@@ -116,3 +116,5 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - Volant & Black Box : priorité absolue à la stabilité des boutons et de l'API LMU. Correction ciblée de la vérification à trois états et du suivi de configuration, aucune refonte du moteur FMT ou des appels API ; aucune préparation automatique.
 
 - Volant & Black Box : expliquer chaque état en français et rendre les commandes décochées retrouvables ; catalogue complet, filtre Non sélectionnées, conservation de la ligne après changement de sélection. Aucune réécriture du moteur.
+
+- Audit commandes : lecture seule des associations existantes/rôles réutilisés, numérotation utilisateur et périphérique ; Mes associations en premier, catalogue complet, préparation avancée ciblée et retour télémétrique prudent pour tests manuels. Les identifiants historiques, la logique API de stands et les chemins d'exécution restent inchangés.

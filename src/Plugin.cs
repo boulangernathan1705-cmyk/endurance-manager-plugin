@@ -148,7 +148,7 @@ namespace EnduranceManager.SimHub
         public Companion Companion { get; } = new Companion();
         // Its page in the plugin's screen (CompanionPage.cs), talking to the FMT companion that runs.
         CompanionPage companionPage;
-        public CompanionPage CompanionPage => companionPage ?? (companionPage = new CompanionPage(Companion));
+        public CompanionPage CompanionPage => companionPage ?? (companionPage = new CompanionPage(Companion, () => latest is Sample s ? (Sample?)s : null));
         // Our own calculations after LMU Drive's ideas (Computed.cs): pit timing and out-laps per car, optimal and predicted lap.
         public Computed Computed { get; } = new Computed();
         readonly SessionReview review = new SessionReview();

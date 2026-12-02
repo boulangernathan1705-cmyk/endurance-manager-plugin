@@ -148,3 +148,5 @@ vrai SimHub (`dotnet run --project reference/ApiCheck -- --ecrire <dll>`).
 
 À vérifier sur le PC de Nathan : les noms des rôles FMT trouvés correspondent vraiment ; le niveau de régén n'est pas
 lisible dans la mémoire en roulant (seulement en kW).
+
+02/12/2026 — audit et consolidation : identifiants FMT, rôles, API directe, impulsions et profils conservés. L'écran distingue sélection, association physique et liaison LMU, y compris réutilisation à enregistrer et secondaire occupée. Vérification réelle au volant nécessaire. La maintenance destructive reste une opération exceptionnelle, à vérifier séparément avant utilisation.

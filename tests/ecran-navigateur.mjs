@@ -189,12 +189,14 @@ try {
   check(await page.locator('[data-bbcheck="cam.next"]').count()===1,'recherche : retrouve une commande non sélectionnée dans une autre famille');
   await page.fill('#bbq','');
   const online=current; current=state(); current.bb.page={...current.bb.page,lmu:{...current.bb.page.lmu,connected:false,controls:false,menu:false},prepare:{busy:false,summary:'Préparation arrêtée : An error occurred while sending the request.',log:[]},rows:rows.map(r=>({...r,buttons:r.id==='car.tc'?['B33']:r.buttons}))};
-  await page.goto(at('bb')); await page.waitForSelector('[data-bb="bbPrepare"]');
-  check(await page.locator('[data-bb="bbPrepare"]').isDisabled() && /0/.test(await page.locator('[data-bbfilter="todo"]').textContent()) && /non vérifiables dans LMU/.test(await page.locator('#main').textContent()) && !/An error occurred/.test(await page.locator('#main').textContent()),'LMU fermé : aucune fausse préparation, aucun ancien message anglais');
+  await page.goto(at('bb')); await page.waitForSelector('[data-bbmore]'); await page.locator('[data-bbmore] summary').click();
+  check(await page.locator('[data-bb="bbPrepare"]').isDisabled() && /0/.test(await page.locator('[data-bbfilter="todo"]').textContent()) && /LMU non vérifiable/.test(await page.locator('#main').textContent()) && !/An error occurred/.test(await page.locator('#main').textContent()),'LMU fermé : aucune fausse préparation, aucun ancien message anglais');
   await page.click('[data-bbtab="Voiture"]');
   check(/B33/.test(await page.locator('#bblist').textContent()),'LMU fermé : association existante conservée');
   await page.click('[data-bbfilter="todo"]');check(/Rien dans ce filtre/.test(await page.locator('#bblist').textContent()),'LMU fermé : filtre exclut les inconnues');
-  current=online; await page.goto(at('bb')); await page.waitForSelector('[data-bb="bbPrepare"]');check(await page.locator('[data-bb="bbPrepare"]').isEnabled(),'LMU lisible : préparation explicite encore disponible si nécessaire');
+  current=online; await page.goto(at('bb')); await page.waitForSelector('[data-bbmore]'); await page.locator('[data-bbmore] summary').click();
+  check(await page.locator('[data-bb="bbPrepare"]').isDisabled(),'pas de préparation par défaut des fonctions sans bouton');
+  await page.click('[data-bbscope="selected"]');check(await page.locator('[data-bb="bbPrepare"]').isEnabled(),'LMU lisible : préparation du catalogue explicitement choisie');
   await page.goto(at('relais'));await page.waitForSelector('.dash-tile');
   check(await page.locator('.dash-tile').count()===3&&await page.locator('[data-dashfilter]').count()===0,'dashs : trois aperçus sans filtres');
   await page.goto(at('deck'));await page.waitForSelector('[data-bb="bbDeck"]');

@@ -163,8 +163,9 @@ namespace EnduranceManager.SimHub
 
                 // 3. Recréer : « Préparer LMU » de FMT companion.
                 Say("Recréer les commandes… ne touche pas au volant.");
+                var answer=JObject.FromObject(plugin.CompanionPage.PrepareAfterReset(di));
+                if((bool?)answer["ok"]!=true){Say("Recréation non lancée : "+(string)answer["message"]+" — la sauvegarde reste disponible.");return;}
                 waitPrepare = true;
-                plugin.CompanionPage.Act("bbPrepare", null, false);
                 await Task.Delay(500);
             }
         }

@@ -921,7 +921,12 @@ const PAGES = {
     if (!g || g.error) return top + (unavailable || UI.offline ? `${stateCard('Commandes indisponibles','Impossible de récupérer les informations. Réessaie ou ouvre le diagnostic.','bad','Erreur')}<div class="btns"><button class="btn p" data-refresh>Réessayer</button><button class="btn" data-go="diagnostic">Diagnostic et aide</button><button class="btn" data-act="companion">Ouvrir l’ancien écran</button></div>` : '<div class="card empty" role="status">Chargement des commandes…</div>') + '</div>';
     const lmu = g.lmu, verifiable = lmu.controls === true && g.mapper.ready && g.output.usable && !stale;
     const rows = (g.rows||[]).map(r=>r.kind===1&&!verifiable?{...r,ready:null}:r), on = rows.filter(r=>r.on), todo=on.filter(BBF.todo).length, unknown=on.filter(BBF.unknown).length;
-    const assigned=on.filter(r=>r.buttons?.length).length;
+    const assigned=rows.filter(r=>r.buttons?.length).length;
+    const actionable=on.filter(r=>r.kind===1&&r.ready===false&&!r.secondaryOccupied);
+    const associatedActionable=actionable.filter(r=>r.buttons?.length).length;
+    const scope=UI.bbScope||'associated';
+    const toPrepare=scope==='selected'?actionable.length:associatedActionable;
+    const canPrepare=verifiable&&!prBusy(g)&&!S.bb.buttons?.busy&&toPrepare>0;
     const lmuCard = lmu.connected || lmu.controls === true
       ? stateCard('LMU', esc((lmu.controls===true?'Commandes lues':'Commandes non vérifiables')+' · '+(lmu.menu?'Menu des stands lu':'Menu des stands indisponible')+(lmu.version?' · version '+lmu.version:'')), 'ok', 'Connecté')
       : stateCard('LMU', 'Associations conservées. Lance le jeu pour vérifier.', 'wait', 'Pas joignable');
@@ -940,13 +945,19 @@ const PAGES = {
     return top + `${stale ? `<p class="note" role="status">${unavailable || UI.offline ? 'Données précédentes : actualisation impossible.' : 'Actualisation des commandes…'} Les actions sont temporairement indisponibles.</p><div class="btns"><button class="btn s" data-refresh>Actualiser</button><button class="btn s" data-go="diagnostic">Diagnostic</button></div>` : ''}<fieldset style="border:0;padding:0;margin:0;min-width:0;display:grid;gap:16px" ${stale ? 'disabled' : ''}>
       <div class="grid g3">${lmuCard}${mapCard}${outCard}</div>
       ${garage}
-      <section class="card stack"><div class="row"><div class="t"><b>${on.length} commandes sélectionnées</b><div class="mut small">${assigned} reliées à un bouton · ${on.filter(BBF.nobutton).length} sans bouton (aucune obligation)<br>${verifiable?todo+' commandes à relier dans LMU'+(unknown?' · '+unknown+' non vérifiables':''):unknown+' non vérifiables dans LMU'}</div></div><div class="btns"><button type="button" class="btn p" data-bb="bbPrepare" ${pr.busy||!verifiable||!todo?'disabled':''}>${verifiable&&todo===0?'Aucune préparation nécessaire':'Relier les commandes dans LMU'+(todo?' · '+todo:'')}</button><button type="button" class="btn" data-bb="bbMapper">Ouvrir Control Mapper</button></div></div><details data-bbhelp ${UI.bbHelp?'open':''}><summary>Comment fonctionnent mes commandes ?</summary><div class="stack" style="margin-top:8px"><p class="mut small"><b>1. Choisir les commandes :</b> la case détermine quelles fonctions sont proposées par le plugin. Les commandes décochées restent dans le catalogue et peuvent être retrouvées avec le filtre « Non sélectionnées ». Les associations existantes sont conservées par Control Mapper.</p><p class="mut small"><b>2. Associer un bouton :</b> Control Mapper relie ton volant ou ton Stream Deck à la fonction choisie. B32, B33, etc. sont les boutons détectés. Une commande sans bouton n’est pas une erreur : tu peux ne pas l’utiliser.</p><p class="mut small"><b>3. Relier à LMU :</b> certaines fonctions (TC, ABS, caméras…) passent par une manette virtuelle (Bridge SimHub ou vJoy). Le plugin vérifie leur liaison dans le jeu. Le bouton de préparation ne sert que si une liaison manque ; il utilise le mécanisme FMT existant et préserve les commandes du pilote. Ne le relance pas si tes commandes fonctionnent déjà.</p><p class="mut small"><b>Commandes directes :</b> certaines fonctions utilisent l’API LMU, notamment le menu des stands, et n’ont pas besoin d’une affectation dans les contrôles du jeu. Les fonctions clavier utilisent un raccourci. Dans les deux cas, tu peux choisir un bouton dans Control Mapper.</p><p class="mut small"><b>Non vérifiable :</b> le jeu ou le système de liaison n’est pas accessible. Ce n’est pas un défaut d’affectation. Lance LMU pour vérifier. « Tester » envoie la commande réelle ; cela ne prouve pas automatiquement son effet dans le jeu.</p></div></details>${S.setup?.bb?'<p class="mut small">✓ Essai des boutons confirmé.</p>':'<div class="row"><div class="t mut small">Tes boutons fonctionnent déjà en jeu ? Confirme sans relancer la préparation.</div><button class="btn s" data-setup="bb" data-on="1">Mes boutons fonctionnent</button></div>'}</section>
+      <section class="card stack"><div class="row"><div class="t"><h2>Mes associations</h2><div class="mut small">${assigned} commandes avec association détectée · ${on.length} sélectionnées dans le catalogue</div></div><div class="btns"><button class="btn s" data-bbfilter="associated">Mes boutons</button><button class="btn s" data-bb="bbMapper">Ouvrir Control Mapper</button></div></div>
+        <div class="mut small">${verifiable?(actionable.length+' liaison(s) à préparer · '+on.filter(r=>r.secondaryOccupied).length+' secondaire(s) occupée(s), conservée(s)'): 'LMU non vérifiable : aucune préparation proposée.'}</div>
+        ${S.setup?.bb?'<p class="mut small">✓ Essai des boutons confirmé.</p>':'<div class="row"><div class="t mut small">Tes boutons fonctionnent en jeu ? Confirme sans modifier les liaisons.</div><button class="btn s" data-setup="bb" data-on="1">Mes boutons fonctionnent</button></div>'}
+        <details data-bbhelp ${UI.bbHelp?'open':''}><summary>Comment fonctionnent mes commandes ?</summary><div class="stack" style="margin-top:8px"><p class="mut small"><b>1. Choisir les commandes :</b> la case détermine quelles fonctions sont proposées par le plugin. Les commandes décochées restent dans le catalogue et peuvent être retrouvées avec le filtre « Non sélectionnées ». Les associations existantes sont conservées par Control Mapper.</p><p class="mut small"><b>2. Associer un bouton :</b> Control Mapper relie ton volant ou ton Stream Deck à la fonction choisie. B32, B33, etc. sont les boutons détectés. Une commande sans bouton n’est pas une erreur : tu peux ne pas l’utiliser.</p><p class="mut small"><b>3. Relier à LMU :</b> certaines fonctions (TC, ABS, caméras…) passent par une manette virtuelle (Bridge SimHub ou vJoy). Le plugin vérifie leur liaison dans le jeu. Le bouton de préparation ne sert que si une liaison manque ; il utilise le mécanisme FMT existant et préserve les commandes du pilote. Ne le relance pas si tes commandes fonctionnent déjà.</p><p class="mut small"><b>Commandes directes :</b> certaines fonctions utilisent l’API LMU, notamment le menu des stands, et n’ont pas besoin d’une affectation dans les contrôles du jeu. Les fonctions clavier utilisent un raccourci. Dans les deux cas, tu peux choisir un bouton dans Control Mapper.</p><p class="mut small"><b>Non vérifiable :</b> le jeu ou le système de liaison n’est pas accessible. Ce n’est pas un défaut d’affectation. Lance LMU pour vérifier. « Tester » envoie la commande réelle ; cela ne prouve pas automatiquement son effet dans le jeu.</p></div></details></section>
+      <section class="card stack"><div class="row"><div class="t"><h2>Vérifier mes commandes</h2><div class="mut small">Teste une fonction depuis le catalogue ; aucune commande n’est envoyée automatiquement.</div></div></div><div class="mut small" data-bbresult>${esc(g.test||'Aucun test manuel depuis le lancement.')}</div>${g.pitStatus?'<div class="mut small">Menu des stands : '+esc(g.pitStatus)+'</div>':''}</section>
       ${prep}
-      <section class="card stack">${bbTabs(rows)}
+      <section class="card stack"><h2>Catalogue des commandes</h2>${bbTabs(rows)}
         <p class="mut small">Coche ou décoche les fonctions proposées. Toutes restent accessibles. Les associations de boutons sont gérées dans Control Mapper.</p><div class="toolbar"><input class="field" id="bbq" placeholder="Rechercher dans toutes les commandes…" value="${esc(UI.bbq || '')}">${bbFilters(rows)}${g.test ? `<span class="mut small">${esc(g.test)}</span>` : ''}</div>
         <div id="bblist">${bbList(rows)}</div></section>
       ${mesBoutons(b.buttons || {})}
-      <details class="card"${UI.bbMore ? ' open' : ''} data-bbmore><summary style="margin:0">Plus</summary>
+      <details class="card"${UI.bbMore ? ' open' : ''} data-bbmore><summary style="margin:0">Configuration avancée</summary>
+        <p class="mut small">Prépare uniquement les liaisons nécessaires. Les secondaires déjà occupées ne sont pas remplacées. Vérifie la sélection avant de lancer.</p>
+        <div class="btns"><button class="chip" data-bbscope="associated" aria-pressed="${scope==='associated'}">Boutons associés · ${associatedActionable}</button><button class="chip" data-bbscope="selected" aria-pressed="${scope==='selected'}">Catalogue sélectionné · ${actionable.length}</button><button type="button" class="btn p" data-bb="bbPrepare" ${canPrepare?'':'disabled'}>${toPrepare?'Préparer les '+toPrepare+' liaisons':'Aucune liaison à préparer'}</button></div>
         <div class="row" style="border-top:0"><div class="t"><b>Commandes du stand actives</b><div class="mut small">Coupé : les boutons du stand ne changent plus rien dans LMU.</div></div>
           <button type="button" class="sw" role="switch" aria-checked="${g.writes}" aria-label="Commandes du stand actives" data-bbwrites><span></span></button></div>
         <div class="btns" style="margin-top:6px"><button type="button" class="btn" data-bb="bbUndo" ${pr.busy || lmu.controls!==true ? 'disabled' : ''}>Retirer les commandes ajoutées dans LMU</button><button type="button" class="btn" data-bb="bbBackup">Sauvegarder mes contrôles</button><button type="button" class="btn" data-act="companion">Ancien écran</button></div>
@@ -1051,6 +1062,7 @@ function renderGuide() {
 }
 
 // ── Black box sur boutons: FMT companion's commands, by family (tabs) and group (folds) ─────────────────────────────
+function prBusy(g){return !!g.prepare?.busy;}
 function bbFamilies(rows) { const f = []; rows.forEach((r) => { if (!f.includes(r.family)) f.push(r.family); }); return f; }
 function bbTabs(rows) {
   const fam = bbFamilies(rows);
@@ -1060,7 +1072,9 @@ function bbTabs(rows) {
 function bbPills(r) {
   const p = [];
   if (!r.on) p.push('<span class="pill" title="Commande non sélectionnée. Recoche la case pour la proposer de nouveau.">Non sélectionnée</span>');
-  if (r.kind === 0 || r.kind === 2) p.push('<span class="pill" title="Commande directe via LMU : aucune affectation supplémentaire dans les contrôles du jeu.">Directe · API LMU</span>');
+  if(r.reusePending) p.push('<span class="pill warn" title="Une liaison existe déjà dans LMU ; la réutilisation par FMT reste à enregistrer.">Réutilisation à confirmer</span>');
+  else if(r.secondaryOccupied) p.push('<span class="pill" title="Une commande est déjà affectée en secondaire dans LMU. Elle ne sera pas remplacée.">Secondaire occupée</span>');
+  else if (r.kind === 0 || r.kind === 2) p.push('<span class="pill" title="Commande directe via LMU : aucune affectation supplémentaire dans les contrôles du jeu.">Directe · API LMU</span>');
   else if (r.kind === 3) p.push('<span class="pill" title="Le plugin envoie un raccourci clavier à LMU.">Raccourci clavier</span>');
   else if (r.ready === true) p.push('<span class="pill on" title="La liaison entre la sortie Control Mapper et les contrôles LMU a été vérifiée.">Liaison LMU vérifiée</span>');
   else if (r.ready === false) p.push(r.on ? '<span class="pill warn" title="LMU a été lu : la liaison attendue n’a pas été trouvée.">Liaison LMU manquante</span>' : '<span class="pill">Liaison LMU absente</span>');
@@ -1070,13 +1084,13 @@ function bbPills(r) {
   return p.join('');
 }
 // « À configurer »: checked, needs LMU's preparation and is not ready · « Sans bouton associé »: checked, on no button.
-const BBF = { selected:r=>r.on, unselected:r=>!r.on, todo: (r) => r.on && r.kind === 1 && r.ready === false, unknown: (r) => r.on && r.kind===1 && r.ready==null, nobutton: (r) => r.on && !r.buttons.length };
+const BBF = { associated:r=>!!r.buttons?.length, selected:r=>r.on, unselected:r=>!r.on, todo: (r) => r.on && r.kind === 1 && r.ready === false, unknown: (r) => r.on && r.kind===1 && r.ready==null, nobutton: (r) => r.on && !r.buttons.length };
 function bbFilters(rows) {
   const n = (k) => rows.filter(BBF[k]).length;
-  return `<div class="btns" role="group" aria-label="Filtres des commandes"><button type="button" class="chip" aria-pressed="${!UI.bbFilter}" data-bbfilter="all">Toutes <span class="mut">${rows.length}</span></button>${[['selected','Sélectionnées'],['unselected','Non sélectionnées'],['todo','Liaison LMU manquante'],['nobutton','Sans bouton']].map(([k,label])=>`<button type="button" class="chip" aria-pressed="${UI.bbFilter===k}" data-bbfilter="${k}">${label} <span class="mut">${n(k)}</span></button>`).join('')}</div>`;
+  return `<div class="btns" role="group" aria-label="Filtres des commandes"><button type="button" class="chip" aria-pressed="${UI.bbFilter===''}" data-bbfilter="all">Toutes <span class="mut">${rows.length}</span></button>${[['associated','Mes associations'],['selected','Sélectionnées'],['unselected','Non sélectionnées'],['todo','Liaison LMU manquante'],['nobutton','Sans bouton']].map(([k,label])=>`<button type="button" class="chip" aria-pressed="${(UI.bbFilter===undefined?'associated':UI.bbFilter)===k}" data-bbfilter="${k}">${label} <span class="mut">${n(k)}</span></button>`).join('')}</div>`;
 }
 function bbList(rows) {
-  const q = (UI.bbq || '').trim().toLowerCase(), f = BBF[UI.bbFilter];
+  const q = (UI.bbq || '').trim().toLowerCase(), f = q?null:BBF[UI.bbFilter===undefined?'associated':UI.bbFilter];
   const shown = rows.filter((r) => f ? f(r) && (!q || (r.label + ' ' + r.group + ' ' + r.family).toLowerCase().includes(q)) : q ? (r.label + ' ' + r.group + ' ' + r.family).toLowerCase().includes(q) : r.family === UI.bbTab);
   if (!shown.length) return `<p class="empty">${f ? 'Rien dans ce filtre.' : 'Aucune commande.'}</p>`;
   const groups = [];
@@ -1085,7 +1099,7 @@ function bbList(rows) {
   return groups.map((gr, i) => {
     const open = q || f || (UI.bbOpen[gr.k] ?? i === 0);
     return `<div class="fold"><button type="button" data-bbfold="${esc(gr.k)}" aria-expanded="${!!open}"><span>${open ? '▾' : '▸'} ${esc(gr.k)}</span><small>${gr.rows.filter((r) => r.on).length} / ${gr.rows.length} cochées</small></button>
-      ${open ? gr.rows.map((r) => `<div class="cmd" title="${esc(r.lmu || r.role)}"><label><input type="checkbox" data-bbcheck="${esc(r.id)}"${r.on ? ' checked' : ''}><span>${esc(r.label)}</span></label>
+      ${open ? gr.rows.map((r) => `<div class="cmd" title="${esc([r.lmu,r.virtualButton?'Sortie virtuelle B'+r.virtualButton:'',r.reusedRole?'Rôle réutilisé : '+r.reusedRole:'',r.role].filter(Boolean).join(' · '))}"><label><input type="checkbox" data-bbcheck="${esc(r.id)}"${r.on ? ' checked' : ''}><span>${esc(r.label)}</span></label>
         <span class="pills">${bbPills(r)}</span><button type="button" class="btn s" data-bbtest="${esc(r.id)}">Tester</button></div>`).join('') : ''}</div>`;
   }).join('');
 }
@@ -1128,6 +1142,7 @@ document.addEventListener('click', async (e) => {
   if (d.see) { if (WIN) act({ do: 'see', page: d.see }, true); else { if(t.closest('#updateOverlay')){UI.dismissUpdate=S.update;act({do:'later'},true);} navigate(d.see); } return; }
   if (d.dismisserror !== undefined) { $('persistentError').hidden = true; return; }
   if (d.setup) { const on = t.type === 'checkbox' ? t.checked : d.on === '1'; S.setup = S.setup || {}; if (on) S.setup[d.setup] = S.setup[d.setup] || { at: 'maintenant', stale: false }; else delete S.setup[d.setup]; render(); act({ do: 'setup', key: d.setup, on }, true); return; }
+  if(d.bbscope){UI.bbScope=d.bbscope;render();return;}
   if (d.bbfilter) { UI.bbFilter = d.bbfilter==='all'||UI.bbFilter===d.bbfilter?'':d.bbfilter; UI.bbq = ''; render(); return; }
   if (d.arm) { UI.arm = UI.arm === d.arm ? null : d.arm; render(); return; }
   if (d.confirmact) { UI.arm = null; render(); act({ do: d.confirmact }); return; }
@@ -1210,13 +1225,13 @@ document.addEventListener('click', async (e) => {
   if (d.gclose !== undefined) { UI.guide = false; render(); act({ do: 'guideLater' }, true); return; }
   if (d.gprev !== undefined) { UI.step = UI.step === 3 && !TEAM.some(k => S.modules[k]) ? 1 : Math.max(0, UI.step - 1); render(); return; }
   if (d.gnext !== undefined) { if (UI.step === 3) { UI.guide = false; UI.page = 'home'; act({ do: 'guideDone' }, true); } else UI.step = UI.step === 1 && !TEAM.some(k => S.modules[k]) ? 3 : UI.step + 1; render(); return; }
-  if (d.bbcheck) { const r=S.bb.page?.rows?.find(x=>x.id===d.bbcheck); if(!r)return; const on=t.checked, previous=r.on; r.on=on; const filter=BBF[UI.bbFilter]; if(filter&&!filter(r)){UI.bbFilter='';UI.bbTab=r.family;UI.bbOpen=UI.bbOpen||{};UI.bbOpen[r.group]=true;} render(); const result=await act({do:'bbCheck',id:r.id,on},true); if(!result.ok){r.on=previous;render();} return; }
+  if (d.bbcheck) { const r=S.bb.page?.rows?.find(x=>x.id===d.bbcheck); if(!r)return; const on=t.checked, previous=r.on; r.on=on; const filter=BBF[UI.bbFilter===undefined?'associated':UI.bbFilter]; if(filter&&!filter(r)){UI.bbFilter='';UI.bbTab=r.family;UI.bbOpen=UI.bbOpen||{};UI.bbOpen[r.group]=true;} render(); const result=await act({do:'bbCheck',id:r.id,on},true); if(!result.ok){r.on=previous;render();} return; }
   if (d.bbtest) { act({ do: 'bbTest', id: d.bbtest }); return; }
-  if (d.bbtab) { UI.bbTab = d.bbtab; UI.bbq = ''; render(); return; }
+  if (d.bbtab) { UI.bbTab = d.bbtab; UI.bbFilter=''; UI.bbq = ''; render(); return; }
   if (d.bbfold) { UI.bbOpen = UI.bbOpen || {}; const el = t.getAttribute('aria-expanded') === 'true'; UI.bbOpen[d.bbfold] = !el; render(); return; }
   if (d.bbgarage) { UI.bbGarage = d.bbgarage === '1'; render(); return; }
   if (d.bbwrites !== undefined) { const v = !S.bb.page.writes; S.bb.page.writes = v; render(); act({ do: 'bbWrites', on: v }); return; }
-  if (d.bb) { if (d.bb === 'bbGarage') UI.bbGarage = false; act({ do: d.bb }); return; }
+  if (d.bb) { if (d.bb === 'bbGarage') UI.bbGarage = false; act({ do: d.bb, ...(d.bb==='bbPrepare'?{id:UI.bbScope||'associated'}:{}) }); return; }
   if (d.act) {
     const map = { wall: { do: 'wall', on: false }, wallFull: { do: 'wall', on: true } };
     act(map[d.act] || { do: d.act });
