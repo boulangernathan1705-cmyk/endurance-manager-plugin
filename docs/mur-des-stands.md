@@ -78,3 +78,8 @@ Pour chaque voiture : gomme par roue (mémoire LMU, roue de télémétrie à t+8
 
 ## Pit Wall Foundation (01/12/2026)
 Pour toute reprise, lire [pit-wall-foundation.md](pit-wall-foundation.md) : référence épinglée, registre des sources, rejeu visuel réel du HTML, critères de validation et étapes restantes. Les données de replay incomplètes ne sont pas complétées artificiellement. Aucun changement de visuel ni de lecture LMU dans ce lot.
+
+
+### Animation des bretelles (02/12/2026)
+- La géométrie confirmée, les limites, le zoom et la mémoire des stands sont inchangés. Le flux local ajoute le septième champ `mPitState` du scoring (déjà utilisé pour le classement), sans modifier les six champs existants. La position et le statut sont lus sur la même horloge de rendu. L'entrée utilise l'état 2 (pas 1, simple demande), la sortie l'état 4 et les transitions inPits observées. La courbe suit la longueur dessinée de chaque bretelle, y compris au bouclage. Sur un tracé non confirmé on conserve le comportement prudent basé sur inPits. Les limites physiques des bretelles restent estimées par pitSlip (50–120 m) : si LMU n'annonce pas l'entrée avant le limiteur, le préavis reste limité au tampon de rendu ; validation en piste nécessaire.
+- Autres catégories : ronds de 10 à 20 px, leader de 18 à 26 px, centrage conservé.
