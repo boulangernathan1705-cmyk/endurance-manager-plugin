@@ -274,6 +274,7 @@ try {
     check(await page.locator('[data-perfopen]').count()===0,'assistance : benchmark masqué par défaut');
     await page.click('[data-developer]');
     await page.waitForSelector('[data-perfopen]', {state:'attached'});
+    check(await page.locator('[data-pitrecord]').count()===1 && await page.locator('[data-act="pitfolder"]').count()===1,'collecte des stands : capture et dossier dans les outils développeur');
     await page.evaluate(() => document.querySelectorAll('[data-diag-advanced], [data-perfopen], [data-perfopen] details').forEach((d) => { d.open = true; }));
     await page.waitForTimeout(200);
     const perf = await page.evaluate(() => { const m = document.querySelector('main'); const t = document.querySelector('[data-perfopen]').textContent; return { wide: m.scrollWidth - m.clientWidth, t }; });

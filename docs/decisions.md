@@ -104,3 +104,7 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - Les murs pilote et équipage sont distingués dans Affichages ; la connexion et les autorisations de partage restent dans Partager. Le mur équipage ouvre la page web existante.
 
 - Rotaries : liste de positions éditable, apprentissage individuel conservé et apprentissage groupé séquentiel ; enregistrement explicite, maximum quatre.
+
+
+### 02/12/2026 — Calibration communautaire des bretelles
+50 entrées et 50 sorties, 10 par direction dans les quatre familles Hypercar, LMP2 WEC/ELMS, LMP3, GT GTE/LMGT3, 3 sessions et 5 voitures, cohérence 95 % ±5 m (initiale). IA et humains, dédoublonnage des observations. Collecte facultative, arrêt après validation par layout. Phase 1 capture locale compacte, aucune modification du rendu et aucun envoi. Voir [collecte-stands.md](collecte-stands.md).

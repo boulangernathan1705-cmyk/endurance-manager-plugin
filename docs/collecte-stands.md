@@ -1,0 +1,14 @@
+# Collecte communautaire des stands — phase 1 (02/12/2026)
+
+Décision validée : base commune par configuration LMU. Deux limites déjà observées + séparation et jonction réelles. 50 entrées et 50 sorties, au moins 10 par direction dans chacune des 4 familles (Hypercar LMH/LMDh, LMP2 WEC/ELMS, LMP3, GT GTE/LMGT3), 3 sessions, 5 voitures, 95 % à ±5 m (seuil initial à éprouver). IA incluses ; quelques passages humains et déduplication des sessions multi-observateurs avant validation. Arrêter apprentissage/envoi après validation administrative, réouvrir si circuit modifié. Site et contrat à réaliser séparément, aucun envoi dans cette PR.
+
+## Capture locale de calibration
+
+Dans SimHub > Endurance Manager > Paramètres > Assistance > Outils développeur > Informations techniques et performances, activer « Collecte des stands », entrer en piste, rouler (IA incluses), désactiver puis « Ouvrir les captures ». Le fichier .jsonl.gz est sous Documents/Endurance Manager/Collecte stands. L'enregistreur complet .emrec reste indépendant ; inutile de l'activer pour cet essai. Rien n'est envoyé automatiquement. Pas de noms, réglages ou commandes ; slots LMU locaux, catégories brutes, type de contrôle, session et positions. La carte contient tous les types et l'ordre des points. La capture n'exige ni mur ouvert ni compte lié. Elle est opt-in, non persistante, bornée à 90 min/100 Mio compressés (contrôle au prochain échantillon), arrêt à fermeture SimHub. Trois tentatives espacées au moins de 25 s si la carte est indisponible. Une carte par layout par fichier, vérification de contexte au retour. Vérifier « 1 carte » avant d'arrêter. Pas de traitement des passages ni d'affirmation IA validée à ce stade.
+
+Format 1 JSONL gzip : header (identifiant aléatoire, colonnes), frame (track/length/session/epoch/et/me/cars), map (track/length/points). Une image par horloge scoring, typiquement 5 Hz. Types 0 joueur, 1 IA, 2 distant, 3 replay d'après LmuMemory ; garder la valeur brute. Les points y peuvent être inconnus ; types non interprétés. Les flags garage et finish permettent d'écarter les téléportations au rejeu. Ne pas compter les images comme des passages.
+
+Premier essai : Le Mans, 20 minutes, IA multicatégorie, quelques tours normaux et entrées/sorties humaines. Collecter Long Beach et Spa ensuite. Envoyer manuellement les captures compactes pour l'audit hors jeu. Ne pas modifier les géométries actuellement fonctionnelles avant preuve. Phase suivante : classification spatiale, contrôle statistique et export de résumés ; site d'abord pour le contrat de mutualisation, puis intégration dans Partager.
+
+
+Intégration demandée : une seule version de test avec les PR #49 (interface), #50 (animations et ronds) et #51 (capture). La collecte reste locale et la calibration définitive n'est pas encore implémentée. Aucune mise en production à ce stade.
