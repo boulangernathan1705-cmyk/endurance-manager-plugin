@@ -952,6 +952,7 @@ const PAGES = {
         <section class="card stack"><h2>Le journal</h2><p class="mut">${esc(S.dev)}</p><div class="btns"><button type="button" class="btn s" data-act="folder">Ouvrir le dossier</button><button type="button" class="btn s" data-go="souci">Signaler un souci</button></div></section>
         <section class="card stack"><div class="tipw"><h2>Enregistrer ma séance</h2>${tip('rec', 'Ce qui est enregistré', 'Les données du jeu, pas ton écran. Gros fichier, gardé sur ce PC : il sert à rejouer la séance pour tester le plugin sans ton PC.')}</div>
           <div class="row" style="padding:0"><div class="t mut small">${esc(S.record)}</div><button type="button" class="sw" role="switch" aria-checked="${!!S.recording}" aria-label="Enregistrer ma séance" data-record><span></span></button></div></section>
+        <section class="card stack"><h2>Collecte des stands</h2><p class="mut small">Carte et positions de toutes les voitures (IA incluses). Capture locale pour calibrer les bretelles, sans envoi au site.</p><div class="row" style="padding:0"><div class="t mut small">${esc(S.pitRecord||"Prêt")}</div><button type="button" class="sw" role="switch" aria-checked="${!!S.pitRecording}" aria-label="Collecte des stands" data-pitrecord><span></span></button></div><div><button type="button" class="btn s" data-act="pitfolder">Ouvrir les captures</button></div></section>
       </div></div>`;
   },
 
@@ -1156,6 +1157,7 @@ document.addEventListener('click', async (e) => {
   if (d.pit) { act({ do: 'pit', i: +d.pit, key: d.key, on: t.checked }, true); return; }
   if (d.site) { act({ do: 'site', path: d.site }); return; }
   if (d.record !== undefined) { S.recording = !S.recording; render(); act({ do: 'record', on: S.recording }, true); return; }
+  if (d.pitrecord !== undefined) { const result=await act({ do: 'pitrecord', on: !S.pitRecording }, true); if(result.ok) { S.pitRecording=!S.pitRecording; render(); } return; }
   if (d.signal !== undefined) { const a = await act({ do: 'signal', note: UI.note || '' }); if (a.ok) { UI.note = ''; const n = $('note'); if (n) n.value = ''; } return; }
   if (d.guide !== undefined) { UI.guide = true; UI.step = 0; render(); return; }
   // « Plus tard »: closed for this SimHub run, shown again at the next start (never marked done). « Terminer »: done.
