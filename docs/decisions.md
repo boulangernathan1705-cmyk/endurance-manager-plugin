@@ -102,3 +102,5 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 ## Ergonomie cockpit — validation du 02/12/2026
 - Une seule PR pour les pages validées ; Volant & Black Box à traiter à part, pas de modification de son moteur.
 - Les murs pilote et équipage sont distingués dans Affichages ; la connexion et les autorisations de partage restent dans Partager. Le mur équipage ouvre la page web existante.
+
+- Rotaries : liste de positions éditable, apprentissage individuel conservé et apprentissage groupé séquentiel ; enregistrement explicite, maximum quatre.

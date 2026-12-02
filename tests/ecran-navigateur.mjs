@@ -83,7 +83,7 @@ const server = createServer((req, res) => {
   }
   if (url.pathname === '/action') {
     let body = ''; req.on('data', (c) => { body += c; });
-    req.on('end', () => { const a = JSON.parse(body); actions.push(a); let result={ok:true}; if(a.do==='rotaryLearn'){const ticket=current.rotary.capture.ticket+1;current.rotary.capture={ticket,armed:false,property:'InputStatus.JoystickPlugin.GT_Neo_B01'};result.ticket=ticket;} if(a.do==='displaySave')current.displays.config=a.config; if(a.do==='displayLaunch')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'&&current.displays.config.some(c=>c.Tool===t.id&&c.Monitor)){t.wanted=true;t.running=true;}}); if(a.do==='displayClose')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'){t.wanted=false;t.running=false;}}); if(a.do==='rotarySave')current.rotary.config=a.config; if(a.do==='rotaryCancel')current.rotary.capture={ticket:current.rotary.capture.ticket,armed:false,property:null}; setTimeout(() => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(result)); }, a.do === 'slow' ? 400 : 150); });
+    req.on('end', () => { const a = JSON.parse(body); actions.push(a); let result={ok:true}; if(a.do==='rotaryLearn'){const ticket=current.rotary.capture.ticket+1;current.rotary.capture={ticket,armed:false,property:'InputStatus.JoystickPlugin.GT_Neo_B'+String(ticket).padStart(2,'0')};result.ticket=ticket;} if(a.do==='displaySave')current.displays.config=a.config; if(a.do==='displayLaunch')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'&&current.displays.config.some(c=>c.Tool===t.id&&c.Monitor)){t.wanted=true;t.running=true;}}); if(a.do==='displayClose')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'){t.wanted=false;t.running=false;}}); if(a.do==='rotarySave')current.rotary.config=a.config; if(a.do==='rotaryCancel')current.rotary.capture={ticket:current.rotary.capture.ticket,armed:false,property:null}; setTimeout(() => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(result)); }, a.do === 'slow' ? 400 : 150); });
     return;
   }
   const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
@@ -172,23 +172,26 @@ try {
   check(await page.locator('h1').textContent()==='Partager'&&await page.locator('[data-site="/mur.html"]').count()===0,'partager : état et activation, pas de raccourci mur');
   await page.goto(at('teamwall'));await page.waitForSelector('[data-site="/mur.html"]');
   check(await page.locator('h1').textContent()==='Mur des stands équipage'&&await page.locator('[data-module]').count()===0,'mur équipage : onglet affichages dédié');
-  // Rotary: four independent selectors, a user-defined label, and explicit capture confirmation.
-  await page.goto(at('rotary'));
-  await page.waitForSelector('[data-rot-count]');
-  await page.selectOption('[data-rot-count]', '4');
-  check(await page.locator('[data-rot-open]').count()===4 && await page.locator('[data-rot-size]').count()===1, 'rotary : quatre sélecteurs, un seul éditeur ouvert');
-  await page.selectOption('[data-rot-count]', '1');
-  await page.selectOption('[data-rot-size="0"]', '2');
-  check(await page.locator('[data-rot-field="Label"]').count()===1 && !await page.locator('[data-rot-field="Input"]').isVisible(),'rotary : une position à la fois et saisie technique masquée');
+  // Rotary: direct editing, explicit confirmation for individual capture, automatic multi-position capture.
+  await page.goto(at('rotary'));await page.waitForSelector('[data-rot-add]');
+  await page.click('[data-rot-add]');
+  await page.selectOption('[data-rot-size="0"]','2');
+  check(await page.locator('[data-rot-field="Label"]').count()===2 && !await page.locator('[data-rot-field="Input"]').first().isVisible(),'rotary : toutes les positions éditables, propriétés repliées');
   await page.fill('[data-rot-field="Label"][data-r="0"][data-p="0"]','Volume radio');
-  await page.click('[data-rot-learn="0:0"]');
-  await page.waitForSelector('[data-rot-use]', {timeout:5000});
-  await page.click('[data-rot-use]');
-  await page.click('[data-rot-save]');
-  await page.waitForTimeout(500);
-  const rotarySave=actions.filter(a=>a.do==='rotarySave').at(-1);
-  check(rotarySave?.config.length===1 && rotarySave.config[0].Positions.length===2 && rotarySave.config[0].Positions[0].Label==='Volume radio' && rotarySave.config[0].Positions[0].Input==='InputStatus.JoystickPlugin.GT_Neo_B01','rotary : apprentissage confirmé et configuration envoyée');
-  current.rotary.config=[];
+  await page.click('[data-rot-learn="0:0"]');await page.waitForSelector('[data-rot-use]',{timeout:5000});await page.click('[data-rot-use]');
+  await page.click('[data-rot-save]');await page.waitForTimeout(500);
+  let rotarySave=actions.filter(a=>a.do==='rotarySave').at(-1);
+  check(rotarySave?.config.length===1&&rotarySave.config[0].Positions.length===2&&rotarySave.config[0].Positions[0].Label==='Volume radio'&&rotarySave.config[0].Positions[0].Input==='InputStatus.JoystickPlugin.GT_Neo_B01','rotary : association individuelle enregistrée');
+  await page.click('[data-rot-all="0"]');
+  await page.waitForFunction(()=>!UI.rotGroup&&UI.rotDraft?.[0]?.Positions?.[1]?.Input==='InputStatus.JoystickPlugin.GT_Neo_B03',null,{timeout:12000});
+  await page.click('[data-rot-save]');await page.waitForTimeout(500);
+  rotarySave=actions.filter(a=>a.do==='rotarySave').at(-1);
+  check(rotarySave.config[0].Positions.map(p=>p.Input).join(',')==='InputStatus.JoystickPlugin.GT_Neo_B02,InputStatus.JoystickPlugin.GT_Neo_B03','rotary : apprentissage groupé, deux entrées distinctes');
+  await page.click('[data-rot-add]');await page.click('[data-rot-add]');await page.click('[data-rot-add]');
+  check(await page.locator('[data-rot-open]').count()===4&&await page.locator('[data-rot-add]').isDisabled(),'rotary : quatre sélecteurs maximum');
+  await page.click('[data-rot-remove="3"]');await page.click('[data-rot-remove-confirm]');
+  check(await page.locator('[data-rot-open]').count()===3,'rotary : suppression individuelle');
+  await page.click('[data-rot-cancel]');current.rotary.config=[];
   // Display Manager: save a wall assignment and launch/close all via explicit actions.
   await page.goto(at('displays'));
   await page.waitForSelector('[data-display-picker]');

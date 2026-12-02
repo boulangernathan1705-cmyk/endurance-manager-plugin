@@ -212,6 +212,9 @@ details.card>summary{margin-top:0}.tile{padding:9px 11px;gap:3px}.section-tabs{m
 @media(max-width:600px){main{padding:12px 10px 18px}.display-fields{grid-template-columns:1fr}.display-row{flex-wrap:wrap;gap:7px}.display-row>.display-kind{display:none}.display-info{min-width:120px}.display-status{max-width:100px}.display-monitor-grid{grid-template-columns:1fr}.display-footer details{margin-left:0}.display-edit-foot{gap:5px}}
 .dash-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.dash-tile{display:flex;flex-direction:column;gap:4px}.dash-image{height:138px;display:grid;place-items:center;background:var(--bg);border-radius:3px;overflow:hidden}.dash-image img{max-width:100%;max-height:100%;object-fit:contain}.relay-row{flex-wrap:wrap}.relay-row .stepper{gap:7px}.relay-row .stepper .n{font-size:23px;min-width:34px}.setup-check{display:flex;align-items:center;gap:8px}
 @media(max-width:700px){.dash-grid{grid-template-columns:1fr}.dash-image{height:110px}}
+.rot-list{border:1px solid var(--line);border-radius:4px;background:var(--panel)}.rot-list .display-row{min-height:44px;padding:7px 10px}.rot-list .display-row+.display-row{border-top:1px solid var(--line)}.rot-list .rot-name{flex:1;min-width:0;justify-content:flex-start;background:none;border-color:transparent;text-align:left}.rot-list .rot-name[aria-expanded=true]{color:var(--accent);border-color:var(--line)}
+.rot-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}.rot-fields label{min-width:0;display:flex;flex-direction:column;gap:3px}.rot-table{width:100%;border-collapse:collapse;table-layout:fixed}.rot-table th,.rot-table td{text-align:left;padding:4px 5px;border-bottom:1px solid var(--line2);font-size:13px}.rot-table th{color:var(--muted);font-weight:500}.rot-table .field{min-height:28px;padding:3px 7px}.rot-table th:first-child{width:36px}.rot-table th:nth-child(3){width:66px;text-align:center}.rot-table th:last-child{width:112px}.rot-table td:nth-child(3){text-align:center}.rot-table td:last-child{text-align:right}.rot-table .btn{min-height:27px}.rot-table .rot-capture{background:var(--panel2)}.rot-table .rot-capture td{text-align:left}.rot-group{border:1px solid var(--line);padding:10px;border-radius:4px;background:var(--panel2)}.rot-progress{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}.rot-progress span{padding:5px;border:1px solid var(--line);text-align:center;border-radius:3px}.rot-progress .done{color:var(--ok)}.rot-progress .next{color:var(--accent);border-color:var(--accent)}.rot-advanced-row{display:grid;grid-template-columns:34px minmax(0,2fr) minmax(0,1fr);align-items:center;gap:5px}.rot-advanced-row .field{min-width:0}.rot-advanced-row label{display:block;min-width:0}
+@media(max-width:700px){.rot-fields{grid-template-columns:1fr}.rot-table th:first-child{width:26px}.rot-table th:nth-child(3){width:45px}.rot-table th:last-child{width:82px}.rot-table th,.rot-table td{padding:3px 2px}.rot-table .btn{padding:0 6px}.rot-progress{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -295,7 +298,7 @@ function requestRefresh() {
 }
 function navigate(page) {
   page=canonicalPage(page);
-  if(UI.page==='rotary' && page!=='rotary' && UI.rotLearn){UI.rotLearn=null;act({do:'rotaryCancel'},true);}
+  if(UI.page==='rotary' && page!=='rotary' && (UI.rotLearn||UI.rotGroup||UI.rotStarting))cancelRotaryCapture();
   const wasCommands = wantsCommands();
   UI.page = page; save('page', page); $('main').scrollTop = 0;
   if (!wasCommands && wantsCommands()) UI.bbStale = !!bbCache;
@@ -464,6 +467,7 @@ async function poll() {
     }
     const signature = JSON.stringify(next) + '|' + !!UI.bbStale + '|' + (UI.bbError || '');
     S = next;
+    if(UI.rotGroup)advanceRotaryGroup();
     if (!S.guideDone && !UI.seenGuide) { UI.guide = true; UI.seenGuide = true; last = ''; }
     if (signature !== last || wasOffline) { last = signature; render(); }
   } catch {
@@ -683,50 +687,65 @@ function deckPage() {
     <details class="card" data-deck-help ${UI.deckHelp?'open':''}><summary>Installation et dépannage</summary><p class="mut small">Stream Deck 7.6+ et SimHub 9.13.6+ sont recommandés. Active les modules nécessaires dans Paramètres.</p><details><summary>Mes touches affichent SH</summary><p class="mut">Vérifie que SimHub tourne et que Dynamic Button est installé. Ouvre Edit in SimHub. N’ajoute pas d’icône fixe : elle masque le rendu dynamique.</p></details><details><summary>Mon profil n’apparaît pas</summary><p class="mut">Ouvre le dossier exporté, importe le fichier .streamDeckProfile dans Stream Deck, puis vérifie la liste des profils.</p></details><details><summary>Mes touches ne réagissent pas</summary><p class="mut">Vérifie le moteur de commandes, le Control Mapper et la préparation LMU sur la page Commandes volant.</p></details><details><summary>Une touche affiche « — »</summary><p class="mut">LMU ne donne pas cette valeur pour cette voiture ou à ce moment (moteur coupé, voiture sans hybride). Le plugin n’invente jamais une valeur : « — » n’est pas 0.</p></details><details><summary>La recharge (regen) ne change pas en piste</summary><p class="mut">LMU met la recharge à jour au stand et en sortie des stands seulement. La touche montre la dernière valeur lue, avec son moment dans Diagnostic et aide.</p></details></details></div>`;
 }
 function rotaryPage(){
-  if(!S.rotary)return '<div class="page">'+plain('Commandes','Rotaries','Chargement…')+'</div>';
-  const cfg=UI.rotDraft||S.rotary.config||[], busy=UI.rotSaving||UI.offline;
-  const choice=(v,current,label)=>`<option value="${v}"${+v===+current?' selected':''}>${esc(label)}</option>`;
-  const field=(i,p,key,value,label,max)=>`<label class="mut small">${esc(label)}<input class="field" maxlength="${max}" data-rot-field="${key}" data-r="${i}" data-p="${p}" value="${esc(value??'')}" ${busy?'disabled':''}></label>`;
-  const sel=Number.isInteger(UI.rotSelected)&&UI.rotSelected>=0&&UI.rotSelected<cfg.length?UI.rotSelected:-1;
-  const current=cfg[sel], ps=current?.Positions||[], pos=Math.min(UI.rotPosition||0,Math.max(0,ps.length-1)), p=ps[pos];
-  const rows=cfg.map((c,i)=>{
-    const st=UI.offline?null:S.rotary.states?.[i], n=(c.Positions||[]).filter(p=>p.Input).length;
-    return `<button class="tile" type="button" data-rot-open="${i}" aria-expanded="${sel===i}"><span class="top"><b>${esc(c.Name||'Rotary '+(i+1))}</b><span class="pill${n===c.Positions.length?' on':''}">${n}/${c.Positions.length}</span></span><span class="mut small">${st?.Known?'Actif : '+esc(st.Label):'Position non confirmée'}${UI.rotDraft?' · état enregistré':''}</span></button>`;
+  if(!S.rotary)return '<div class="page">'+plain('','Mes rotaries','Chargement…')+'</div>';
+  const cfg=UI.rotDraft||S.rotary.config||[], group=UI.rotGroup, busy=UI.rotSaving||UI.offline, locked=busy||!!group||!!UI.rotLearn||!!UI.rotStarting;
+  const choice=(v,current,label)=>'<option value="'+v+'"'+(+v===+current?' selected':'')+'>'+esc(label)+'</option>';
+  const field=(i,j,key,value,max,aria)=>'<input class="field" aria-label="'+esc(aria)+'" maxlength="'+max+'" data-rot-field="'+key+'" data-r="'+i+'" data-p="'+j+'" value="'+esc(value??'')+'" '+(locked?'disabled':'')+'>';
+  const sel=Number.isInteger(UI.rotSelected)&&UI.rotSelected>=0&&UI.rotSelected<cfg.length?UI.rotSelected:(cfg.length?0:-1);
+  const c=cfg[sel],ps=c?.Positions||[],disabled=locked?'disabled':'';
+  const list=cfg.map((r,i)=>{const n=r.Positions.filter(p=>p.Input).length,st=!UI.rotDraft&&!UI.offline?S.rotary.states?.[i]:null;
+    return '<div class="display-row"><button type="button" class="btn rot-name" data-rot-open="'+i+'" aria-expanded="'+(sel===i)+'" '+disabled+'>'+svg('rotary')+' '+esc(r.Name||'Rotary '+(i+1))+'</button><span class="mut small">'+(st?.Known?'Actif : '+esc(st.Label):'Position non confirmée')+'</span><span class="st '+(n===r.Positions.length?'ok':'idle')+'">'+n+'/'+r.Positions.length+' associés</span>'+displayAction('trash','Retirer '+(r.Name||'Rotary '+(i+1)),'data-rot-remove="'+i+'"',locked)+'</div>';
   }).join('');
-  return `<div class="page">${plain('Commandes','Mes rotaries','Affiche le nom de la fonction sélectionnée, sans modifier tes boutons.')}
-    <section class="card stack"><div class="row"><div class="t"><b>Sélecteurs utilisés</b><div class="mut small">Configure jusqu’à quatre rotaries.</div></div><select class="field" style="width:auto" aria-label="Nombre de rotaries" data-rot-count ${busy?'disabled':''}>${Array.from({length:5},(_,i)=>choice(i,cfg.length,i)).join('')}</select></div>
-    <div class="grid two">${rows}</div></section>
-    ${current?`<section class="card stack"><h2>${esc(current.Name||'Rotary '+(sel+1))}</h2>
-    ${field(sel,-1,'Name',current.Name,'Nom du sélecteur',80)}
-    <div class="grid duo"><label>Nombre de positions<select class="field" data-rot-size="${sel}" ${busy?'disabled':''}>${Array.from({length:11},(_,j)=>choice(j+2,ps.length,j+2)).join('')}</select></label>
-    <label>Affichage<select class="field" data-rot-field="Mode" data-r="${sel}" data-p="-1" ${busy?'disabled':''}>${['Permanent','Temporaire','Dashboard uniquement'].map((m,j)=>choice(j,current.Mode,m)).join('')}</select></label></div>
-    <label>Dans la Black Box<select class="field" data-rot-field="ShowInBlackBox" data-r="${sel}" data-p="-1" ${busy?'disabled':''}><option value="0" ${!current.ShowInBlackBox?'selected':''}>Non</option><option value="1" ${current.ShowInBlackBox?'selected':''} ${!current.ShowInBlackBox&&cfg.filter(c=>c.ShowInBlackBox).length>=2?'disabled':''}>Oui</option></select><span class="mut small">Nom de la position active, dans le bandeau supérieur de toutes les pages. Deux rotaries maximum ; privilégie les noms courts.</span></label>
-    ${+current.Mode===1?`<label>Durée<select class="field" data-rot-field="Seconds" data-r="${sel}" data-p="-1" ${busy?'disabled':''}>${Array.from({length:10},(_,j)=>choice(j+1,current.Seconds,(j+1)+' s')).join('')}</select></label>`:''}
-    <div class="grid two">${ps.map((v,j)=>`<button type="button" class="btn s" style="justify-content:flex-start;min-width:0;text-align:left;white-space:normal;overflow-wrap:anywhere;${j===pos?'border-color:var(--accent)':''}" data-rot-position="${j}"><span class="mut">${String(j+1).padStart(2,'0')}</span> <span style="flex:1">${esc(v.Label||'Position '+(j+1))}</span><span style="color:${v.Input?'var(--ok)':'var(--muted)'}">${v.Input?'✓':'—'}</span></button>`).join('')}</div>
-    ${p?`<section class="card stack"><div class="cap">Position ${pos+1} sur ${ps.length}</div>${field(sel,pos,'Label',p.Label,'Nom affiché',80)}
-    ${rotaryLearnButtons(sel,pos)}
-    
-    <details data-rot-advanced ${UI.rotAdvanced?'open':''}><summary>Réglages avancés de cette position</summary><div class="stack">${field(sel,pos,'Input',p.Input,'Propriété SimHub (saisie manuelle)',250)}${field(sel,pos,'Widget',p.Widget,'Identifiant du widget (facultatif)',80)}</div></details></section>`:''}</section>`:''}
-    ${UI.rotDraft?`<section class="card"><div class="btns"><button type="button" class="btn p" data-rot-save ${busy?'disabled':''}>Enregistrer</button><button type="button" class="btn" data-rot-cancel ${UI.rotSaving?'disabled':''}>Annuler</button></div></section>`:''}
-    </div>`;
+  const table=ps.map((v,j)=>'<tr><td class="mut">'+String(j+1).padStart(2,'0')+'</td><td>'+field(sel,j,'Label',v.Label,80,'Nom position '+(j+1))+'</td><td><span class="st '+(v.Input?'ok':'idle')+'" title="'+esc(v.Input?'Entrée associée':'Non associée')+'">'+(v.Input?'✓':'—')+'</span></td><td><button type="button" class="btn s" data-rot-learn="'+sel+':'+j+'" '+(locked||!S.rotary.captureAvailable?'disabled':'')+'>Apprendre</button></td></tr>'+
+    (UI.rotLearn?.i===sel&&UI.rotLearn?.j===j?'<tr class="rot-capture"><td colspan="4">'+rotaryLearnButtons(sel,j)+'</td></tr>':'')).join('');
+  const groupPanel=group?'<div class="rot-group stack"><div class="row"><div class="t"><b>Apprentissage des positions</b></div><span>'+group.inputs.length+' / '+ps.length+'</span></div><div class="bar"><i style="width:'+(group.inputs.length/ps.length*100)+'%"></i></div><div class="rot-progress">'+ps.map((_,j)=>'<span class="'+(j<group.inputs.length?'done':j===group.inputs.length?'next':'')+'">'+String(j+1).padStart(2,'0')+(j<group.inputs.length?' ✓':'')+'</span>').join('')+'</div><b>Tourne le rotary sur la position '+(group.inputs.length+1)+'</b><p class="mut small">'+esc(group.message||'Attends la détection avant de tourner au cran suivant.')+'</p><div class="btns"><button type="button" class="btn s" data-rot-stop>Annuler l’apprentissage</button></div></div>':'';
+  return '<div class="page"><div class="display-head"><h1>Mes rotaries</h1><div class="btns"><span class="mut small" style="align-self:center">'+cfg.length+' / 4</span><button type="button" class="btn p s" data-rot-add '+(locked||cfg.length>=4?'disabled':'')+'>+ Ajouter</button></div></div>'+
+    '<div class="rot-list">'+(list||'<p class="display-empty">Aucun rotary configuré.</p>')+'</div>'+
+    (UI.rotRemove!=null?'<section class="card stack"><p class="note">Retirer ce rotary ? Les suivants sont renumérotés. Vérifie leurs affichages individuels après enregistrement.</p><div class="btns"><button class="btn s" data-rot-remove-cancel>Annuler</button><button class="btn p s" data-rot-remove-confirm>Confirmer le retrait</button></div></section>':'')+
+    (c?'<section class="card stack"><h2>'+esc(c.Name||'Rotary '+(sel+1))+'</h2><div class="rot-fields"><label class="mut small">Nom du rotary'+field(sel,-1,'Name',c.Name,80,'Nom du rotary')+'</label><label class="mut small">Nombre de positions<select class="field" data-rot-size="'+sel+'" '+disabled+'>'+Array.from({length:11},(_,j)=>choice(j+2,ps.length,j+2)).join('')+'</select></label><label class="mut small">Mode d’affichage<select class="field" data-rot-field="Mode" data-r="'+sel+'" data-p="-1" '+disabled+'>'+['Permanent','Temporaire','Dashboard uniquement'].map((m,j)=>choice(j,c.Mode,m)).join('')+'</select></label><label class="mut small">Dans la Black Box<select class="field" data-rot-field="ShowInBlackBox" data-r="'+sel+'" data-p="-1" '+disabled+'><option value="0" '+(!c.ShowInBlackBox?'selected':'')+'>Non</option><option value="1" '+(c.ShowInBlackBox?'selected':'')+' '+(!c.ShowInBlackBox&&cfg.filter(x=>x.ShowInBlackBox).length>=2?'disabled':'')+'>Oui</option></select></label>'+
+      (+c.Mode===1?'<label class="mut small">Durée<select class="field" data-rot-field="Seconds" data-r="'+sel+'" data-p="-1" '+disabled+'>'+Array.from({length:10},(_,j)=>choice(j+1,c.Seconds,(j+1)+' s')).join('')+'</select></label>':'')+'</div><div class="row"><div class="t"><b>Positions</b></div><button type="button" class="btn p s" data-rot-all="'+sel+'" '+(locked||!S.rotary.captureAvailable?'disabled':'')+'>Apprendre toutes les positions</button></div>'+groupPanel+'<table class="rot-table"><thead><tr><th>N°</th><th>Nom affiché</th><th>Associé</th><th>Commande</th></tr></thead><tbody>'+table+'</tbody></table><details data-rot-advanced '+(UI.rotAdvanced?'open':'')+'><summary>Réglages avancés</summary><p class="mut small">Propriétés SimHub et identifiants de widgets (facultatifs).</p>'+ps.map((v,j)=>'<div class="rot-advanced-row"><span>'+String(j+1).padStart(2,'0')+'</span><label class="mut small">Propriété'+field(sel,j,'Input',v.Input,250,'Propriété position '+(j+1))+'</label><label class="mut small">Widget'+field(sel,j,'Widget',v.Widget,80,'Widget position '+(j+1))+'</label></div>').join('')+'</details></section>':'')+
+    (UI.rotDraft?'<div class="btns" style="justify-content:flex-end"><button type="button" class="btn" data-rot-cancel '+(locked?'disabled':'')+'>Annuler</button><button type="button" class="btn p" data-rot-save '+(locked?'disabled':'')+'>Enregistrer</button></div>':'')+'</div>';
 }
-
 function rotaryLearnButtons(i,j){
-  const c=S.rotary?.capture, target=UI.rotLearn;
-  const mine=target && target.i===i && target.j===j;
-  if(!mine)return '<button type="button" class="btn s" data-rot-learn="'+i+':'+j+'" '+(!S.rotary?.captureAvailable||UI.offline||UI.rotSaving?'disabled':'')+'>Apprendre</button>';
-  const matching=c && c.ticket===target.ticket;
-  const ready=matching && !!c.property;
-  return '<div class="btns">'+(ready?'<button type="button" class="btn p s" data-rot-use>Utiliser cette entrée</button><span class="mut small">Entrée détectée</span>':matching&&!c.armed?'<span class="mut small">Délai dépassé, réessaie.</span>':'<span class="mut small">Tourne le rotary sur cette position et laisse-le en place.</span>')+
-    '<button type="button" class="btn s" data-rot-stop>Annuler</button></div>';
+ const c=S.rotary?.capture,t=UI.rotLearn,matching=c&&t&&c.ticket===t.ticket,ready=matching&&!!c.property;
+ return '<div class="btns">'+(ready?'<button type="button" class="btn p s" data-rot-use>Utiliser cette entrée</button><span class="mut small">Entrée détectée</span>':matching&&!c.armed?'<span class="mut small">Délai dépassé, réessaie.</span>':'<span class="mut small">Tourne sur cette position et laisse-la en place.</span>')+'<button type="button" class="btn s" data-rot-stop>Annuler</button></div>';
 }
-
+function rotaryDuplicate(property,i,j,groupInputs=null){
+ const input=String(property||'').toLowerCase(),cfg=UI.rotDraft||S.rotary?.config||[];
+ return !input||cfg.some((r,ri)=>r.Positions.some((p,pi)=>!(ri===i&&(groupInputs!==null||pi===j))&&String(p.Input||'').toLowerCase()===input))||
+   (groupInputs||[]).some(p=>p.toLowerCase()===input);
+}
+function cancelRotaryCapture(){
+ const active=UI.rotGroup||UI.rotLearn||UI.rotStarting;
+ UI.rotGroup=null;UI.rotLearn=null;UI.rotStarting=null;
+ if(active)act({do:'rotaryCancel'},true);
+}
+async function armRotaryGroup(group){
+ group.ticket=null;
+ const answer=await act({do:'rotaryLearn'},true);
+ if(UI.rotGroup!==group)return;
+ if(!answer.ok){UI.rotGroup=null;render();return;}
+ group.ticket=answer.ticket;group.message=group.message||'Attends la détection avant de tourner au cran suivant.';render();requestRefresh();
+}
+function advanceRotaryGroup(){
+ const group=UI.rotGroup,c=S?.rotary?.capture;
+ if(!group||group.ticket==null||!c||c.ticket!==group.ticket||UI.page!=='rotary')return;
+ if(c.armed)return;
+ group.ticket=null;
+ if(!c.property){UI.rotGroup=null;toast('Apprentissage interrompu : délai dépassé. Associations précédentes conservées.',true);render();return;}
+ if(rotaryDuplicate(c.property,group.i,-1,group.inputs)){group.message='Entrée déjà utilisée. Tourne sur le bon cran.';armRotaryGroup(group);return;}
+ group.inputs.push(c.property);group.message='Attends la détection avant de tourner au cran suivant.';
+ const positions=rotaryDraft()[group.i]?.Positions;
+ if(!positions){UI.rotGroup=null;return;}
+ if(group.inputs.length===positions.length){positions.forEach((p,j)=>p.Input=group.inputs[j]);UI.rotGroup=null;act({do:'rotaryCancel'},true);toast('Toutes les positions sont associées. Vérifie puis enregistre.');render();return;}
+ armRotaryGroup(group);render();
+}
 function rotaryDraft(){
   if(!UI.rotDraft)UI.rotDraft=JSON.parse(JSON.stringify(S.rotary?.config||[]));
   return UI.rotDraft;
 }
 function rotaryEdit(t){
-  if(t.dataset.rotField===undefined || UI.rotSaving)return false;
+  if(t.dataset.rotField===undefined || UI.rotSaving || UI.rotGroup || UI.rotLearn || UI.rotStarting)return false;
   const c=rotaryDraft()[+t.dataset.r], p=+t.dataset.p, key=t.dataset.rotField;
   if(!c)return true;
   const target=p<0?c:c.Positions[p];
@@ -1109,43 +1128,47 @@ document.addEventListener('click', async (e) => {
   if (d.go) { if (UI.guide) { UI.guide = false; act({ do: UI.step === 3 ? 'guideDone' : 'guideLater' }, true); } if (d.commandmode) UI.commandMode = 'commands'; navigate(d.go); return; }
   if (d.dashfilter) { UI.dashFilter = d.dashfilter; render(); return; }
   if (d.commandmode) { UI.commandMode = 'commands'; if (d.commandmode === 'deck') navigate('deck'); else render(); return; }
-  if(d.rotOpen!==undefined||d.rotPosition!==undefined||d.rotAdd!==undefined){
-    if(UI.rotSaving)return;
-    if(UI.rotLearn){UI.rotLearn=null;act({do:'rotaryCancel'},true);}
-    if(d.rotAdd!==undefined){const a=rotaryDraft();if(a.length<4){a.push({Name:'Rotary '+(a.length+1),Mode:0,Seconds:2,Positions:Array.from({length:12},(_,j)=>newRotaryPosition(j))});UI.rotSelected=a.length-1;UI.rotPosition=0;}}
-    else if(d.rotOpen!==undefined){UI.rotSelected=UI.rotSelected===+d.rotOpen?-1:+d.rotOpen;UI.rotPosition=0;}
-    else {UI.rotPosition=Math.max(0,+d.rotPosition);}
+  if(d.rotOpen!==undefined||d.rotAdd!==undefined){
+    if(UI.rotSaving||UI.rotGroup||UI.rotLearn||UI.rotStarting)return;
+    UI.rotRemove=null;
+    if(d.rotAdd!==undefined){const a=rotaryDraft();if(a.length<4){a.push({Name:'Rotary '+(a.length+1),Mode:0,Seconds:2,Positions:Array.from({length:12},(_,j)=>newRotaryPosition(j))});UI.rotSelected=a.length-1;}}
+    else UI.rotSelected=+d.rotOpen;
     UI.rotAdvanced=false;render();return;
   }
+  if(d.rotRemove!==undefined){if(UI.rotSaving||UI.rotGroup||UI.rotLearn||UI.rotStarting)return;UI.rotRemove=+d.rotRemove;render();return;}
+  if(d.rotRemoveCancel!==undefined){UI.rotRemove=null;render();return;}
+  if(d.rotRemoveConfirm!==undefined){if(UI.rotRemove==null||UI.rotSaving||UI.rotGroup||UI.rotLearn||UI.rotStarting)return;const a=rotaryDraft();a.splice(UI.rotRemove,1);UI.rotSelected=a.length?Math.min(UI.rotRemove,a.length-1):-1;UI.rotRemove=null;render();return;}
+  if(d.rotAll!==undefined){
+    if(UI.offline||UI.rotSaving||UI.rotGroup||UI.rotLearn||UI.rotStarting||!S.rotary?.captureAvailable)return;
+    const i=+d.rotAll;if(!rotaryDraft()[i])return;
+    const group={i,inputs:[],ticket:null,message:'Tourne jusqu’au premier cran après le début de la capture.'};
+    UI.rotGroup=group;render();await armRotaryGroup(group);return;
+  }
   if(d.rotLearn!==undefined){
-    if(UI.offline||UI.rotSaving||!S.rotary?.captureAvailable)return;
-    const [i,j]=d.rotLearn.split(':').map(Number);
-    rotaryDraft();
-    const a=await act({do:'rotaryLearn'});
-    if(a.ok){UI.rotLearn={i,j,ticket:a.ticket};render();}
-    return;
+    if(UI.offline||UI.rotSaving||UI.rotGroup||UI.rotLearn||UI.rotStarting||!S.rotary?.captureAvailable)return;
+    const [i,j]=d.rotLearn.split(':').map(Number);rotaryDraft();
+    const starting={i,j};UI.rotStarting=starting;render();
+    const answer=await act({do:'rotaryLearn'});
+    if(UI.rotStarting!==starting)return;UI.rotStarting=null;
+    if(answer.ok)UI.rotLearn={i,j,ticket:answer.ticket};
+    render();return;
   }
   if(d.rotUse!==undefined){
     const l=UI.rotLearn,c=S.rotary?.capture;
-    if(l && c?.ticket===l.ticket && c.property && rotaryDraft()[l.i]?.Positions[l.j]){
-      rotaryDraft()[l.i].Positions[l.j].Input=c.property;
-      UI.rotLearn=null;
-      act({do:'rotaryCancel'},true);render();
+    if(l&&c?.ticket===l.ticket&&c.property&&rotaryDraft()[l.i]?.Positions[l.j]){
+      if(rotaryDuplicate(c.property,l.i,l.j)){toast('Entrée déjà associée à une autre position.',true);cancelRotaryCapture();render();return;}
+      rotaryDraft()[l.i].Positions[l.j].Input=c.property;cancelRotaryCapture();render();
     }
     return;
   }
-  if(d.rotStop!==undefined){UI.rotLearn=null;act({do:'rotaryCancel'},true);render();return;}
-  if (d.rotSave !== undefined) {
-    if(UI.rotSaving||UI.offline)return;
-    UI.rotLearn=null;
-    UI.rotSaving=true;
-    const config=rotaryDraft(); render();
+  if(d.rotStop!==undefined){cancelRotaryCapture();render();return;}
+  if(d.rotSave!==undefined){
+    if(UI.rotSaving||UI.offline||UI.rotGroup||UI.rotLearn||UI.rotStarting)return;
+    UI.rotSaving=true;const config=rotaryDraft();render();
     const answer=await act({do:'rotarySave',config});
-    UI.rotSaving=false;
-    if(answer.ok){if(S.rotary)S.rotary.config=JSON.parse(JSON.stringify(config));UI.rotDraft=null;}
-    render(); return;
+    UI.rotSaving=false;if(answer.ok){if(S.rotary)S.rotary.config=JSON.parse(JSON.stringify(config));UI.rotDraft=null;UI.rotRemove=null;}render();return;
   }
-  if(d.rotCancel !== undefined){UI.rotDraft=null;UI.rotLearn=null;UI.rotSelected=-1;UI.rotPosition=0;act({do:'rotaryCancel'},true);render();return;}
+  if(d.rotCancel!==undefined){if(UI.rotSaving)return;cancelRotaryCapture();UI.rotDraft=null;UI.rotSelected=undefined;UI.rotRemove=null;render();return;}
   if(d.displayPicker!==undefined){if(UI.displayDraft||UI.displaySaving)return;UI.displayPicker=!UI.displayPicker;render();return;}
   if(d.displayAdd!==undefined){if(UI.displayDraft||UI.displaySaving)return;UI.displayAdd=d.displayAdd;UI.displayOpen=d.displayAdd;UI.displayPicker=false;UI.displayRemoved=null;render();return;}
   if(d.displayOpen!==undefined){if(UI.displayDraft||UI.displaySaving)return;UI.displayOpen=UI.displayOpen===d.displayOpen?null:d.displayOpen;UI.displayAdd=null;UI.displayPicker=false;UI.displayRemoved=null;render();return;}
@@ -1191,8 +1214,7 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('change', (e) => {
   const t = e.target;
   if(displayEdit(t)){t.blur();render();return;}
-  if(t.dataset.rotCount!==undefined){if(UI.rotLearn){UI.rotLearn=null;act({do:'rotaryCancel'},true);}const a=rotaryDraft(),n=+t.value;while(a.length<n)a.push({Name:'Rotary '+(a.length+1),Mode:0,Seconds:2,Positions:Array.from({length:12},(_,j)=>newRotaryPosition(j))});a.length=n;UI.rotSelected=n?Math.min(Math.max(0,UI.rotSelected??0),n-1):-1;UI.rotPosition=0;t.blur();render();return;}
-  if(t.dataset.rotSize!==undefined){if(UI.rotLearn){UI.rotLearn=null;act({do:'rotaryCancel'},true);}const ps=rotaryDraft()[+t.dataset.rotSize].Positions,n=+t.value;while(ps.length<n)ps.push(newRotaryPosition(ps.length));ps.length=n;UI.rotPosition=Math.min(UI.rotPosition||0,n-1);t.blur();render();return;}
+  if(t.dataset.rotSize!==undefined){if(UI.rotGroup||UI.rotLearn||UI.rotStarting||UI.rotSaving)return;const ps=rotaryDraft()[+t.dataset.rotSize].Positions,n=+t.value;while(ps.length<n)ps.push(newRotaryPosition(ps.length));ps.length=n;t.blur();render();return;}
   if(rotaryEdit(t)){if(t.tagName==='SELECT'){t.blur();render();}return;}
   if (t.dataset && t.dataset.rename !== undefined) act({ do: 'rename', i: +t.dataset.rename, name: t.value }, true);
   if (t.dataset && t.dataset.ptrack !== undefined) { act({ do: 'track', track: t.value }, true); t.blur(); }
@@ -1215,7 +1237,7 @@ document.addEventListener('toggle', (e) => { if(e.target.dataset?.diagAdvanced!=
 document.addEventListener('toggle', (e) => { if (e.target.dataset && e.target.dataset.perfopen !== undefined) UI.perfOpen = e.target.open; }, true);
 // « Prochain arrêt » stays open across the screen's refreshes (each poll rebuilds the page).
 document.addEventListener('toggle', (e) => { const i = e.target.dataset && e.target.dataset.pitopen; if (i !== undefined) { UI.pitOpen = UI.pitOpen || {}; UI.pitOpen[i] = e.target.open; } }, true);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = ''; if (wantsCommands() && bbCache) UI.bbStale = true; requestRefresh(); } else if(S&&!WIN) renderUpdateNotice(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = ''; if (wantsCommands() && bbCache) UI.bbStale = true; requestRefresh(); } else if(S&&!WIN){if(UI.rotGroup||UI.rotLearn||UI.rotStarting){cancelRotaryCapture();render();}renderUpdateNotice();} });
 poll();
 </script>
 </body>
