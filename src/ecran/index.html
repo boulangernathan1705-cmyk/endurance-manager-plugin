@@ -277,9 +277,9 @@ function navigate(page) {
   if (!wasCommands && wantsCommands()) UI.bbStale = !!bbCache;
   last = ''; render(); return requestRefresh();
 }
-const UI = { page: load('page') || 'home', tip: null, guide: false, step: 0, offline: false, lastError: '' };
+const UI = { page: canonicalPage(load('page') || 'home'), tip: null, guide: false, step: 0, offline: false, lastError: '' };
 // #profils opens a page, #guide:2 the guide at a step (the pictures made by the CI, tests/Preview).
-(() => { const [pg, st] = location.hash.slice(1).split(':'); if (pg === 'guide') { UI.guide = true; UI.step = +st || 0; UI.seenGuide = true; } else if (pg) { UI.page = pg; UI.seenGuide = true; } })();
+(() => { const [pg, st] = location.hash.slice(1).split(':'); if (pg === 'guide') { UI.guide = true; UI.step = +st || 0; UI.seenGuide = true; } else if (pg) { UI.page = canonicalPage(pg); UI.seenGuide = true; } })();
 // ?fenetre=maj / ?fenetre=installee: the small update window (UpdateWindow.cs).
 const WIN = new URLSearchParams(location.search).get('fenetre');
 if (WIN) { document.body.classList.add('win'); UI.seenGuide = true; }
@@ -434,7 +434,7 @@ async function poll() {
     if (!WIN && !bbPrefetched && next.bb?.running) pollAgain = true;
     if (!WIN && next.go) {
       if (UI.goN !== undefined && next.go.n !== UI.goN && next.go.page) {
-        UI.page = next.go.page; save('page', UI.page); UI.bbStale = wantsCommands() && !!bbCache && !askBB; pollAgain = true;
+        UI.page = canonicalPage(next.go.page); save('page', UI.page); UI.bbStale = wantsCommands() && !!bbCache && !askBB; pollAgain = true;
       }
       UI.goN = next.go.n;
     }
@@ -530,7 +530,7 @@ function renderNav() {
 function sectionTabs(){
   const n=sectionOf(UI.page);
   if(n.key==='home')return '';
-  const visible=n.pages;
+  const visible=n.pages;if(visible.length<2)return '';
   return '<div class="tabs section-tabs" aria-label="'+esc(n.label)+'">'+visible.map(([k,name])=>'<button type="button" class="tab" data-go="'+k+'" '+(UI.page===k?'aria-selected="true"':'aria-selected="false"')+'>'+esc(name)+'</button>').join('')+'</div>';
 }
 function cockpitButtons(){
@@ -580,12 +580,12 @@ function taskList() {
   return `<div style="display:flex;align-items:center;gap:12px"><div class="bar" style="flex:1"><i style="width:${Math.round(ready * 100 / tasks.length)}%"></i></div><b class="small">${ready} sur ${tasks.length} prêt${ready > 1 ? 's' : ''}</b></div>${rows}${deck}`;
 }
 // What went to the site and what waits (Sync.cs, Report.cs): nothing is lost while the site cannot be reached.
-function syncCard() {
+function syncCard(technical = true) {
   const y = S.sync || {}, r = y.reports || {};
   return `<section class="card stack"><h2>Envois au site</h2>
     ${health('Séances (Télémétrie Mémo)', y.waiting ? y.waiting + ' en attente' : 'Rien en attente', (y.lastSent ? 'Dernier envoi le ' + y.lastSent + '. ' : 'Aucun envoi depuis le lancement. ') + (y.held ? y.held + ' gardée(s) pour un autre code, jamais envoyée(s) avec celui-ci. ' : '') + (y.lastRefusal ? 'Dernier refus : ' + y.lastRefusal : ''))}
-    ${health('Rapports (Aide au développement)', !r.on ? 'Coupé' : r.waiting ? r.waiting + ' en attente' : 'Rien en attente', (r.lastSent ? 'Dernier envoi à ' + r.lastSent + '. ' : '') + (r.held ? r.held + ' gardé(s) pour un autre code. ' : '') + (r.refused ? r.refused + ' refusé(s) par le site' + (r.lastRefusal ? ' : ' + r.lastRefusal : '') + '. ' : ''))}
-    ${r.waiting || r.held || r.refused ? `<div class="btns">${armed('reportsDelete', 'Supprimer les rapports en attente', 'Confirmer la suppression')}<button class="btn s" data-act="folder">Ouvrir le dossier</button></div>` : ''}
+    ${technical?health('Rapports (Aide au développement)', !r.on ? 'Coupé' : r.waiting ? r.waiting + ' en attente' : 'Rien en attente', (r.lastSent ? 'Dernier envoi à ' + r.lastSent + '. ' : '') + (r.held ? r.held + ' gardé(s) pour un autre code. ' : '') + (r.refused ? r.refused + ' refusé(s) par le site' + (r.lastRefusal ? ' : ' + r.lastRefusal : '') + '. ' : '')):''}
+    ${technical && (r.waiting || r.held || r.refused) ? `<div class="btns">${armed('reportsDelete', 'Supprimer les rapports en attente', 'Confirmer la suppression')}<button class="btn s" data-act="folder">Ouvrir le dossier</button></div>` : ''}
     <p class="mut small">Rien n’est perdu si le site ne répond pas : tout part au retour de la connexion. Changer de code ne renvoie jamais les envois d’un autre code.</p></section>`;
 }
 // Mesure avancée (Perf.cs): the plugin's own timings on this PC, while the pilot drives. Off by default.
@@ -679,7 +679,7 @@ function rotaryPage(){
     
     <details data-rot-advanced ${UI.rotAdvanced?'open':''}><summary>Réglages avancés de cette position</summary><div class="stack">${field(sel,pos,'Input',p.Input,'Propriété SimHub (saisie manuelle)',250)}${field(sel,pos,'Widget',p.Widget,'Identifiant du widget (facultatif)',80)}</div></details></section>`:''}</section>`:''}
     ${UI.rotDraft?`<section class="card"><div class="btns"><button type="button" class="btn p" data-rot-save ${busy?'disabled':''}>Enregistrer</button><button type="button" class="btn" data-rot-cancel ${UI.rotSaving?'disabled':''}>Annuler</button></div></section>`:''}
-    <div></div></div>`;
+    </div>`;
 }
 
 function rotaryLearnButtons(i,j){
@@ -795,7 +795,7 @@ const PAGES = {
     return '<div class="page">'+plain('','Mon équipe','Facultatif : les outils locaux fonctionnent sans compte.')+
       stateCard('Connexion au site',esc(S.site.detail),S.site.state,S.site.title)+
       '<section class="card stack"><h2>Compte</h2><div class="btns"><button class="btn p" data-act="paste">Coller mon code</button><button class="btn" data-site="/fiches-combo.html">Ouvrir le site</button>'+(S.site.linked?'<button class="btn s" data-act="linkCheck">Vérifier la connexion</button>':'')+'</div><p class="mut small">Sur le site : Fiches combo → Relier SimHub → Créer mon code.</p></section>'+
-      '<section class="card stack"><h2>Mes partages</h2>'+moduleRows(['memo','equipe'])+'<div class="row"><div class="t"><b>Télémétrie Mémo</b><div class="mut small">'+esc(S.memo)+'</div></div><button class="btn s" data-site="/fiches-combo.html" '+(S.site.linked?'':'disabled')+'>Voir les fiches</button></div><div class="row"><div class="t"><b>Mur équipages</b><div class="mut small">'+esc(S.equipe)+'</div></div><button class="btn s" data-site="/mur.html" '+(S.site.linked?'':'disabled')+'>Voir le mur</button></div></section>'+syncCard()+'</div>';
+      '<section class="card stack"><h2>Mes partages</h2>'+moduleRows(['memo','equipe'])+'<div class="row"><div class="t"><b>Télémétrie Mémo</b><div class="mut small">'+esc(S.memo)+'</div></div><button class="btn s" data-site="/fiches-combo.html" '+(S.site.linked?'':'disabled')+'>Voir les fiches</button></div><div class="row"><div class="t"><b>Mur équipages</b><div class="mut small">'+esc(S.equipe)+'</div></div><button class="btn s" data-site="/mur.html" '+(S.site.linked?'':'disabled')+'>Voir le mur</button></div></section>'+syncCard(false)+'</div>';
   },
   settings() {
     return '<div class="page">'+plain('Paramètres','Mes modules','Active uniquement ce dont tu as besoin.')+
@@ -820,7 +820,7 @@ const PAGES = {
       const installed = catalogue.find(d => d.key === x.key);
       const status = !installed ? 'Vérification…' : installed.present ? 'Installé' : 'À installer';
       return `<div class="row" style="align-items:flex-start;flex-wrap:wrap"><img class="prev" src="dashs/${x.img}" alt="Aperçu : ${esc(x.name)}" loading="lazy" style="width:${x.key === 'banner' ? 260 : 150}px">
-        <div class="t" style="min-width:180px"><b>${esc(x.name)}</b><div class="mut small">${esc(x.desc)}</div><div class="btns" style="margin-top:8px;align-items:center"><span class="pill${installed?.present ? ' on' : ''}">${status}</span>${x.page ? '' : ''}</div></div></div>`;
+        <div class="t" style="min-width:180px"><b>${esc(x.name)}</b><div class="mut small">${esc(x.desc)}</div><div class="btns" style="margin-top:8px;align-items:center"><span class="pill${installed?.present ? ' on' : ''}">${status}</span></div></div></div>`;
     };
     return `<div class="page">${plain('Pour moi · 01', 'Dashs & Overlays', 'Tes affichages Endurance Manager, au même endroit.')}
       <section class="card stack">
@@ -903,17 +903,7 @@ const PAGES = {
     return top + `${stale ? `<p class="note" role="status">${unavailable || UI.offline ? 'Données précédentes : actualisation impossible.' : 'Actualisation des commandes…'} Les actions sont temporairement indisponibles.</p><div class="btns"><button class="btn s" data-refresh>Actualiser</button><button class="btn s" data-go="diagnostic">Diagnostic</button></div>` : ''}<fieldset style="border:0;padding:0;margin:0;min-width:0;display:grid;gap:16px" ${stale ? 'disabled' : ''}>
       <div class="grid g3">${lmuCard}${mapCard}${outCard}</div>
       ${garage}
-      <div class="grid g3">
-        <section class="card stepc"><div class="top"><span class="num">1</span><h2>Coche tes commandes</h2></div>
-          <p class="mut small">Seulement celles que tu veux sur un bouton. Cocher n’envoie rien au jeu.</p>
-          <p><b>${on.length}</b> <span class="mut">cochée${on.length > 1 ? 's' : ''} sur ${rows.length} · ${todo} à préparer · ${on.filter(BBF.nobutton).length} sans bouton</span></p></section>
-        <section class="card stepc"><div class="top"><span class="num">2</span><h2>Prépare LMU</h2></div>
-          <p class="mut small">Pour Voiture, Caméra et Poste. Le stand marche tout de suite. Seule la colonne Secondaire de LMU est utilisée.</p>
-          <div class="btns"><button type="button" class="btn p" data-bb="bbPrepare" ${pr.busy ? 'disabled' : ''}>Préparer LMU${todo ? ' · ' + todo : ''}</button></div></section>
-        <section class="card stepc"><div class="top"><span class="num">3</span><h2>Relie tes boutons</h2></div>
-          <p class="mut small">Associe chaque commande à un bouton dans Control Mapper. Les noms existants y sont conservés (« FMT - famille - commande »).</p>
-          <div class="btns"><button type="button" class="btn" data-bb="bbMapper">Ouvrir Control Mapper</button></div></section>
-      </div>
+      <section class="card stack"><div class="row"><div class="t"><b>${on.length} commandes sélectionnées</b><div class="mut small">${todo} à préparer · ${on.filter(BBF.nobutton).length} sans bouton associé</div></div><div class="btns"><button type="button" class="btn p" data-bb="bbPrepare" ${pr.busy?'disabled':''}>Préparer LMU${todo?' · '+todo:''}</button><button type="button" class="btn" data-bb="bbMapper">Ouvrir Control Mapper</button></div></div><details><summary>Première configuration</summary><p class="mut small">Coche les commandes souhaitées, prépare LMU (seule la colonne secondaire est utilisée), puis associe les boutons dans Control Mapper. Les commandes de stand sont disponibles directement.</p></details></section>
       ${prep}
       <section class="card stack">${bbTabs(rows)}
         <div class="toolbar"><input class="field" id="bbq" placeholder="Rechercher une commande…" value="${esc(UI.bbq || '')}">${bbFilters(rows)}${g.test ? `<span class="mut small">${esc(g.test)}</span>` : ''}</div>

@@ -72,7 +72,7 @@ const state = (over = {}) => Object.assign({
 }, over);
 
 // The fake plugin: /etat answers the current state (or hangs when asked to), /action records what it got.
-let current = state(), hang = false, visit = 0;
+let current = state({guideFinished:false}), hang = false, visit = 0;
 const actions = [], queries = [];
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -87,6 +87,7 @@ const server = createServer((req, res) => {
     return;
   }
   const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+  if(file.startsWith('fonts/')) { try {const data=readFileSync(new URL('../mur/'+file,root));res.writeHead(200,{'content-type':'font/woff2'});res.end(data);} catch {res.writeHead(404);res.end();} return; }
   try { const data = readFileSync(new URL(file, root)); res.writeHead(200, { 'content-type': file.endsWith('.html') ? 'text/html; charset=utf-8' : file.endsWith('.svg') ? 'image/svg+xml' : 'image/jpeg' }); res.end(data); }
   catch { res.writeHead(404); res.end(); }
 });
@@ -175,7 +176,7 @@ try {
   await page.click('[data-display-add="wall"]');
   await page.waitForSelector('[data-display-field="Monitor"][data-tool="wall"]');
   await page.selectOption('[data-display-field="Monitor"][data-tool="wall"]','DISPLAY2');
-  await page.check('[data-display-field="Auto"][data-tool="wall"]');
+  await page.selectOption('[data-display-field="LaunchMode"][data-tool="wall"]','track');
   await page.click('[data-display-picker]');
   await page.click('[data-display-add="rotary"]');
   await page.selectOption('[data-display-field="Monitor"][data-tool="rotary"]','DISPLAY1');
@@ -190,7 +191,7 @@ try {
   await page.click('[data-display-save]');
   await page.waitForTimeout(500);
   const displaySave=actions.filter(a=>a.do==='displaySave').at(-1);
-  check(displaySave?.config.some(a=>a.Tool==='wall'&&a.Monitor==='DISPLAY2'&&a.Auto),'écrans : affectation et démarrage auto enregistrés');
+  check(displaySave?.config.some(a=>a.Tool==='wall'&&a.Monitor==='DISPLAY2'&&a.AutoTrack&&!a.Auto),'écrans : affectation et lancement en piste enregistrés');
   check(displaySave?.config.some(a=>a.Tool==='rotary'&&a.Corner==='free'&&a.X===35&&a.Y===70&&a.Scale===125),'écrans : position libre et taille enregistrées');
   check(await page.locator('[data-display-field="Monitor"]').count()===0,'affichages : détails repliés après sauvegarde');
   await page.goto(at('home'));
@@ -200,6 +201,13 @@ try {
   await page.click('[data-display-close="all"]');
   await page.waitForTimeout(500);
   check(actions.some(a=>a.do==='displayLaunch'&&a.tool==='all')&&actions.some(a=>a.do==='displayClose'&&a.tool==='all'),'écrans : lancement et fermeture groupés');
+  await page.goto(at('displays'));
+  await page.waitForSelector('[data-display-open="wall"]');
+  await page.click('[data-display-open="wall"]');
+  await page.click('[data-display-remove="wall"]');
+  await page.click('[data-display-save]');
+  await page.waitForTimeout(500);
+  check(!actions.filter(a=>a.do==='displaySave').at(-1).config.some(a=>a.Tool==='wall'),'écrans : retrait confirmé, autres affectations conservées');
   // Mur: the QR code says the network address with its key.
   await page.goto(at('mur'));
   await page.waitForSelector('svg.qr');
@@ -225,6 +233,9 @@ try {
   for (const width of [1280, 860]) {
     await page.setViewportSize({ width, height: 820 });
     await page.goto(at('diagnostic'));
+    await page.waitForSelector('[data-developer]');
+    check(await page.locator('[data-perfopen]').count()===0,'assistance : benchmark masqué par défaut');
+    await page.click('[data-developer]');
     await page.waitForSelector('[data-perfopen]', {state:'attached'});
     await page.evaluate(() => document.querySelectorAll('[data-diag-advanced], [data-perfopen], [data-perfopen] details').forEach((d) => { d.open = true; }));
     await page.waitForTimeout(200);
@@ -255,7 +266,10 @@ try {
   // A stopped measure: export CSV / JSON, copy, reset after confirmation.
   current = state({ perf: Object.assign({}, state().perf, { on: false, stoppedAt: '2026-11-28 21:21:00' }) });
   await page.goto(at('diagnostic'));
-  await page.waitForSelector('[data-perfopen]', {state:'attached'});
+  await page.waitForSelector('[data-developer]');
+    check(await page.locator('[data-perfopen]').count()===0,'assistance : benchmark masqué par défaut');
+    await page.click('[data-developer]');
+    await page.waitForSelector('[data-perfopen]', {state:'attached'});
   await page.evaluate(() => { document.querySelector('[data-diag-advanced]').open = true; document.querySelector('[data-perfopen]').open = true; });
   actions.length = 0;
   await page.click('[data-perfexport="csv"]'); await page.click('[data-perfexport="json"]');

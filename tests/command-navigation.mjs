@@ -5,7 +5,7 @@ const html = readFileSync(new URL('../src/ecran/index.html', import.meta.url), '
 const js = html.split('<script>')[1].split('</script>')[0];
 new Function(js);
 const between = (start, end) => js.slice(js.indexOf(start), js.indexOf(end, js.indexOf(start)));
-const source = between("let S = null, last = '';", 'const UI =') + between('async function poll() {', 'async function act(');
+const source = between('const canonicalPage =', 'const sectionOf =') + between("let S = null, last = '';", 'const UI =') + between('async function poll() {', 'async function act(');
 const run = new Function('assert', `
 return (async () => {
   const WIN = false, UI = { page:'home', seenGuide:true }, document = {hidden:false};
@@ -34,7 +34,7 @@ return (async () => {
   replies.push(new Error('offline'));await poll();assert.equal(UI.offline,true);assert.equal(UI.bbStale,true);
   replies.push(state(false)); await poll();assert.equal(bbCache,null);assert.equal(UI.offline,false);assert.equal(UI.bbStale,false);
   // The new top-level destinations must not request unrelated diagnostics or command rows.
-  replies.push(state(false)); await navigate('commands'); assert.equal(calls.at(-1),'/etat?rotary=1');
+  replies.push(state(false)); await navigate('commands'); assert.equal(calls.at(-1),'/etat?bb=1&rows=1'); assert.equal(UI.page,'bb');
   replies.push(state(false)); await navigate('displays'); assert.equal(calls.at(-1),'/etat?displays=1');
   replies.push(state(false)); await navigate('team'); assert.equal(calls.at(-1),'/etat');
   replies.push(state(false)); await navigate('settings'); assert.equal(calls.at(-1),'/etat');
