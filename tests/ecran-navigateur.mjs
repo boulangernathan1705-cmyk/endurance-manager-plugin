@@ -190,6 +190,9 @@ try {
   await page.waitForSelector('[data-display-field="Monitor"][data-tool="wall"]');
   await page.selectOption('[data-display-field="Monitor"][data-tool="wall"]','DISPLAY2');
   await page.selectOption('[data-display-field="LaunchMode"][data-tool="wall"]','track');
+  check(await page.locator('[data-display-picker]').isDisabled(),'affichages : un seul éditeur non enregistré à la fois');
+  await page.click('[data-display-save]');
+  await page.waitForTimeout(500);
   await page.click('[data-display-picker]');
   await page.click('[data-display-add="rotary"]');
   await page.selectOption('[data-display-field="Monitor"][data-tool="rotary"]','DISPLAY1');
@@ -201,6 +204,11 @@ try {
   await page.waitForTimeout(500);
   const preview=actions.filter(a=>a.do==='displayPreview').at(-1);
   check(preview?.assignment.X===35&&preview.assignment.Y===70&&preview.assignment.Scale===125,'écrans : aperçu libre avant enregistrement');
+  check(await page.locator('.display-editor [data-display-save]').count()===1,'affichages : actions dans l’éditeur');
+  check(await page.locator('[data-display-extra]').count()===0,'affichages : aucun doublon de modules');
+  const layout=await page.locator('.display-fields').evaluate(e=>({cols:getComputedStyle(e).gridTemplateColumns.split(' ').length,main:document.querySelector('main').scrollHeight-document.querySelector('main').clientHeight}));
+  check(layout.cols===2&&layout.main<=1,'affichages : deux colonnes et aucun défilement à 1280 × 820');
+  if(photos){mkdirSync(photos,{recursive:true});await page.screenshot({path:photos+'/affichages-configuration-1280.png'});}
   await page.click('[data-display-save]');
   await page.waitForTimeout(500);
   const displaySave=actions.filter(a=>a.do==='displaySave').at(-1);
@@ -216,6 +224,11 @@ try {
   check(actions.some(a=>a.do==='displayLaunch'&&a.tool==='all')&&actions.some(a=>a.do==='displayClose'&&a.tool==='all'),'écrans : lancement et fermeture groupés');
   await page.goto(at('displays'));
   await page.waitForSelector('[data-display-open="wall"]');
+  await page.click('[data-display-open="wall"]');
+  await page.click('[data-display-remove="wall"]');
+  check(await page.locator('.display-editor [data-display-save]').textContent()==='Confirmer le retrait','affichages : retrait confirmé dans la ligne');
+  await page.click('[data-display-cancel]');
+  check(await page.locator('[data-display-open="wall"]').count()===1,'affichages : annulation du retrait');
   await page.click('[data-display-open="wall"]');
   await page.click('[data-display-remove="wall"]');
   await page.click('[data-display-save]');
