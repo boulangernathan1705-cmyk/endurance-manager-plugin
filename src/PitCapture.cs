@@ -318,6 +318,8 @@ namespace EnduranceManager.SimHub
             static readonly string[] Names={"Hypercar","LMP2","LMP3","GT"};
             readonly int[] entries=new int[4], exits=new int[4];
             readonly Dictionary<int, object[]> previous=new Dictionary<int, object[]>();
+            readonly HashSet<int> seen=new HashSet<int>();
+            readonly List<int> removed=new List<int>();
             double last=double.NaN;
             public int Entries=>entries.Sum();
             public int Exits=>exits.Sum();
@@ -326,18 +328,18 @@ namespace EnduranceManager.SimHub
             public void Reset(){Array.Clear(entries,0,4);Array.Clear(exits,0,4);ClearPrevious();}
             public static int Family(string raw)
             {
-                string n=(raw??"").ToUpperInvariant();
-                if(n.Contains("HYPER")||n.Contains("LMH")||n.Contains("LMDH"))return 0;
-                if(n.Contains("LMP2"))return 1;
-                if(n.Contains("LMP3"))return 2;
-                if(n.Contains("GTE")||n.Contains("GT3"))return 3;
+                string n=raw??"";
+                if(n.IndexOf("HYPER",StringComparison.OrdinalIgnoreCase)>=0||n.IndexOf("LMH",StringComparison.OrdinalIgnoreCase)>=0||n.IndexOf("LMDH",StringComparison.OrdinalIgnoreCase)>=0)return 0;
+                if(n.IndexOf("LMP2",StringComparison.OrdinalIgnoreCase)>=0)return 1;
+                if(n.IndexOf("LMP3",StringComparison.OrdinalIgnoreCase)>=0)return 2;
+                if(n.IndexOf("GTE",StringComparison.OrdinalIgnoreCase)>=0||n.IndexOf("GT3",StringComparison.OrdinalIgnoreCase)>=0)return 3;
                 return -1;
             }
             public void Observe(object[][] cars,double et,Action<int,bool,int,int> transition=null)
             {
                 double dt=et-last;
                 if(!(dt>0&&dt<=.5))previous.Clear();
-                var seen=new HashSet<int>();
+                seen.Clear();
                 foreach(var c in cars)
                 {
                     int id=(int)c[0], family=Family((string)c[1]), control=(sbyte)c[2];
@@ -350,7 +352,8 @@ namespace EnduranceManager.SimHub
                     }
                     previous[id]=c;
                 }
-                foreach(int id in previous.Keys.Where(id=>!seen.Contains(id)).ToArray())previous.Remove(id);
+                removed.Clear();foreach(int id in previous.Keys)if(!seen.Contains(id))removed.Add(id);
+                foreach(int id in removed)previous.Remove(id);
                 last=et;
             }
         }

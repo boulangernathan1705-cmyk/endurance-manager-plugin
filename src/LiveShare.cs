@@ -45,6 +45,9 @@ namespace EnduranceManager.SimHub
         Snapshot pending;
         // The quick message between two snapshots (2.4.0): our car's last frames and, map shown, where the cars are.
         Dictionary<string, object> fastPending;
+        List<object[]> fastPositions;
+        double fastPositionsEt=double.NaN,fastPositionsLength;
+        int fastPositionsSession,fastPositionsCount;
         // Our car thirty times a second while someone watches, sent with the next message (snapshot or quick one).
         // Each: metres into the lap, km/h, throttle %, brake %, steering %, gear.
         List<object[]> frames = new List<object[]>();
@@ -147,15 +150,22 @@ namespace EnduranceManager.SimHub
             List<object[]> positions = null;
             if (mapShown)
             {
-                int count = Math.Min(I32(b, ScoringInfo + 104), MaxVehicles);
-                positions = new List<object[]>(count);
-                for (int i = 0; i < count; i++)
+                int count = Math.Max(0,Math.Min(I32(b, ScoringInfo + 104), MaxVehicles)),session=I32(b,ScoringInfo+64);
+                double et=F64(b,ScoringInfo+68),length=F64(b,ScoringInfo+88);
+                if(fastPositions==null||fastPositionsEt!=et||fastPositionsLength!=length||fastPositionsSession!=session||fastPositionsCount!=count)
                 {
-                    int at = VehScoring + i * VehSize;
-                    double x = F64(b, at + 264), z = F64(b, at + 280);
-                    if (!double.IsNaN(x) && !double.IsNaN(z)) positions.Add(new object[] { I32(b, at), Math.Round(x), Math.Round(z) });
+                    positions = new List<object[]>(count);
+                    for (int i = 0; i < count; i++)
+                    {
+                        int at = VehScoring + i * VehSize;
+                        double x = F64(b, at + 264), z = F64(b, at + 280);
+                        if (!double.IsNaN(x) && !double.IsNaN(z)) positions.Add(new object[] { I32(b, at), Math.Round(x), Math.Round(z) });
+                    }
+                    fastPositions=positions;fastPositionsEt=et;fastPositionsLength=length;fastPositionsSession=session;fastPositionsCount=count;
                 }
+                else positions=fastPositions;
             }
+            else fastPositions=null;
             lock (gate)
             {
                 var message = new Dictionary<string, object> { ["v"] = 2, ["f"] = 1, ["et"] = R(F64(b, ScoringInfo + 68), 2) };

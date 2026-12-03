@@ -671,10 +671,10 @@ function pitSpan(l){
 // avant et après (longueur à l'échelle de la voie, 50 à 120 m).
 const pitSlip=span=>Math.max(50,Math.min(120,span*.2));
 const slipIn=pit=>pit.validated?pit.slipIn:pitSlip(pit.span),slipOut=pit=>pit.validated?pit.slipOut:pitSlip(pit.span);
-function renderPitRoad(l,ownDist,extent,px){
- const pit=pitSpan(l),parts=[];
+function renderPitRoad(l,ownDist,extent,px,pit=pitSpan(l)){
+ const parts=[];
  const S=pit?slipIn(pit):0,E=pit?slipOut(pit):0;if(pit){const start=wrap(pit.entry-ownDist,l)-S;for(const shift of [-l,0,l]){const a=Math.max(-extent,start+shift),b=Math.min(extent,start+shift+pit.span+S+E);if(b>a)parts.push([a,b]);}}
- for(let i=0;i<2;i++){const el=$('pitRoad'+i),part=parts[i];el.hidden=!part;if(part){el.style.left=px(part[0]).toFixed(2)+'px';el.style.width=Math.max(1,px(part[1])-px(part[0])).toFixed(2)+'px';}}
+ for(let i=0;i<2;i++){const el=$('pitRoad'+i),part=parts[i];if(el.hidden===!!part)el.hidden=!part;if(part){el.style.left=px(part[0]).toFixed(2)+'px';el.style.width=Math.max(1,px(part[1])-px(part[0])).toFixed(2)+'px';}}
  for(let i=0;i<2;i++){const el=$('pitRoad'+i);el.classList.toggle('official',!!pit?.official);el.classList.toggle('provisional',!!pit?.provisional);}
  $('pitUnmapped').hidden=!!pit;
  const lanes=[];if(pit){const start=wrap(pit.entry-ownDist,l)-S;for(const shift of [-l,0,l]){const a=start+shift,b=a+pit.span+S+E;if(b>-extent&&a<extent)lanes.push({xa:px(a),xl0:px(a+S),xl1:px(a+S+pit.span),xb:px(b)});}}
@@ -687,17 +687,22 @@ const PIT={roadIn:84,clip:94,lane:122,width:18,carRoad:51,carPit:111};
 const pitLaneNodes=[];
 function drawPitLane(lanes,provisional){
  const svg=$('pitSvg'),ns='http://www.w3.org/2000/svg';
- if(!$('pitClip')){const d=svg.querySelector('defs');d.insertAdjacentHTML('beforeend','<clipPath id="pitClip"><rect x="-5000" y="'+PIT.clip+'" width="20000" height="200"/></clipPath>');}
+ if(!$('pitClip')){const d=svg.querySelector('defs');d.insertAdjacentHTML('beforeend','<clipPath id="pitClip"><rect x="-1000000" y="'+PIT.clip+'" width="2000000" height="200"/></clipPath>');}
  while(pitLaneNodes.length<lanes.length){const g=document.createElementNS(ns,'g');g.innerHTML='<g clip-path="url(#pitClip)"><path class="pitEdge"/><path class="pitFill"/><path class="pitDash"/></g><path class="pitLimit"/><path class="pitBoard"/>';svg.append(g);pitLaneNodes.push(g);}
  const out=[],R=PIT.roadIn,L=PIT.lane,W=PIT.width;
- pitLaneNodes.forEach((g,i)=>{const p=lanes[i];g.style.display=p?'':'none';if(!p)return;
-  const xl0=Math.max(p.xl0,p.xa+14),xl1=Math.min(p.xl1,p.xb-14),hi=(xl0-p.xa)/2,ho=(p.xb-xl1)/2;
-  const c=`M${p.xa} ${R} C${p.xa+hi} ${R} ${p.xa+hi} ${L} ${xl0} ${L} L${xl1} ${L} C${xl1+ho} ${L} ${xl1+ho} ${R} ${p.xb} ${R}`;
-  const [road,limit,board]=g.children,[edge,fill,dash]=road.children;
-  for(const e of [edge,fill,dash])e.setAttribute('d',c);
-  const t=L-W/2,b=L+W/2;
-  limit.setAttribute('d',xl1>xl0?`M${xl0} ${t} L${xl1} ${t} M${xl0} ${b} L${xl1} ${b}`:'');
-  board.setAttribute('d',xl1>xl0?`M${xl0-1.5} ${t-1} h3 v${W+2} h-3 Z M${xl1-1.5} ${t-1} h3 v${W+2} h-3 Z`:'');
+ pitLaneNodes.forEach((g,i)=>{const p=lanes[i],display=p?'':'none';if(g.style.display!==display)g.style.display=display;if(!p)return;
+  const xl0=Math.max(p.xl0,p.xa+14),xl1=Math.min(p.xl1,p.xb-14);
+  // Geometry is fixed at this scale. Move the whole path, rather than rebuilding five SVG paths every frame.
+  const a=xl0-p.xa,b=xl1-p.xa,end=p.xb-p.xa,shape=[a,b,end].map(n=>n.toFixed(5)).join('|');
+  if(g._shape!==shape){
+   const hi=a/2,ho=(end-b)/2,c=`M0 ${R} C${hi} ${R} ${hi} ${L} ${a} ${L} L${b} ${L} C${b+ho} ${L} ${b+ho} ${R} ${end} ${R}`;
+   const [road,limit,board]=g.children,[edge,fill,dash]=road.children,t=L-W/2,z=L+W/2;
+   for(const e of [edge,fill,dash])e.setAttribute('d',c);
+   limit.setAttribute('d',b>a?`M${a} ${t} L${b} ${t} M${a} ${z} L${b} ${z}`:'');
+   board.setAttribute('d',b>a?`M${a-1.5} ${t-1} h3 v${W+2} h-3 Z M${b-1.5} ${t-1} h3 v${W+2} h-3 Z`:'');
+   g._shape=shape;
+  }
+  const x=p.xa.toFixed(3);if(g._x!==x){g.setAttribute('transform','translate('+x+' 0)');g._x=x;}
   g.classList.toggle('provisional',provisional);
   out.push({xa:p.xa,xl0,xl1,xb:p.xb});
  });
@@ -811,10 +816,10 @@ function sectorPieces(l,ownDist,extent,geometry){
  }
  return parts.sort((a,b)=>a.a-b.a);
 }
-function renderSectors(f,l,ownDist,extent,px){
+function renderSectors(f,l,ownDist,extent,px,geometry=sectorGeometry(l)){
  const own=(f.cars||[]).find(c=>c[0]===f.me),current=own&&!own[2]?sectorNumber(own[4]):null;
  $('currentSector').hidden=true;
- const pieces=sectorPieces(l,ownDist,extent,sectorGeometry(l));
+ const pieces=sectorPieces(l,ownDist,extent,geometry);
  for(let i=0;i<sectorBands.length;i++){
   const el=sectorBands[i],p=pieces[i];el.hidden=!p;if(!p)continue;
   const width=px(p.b)-px(p.a);el.dataset.sector=String(p.sector);el.classList.toggle('active',p.sector===current);
@@ -873,7 +878,7 @@ function classLayout(v){
  if(!groups.length)groups.push('AUTRE');
  return groups.sort((a,b)=>classRank(a)-classRank(b)||a.localeCompare(b));
 }
-function marker(id,label,cls){let el=markerNodes.get(id);if(!el){el=document.createElement('div');el.className='marker '+cls;el.append(document.createElement('span'));$('lane').append(el);markerNodes.set(id,el);}el.firstChild.textContent=label;return el;}
+function marker(id,label,cls){let el=markerNodes.get(id);if(!el){el=document.createElement('div');el.className='marker '+cls;el.append(document.createElement('span'));$('lane').append(el);markerNodes.set(id,el);}if(el.firstChild.textContent!==label)el.firstChild.textContent=label;return el;}
 function animateTraffic(now){
 requestAnimationFrame(animateTraffic);if(document.hidden)return;paintInputs(now);
 if(!traffic||now-trafficAt>1500||!last?.vue?.Live){if(traffic){clearTraffic();renderRelative(last?.vue?.Live?last.vue.WallRelative:null);}return;}
@@ -882,8 +887,7 @@ const age=(now-trafficAt)/1000,target=f.et+Math.min(RENDER_DELAY,Math.max(0,age)
 if(playEt==null||Math.abs(target-playEt)>.6)playEt=target;
 else playEt=Math.min(f.et+.08,playEt+elapsed*Math.max(0,Math.min(1.25,1+(target-playEt)*3)));
 const extrapolate=age<.3,ownDist=sampleAt(ownSamples,playEt,l,extrapolate);
-if(ownDist==null)return;renderSectors(f,l,ownDist,extent,px);const pitLanes=renderPitRoad(l,ownDist,extent,px);
-const pitGeometry=pitSpan(l);
+if(ownDist==null)return;const geometry=sectorGeometry(l),pitGeometry=pitSpan(l);renderSectors(f,l,ownDist,extent,px,geometry);const pitLanes=renderPitRoad(l,ownDist,extent,px,pitGeometry);
 const positions=[];for(const o of trafficNodes.values()){const absolute=sampleAt(o.samples,playEt,l,extrapolate),d=o.own?0:wrap(absolute-ownDist,l),pitPath=pitPathAt(o,absolute,l,pitGeometry,playEt);if(Math.abs(d)>extent){if(!o.el.hidden)o.el.hidden=true;continue;}if(o.el.hidden)o.el.hidden=false;positions.push({o,d,x:px(d),pitPath});}
 // Main class: square position markers; other classes: small dots one row above.
 set('classLanes','');
@@ -900,13 +904,13 @@ for(const {o,d,x,pitPath} of positions){
  const cls='trafficItem'+(o.own?' us':'')+(onPitPath?' pit':'')+(o.other?' other':'')+(o.leader?' leader':'')+(crowded?' crowded':'')+(hideDistance?' clustered':'')+(o.hazard?' hazard':'');
  if(o.el.className!==cls)o.el.className=cls;
  if(o.el.dataset.category!==o.category)o.el.dataset.category=o.category;
- o.el.style.transform='translate3d('+x.toFixed(2)+'px,0,0)';
+ const transform='translate3d('+x.toFixed(2)+'px,0,0)';if(o.el.style.transform!==transform)o.el.style.transform=transform;
  const roadTop=o.other?30:crowded?75:PIT.carRoad;
  const top=onPitPath?pitPathTop(x,pitLanes,roadTop).toFixed(1)+'px':'';if(o.el.style.top!==top)o.el.style.top=top;
  if(o.distanceEl.textContent!==label&&(!o.labelAt||now-o.labelAt>=100)){o.distanceEl.textContent=label;o.labelAt=now;}
 }
 const liveMarkers=new Set();
-for(const [d,label,cls] of boundaries){if(label!=='ARRIVÉE'&&sectorGeometry(l))continue;const distance=wrap(d-ownDist,l),id='b'+label;if(Math.abs(distance)>extent)continue;const el=marker(id,label,cls);el.style.left=px(distance)+'px';liveMarkers.add(id);}
+for(const [d,label,cls] of boundaries){if(label!=='ARRIVÉE'&&geometry)continue;const distance=wrap(d-ownDist,l),id='b'+label;if(Math.abs(distance)>extent)continue;const el=marker(id,label,cls);el.style.left=px(distance)+'px';liveMarkers.add(id);}
 let nearest=null,zone=null;for(const h of hazards){const distance=mod(h.d-ownDist,l);if(distance<=extent){const id='y'+h.id,el=marker(id,'⚑ JAUNE EST.','yellowMark');el.style.left=px(distance)+'px';liveMarkers.add(id);}if(distance<=200&&distance<=extent&&(zone==null||distance<zone))zone=distance;if(distance<=200&&(nearest==null||distance<nearest))nearest=distance;}
 for(const [id,e] of markerNodes)if(!liveMarkers.has(id)){e.remove();markerNodes.delete(id);}
 const band=$('yellowBand');if(zone!=null){band.hidden=false;const begin=Math.max(-extent,zone-200);band.style.left=px(begin)+'px';band.style.width=Math.max(0,px(zone)-px(begin))+'px';}else band.hidden=true;
