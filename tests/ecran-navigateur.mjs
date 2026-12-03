@@ -299,6 +299,14 @@ try {
   const displaySave=actions.filter(a=>a.do==='displaySave').at(-1);
   check(displaySave?.config.some(a=>a.Tool==='wall'&&a.Monitor==='DISPLAY2'&&a.AutoTrack&&!a.Auto),'écrans : affectation et lancement en piste enregistrés');
   check(displaySave?.config.some(a=>a.Tool==='rotary'&&a.Corner==='free'&&a.X===35&&a.Y===70&&a.Scale===125),'écrans : position libre et taille enregistrées');
+  await page.click('[data-brightness-open]');
+  check(await page.locator('#brightness-mode option').count()===2,'luminosité : deux modes uniquement');
+  await page.selectOption('#brightness-mode','adaptive');
+  await page.fill('#brightness-min','55');
+  await page.click('[data-brightness-save]');
+  await page.waitForTimeout(500);
+  check(actions.some(a=>a.do==='brightnessSave'&&a.adaptive===true&&a.minimum===55),'luminosité : mode et minimum enregistrés');
+  await page.click('[data-brightness-open]');
   check(await page.locator('[data-display-field="Monitor"]').count()===0,'affichages : détails repliés après sauvegarde');
   await page.goto(at('home'));
   await page.waitForSelector('[data-display-launch="all"]');

@@ -824,6 +824,7 @@ function brightnessPanel(){
   return '<section class="card stack"><h2>Luminosité des dashs et du mur pilote</h2><div class="grid duo"><label>Mode<select id="brightness-mode" class="field"><option value="fixed" '+(!b.adaptive?'selected':'')+'>Fixe</option><option value="adaptive" '+(b.adaptive?'selected':'')+'>Adaptative LMU</option></select></label><label>Intensité fixe (%)<input class="field" id="brightness-fixed" type="number" min="20" max="100" value="'+Number(b.fixedLevel)+'"></label><label>Minimum de nuit (%)<input class="field" id="brightness-min" type="number" min="40" max="100" value="'+Number(b.minimum)+'"></label></div><p class="mut small">Intensité du contenu, pas du rétroéclairage. Les dashs personnalisés ne sont pas modifiés.</p><div><button class="btn s p" data-brightness-save '+(UI.offline?'disabled':'')+'>Enregistrer</button></div></section>';
 }
 function displayPage(){
+  if(UI.brightnessOpen)return '<div class="page"><div class="display-head"><h1>Luminosité</h1><button class="btn s" data-brightness-open>Retour aux affichages</button></div>'+brightnessPanel()+'</div>';
   const d=S.displays;
   if(!d)return '<div class="page">'+plain('Mon cockpit','Mes affichages','Gestionnaire Windows indisponible ou en cours de chargement.')+'</div>';
   const cfg=UI.displayDraft||d.config||[], busy=UI.offline||UI.displaySaving, dirty=!!UI.displayDraft;
@@ -854,8 +855,8 @@ function displayPage(){
   }).join('');
   const candidates=d.tools.filter(t=>t.available&&!cfg.some(a=>a.Tool===t.id&&a.Monitor)&&UI.displayAdd!==t.id&&!(t.id==='rotary'?separate:t.id!=='wall'&&!!group));
   const add=UI.displayPicker?'<div class="display-picker">'+(candidates.map(t=>'<button type="button" class="btn s" data-display-add="'+t.id+'">'+esc(labels[t.id])+'</button>').join('')||'<span class="mut small">Aucun autre affichage disponible. Vérifie les modules dans Paramètres.</span>')+'<button type="button" class="btn s ghost" data-display-picker>Annuler</button></div>':'<button class="btn s" type="button" data-display-picker '+(busy||dirty?'disabled':'')+'>+ Ajouter un affichage</button>';
-  return '<div class="page display-page"><div class="display-head"><h1>Mes affichages</h1>'+cockpitButtons(true)+'</div>'+
-    brightnessPanel()+'<div class="display-list">'+(rows||'<p class="display-empty">Aucun affichage natif configuré.</p>')+'</div>'+
+  return '<div class="page display-page"><div class="display-head"><div class="btns" style="align-items:center"><h1>Mes affichages</h1><button class="btn s" data-brightness-open>Luminosité</button></div>'+cockpitButtons(true)+'</div>'+
+    '<div class="display-list">'+(rows||'<p class="display-empty">Aucun affichage natif configuré.</p>')+'</div>'+
     '<div class="display-footer">'+add+'<details data-display-monitors '+(UI.displayMonitors?'open':'')+'><summary>'+d.monitors.length+' écrans détectés</summary><div class="stack"><div class="display-monitor-grid">'+tiles+'</div><div><button type="button" class="btn s" data-display-identify '+(busy?'disabled':'')+'>Identifier les écrans</button></div></div></details></div>'+
     '<details class="display-help"><summary>Commandes volant et compatibilité</summary><p class="mut small">Dans Contrôles et événements de SimHub, associe CockpitFermer et CockpitLancer. Les dashs USB restent gérés dans SimHub. Évite l’écran de LMU pour le mur plein écran.</p></details></div>';
 }
@@ -1277,6 +1278,7 @@ document.addEventListener('click', async (e) => {
     UI.rotSaving=false;if(answer.ok){if(S.rotary)S.rotary.config=JSON.parse(JSON.stringify(config));UI.rotDraft=null;UI.rotRemove=null;}render();return;
   }
   if(d.rotCancel!==undefined){if(UI.rotSaving)return;cancelRotaryCapture();UI.rotDraft=null;UI.rotSelected=undefined;UI.rotRemove=null;render();return;}
+  if(d.brightnessOpen!==undefined){UI.brightnessOpen=!UI.brightnessOpen;render();return;}
   if(d.brightnessSave!==undefined){const fixedLevel=Number($('brightness-fixed').value),minimum=Number($('brightness-min').value),adaptive=$('brightness-mode').value==='adaptive';if(!Number.isInteger(fixedLevel)||!Number.isInteger(minimum)||fixedLevel<20||fixedLevel>100||minimum<40||minimum>100){toast('Vérifie les intensités (fixe 20–100 %, nuit 40–100 %).',true);return;}const r=await act({do:'brightnessSave',adaptive,fixedLevel,minimum});if(r.ok)S.brightness={adaptive,fixedLevel,minimum};return;}
   if(d.displayPicker!==undefined){if(UI.displayDraft||UI.displaySaving)return;UI.displayPicker=!UI.displayPicker;render();return;}
   if(d.displayAdd!==undefined){if(UI.displayDraft||UI.displaySaving)return;UI.displayAdd=d.displayAdd;UI.displayOpen=d.displayAdd;UI.displayPicker=false;UI.displayRemoved=null;render();return;}

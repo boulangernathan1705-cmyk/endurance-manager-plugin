@@ -64,6 +64,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
+      - name: Vérifier l’extraction hors ligne des captures
+        run: python3 tests/pit-capture-evidence.py --self-test
       - name: Outils du test navigateur (hors dépôt)
         run: |
           mkdir -p "$RUNNER_TEMP/outils" && cd "$RUNNER_TEMP/outils"

@@ -584,7 +584,7 @@ namespace EnduranceManager.SimHub.Replay
             Is((string)PV("BlackBox.2.Nom") == "Répartition des freins" && (string)PV("BlackBox.2.Valeur") == "52.3:47.7", "Électronique : répartition avant:arrière");
             var peugeot = BlackBoxPages.Settings(new Sample { AntiSwayFront = 4, AntiSwayFrontMax = 15, AntiSwayRear = 0, AntiSwayRearMax = 15, Migration = 1, MigrationMax = 5,
                 MotorMap = 10, MotorMapMax = 10, MotorState = 2, Regen = 60 }, null).ToDictionary(x => x.Key, x => x.Value);
-            foreach (var cls in new[] {"LMP2", "LMP2 WEC", "LMP2_ELMS", "LMP3"})
+            foreach (var cls in new[] {"LMP2", "LMP2 WEC", "LMP2_ELMS", "ELMS LMP2", "LMP3"})
             {
                 var proto = BlackBoxPages.Settings(new Sample { Class = cls, AntiSwayFrontMax = 15, AntiSwayRearMax = 15, TCMax = 8 }, null);
                 Is(proto.All(x => x.Key != "FrontARB" && x.Key != "RearARB") && proto.Any(x => x.Key == "TC"), "ARB non réglable : " + cls);

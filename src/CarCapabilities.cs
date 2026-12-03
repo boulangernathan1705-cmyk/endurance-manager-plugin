@@ -8,7 +8,7 @@ namespace EnduranceManager.SimHub
         public static bool LiveArb(Sample s)
         {
             string c = (s.Class ?? "").Replace(" ", "").Replace("-", "").Replace("_", "");
-            return !c.StartsWith("LMP2", StringComparison.OrdinalIgnoreCase) && !c.StartsWith("LMP3", StringComparison.OrdinalIgnoreCase);
+            return c.IndexOf("LMP2", StringComparison.OrdinalIgnoreCase) < 0 && c.IndexOf("LMP3", StringComparison.OrdinalIgnoreCase) < 0;
         }
     }
 }
