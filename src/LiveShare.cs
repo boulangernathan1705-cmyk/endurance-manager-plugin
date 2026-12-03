@@ -79,6 +79,9 @@ namespace EnduranceManager.SimHub
         // The time at each percent of the lap from the best lap driven, kept per car and track while SimHub runs:
         // the qualifying lap still serves in the race, and after a driver swap.
         readonly Dictionary<string, double[]> profiles = new Dictionary<string, double[]>();
+        WeakReference<LapTrace> lastProfileTrace;
+        string lastProfileKey;
+        double lastProfileLength;
         readonly VirtualEnergyTracker energyTracker = new VirtualEnergyTracker();
 
         public LiveShare(Func<LinkCode> code)
@@ -108,7 +111,7 @@ namespace EnduranceManager.SimHub
         static double? T(double value) => value > 0 && value < 3600 ? R(value, 3) : null;
 
         // One snapshot of the game: the session (Top), our car (Me) and the field's rows (FIELD order, id first).
-        class Snapshot
+        internal sealed class Snapshot
         {
             public Dictionary<string, object> Top, Me;
             public List<object[]> Field;
@@ -170,13 +173,18 @@ namespace EnduranceManager.SimHub
         // One snapshot from the copy of the game's memory, handed to the sending thread; the previous one, if not
         // sent yet, is replaced (only the latest state matters).
         public void Offer(byte[] b, Sample s, Recorder recorder, LmuApi api, Computed computed = null)
+            => OfferShared(b,s,recorder,api,computed);
+
+        // Only the reader can reuse this snapshot in the same tick; the sender treats it as immutable.
+        internal Snapshot OfferShared(byte[] b, Sample s, Recorder recorder, LmuApi api, Computed computed = null)
         {
-            if (s.Control < 0 || s.Control > 1) return;
+            if (s.Control < 0 || s.Control > 1) return null;
             Snapshot message;
-            try { message = Build(b, s, recorder, api, computed); } catch { return; }
+            try { message = Build(b, s, recorder, api, computed); } catch { return null; }
             lock (gate) { if (pending != null) Perf.Count("Partage · instantanés remplacés avant envoi"); pending = message; offeredAt = DateTime.Now; }
             wake.Set();
             Numbers(s);
+            return message;
         }
 
         // Sharing on but no team code: nothing is built nor read from the game, the screen says why.
@@ -186,14 +194,19 @@ namespace EnduranceManager.SimHub
         // the site connection keeps (the track's map, what was sent) is left alone. Null when nobody drives our car.
         // read: the game's API for the cars' numbers too (not in the replay tests, whose answers come from the recording).
         public JObject Local(byte[] b, Sample s, Recorder recorder, LmuApi api, Computed computed = null, bool read = true)
+            => LocalShared(b,s,recorder,api,computed,read,null);
+
+        internal JObject LocalShared(byte[] b, Sample s, Recorder recorder, LmuApi api, Computed computed, bool read, Snapshot shared)
         {
             if (s.Control < 0 || s.Control > 1) return null;
-            var snap = Build(b, s, recorder, api, computed, false);
+            var snap = shared ?? Build(b, s, recorder, api, computed, false);
             if (read) Numbers(s, false);
             var all = JObject.FromObject(snap.Top);
             all["v"] = 2;
             all["me"] = JObject.FromObject(snap.Me);
             all["field"] = JArray.FromObject(snap.Field);
+            // Local output has never included site map/XY fields. Modify only our JSON projection, not the shared snapshot.
+            if(shared!=null){all.Remove("map");foreach(var row in (JArray)all["field"]){row[24]=JValue.CreateNull();row[25]=JValue.CreateNull();}}
             // Local wall uses the identical full-precision calculation as the black box.
             all["wallTyreTemps"] = JArray.FromObject(s.Wheels.Select(w => w.Off ? (double?)null : R(BlackBoxPages.TyreTemperature(w.Temp, w.InnerIn, w.InnerMid, w.InnerOut), 1)).ToArray());
             all["wallBrakeTemps"] = JArray.FromObject(s.Wheels.Select(w => R(w.Brake, 1)).ToArray());
@@ -265,7 +278,7 @@ namespace EnduranceManager.SimHub
         }
 
         // site: for the site (positions only when a page shows the map, the track's map once); else for this PC.
-        Snapshot Build(byte[] b, Sample s, Recorder recorder, LmuApi api, Computed computed, bool site = true)
+        internal Snapshot Build(byte[] b, Sample s, Recorder recorder, LmuApi api, Computed computed, bool site = true)
         {
             int count = Math.Min(I32(b, ScoringInfo + 104), MaxVehicles);
             double length = F64(b, ScoringInfo + 88);
@@ -315,8 +328,10 @@ namespace EnduranceManager.SimHub
             bool hasEnergy = energyTracker.Observe(s);
             var session = recorder.Current;
             string profileKey = s.Track + "|" + s.Car;
-            if (session?.Trace != null && length > 100)
+            if (session?.Trace != null && length > 100 &&
+                (lastProfileTrace==null || !lastProfileTrace.TryGetTarget(out var oldTrace) || !ReferenceEquals(oldTrace,session.Trace) || lastProfileLength!=length || lastProfileKey!=profileKey))
             {
+                lastProfileTrace=new WeakReference<LapTrace>(session.Trace);lastProfileLength=length;lastProfileKey=profileKey;
                 var made = Profile(session.Trace, length);
                 if (made != null && (!profiles.TryGetValue(profileKey, out var known) || made[100] < known[100])) profiles[profileKey] = made;
             }
@@ -472,11 +487,11 @@ namespace EnduranceManager.SimHub
 
         // The message the plugin would send now for this copy of the game's memory (tests/Replay: the mur des stands
         // without the site, nothing sent).
-        internal string Message(byte[] b, Sample s, Recorder recorder, LmuApi api, Computed computed)
+        internal string Message(byte[] b, Sample s, Recorder recorder, LmuApi api, Computed computed, Snapshot shared = null)
         {
             List<object[]> moments;
             lock (gate) { moments = frames; frames = new List<object[]>(); }
-            return Encode(Build(b, s, recorder, api, computed), moments);
+            return Encode(shared ?? Build(b, s, recorder, api, computed), moments);
         }
 
         // What the site says: {type:'mode', watch, map} or {type:'full'}.

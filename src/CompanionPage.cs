@@ -9,6 +9,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
@@ -51,22 +52,23 @@ namespace EnduranceManager.SimHub
         object P => companion.Instance;
 
         // ── Reflection, kept to the names FMT companion 0.5 uses ────────────────────────────────────────────────────
+        static readonly ConcurrentDictionary<(Type,string),MemberInfo> members=new ConcurrentDictionary<(Type,string),MemberInfo>();
+        static readonly ConcurrentDictionary<(Type,string,int),MethodInfo> methods=new ConcurrentDictionary<(Type,string,int),MethodInfo>();
         static object Get(object o, string name)
         {
             if (o == null) return null;
             var type = o as Type ?? o.GetType();
             var target = o is Type ? null : o;
-            var field = type.GetField(name, Any);
-            if (field != null) return field.GetValue(target);
-            var property = type.GetProperty(name, Any);
-            return property?.GetValue(target, null);
+            var member=members.GetOrAdd((type,name),k=>(MemberInfo)k.Item1.GetField(k.Item2,Any)??k.Item1.GetProperty(k.Item2,Any));
+            if(member is FieldInfo field)return field.GetValue(target);
+            return (member as PropertyInfo)?.GetValue(target,null);
         }
 
         static object Call(object o, string name, params object[] args)
         {
             var type = o as Type ?? o.GetType();
-            var method = type.GetMethods(Any).FirstOrDefault(m => m.Name == name && m.GetParameters().Length == args.Length)
-                ?? throw new MissingMethodException(type.Name, name);
+            var method = methods.GetOrAdd((type,name,args.Length),k=>k.Item1.GetMethods(Any).FirstOrDefault(m=>m.Name==k.Item2&&m.GetParameters().Length==k.Item3)
+                ?? throw new MissingMethodException(k.Item1.Name,k.Item2));
             return method.Invoke(o is Type ? null : o, args);
         }
 
@@ -139,7 +141,9 @@ namespace EnduranceManager.SimHub
             bool mapperReady = mapper != null && (bool)Get(mapper, "Ready");
             bool outputUsable = output != null && (bool)Get(output, "Usable");
             var stateMethod = Kind("Preparer").GetMethod("State", Any);
-            Func<int, string> roleOf = i => Text(Call(output, "OutputRole", i));
+            var roleCache=new Dictionary<int,string>();
+            Func<int,string> roleOf=i=>{if(!roleCache.TryGetValue(i,out string role))roleCache[i]=role=Text(Call(output,"OutputRole",i));return role;};
+            var inputCache=new Dictionary<string,string>(StringComparer.Ordinal);
 
             var reused = Get(settings,"Reused") as IDictionary;
             var legacy = new HashSet<string>(((IEnumerable)Get(Kind("Catalog"),"LegacyCommands") ?? new string[0]).Cast<object>().Select(Text));
@@ -180,7 +184,7 @@ namespace EnduranceManager.SimHub
                 {
                     if(output!=null)
                     {
-                        string inputs = Text(Call(output,"AssignedInputs",source));
+                        if(!inputCache.TryGetValue(source,out string inputs))inputCache[source]=inputs=Text(Call(output,"AssignedInputs",source));
                         if(inputs!="") { buttons.Add(inputs);physicalAssociated=true; }
                     }
                     if(deck.Contains(source))buttons.Add("Stream Deck (profil détecté)");

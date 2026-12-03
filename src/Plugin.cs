@@ -578,7 +578,9 @@ namespace EnduranceManager.SimHub
         // thirty times while a teammate watches the wall).
         public void DataUpdate(PluginManager pluginManager, ref GameData data)
         {
+            long fmtPerf=Perf.Begin();
             Companion.DataUpdate(pluginManager, ref data);
+            Perf.End("SimHub · DataUpdate FMT",fmtPerf);
             // Sample SimHub only during a live LMU hybrid session; at most four times a second.
             if (data == null || !data.GameRunning || data.GameInMenu || data.GamePaused ||
                 !string.Equals(data.GameName, "LMU", StringComparison.OrdinalIgnoreCase) ||
@@ -590,7 +592,9 @@ namespace EnduranceManager.SimHub
                 if ((now - batteryProbeAt).TotalMilliseconds >= 250)
                 {
                     batteryProbeAt = now;
+                    long batteryPerf=Perf.Begin();
                     simHubBattery = HybridTelemetry.Read(pluginManager.GetPropertyValue, now);
+                    Perf.End("SimHub · secours batterie",batteryPerf);
                 }
             }
             if (RotaryCapture.Pending) RotaryCapture.Tick(pluginManager.GetPropertyValue, DateTimeOffset.UtcNow);
@@ -798,6 +802,7 @@ namespace EnduranceManager.SimHub
                     Game.ClearDeckRegen();
                     regenSchedule.Reset();
                     GameState = "closed";
+                    PitCapture.EndSession();
                     penalties.Reset();
                     Practice.Hide();
                     recorder.Flush();
@@ -856,7 +861,7 @@ namespace EnduranceManager.SimHub
                             // The wheel's black box pages (BlackBoxPages.cs), ten times a second while its dash is shown.
                             perfPart = Perf.Begin();
                             if (driving && (blackBox || murLocal)) try { BlackBoxPages.Update(buffer, sample, Course.View, api.Game, murLocal); } catch (Exception e) { EnduranceManager.SimHub.Report.Error("BlackBox", e); }
-                            if (driving && blackBox) Perf.End("3 black box", perfPart);
+                            if (driving && (blackBox || murLocal)) Perf.End("3 black box", perfPart);
                             GameState = driving ? "track" : "menu";
                             // Hybrid regen for the Stream Deck: read in the pits and just after the pit exit only (LMU does not
                             // update it on track), then kept as the last known value for this car and session.
@@ -874,8 +879,9 @@ namespace EnduranceManager.SimHub
                             else penalties.Reset();
                             // Once a second, the car and the field for the team's mur des stands (with a team code only).
                             perfPart = Perf.Begin();
+                            LiveShare.Snapshot sharedFrame=null;
                             if (driving && share) live.Frame(sample);
-                            if (driving && share && tick % 10 == 0) live.Offer(buffer, sample, recorder, api, Computed);
+                            if (driving && share && tick % 10 == 0) sharedFrame=live.OfferShared(buffer, sample, recorder, api, Computed);
                             // Between two, nine quick messages a second: our car's frames and the cars on the map.
                             else if (driving && share) live.Fast(buffer);
                             else if (driving && Settings.Share && tick % 10 == 0) live.Unlinked();
@@ -887,7 +893,7 @@ namespace EnduranceManager.SimHub
                             if (driving && murLocal) wallTraffic = LiveShare.LocalTraffic(buffer, sample, Course.View?.PitEntryDist, BlackBoxPages.WallRelativeFast,trafficField);
                             else if (wallTraffic != null) {wallTraffic = null;trafficField.Clear();}
                             if (driving && murLocal && tick % 10 == 0)
-                                try { var snap = live.Local(buffer, sample, recorder, api, Computed); if (snap != null) { var field = standings?.FreshWallField(); if (field != null) snap["wallLiveLevels"] = field; var suspension = Game.FreshSuspension(); if (suspension != null) snap["wallSuspension"] = suspension; snap["wallRelative"] = Newtonsoft.Json.Linq.JArray.FromObject(BlackBoxPages.WallRelative()); snap["wallSettings"] = Newtonsoft.Json.Linq.JArray.FromObject(BlackBoxPages.Settings(sample, Course.View)); snap["wallMenu"] = Newtonsoft.Json.Linq.JArray.FromObject(Menu.Items); snap["wallPitEstimate"] = Course.View.EstimateTotal.HasValue ? new Newtonsoft.Json.Linq.JValue(Course.View.EstimateTotal.Value) : Newtonsoft.Json.Linq.JValue.CreateNull(); snap["wallLimitThreshold"] = sample.LimitsPerPoint > 0 && sample.LimitsPerPenalty > 0 ? new Newtonsoft.Json.Linq.JValue((double)sample.LimitsPerPenalty / sample.LimitsPerPoint) : Newtonsoft.Json.Linq.JValue.CreateNull(); var pitLaps = new Newtonsoft.Json.Linq.JObject(); var pitElapsed = new Newtonsoft.Json.Linq.JObject(); foreach (var car in (Newtonsoft.Json.Linq.JArray)snap["field"]) { int id = (int)car[0]; var pit = Computed.Pit(id); if (pit != null && pit.LastEntryLap >= 0) pitLaps[id.ToString()] = pit.LastEntryLap; if (pit != null && pit.InLane && pit.EnterET >= 0 && sample.ET >= pit.EnterET) pitElapsed[id.ToString()] = Math.Round(sample.ET - pit.EnterET,1); } snap["wallPitLaps"] = pitLaps; snap["wallPitElapsed"] = pitElapsed; wall.Local(snap, new object[] { Math.Round(sample.LapDist), Math.Round(sample.Speed, 1), Math.Round(sample.Throttle * 100), Math.Round(sample.BrakePedal * 100), Math.Round(sample.Steer * 100), sample.Gear }); } }
+                                try { var snap = live.LocalShared(buffer, sample, recorder, api, Computed,true,sharedFrame); if (snap != null) { var field = standings?.FreshWallField(); if (field != null) snap["wallLiveLevels"] = field; var suspension = Game.FreshSuspension(); if (suspension != null) snap["wallSuspension"] = suspension; snap["wallRelative"] = Newtonsoft.Json.Linq.JArray.FromObject(BlackBoxPages.WallRelative()); snap["wallSettings"] = Newtonsoft.Json.Linq.JArray.FromObject(BlackBoxPages.Settings(sample, Course.View)); snap["wallMenu"] = Newtonsoft.Json.Linq.JArray.FromObject(Menu.Items); snap["wallPitEstimate"] = Course.View.EstimateTotal.HasValue ? new Newtonsoft.Json.Linq.JValue(Course.View.EstimateTotal.Value) : Newtonsoft.Json.Linq.JValue.CreateNull(); snap["wallLimitThreshold"] = sample.LimitsPerPoint > 0 && sample.LimitsPerPenalty > 0 ? new Newtonsoft.Json.Linq.JValue((double)sample.LimitsPerPenalty / sample.LimitsPerPoint) : Newtonsoft.Json.Linq.JValue.CreateNull(); var pitLaps = new Newtonsoft.Json.Linq.JObject(); var pitElapsed = new Newtonsoft.Json.Linq.JObject(); foreach (var car in (Newtonsoft.Json.Linq.JArray)snap["field"]) { int id = (int)car[0]; var pit = Computed.Pit(id); if (pit != null && pit.LastEntryLap >= 0) pitLaps[id.ToString()] = pit.LastEntryLap; if (pit != null && pit.InLane && pit.EnterET >= 0 && sample.ET >= pit.EnterET) pitElapsed[id.ToString()] = Math.Round(sample.ET - pit.EnterET,1); } snap["wallPitLaps"] = pitLaps; snap["wallPitElapsed"] = pitElapsed; wall.Local(snap, new object[] { Math.Round(sample.LapDist), Math.Round(sample.Speed, 1), Math.Round(sample.Throttle * 100), Math.Round(sample.BrakePedal * 100), Math.Round(sample.Steer * 100), sample.Gear }); } }
                                 catch (Exception e) { EnduranceManager.SimHub.Report.Error("Mur", e); }
                             else if (!driving && Settings.Wall && tick % 10 == 0) wall.Pause();
                             // The mur's inputs at each reading (10 a second), between the full updates.
@@ -963,7 +969,7 @@ namespace EnduranceManager.SimHub
                 catch (Exception e) { deckPitScoring = -1; EnduranceManager.SimHub.Report.Error("Lecture du jeu", e); Practice.Hide(); Thread.Sleep(5000); }
                 // A minute without driving: the session is over, and the memory is let go so the game can close cleanly.
                 deckPitScoring = -1;
-                PitCapture.EndSession();
+                PitCapture.Suspend();
                 recorder.Flush();
                 EnduranceManager.SimHub.Report.Close("fin de séance", Modules());
             }

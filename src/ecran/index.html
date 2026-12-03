@@ -436,7 +436,7 @@ async function poll() {
   const prefetch = !WIN && !bbPrefetched && !!S?.bb?.running;
   const askBB = wantsCommands() || prefetch;
   const askDash = !WIN && requestedPage === 'relais';
-  const query = [!WIN ? 'lite=1' : '', !WIN && (requestedPage==='profils'||(S?.modules?.profils&&!S?.guideFinished)) ? 'profiles=1' : '', askBB ? 'bb=1' : '', askBB && requestedPage === 'bb' ? 'rows=1' : '', askDash ? 'dash=1' : '', !WIN && ['home','displays'].includes(requestedPage) ? 'displays=1' : '', !WIN && ['rotary','commands'].includes(requestedPage) ? 'rotary=1' : '', !WIN && requestedPage === 'diagnostic' && UI.developer ? 'deckdiag=1&perf=1' : '', !WIN && requestedPage === 'deck' ? 'deck=1' : '', !WIN ? uiQuery() : ''].filter(Boolean).join('&');
+  const query = [!WIN ? 'lite=1' : '', !WIN && (requestedPage==='profils'||UI.guide||(requestedPage==='home'&&S?.modules?.profils&&!S?.guideFinished)) ? 'profiles=1' : '', !WIN && (requestedPage==='home'||(requestedPage==='diagnostic'&&UI.developer)) ? 'pit=1' : '', askBB ? 'bb=1' : '', askBB && requestedPage === 'bb' ? 'rows=1' : '', askDash ? 'dash=1' : '', !WIN && ['home','displays'].includes(requestedPage) ? 'displays=1' : '', !WIN && ['rotary','commands'].includes(requestedPage) ? 'rotary=1' : '', !WIN && requestedPage === 'diagnostic' && UI.developer ? 'deckdiag=1&perf=1' : '', !WIN && requestedPage === 'deck' ? 'deck=1' : '', !WIN ? uiQuery() : ''].filter(Boolean).join('&');
   const seq = actSeq;
   try {
     const next = await fetchJson('/etat' + (query ? '?' + query : ''), { headers: { 'X-EM': '1' } }, POLL_MS);

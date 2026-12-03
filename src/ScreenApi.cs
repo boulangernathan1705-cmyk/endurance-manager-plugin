@@ -16,6 +16,9 @@ namespace EnduranceManager.SimHub
         readonly EnduranceManagerPlugin plugin;
         readonly ScreenReadCache<(string Version, List<Updater.Change> Changes)?> installedNotes = new ScreenReadCache<(string Version, List<Updater.Change> Changes)?>(TimeSpan.FromSeconds(30));
         readonly ScreenReadCache<object> backupState = new ScreenReadCache<object>(TimeSpan.FromSeconds(3));
+        readonly object queueGate=new object();
+        LinkCode queueCode;
+        readonly ScreenReadCache<(int Waiting,int Held,int Files,int ReportsHeld,int ReportsRefused)> queueState=new ScreenReadCache<(int,int,int,int,int)>(TimeSpan.FromSeconds(5));
         DateTime pastedAt;
         // « Plus tard » in the guide: not shown again until SimHub starts again (never marked done).
         bool guideLater;
@@ -38,7 +41,7 @@ namespace EnduranceManager.SimHub
             long perfLink = Perf.Begin();
             var s = plugin.Settings;
             var code = plugin.Link;
-            var saved = LinkCode.Parse(s.Code);
+            var saved = LinkCode.ParseCached(s.Code);
             // Not linked yet: the code copied on the site is taken from the clipboard by itself, as on the old screen.
             if (saved == null && plugin.TeamOn && DateTime.Now - pastedAt > TimeSpan.FromSeconds(2)) { pastedAt = DateTime.Now; OnScreen(() => Paste(true), wait: false); }
             plugin.Updater.Check(code);
@@ -47,9 +50,13 @@ namespace EnduranceManager.SimHub
             Perf.End("8d · liaison (code, mise à jour)", perfLink);
             // Disk: the queues of sessions and reports, each folder counted once per reading.
             long perfDisk = Perf.Begin();
-            int waiting = uploader?.Waiting(code) ?? 0;
-            int held = uploader?.Held(code) ?? 0;
-            int files = Report.WaitingCount, reportsHeld = Report.HeldCount, reportsRefused = Report.RefusedCount;
+            (int waiting,int held,int files,int reportsHeld,int reportsRefused) counts;
+            lock(queueGate)
+            {
+                if(!ReferenceEquals(queueCode,code)){queueCode=code;queueState.Invalidate();}
+                counts=queueState.Read(()=>(uploader?.Waiting(code)??0,uploader?.Held(code)??0,Report.WaitingCount,Report.HeldCount,Report.RefusedCount));
+            }
+            var (waiting,held,files,reportsHeld,reportsRefused)=counts;
             Perf.End("8e · disque : files d'envoi et rapports", perfDisk);
             long perfSite = Perf.Begin();
             string kept = waiting > 0 ? $" {waiting} séance{(waiting > 1 ? "s" : "")} en attente, rien n'est perdu." : "";
@@ -91,7 +98,7 @@ namespace EnduranceManager.SimHub
             var dashboards = query.Contains("dash=1") ? Timed("8k · dashs (dash=1)", () => Dashes.Catalog()) : null;
             var deckDiagnostic = query.Contains("deckdiag=1") ? Timed("8l · valeurs Stream Deck (deckdiag=1)", () => plugin.DeckDiagnostic()) : null;
             var bbPage = plugin.Companion.Running && query.Contains("bb=1") ? Timed("8m · commandes FMT (bb=1)", () => plugin.CompanionPage.State(query.Contains("rows=1"))) : null;
-            var buttons = query.Contains("bb=1") ? Timed("8n · disque : sauvegardes des commandes", () => Repartir.Busy?Repartir.State(plugin):backupState.Read(()=>Repartir.State(plugin))) : null;
+            var buttons = (query.Contains("bb=1") || Repartir.Busy) ? Timed("8n · disque : sauvegardes des commandes", () => Repartir.Busy?Repartir.State(plugin):backupState.Read(()=>Repartir.State(plugin))) : null;
             var profiles = !query.Contains("lite=1") || query.Contains("profiles=1") ? Timed("8o · profils", () => Profiles()) : null;
             // The wall's address on the network: asked of Windows (every network card) once per reading.
             bool wallUp = s.Wall && server?.Running == true;
@@ -142,9 +149,9 @@ namespace EnduranceManager.SimHub
                 recording = Tape.Recording,
                 record = Tape.Status,
                 pitEnabled = s.PitCollect,
-                pitProgress = PitCapture.Progress,
+                pitProgress = !query.Contains("lite=1") || query.Contains("pit=1") ? PitCapture.Progress : null,
                 pitRecording = PitCapture.Recording,
-                pitRecord = PitCapture.Status,
+                pitRecord = !query.Contains("lite=1") || query.Contains("pit=1") ? PitCapture.Status : null,
                 profiles,
             };
             Perf.End("8q · assemblage de la réponse (états des modules, mise à jour, mur)", perfAnswer);
@@ -221,6 +228,7 @@ namespace EnduranceManager.SimHub
             try { a = JObject.Parse(body); } catch { return new { ok = false, message = "Demande illisible." }; }
             string what = (string)a["do"] ?? "";
             backupState.Invalidate();
+            queueState.Invalidate();
             bool on = (bool?)a["on"] ?? false;
             int i = (int?)a["i"] ?? -1;
             try

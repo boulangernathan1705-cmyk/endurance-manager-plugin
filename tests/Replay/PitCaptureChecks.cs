@@ -29,6 +29,17 @@ namespace EnduranceManager.SimHub.Replay
             ok &= map!=null && map.Count==120 && (string)map[119]["type"]=="unknown";
             I(LmuMemory.ScoringInfo+104,105);ok &= PitCapture.Cars(b).Length==0;
             I(LmuMemory.ScoringInfo+104,4);
+            D(LmuMemory.ScoringInfo+88,7000);D(LmuMemory.ScoringInfo+68,1);
+            var trafficCache=new LiveShare.TrafficFieldCache();
+            var sample=new Sample{Track="Test",Session=1,Id=42,LapDist=100,Throttle=.25};
+            var first=JObject.FromObject(LiveShare.LocalTraffic(b,sample,null,null,trafficCache));
+            D(LmuMemory.VehScoring+104,150);sample.Throttle=.5;
+            var repeat=JObject.FromObject(LiveShare.LocalTraffic(b,sample,null,null,trafficCache));
+            ok &= (double)repeat["cars"][0][1]==(double)first["cars"][0][1] && (double)repeat["inputs"][0]==50;
+            D(LmuMemory.ScoringInfo+68,1.2);
+            var next=JObject.FromObject(LiveShare.LocalTraffic(b,sample,null,null,trafficCache));
+            ok &= (double)next["cars"][0][1]==150;
+            D(LmuMemory.VehScoring+104,100);
             var coverage=new PitCapture.Coverage();
             ok &= coverage.MissingEntries==50 && !coverage.CountsReady;
             coverage.Entries=new[]{20,10,10,10};coverage.Exits=new[]{20,10,10,10};

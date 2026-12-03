@@ -237,16 +237,18 @@ namespace EnduranceManager.SimHub.Benchmark
                     if (driving && tick % 10 == 0)
                     {
                         Time("chiffres de course (Course.Update)", () => course.Update(buffer, s, recorder.Current, api.Service, menu, game, api.Refuel, null, null));
+                        LiveShare.Snapshot shared=null;
                         Time("mur équipage : message (LiveShare)", () =>
                         {
-                            string message = live.Message(buffer, s, recorder, api, computed);
+                            shared=live.Build(buffer,s,recorder,api,computed);
+                            string message = live.Message(buffer, s, recorder, api, computed,shared);
                             if (message == null) return;
                             int size = Encoding.UTF8.GetByteCount(message);
                             messages++; messageBytes += size; messageMax = Math.Max(messageMax, size);
                         });
                         Time("mur local (LiveShare.Local + Wall.Local)", () =>
                         {
-                            var snap = live.Local(buffer, s, recorder, api, computed, false);
+                            var snap = live.LocalShared(buffer, s, recorder, api, computed, false,shared);
                             if (snap != null) wall.Local(snap, new object[] { Math.Round(s.LapDist), Math.Round(s.Speed, 1), Math.Round(s.Throttle * 100), Math.Round(s.BrakePedal * 100), Math.Round(s.Steer * 100), s.Gear });
                         });
                         Time("propriétés télémétrie", () => { foreach (var (_, get) in Telemetry.Properties) get(s); });

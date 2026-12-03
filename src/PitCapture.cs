@@ -167,7 +167,7 @@ namespace EnduranceManager.SimHub
                             if(w.End){autoKey=null;autoEt=double.NaN;autoAttempted=false;countedSession=false;sessionCars.Clear();}
                             else autoAttempted=false;
                         }
-                        else AutoTick(w.Enabled,w.Driving,w.Buffer,w.Sample);
+                        else {long started=Perf.Begin();try{AutoTick(w.Enabled,w.Driving,w.Buffer,w.Sample);}finally{Perf.End("Collecte stands · worker (calculs, gzip, disque)",started);}}
                         Publish(w.End||w.Suspend||recording!=(writer!=null));
                     }
                 }
@@ -182,6 +182,8 @@ namespace EnduranceManager.SimHub
             lock(QueueGate)
             {
                 if(worker==null||!accepting)return;
+                if(end && offeredTrack==null)return;
+                if(end)offeredTrack=null;
                 offeredDriving=false;offeredEt=double.NaN;
                 queue.Enqueue(new Work{End=end,Suspend=!end});ready.Set();
             }
