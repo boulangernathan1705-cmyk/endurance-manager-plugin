@@ -1027,7 +1027,7 @@ const PAGES = {
     const show = (u) => esc(String(u || '').replace(/^http:\/\//, '').replace(/\/$/, ''));
     return `<div class="page">${head('mur', '', 'Ta voiture et la course, sur un 2e écran ou une tablette.')}
       <div class="grid duo">
-        <section class="card stack"><h2>Sur ce PC</h2><p class="mut">Plein écran natif dans le gestionnaire, ou ancienne fenêtre navigateur en secours.</p>
+        <section class="card stack"><h2>Sur ce PC</h2><p class="mut">Même mur pilote dans le gestionnaire d’écrans ou dans le navigateur. Si le plein écran natif échoue, utilise « Ouvrir le mur ».</p>
           <div class="btns"><button type="button" class="btn p" data-act="wall" ${S.modules.mur ? '' : 'disabled'}>Ouvrir le mur</button><button type="button" class="btn" data-act="wallFull" ${S.modules.mur ? '' : 'disabled'}>Plein écran</button></div>
           ${m.local ? `<div class="kv"><span>Adresse sur ce PC</span><b>${show(m.local)}</b></div>` : ''}
           <p class="mut small">${esc(m.status)}</p></section>

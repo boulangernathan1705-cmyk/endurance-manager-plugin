@@ -221,7 +221,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & PitCaptureChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run();
+            bool allOk = CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & DashStartupChecks.Run() & PitCaptureChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);

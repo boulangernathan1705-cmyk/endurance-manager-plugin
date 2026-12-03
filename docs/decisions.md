@@ -122,3 +122,5 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - 03/12/2026 : suivi de la collecte sur l'accueil (objectifs manquants par layout et famille), progression locale cumulée, validation géométrique distincte ; optimisation CPU sans altérer la logique des commandes ni la cadence LMU.
 
 - 03/12/2026 : première utilisation Commandes, choix conserver les réglages (recommandé) ou repartir de zéro, sauvegarde avant écriture, confirmation explicite du reset et de l'essai réel. Pas de nouvelle obligation pour un pilote déjà confirmé. Ne jamais confondre association détectée et fonctionnement en jeu.
+
+- 03/12/2026 : mur pilote unique, page locale embarquée ; pas de distribution ni recommandation de l'ancien Dash Studio. Migration sauvegardée et ciblée, dashs personnels conservés. Référence visuelle et moteurs existants inchangés.

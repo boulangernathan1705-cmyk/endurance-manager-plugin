@@ -1,6 +1,11 @@
 {
-  "version": "0.4.5",
+  "version": "0.4.6",
   "changes": [
+    {
+      "type": "corrige",
+      "text": "Mur pilote : un seul affichage récent, ancien dash d’origine sauvegardé et retiré, guide et secours navigateur corrigés.",
+      "page": "mur"
+    },
     {
       "type": "nouveau",
       "text": "Premier accès aux commandes : conserver ses réglages ou repartir de zéro, préparation sauvegardée et essai réel à confirmer.",

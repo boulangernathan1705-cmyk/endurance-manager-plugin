@@ -182,9 +182,6 @@ namespace EnduranceManager.SimHub
                 var (dash, metadata) = Make(title, id, screen, column);
                 yield return (title, dash.ToString(Formatting.None), metadata.ToString(Formatting.Indented));
             }
-            // The mur (plugin 2.5): a full screen, 2560 × 1440, for the PC (WallDash.cs).
-            var (wall, wallMeta) = MakeWall();
-            yield return ("Endurance Manager · Mur", wall.ToString(Formatting.None), wallMeta.ToString(Formatting.Indented));
             // The game's pit menu for the wheel's screen (VoCore 800 × 480, BlackBoxDash.cs).
             var (box, boxMeta) = BlackBoxDash.Make(svg);
             yield return ("Endurance Manager · Black box", box.ToString(Formatting.None), boxMeta.ToString(Formatting.Indented));
@@ -217,18 +214,46 @@ namespace EnduranceManager.SimHub
 
         public static void Install(string home)
         {
-            lock (installGate) InstallCore(home);
+            lock (installGate) InstallCore(home, Templates, SvgImages);
         }
 
-        static void InstallCore(string home)
+        // Only retire the exact former template when we can prove it is ours and unchanged.
+        // Back it up outside DashTemplates before removing it; never remove a custom dashboard.
+        internal static bool RetireLegacyWall(string templates, string home, Dictionary<string, string> written)
+        {
+            const string name = "Endurance Manager · Mur";
+            string folder = Path.Combine(templates, name), file = Path.Combine(folder, name + ".djson");
+            if (!File.Exists(file)) return false;
+            if ((File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0) return false;
+            string[] files = Directory.GetFiles(folder);
+            var allowed = new[] { file, file + ".metadata", file + ".ressources" };
+            if (Directory.GetDirectories(folder).Length != 0 ||
+                files.Any(p => !allowed.Contains(p, StringComparer.OrdinalIgnoreCase) ||
+                               (File.GetAttributes(p) & FileAttributes.ReparsePoint) != 0)) return false;
+            string hash = Hash(File.ReadAllText(file));
+            if ((!written.TryGetValue(name, out var recorded) || recorded != hash) &&
+                Hash(MakeWall().dash.ToString(Formatting.None)) != hash) return false;
+            string backup = Path.Combine(home, "Dashs-retirés", Guid.NewGuid().ToString("N"), name);
+            Directory.CreateDirectory(backup);
+            foreach (string p in files) File.Copy(p, Path.Combine(backup, Path.GetFileName(p)));
+            // Recheck the template after copying: it may have been edited in the meantime.
+            if (Hash(File.ReadAllText(file)) != hash) return false;
+            File.Delete(file);
+            foreach (string p in files.Where(p => !string.Equals(p, file, StringComparison.OrdinalIgnoreCase))) File.Delete(p);
+            if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
+            written.Remove(name);
+            return true;
+        }
+
+        internal static void InstallCore(string home, string templates, bool svg)
         {
             try
             {
-                string templates = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "DashTemplates");
                 if (!Directory.Exists(templates)) return;
                 string ledger = Path.Combine(home, "dashes.json");
                 var written = File.Exists(ledger) ? JsonConvert.DeserializeObject<Dictionary<string, string>>(File.ReadAllText(ledger)) ?? new Dictionary<string, string>() : new Dictionary<string, string>();
-                bool svg = SvgImages;
+                try { RetireLegacyWall(templates, home, written); }
+                catch (Exception e) { Report.Error("Retrait ancien mur Dash Studio", e); }
                 var resources = Resources(svg);
                 foreach (var (name, dash, metadata) in All(svg))
                 {
@@ -244,7 +269,7 @@ namespace EnduranceManager.SimHub
                 File.WriteAllText(ledger, JsonConvert.SerializeObject(written));
             }
             // A SimHub folder that cannot be written: the overlays can still be imported by hand.
-            catch { }
+            catch (Exception e) { Report.Error("Installation des dashs", e); }
         }
 
         static void WriteResources(string path, Dictionary<string, byte[]> files)

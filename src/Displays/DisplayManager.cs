@@ -206,9 +206,9 @@ namespace EnduranceManager.SimHub
                                 NativeWindow created=null;
                                 var view=WebScreen.Make(plugin.WallServer.LocalUrl, ()=>dispatcher.BeginInvoke(new Action(()=> {
                                     if(created!=null && windows.TryGetValue(key,out var current) && ReferenceEquals(current,created))
-                                        Failed(key,"WebView2 indisponible · utilise l’ancien mur");
+                                        Failed(key,"WebView2 indisponible · ouvre le mur dans Affichages > Mur des stands pilote");
                                 })));
-                                if (view==null) { Failed(key,"WebView2 indisponible · utilise l’ancien mur"); continue; }
+                                if (view==null) { Failed(key,"WebView2 indisponible · ouvre le mur dans Affichages > Mur des stands pilote"); continue; }
                                 w=created=new NativeWindow("Endurance Manager · Mur",view);
                                 windows[key]=w;
                             }

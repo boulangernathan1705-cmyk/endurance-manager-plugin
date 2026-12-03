@@ -224,7 +224,7 @@ namespace EnduranceManager.SimHub
             "Ensuite, donne tes boutons du volant ou du Stream Deck à chaque commande.");
 
         UIElement Wall() => Info("Mur des stands",
-            "Dans SimHub › Dash Studio, ouvre le dash « Endurance Manager · Mur » sur un écran.",
+            "Dans Endurance Manager › Affichages › Mur des stands pilote, clique sur « Ouvrir le mur ». N’utilise pas Dash Studio pour le mur.",
             "Il se remplit dès que tu roules : classement, pneus, énergie, chrono, réglages.",
             "Rien ne passe par le site.");
 
