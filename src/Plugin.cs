@@ -552,6 +552,7 @@ namespace EnduranceManager.SimHub
 
         public void End(PluginManager pluginManager)
         {
+            GuidedBenchmark.Shared.Shutdown();
             try { Displays?.Stop(); } catch (Exception e) { EnduranceManager.SimHub.Report.Error("Fermeture affichages", e); }
             RotaryCapture.Cancel();
             try { if (rotaryPressHandler != null) rotaryPressEvent?.RemoveEventHandler(pluginManager, rotaryPressHandler); } catch { }

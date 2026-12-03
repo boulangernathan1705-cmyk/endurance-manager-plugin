@@ -94,7 +94,8 @@ namespace EnduranceManager.SimHub
             var installed = Timed("8g · disque : notes de la version installée", () => installedNotes.Read(plugin.Updater.Installed));
             var setup = Timed("8h · suivi de configuration", () => SetupMarks.State(s.Setup, deckFingerprint ?? (deckFingerprint = DeckCheck.ProfileFingerprint())));
             var deck = query.Contains("deck=1") ? Timed("8i · Stream Deck : détection (deck=1)", () => DeckCheck.State(AppDomain.CurrentDomain.BaseDirectory)) : null;
-            var perf = query.Contains("perf=1") || Perf.On ? Timed("8j · mesure avancée", () => Perf.State()) : null;
+            bool guidedPage=query.Contains("guided=1");
+            var perf=query.Contains("perf=1")?Timed("8j · mesure avancée",()=>Perf.State()):guidedPage?Perf.LightState():Perf.On?new {on=true}:null;
             var dashboards = query.Contains("dash=1") ? Timed("8k · dashs (dash=1)", () => Dashes.Catalog()) : null;
             var deckDiagnostic = query.Contains("deckdiag=1") ? Timed("8l · valeurs Stream Deck (deckdiag=1)", () => plugin.DeckDiagnostic()) : null;
             var bbPage = plugin.Companion.Running && query.Contains("bb=1") ? Timed("8m · commandes FMT (bb=1)", () => plugin.CompanionPage.State(query.Contains("rows=1"))) : null;
@@ -125,6 +126,7 @@ namespace EnduranceManager.SimHub
                     reports = new { on = s.Report, waiting = files, held = reportsHeld, refused = reportsRefused, lastRefusal = Report.LastRefusal, lastSent = Report.LastSent },
                 },
                 perf,
+                benchmark=guidedPage?GuidedBenchmark.Shared.State(true):null,
                 site = new { site.state, site.title, site.detail, linked = saved != null, verified = check.State == LinkCheck.Ok, status = plugin.TeamOn && code != null ? check.State : code == null ? "none" : "off", checkedAt = check.CheckedAt?.ToString("HH:mm"), origin = code?.Origin },
                 game = new { game.state, game.title, game.detail },
                 modules = new { relais = s.Overlays, profils = s.Profiles, bb = s.CompanionOn, mur = s.Wall, memo = s.Enabled, equipe = s.Share, dev = s.Report },
@@ -324,10 +326,22 @@ namespace EnduranceManager.SimHub
                     case "guideLater": guideLater = true; return Ok();
                     case "setup": return Mark((string)a["key"], on);
                     case "diagCopy": { string text = Diagnostic(); OnScreen(() => Clipboard.SetText(text)); return Ok("Diagnostic copié, sans ton code ni ton nom. Colle-le dans ton message."); }
+                    case "perfGuideStart":
+                        {bool ok=GuidedBenchmark.Shared.Start((string)a["scenario"],()=>Diagnostic(false),out string message);return new {ok,message};}
+                    case "perfGuideStop":
+                        {bool ok=GuidedBenchmark.Shared.Finish(out string message);return new {ok,message};}
+                    case "perfGuideRetry":
+                        {bool ok=GuidedBenchmark.Shared.Retry(out string message);return new {ok,message};}
+                    case "perfGuideOpen":
+                        {string path=GuidedBenchmark.Shared.FileFor((string)a["id"]);if(path==null)return new {ok=false,message="Résultat introuvable."};RevealBenchmark(path);return Ok();}
+                    case "perfGuideFolder":
+                        System.IO.Directory.CreateDirectory(GuidedBenchmark.Shared.Folder);Process.Start(new ProcessStartInfo(GuidedBenchmark.Shared.Folder){UseShellExecute=true});return Ok();
+                    case "perfGuideAll":
+                        {bool ok=GuidedBenchmark.Shared.ExportAll(RevealBenchmark,out string message);return new {ok,message};}
                     case "perf":
-                        if (on) Perf.Start((string)a["scenario"]); else Perf.Stop();
+                        if(!GuidedBenchmark.Shared.Manual(()=>{if(on)Perf.Start((string)a["scenario"]);else Perf.Stop();}))return new {ok=false,message="Termine le test guidé avant une mesure manuelle."};
                         return Ok(on ? "Mesure lancée. Roule normalement, puis arrête et exporte." : "Mesure arrêtée : les chiffres sont figés.");
-                    case "perfReset": Perf.Reset(); return Ok("Mesure effacée.");
+                    case "perfReset": if(!GuidedBenchmark.Shared.Manual(Perf.Reset))return new {ok=false,message="Un test guidé est en cours."};return Ok("Mesure effacée.");
                     case "perfExport":
                         {
                             if (Perf.StartedAt == null) return new { ok = false, message = "Aucune mesure à exporter." };
@@ -404,7 +418,8 @@ namespace EnduranceManager.SimHub
         void Forget(string key) { if (SetupMarks.Has(plugin.Settings.Setup, key)) plugin.SetModule(x => x.Setup.Remove(key)); }
 
         // « Copier mon diagnostic »: what helps to find a problem, without the code, the names or the folders (Report.Clean).
-        string Diagnostic()
+        static void RevealBenchmark(string path)=>Process.Start(new ProcessStartInfo("explorer.exe","/select,\""+path+"\""){UseShellExecute=true});
+        string Diagnostic(bool includePerf=true)
         {
             var s = plugin.Settings;
             var code = plugin.Link;
@@ -428,7 +443,7 @@ namespace EnduranceManager.SimHub
             };
             try { var compatibility = plugin.CompatibilityDiagnostic(); if (compatibility != null) lines.Add("Comparaison SimHub : " + Newtonsoft.Json.JsonConvert.SerializeObject(compatibility)); }
             catch { lines.Add("Comparaison SimHub : indisponible"); }
-            if (Perf.StartedAt != null) lines.Add("Mesure avancée : " + Newtonsoft.Json.JsonConvert.SerializeObject(Perf.State()));
+            if (includePerf && Perf.StartedAt != null) lines.Add("Mesure avancée : " + Newtonsoft.Json.JsonConvert.SerializeObject(Perf.State()));
             return Report.Clean(string.Join("\r\n", lines));
         }
 

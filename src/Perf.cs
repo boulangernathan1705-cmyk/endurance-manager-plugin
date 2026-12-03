@@ -613,6 +613,21 @@ namespace EnduranceManager.SimHub
             }
         }
 
+        // Cheap UI state without histogram/percentile reconstruction.
+        public static object LightState()
+        {
+            lock(gate)
+            {
+                var r=run;if(r==null)return null;
+                double seconds=Math.Max(1,((on?Stopwatch.GetTimestamp():r.StopTs)-r.StartTs)/(double)Stopwatch.Frequency);
+                return new {on,scenario=r.Scenario,startedAt=r.StartedAt.ToString("yyyy-MM-dd HH:mm:ss"),
+                    stoppedAt=on?null:r.StoppedAt.ToString("yyyy-MM-dd HH:mm:ss"),seconds=Math.Round(seconds),
+                    simhub=new {cpuAllCores=Math.Round((r.CpuNow-r.CpuStart).TotalSeconds/seconds/Environment.ProcessorCount*100,2),privateMb=r.Private.Out()},
+                    webview=new {cpuAllCores=r.WebCpu.Out(2),privateMb=r.WebMemory.Out()},
+                    reading=new {activeSeconds=Math.Round(r.MainSeconds),mainHz=r.MainSeconds>0?Math.Round(r.MainGaps/r.MainSeconds,2):0,mainLate=r.MainLate,mainStalls=r.MainStalls}};
+            }
+        }
+
         // « 10 mur » after « 9 commandes »: the parts are sorted by their leading number.
         static int Lead(string name) { int n = 0, i = 0; while (i < name.Length && char.IsDigit(name[i])) n = n * 10 + (name[i++] - '0'); return i == 0 ? int.MaxValue : n; }
 

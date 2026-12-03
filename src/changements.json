@@ -1,14 +1,19 @@
 {
-  "version": "0.4.3",
+  "version": "0.4.4",
   "changes": [
     {
-      "type": "corrige",
-      "text": "Mur des stands : les traits du limiteur sont placés là où le jeu met la voiture aux stands, et les bretelles d’entrée et de sortie sont dessinées avant et après.",
-      "page": "home"
+      "type": "nouveau",
+      "text": "Tests de performance guidés : scénarios, chronomètre indépendant, sauvegarde ZIP automatique et historique.",
+      "page": "diagnostic"
     },
     {
       "type": "mieux",
-      "text": "Écran du plugin dans SimHub plus réactif (adresse réseau, Stream Deck et notes de version gardées en mémoire quelques secondes).",
+      "text": "Diagnostic simplifié et réduction du coût de l'affichage des mesures.",
+      "page": "diagnostic"
+    },
+    {
+      "type": "mieux",
+      "text": "Optimisations CPU du mur, du partage, de la collecte et de l'interface ; objectifs de collecte des stands sur l'accueil.",
       "page": "home"
     }
   ]
