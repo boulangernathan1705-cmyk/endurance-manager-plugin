@@ -53,6 +53,7 @@ const state = (over = {}) => Object.assign({
     { name: '8a écran · construire l\'état · léger + commandes sans la liste', count: 266, avg: 3.2, min: 1.1, p50: 2.9, p90: 5, p95: 6.1, p99: 9.8, max: 12.4 },
     { name: '9a commandes FMT · attente du fil de SimHub', count: 120, avg: 21.3, min: 0.4, p50: 18.2, p90: 50, p95: 61.5, p99: 151.2, max: 193.6 },
     { name: '13 API LMU · temps de réponse', count: 431, avg: 2.1, min: 0.6, p50: 1.4, p90: 3.9, p95: 5.2, p99: 12.5, max: 31 }] },
+  benchmark:{phase:'idle',scenarios:[{id:'A',name:'Accueil',seconds:120,game:'LMU fermé',instructions:'Ouvre Accueil'},{id:'D',name:'Mur des stands',seconds:300,game:'LMU en piste',instructions:'Ouvre le mur pilote'}],history:[]},
   site: { state: 'ok', title: 'Connecté', detail: 'Max · FMT · endurance-manager.app · dernier envoi à 20:58', linked: true, verified: true, status: 'ok', checkedAt: '21:00', origin: 'https://endurance-manager.app' },
   game: { state: 'idle', title: 'Ouvert', detail: 'Au menu ou au garage' },
   modules: { relais: true, profils: true, bb: true, mur: true, memo: true, equipe: true, dev: true },
@@ -300,6 +301,24 @@ try {
   await page.waitForTimeout(300);
   check(actions.some((a) => a.do === 'wallKey'), 'nouvelle clé : envoyée après confirmation');
 
+  // Guided flow is available without the developer switch.
+  current=state({perf:null});
+  await page.goto(at('diagnostic'));await page.waitForSelector('[data-go="benchmark"]');
+  await page.click('[data-go="benchmark"]');await page.waitForSelector('[data-benchscenario]');
+  await page.selectOption('[data-benchscenario]','D');
+  check(await page.locator('#main').textContent().then(x=>x.includes('Ouvre le mur pilote')&&x.includes('5 min')),'test guidé : sélection et consignes');
+  actions.length=0;await page.click('[data-benchstart]');await page.waitForTimeout(300);
+  check(actions.some(a=>a.do==='perfGuideStart'&&a.scenario==='D'),'test guidé : lancement avec identifiant de scénario');
+  current.benchmark={...current.benchmark,phase:'running',scenario:'D',name:'Mur des stands',remaining:123,target:300};
+  await page.waitForSelector('[data-benchstop]');
+  check(await page.locator('#main').textContent().then(x=>x.includes('2:03')),'test guidé : compte à rebours serveur');
+  actions.length=0;await page.click('[data-benchstop]');await page.waitForTimeout(300);
+  check(actions.some(a=>a.do==='perfGuideStop'),'test guidé : arrêt anticipé');
+  const result={id:'test-D',scenario:'D',name:'Mur des stands',version:'0.4.4',date:'2026-12-03',seconds:177,target:300,early:true};
+  current.benchmark={...current.benchmark,phase:'done',latest:result,history:[result]};
+  await page.waitForSelector('[data-benchopen]');actions.length=0;await page.locator('[data-benchopen]').first().click();await page.click('[data-benchall]');await page.waitForTimeout(300);
+  check(actions.some(a=>a.do==='perfGuideOpen'&&a.id==='test-D')&&actions.some(a=>a.do==='perfGuideAll'),'test guidé : récupération individuelle et groupée');
+  current=state();
   // Mesure avancée: six folded parts that never overflow, opened all at once at 860 px.
   for (const width of [1280, 860]) {
     await page.setViewportSize({ width, height: 820 });
@@ -310,7 +329,7 @@ try {
     await page.waitForSelector('[data-perfopen]', {state:'attached'});
     check(await page.locator('[data-pitrecord]').count()===1 && await page.locator('[data-act="pitfolder"]').count()===1,'collecte des stands : capture et dossier dans les outils développeur');
     await page.evaluate(() => document.querySelectorAll('[data-diag-advanced], [data-perfopen], [data-perfopen] details').forEach((d) => { d.open = true; }));
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(350);
     const perf = await page.evaluate(() => { const m = document.querySelector('main'); const t = document.querySelector('[data-perfopen]').textContent; return { wide: m.scrollWidth - m.clientWidth, t }; });
     check(perf.wide <= 1 && ['1. Résumé', '2. CPU et mémoire', '3. Télémétrie', '4. Interface', '5. Réseau', '6. Stabilité'].every((x) => perf.t.includes(x)) && /WebView2 de SimHub/.test(perf.t) && /Fil de lecture du plugin/.test(perf.t),
       `mesure avancée à ${width} px : six parties, SimHub / WebView2 / plugin séparés${perf.wide > 1 ? ', déborde de ' + perf.wide + ' px' : ''}`);
