@@ -370,6 +370,13 @@ namespace EnduranceManager.SimHub.Replay
         {
             var marks = new System.Collections.Generic.Dictionary<string, string>();
             Is(!SetupMarks.Has(marks, "dash"), "rien de confirmé au départ");
+            Is(SetupMarks.CommandMethod(marks)==null,"nouveau pilote : aucun choix implicite");
+            marks["bbMethod"]=SetupMarks.Mark("keep");
+            Is(SetupMarks.CommandMethod(marks)=="keep"&&!SetupMarks.Has(marks,"bb"),"choix de conserver ne confirme pas le test");
+            marks.Remove("bbMethod");marks["bb"]=SetupMarks.Mark();
+            Is(SetupMarks.CommandMethod(marks)=="existing","pilote déjà confirmé : pas de nouveau parcours imposé");
+            marks.Remove("bb");
+            Is(!SetupMarks.ValidCommandMethod("invalid"),"méthode inconnue refusée");
             marks["dash"] = SetupMarks.Mark(null, new DateTime(2026, 11, 28, 21, 10, 0));
             marks["deckImported"] = SetupMarks.Mark("aaaaaaaaaaaa");
             Is(SetupMarks.Date(marks, "dash") == "2026-11-28 21:10", "date gardée");

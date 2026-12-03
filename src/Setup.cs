@@ -19,6 +19,14 @@ namespace EnduranceManager.SimHub
         // étape Stream Deck) · deckImported / deckTested: profil importé, touches essayées · mur: mur ouvert et vérifié.
         public static readonly string[] Keys = { "dash", "bb", "deck", "deckImported", "deckTested", "mur" };
 
+        // Choice is separate from the explicit real-LMU test confirmation. Never infer a test from associations.
+        public static bool ValidCommandMethod(string method) => method=="keep" || method=="reset" || method=="existing";
+        public static string CommandMethod(IDictionary<string,string> marks)
+        {
+            string chosen=Context(marks,"bbMethod");
+            return ValidCommandMethod(chosen)?chosen:Has(marks,"bb")?"existing":null;
+        }
+
         // "2026-11-28 23:10|contexte"
         public static string Mark(string context = null, DateTime? at = null) => (at ?? DateTime.Now).ToString("yyyy-MM-dd HH:mm") + "|" + (context ?? "");
 

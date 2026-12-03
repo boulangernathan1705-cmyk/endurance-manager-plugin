@@ -117,6 +117,7 @@ namespace EnduranceManager.SimHub
                 guideFinished = s.GuideDone,
                 commit = Updater.Commit,
                 setup,
+                commandMethod=SetupMarks.CommandMethod(s.Setup),
                 deck,
                 sync = new
                 {
@@ -305,8 +306,16 @@ namespace EnduranceManager.SimHub
                     case "popup": plugin.PlacePopup(); return Ok();
                     case "rename": return Rename(i, (string)a["name"]);
                     case "cleanup": {var result=Nettoyage.Run(plugin);if((bool?)JObject.FromObject(result)["ok"]==true)Forget("bb");return result;}
-                    case "zero": {var result=Repartir.Zero(plugin);if((bool?)JObject.FromObject(result)["ok"]==true)Forget("bb");return result;}
-                    case "restore": return Repartir.Restore(plugin);
+                    case "zero": {
+                        if((bool?)a["confirm"]!=true)return new {ok=false,message="Confirme explicitement la remise à zéro."};
+                        if(plugin.GameState!="menu")return new {ok=false,message="Ouvre LMU au menu principal avant de repartir de zéro."};
+                        var result=Repartir.Zero(plugin);if((bool?)JObject.FromObject(result)["ok"]==true)Forget("bb");return result;}
+                    case "commandMethod": {
+                        string method=(string)a["method"];
+                        if(!SetupMarks.ValidCommandMethod(method))return new {ok=false,message="Méthode inconnue."};
+                        plugin.SetModule(x=>{x.Setup=x.Setup??new Dictionary<string,string>();x.Setup["bbMethod"]=SetupMarks.Mark(method);});
+                        return Ok();}
+                    case "restore": {var result=Repartir.Restore(plugin);if((bool?)JObject.FromObject(result)["ok"]==true)Forget("bb");return result;}
                     case "track": { string t = (string)a["track"]; viewTrack = string.IsNullOrEmpty(t) ? null : t; return Ok(); }
                     case "memorise": System.Threading.ThreadPool.QueueUserWorkItem(_ => plugin.Profiles.Memorise(i)); return Ok();
                     case "apply": plugin.Profiles.Apply(i); return Ok();
@@ -360,6 +369,11 @@ namespace EnduranceManager.SimHub
                         return Ok("Dossier des profils ouvert.");
                     case "bbCheck": case "bbTest": case "bbPrepare": case "bbUndo": case "bbMapper": case "bbDeck": case "bbBackup": case "bbGarage": case "bbWrites":
                         if (what == "bbDeck") deckFingerprint = null;
+                        if(what=="bbPrepare") {
+                            if(plugin.GameState!="menu")return new {ok=false,message="Ouvre LMU au menu ou au garage avant la préparation."};
+                            var result=plugin.CompanionPage.PrepareKeeping((string)a["id"]=="associated",()=>{if(plugin.GameState!="menu")throw new InvalidOperationException("LMU n’est plus au menu ou au garage.");Repartir.BackupForMaintenance(plugin);});
+                            if((bool?)JObject.FromObject(result)["ok"]==true)Forget("bb");return result;
+                        }
                         return plugin.CompanionPage.Act(what, (string)a["id"], on);
                     case "oldScreen": OnScreen(() => plugin.Shell?.ShowModules()); return Ok();
                     default: return new { ok = false, message = "Inconnu : " + what };

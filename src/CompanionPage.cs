@@ -172,7 +172,7 @@ namespace EnduranceManager.SimHub
                     candidate = Text(Call(Kind("Preparer"),"ReuseRole",controls,bindingFunction,roleOf,bridge));
                     reusePending = ready==true && virtualButton==0 && candidate!="" && candidate!=remembered;
                     // State also accepts a different output role; TestCore prefers our own output when it exists.
-                    routeConflict=ready==true && virtualButton>0 && lmu.StartsWith("Prêt — ton bouton",StringComparison.Ordinal);
+                    routeConflict=virtualButton>0 && (ready==false || (ready==true&&lmu.StartsWith("Prêt — ton bouton",StringComparison.Ordinal)));
                     if (reusePending||routeConflict) ready=false;
                     secondaryOccupied = ready==false && !reusePending && Call(Kind("LmuControlsModel"),"Binding",controls,"Alternative Input",Text(Get(bindingFunction,"LmuControl")))!=null;
                     if(kind==Combo)lmu=Text(Get(bindingFunction,"Label"))+" · "+lmu;
@@ -380,6 +380,7 @@ namespace EnduranceManager.SimHub
         // Reset already fetched and verified a fresh directInput after the explicit destructive operation.
         // Never use the page's pre-reset cache for this path.
         internal object PrepareAfterReset(object controls) => Prepare(false,false,controls);
+        internal object PrepareKeeping(bool associatedOnly,Action backup)=>Prepare(false,associatedOnly,null,backup);
 
         // Called only by the explicit maintenance action on the HTTP worker. Do not unlink Control Mapper until
         // the existing FMT undo has finished and its formerly owned bindings have actually disappeared from LMU.
@@ -406,7 +407,7 @@ namespace EnduranceManager.SimHub
                 message=null;return true;
             }catch(Exception e){message="Retrait LMU non vérifiable : "+Message(e);return false;}
         }
-        object Prepare(bool undo, bool associatedOnly=false, object resetControls=null)
+        object Prepare(bool undo, bool associatedOnly=false, object resetControls=null,Action backup=null)
         {
             object controls = resetControls ?? FreshControls();
             if (controls == null) { Read(); return new { ok=false,message="Commandes LMU non vérifiables. Lance LMU et attends leur lecture." }; }
@@ -449,14 +450,14 @@ namespace EnduranceManager.SimHub
                             bool occupied=!ready&&Call(Kind("LmuControlsModel"),"Binding",controls,"Alternative Input",Text(Get(f,"LmuControl")))!=null;
                             bool associated=Text(Call(output,"AssignedInputs",role))!=""||(remembered!=""&&Text(Call(output,"AssignedInputs",remembered))!="")||(candidate!=""&&Text(Call(output,"AssignedInputs",candidate))!="");
                             if(associatedOnly&&!associated&&!dependencies.Contains(Text(Get(f,"Id"))))continue;
-                            bool conflict=ready&&own>0&&description.StartsWith("Prêt — ton bouton",StringComparison.Ordinal);
+                            bool conflict=own>0&&(!ready||description.StartsWith("Prêt — ton bouton",StringComparison.Ordinal));
                             if(conflict&&resetControls==null)continue; // never release a conflicting output automatically
                             if(resetControls!=null||reuseNeeded||(!ready&&!occupied))list.Add(f);
                         }
                         if(list.Count==0){blocked="Aucune nouvelle liaison à préparer dans cette sélection. Les liaisons existantes restent intactes.";return;}
                         Call(mapper,"RefreshRoles");
                         lock(gate){log.Clear();summary="Préparation de "+list.Count+" commande(s) explicitement choisies…";}
-                        work=Task.Run(()=>(Task)Call(preparer,"Prepare",list,line,CancellationToken.None));
+                        work=Task.Run(async()=>{if(backup!=null){line("Sauvegarde des commandes existantes…");backup();line("Sauvegarde terminée. Préparation des liaisons manquantes…");}await (Task)Call(preparer,backup!=null?"PrepareKeeping":"Prepare",list,line,CancellationToken.None);});
                     }
                     else
                     {

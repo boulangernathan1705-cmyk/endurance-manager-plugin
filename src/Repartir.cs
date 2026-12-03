@@ -48,7 +48,7 @@ namespace EnduranceManager.SimHub
             {
                 var line = page.PrepareSummary;
                 if (page.Preparing) { running = true; text = "Recréer les commandes : " + line; }
-                else if (!running) { waitPrepare = false; lock (gate) status = text = "Terminé. " + line + " Relie maintenant tes boutons dans le Control Mapper."; }
+                else if (!running) { lock(gate){waitPrepare=false;status=text=(line??"Recréation non confirmée.")+((line??"").StartsWith("Terminé :",StringComparison.Ordinal)||(line??"")=="Rien à préparer."?" Relie maintenant tes boutons dans le Control Mapper.":" — vérifie le résultat ; sauvegarde disponible.");} }
             }
             return new { busy = running, status = text, backup = Last()?.Name };
         }
@@ -78,6 +78,8 @@ namespace EnduranceManager.SimHub
         static async Task Run(EnduranceManagerPlugin plugin)
         {
             if (!plugin.Companion.Running) { Say("Le moteur des touches (FMT) n'est pas lancé : redémarre SimHub, puis recommence."); return; }
+            if(plugin.GameState!="menu"){Say("Ouvre LMU au menu principal. Rien n’a été changé.");return;}
+            OnScreen(()=>{var settings=MapperSettings(plugin);string mode=Nettoyage.Member(settings,"OutputMode")?.ToString();if(mode!="Bridge"&&mode!="VJoy")throw new InvalidOperationException("Active une sortie manette Control Mapper avant la remise à zéro.");});
             string player = LmuPlayer();
             if (player == null) { Report.Log("repartir", "dossier LMU introuvable : " + LmuFolder.Diagnose()); Say("Dossier de LMU introuvable (LMU ouvert ?). Rien n'a été changé."); return; }
             using (var lmu = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:6397/"), Timeout = TimeSpan.FromSeconds(3) })
@@ -98,6 +100,7 @@ namespace EnduranceManager.SimHub
                     {
                         if (!(p.Value is JObject b) || b["device"] == null || b["id"]?.Type != JTokenType.Integer) continue;
                         string device = (string)b["device"], input = InputName(di, device, (int)b["id"]);
+                        if(string.IsNullOrEmpty(input))throw new InvalidOperationException("Entrée LMU inconnue : "+p.Name+". Rien n’a été effacé.");
                         if (Keep(p.Name, input))
                         {
                             if (Output(device, bridge) && Button(input) is int n) keptButtons.Add(n);
@@ -107,6 +110,7 @@ namespace EnduranceManager.SimHub
                     }
                 foreach (var (control, slot) in wipe)
                 {
+                    if(plugin.GameState!="menu")throw new InvalidOperationException("LMU a quitté le menu. Effacement interrompu, sauvegarde disponible.");
                     var body = new JObject { ["Category"] = 2, ["Control"] = control, ["Slot"] = slot }.ToString(Formatting.None);
                     using (var r = await lmu.PostAsync("rest/options/unsetConfigControl", new StringContent(body, Encoding.UTF8, "application/json"))) r.EnsureSuccessStatusCode();
                     await Task.Delay(40);
@@ -114,6 +118,8 @@ namespace EnduranceManager.SimHub
                 di = DirectInput(await Get(lmu, "rest/options/UIScreen/Controls"));
                 var left = wipe.Where(w => di[w.Slot == 0 ? "Input" : "Alternative Input"]?[w.Control] is JObject b && b["device"] != null).Select(w => w.Control).Distinct().ToList();
 
+                if(left.Count>0){Say("LMU a conservé "+left.Count+" touche(s) : Control Mapper intact, aucune recréation. Restaure la sauvegarde si nécessaire.");return;}
+                if(plugin.GameState!="menu"){Say("LMU a quitté le menu : Control Mapper intact, sauvegarde disponible.");return;}
                 // 2. Effacer dans le Control Mapper (sauf ce qui mène à une touche gardée) ; FMT companion oublie ce qu'il avait.
                 Say("Effacer les liaisons du Control Mapper…");
                 int unlinked = 0;
@@ -143,11 +149,7 @@ namespace EnduranceManager.SimHub
                     SaveFmt(plugin);
                 });
                 Report.Log("repartir", wipe.Count + " touches LMU effacées (" + left.Count + " restées), " + unlinked + " liaisons Control Mapper retirées, " + keptButtons.Count + " sorties gardées");
-                if (left.Count > 0)
-                {
-                    Say("LMU n'a pas effacé " + left.Count + " touche(s) (" + string.Join(", ", left.Take(5)) + (left.Count > 5 ? "…" : "") + ") : rien n'a été recréé. Envoie le journal à Claude ; « Restaurer » remet tout comme avant.");
-                    return;
-                }
+
 
                 // 3. Recréer : « Préparer LMU » de FMT companion.
                 Say("Recréer les commandes… ne touche pas au volant.");

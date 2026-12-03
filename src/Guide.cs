@@ -220,7 +220,7 @@ namespace EnduranceManager.SimHub
 
         UIElement Companion() => Info("Black box sur boutons",
             plugin.Companion.Running ? "Le moteur de commandes est déjà démarré dans le plugin." : "Le moteur de commandes démarre au prochain lancement de SimHub.",
-            "Dans son onglet, clique « Préparer LMU » : il relie les touches du jeu pour toi.",
+            "Dans Commandes, choisis de conserver tes réglages ou de repartir de zéro. La remise à zéro nécessite une confirmation et une sauvegarde.",
             "Ensuite, donne tes boutons du volant ou du Stream Deck à chaque commande.");
 
         UIElement Wall() => Info("Mur des stands",
