@@ -149,34 +149,39 @@ namespace EnduranceManager.SimHub
             var legacy = new HashSet<string>(((IEnumerable)Get(Kind("Catalog"),"LegacyCommands") ?? new string[0]).Cast<object>().Select(Text));
             long perfRows = Perf.Begin();
             var rows = full ? new List<object>() : Volatile.Read(ref lastRows);
+            var functions=full?Functions().ToDictionary(f=>Text(Get(f,"Id")),StringComparer.Ordinal):null;
             if (full)
-            foreach (var f in Functions())
+            foreach (var f in functions.Values)
             {
                 string id = Text(Get(f, "Id")), role = Text(Get(f, "Role"));
                 int kind = Convert.ToInt32(Get(f, "Kind"));
                 bool? ready = null;
                 string lmu = null;
-                string remembered = kind==LmuKey ? Text(reused?[role]) : "";
-                int virtualButton = kind==LmuKey && output!=null ? Convert.ToInt32(Call(output,"ButtonFor",role)) : 0;
+                string dependency=kind==Combo?Text(Get(f,"SeatId")):null;
+                object bindingFunction=kind==LmuKey?f:kind==Combo&&functions.TryGetValue(dependency,out var seat)?seat:null;
+                string bindingRole=Text(Get(bindingFunction,"Role"));
+                string remembered=bindingFunction!=null?Text(reused?[bindingRole]):"";
+                int virtualButton=bindingFunction!=null&&output!=null?Convert.ToInt32(Call(output,"ButtonFor",bindingRole)):0;
                 string candidate = "";
                 bool reusePending = false, secondaryOccupied = false, routeConflict = false;
-                if (kind == LmuKey && controls != null && mapperReady && outputUsable)
+                if (bindingFunction!=null && controls != null && mapperReady && outputUsable)
                 {
-                    var args = new object[] { controls, f, roleOf, bridge, false };
+                    var args = new object[] { controls, bindingFunction, roleOf, bridge, false };
                     lmu = Text(stateMethod.Invoke(null, args));
                     ready = (bool)args[4];
-                    candidate = Text(Call(Kind("Preparer"),"ReuseRole",controls,f,roleOf,bridge));
+                    candidate = Text(Call(Kind("Preparer"),"ReuseRole",controls,bindingFunction,roleOf,bridge));
                     reusePending = ready==true && virtualButton==0 && candidate!="" && candidate!=remembered;
                     // State also accepts a different output role; TestCore prefers our own output when it exists.
                     routeConflict=ready==true && virtualButton>0 && lmu.StartsWith("Prêt — ton bouton",StringComparison.Ordinal);
                     if (reusePending||routeConflict) ready=false;
-                    secondaryOccupied = ready==false && !reusePending && Call(Kind("LmuControlsModel"),"Binding",controls,"Alternative Input",Text(Get(f,"LmuControl")))!=null;
+                    secondaryOccupied = ready==false && !reusePending && Call(Kind("LmuControlsModel"),"Binding",controls,"Alternative Input",Text(Get(bindingFunction,"LmuControl")))!=null;
+                    if(kind==Combo)lmu=Text(Get(bindingFunction,"Label"))+" · "+lmu;
                 }
                 // Read-only: reuse the existing full input description (one-based number, device, axis/POV).
                 // Include historical roles and the actual remembered route, without creating or changing any mapping.
                 var roles = new HashSet<string>(StringComparer.Ordinal) { role };
-                if (virtualButton==0 && remembered!="") roles.Add(remembered);
-                if (virtualButton==0 && candidate!="") roles.Add(candidate);
+                if (kind==LmuKey && virtualButton==0 && remembered!="") roles.Add(remembered);
+                if (kind==LmuKey && virtualButton==0 && candidate!="") roles.Add(candidate);
                 if (legacy.Contains(id)) roles.Add(Text(Call(Kind("Catalog"),"LegacyRole",id)));
                 var buttons = new List<string>();
                 bool physicalAssociated=false;
@@ -209,6 +214,9 @@ namespace EnduranceManager.SimHub
                     secondaryOccupied,
                     routeConflict,
                     physicalAssociated,
+                    dependency,
+                    seatLabel=kind==Combo?Text(Get(bindingFunction,"Label")):null,
+                    prepareAssociated=physicalAssociated||(kind==Combo&&deck.Contains(role)),
                 });
             }
 
@@ -241,6 +249,7 @@ namespace EnduranceManager.SimHub
                 rows,
                 prepare = new { busy = busy || (preparer != null && (bool)Get(preparer, "Running")), summary, log = lines },
                 test = lastTest,
+                comboStatus=Text(Get(Get(p,"Combo"),"Status")),
                 pitStatus = Text(Get(serviceState,"Status")),
                 version = Text(Get(p, "Version")),
             };
@@ -321,7 +330,7 @@ namespace EnduranceManager.SimHub
             bool sent = (bool)Call(mapper, "Test", f);
             int kind = Convert.ToInt32(Get(f, "Kind"));
             if (kind == Combo)
-                return Said(Text(Get(Get(P, "Combo"), "Status")) is string status && status != "" ? status : "Test « " + label + " » : retourne dans LMU en vue cockpit, envoi dès qu'il est au premier plan (10 s max).", sent);
+                return Said(sent ? "Test « " + label + " » : retourne dans LMU en vue cockpit (10 s max)." : Text(Get(Get(P,"Combo"),"Status")),sent);
             string end = !sent ? (kind == Pit || kind == Api ? "commande indisponible." : "rien envoyé, préparer LMU d'abord ou vérifier la sortie.")
                 : kind == Pit ? "demande transmise à la file du stand ; résultat dans l’état du menu." : kind==Api ? "demande API lancée ; effet non confirmé." : "impulsion envoyée ; effet non confirmé.";
             var result=Said("Test « " + label + " » : " + end, sent);
@@ -410,6 +419,7 @@ namespace EnduranceManager.SimHub
             string blocked=null;
             try
             {
+                var deckRoles=!undo&&associatedOnly?new HashSet<string>(((IEnumerable)SafeCall(P,"StreamDeckRoles")??new string[0]).Cast<object>().Select(Text)):new HashSet<string>();
                 OnScreen(()=>
                 {
                     var p=P;var preparer=Get(p,"Preparer");var output=Get(p,"Output");var mapper=Get(p,"Mapper");
@@ -424,7 +434,9 @@ namespace EnduranceManager.SimHub
                         var state=Kind("Preparer").GetMethod("State",Any);
                         bool bridge=(bool)Get(output,"Bridge");Func<int,string> roleOf=i=>Text(Call(output,"OutputRole",i));
                         var list=(IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(Kind("FmtFunction")));
-                        foreach(var f in Functions().Where(f=>Convert.ToInt32(Get(f,"Kind"))==LmuKey&&visible.Contains(Text(Get(f,"Id")))))
+                        var functions=Functions().ToList();
+                        var dependencies=new HashSet<string>(functions.Where(f=>Convert.ToInt32(Get(f,"Kind"))==Combo&&visible.Contains(Text(Get(f,"Id")))&&(!associatedOnly||Text(Call(output,"AssignedInputs",Text(Get(f,"Role"))))!=""||deckRoles.Contains(Text(Get(f,"Role"))))).Select(f=>Text(Get(f,"SeatId"))),StringComparer.Ordinal);
+                        foreach(var f in functions.Where(f=>Convert.ToInt32(Get(f,"Kind"))==LmuKey&&(visible.Contains(Text(Get(f,"Id")))||dependencies.Contains(Text(Get(f,"Id"))))))
                         {
                             string role=Text(Get(f,"Role"));
                             string candidate=Text(Call(Kind("Preparer"),"ReuseRole",controls,f,roleOf,bridge));
@@ -436,7 +448,7 @@ namespace EnduranceManager.SimHub
                             bool reuseNeeded=ready&&own==0&&candidate!=""&&candidate!=remembered;
                             bool occupied=!ready&&Call(Kind("LmuControlsModel"),"Binding",controls,"Alternative Input",Text(Get(f,"LmuControl")))!=null;
                             bool associated=Text(Call(output,"AssignedInputs",role))!=""||(remembered!=""&&Text(Call(output,"AssignedInputs",remembered))!="")||(candidate!=""&&Text(Call(output,"AssignedInputs",candidate))!="");
-                            if(associatedOnly&&!associated)continue;
+                            if(associatedOnly&&!associated&&!dependencies.Contains(Text(Get(f,"Id"))))continue;
                             bool conflict=ready&&own>0&&description.StartsWith("Prêt — ton bouton",StringComparison.Ordinal);
                             if(conflict&&resetControls==null)continue; // never release a conflicting output automatically
                             if(resetControls!=null||reuseNeeded||(!ready&&!occupied))list.Add(f);

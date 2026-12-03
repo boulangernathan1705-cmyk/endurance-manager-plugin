@@ -1260,7 +1260,7 @@ public sealed class CompanionControl : UserControl
 			byId.TryGetValue(function.SeatId, out var value);
 			var seat=Catalog.Find(function.SeatId);
 			row.Ready=false;
-			if(di!=null&&seat!=null){string state=Preparer.State(di,seat,n=>plugin.Output.OutputRole(n),plugin.Output.Bridge,out var verified);row.Ready=verified&&ComboRules.SeatRole(seat,plugin.Output.ButtonFor,plugin.Settings.Reused)!=null;text3+=Environment.NewLine+seat.Label+" : "+state;}
+			if(di!=null&&seat!=null){string state=Preparer.State(di,seat,n=>plugin.Output.OutputRole(n),plugin.Output.Bridge,out var verified);var route=ComboRules.SeatRole(seat,plugin.Output.ButtonFor,plugin.Settings.Reused);row.Ready=verified&&route!=null&&(state.StartsWith("Prêt — ton bouton",StringComparison.Ordinal)?route==Preparer.ReuseRole(di,seat,n=>plugin.Output.OutputRole(n),plugin.Output.Bridge):route==seat.Role);text3+=Environment.NewLine+seat.Label+" : "+state;}
 			text3 = text3 + Environment.NewLine + KeyboardCombo.Help(function);
 			ShowStatus(row);
 			break;

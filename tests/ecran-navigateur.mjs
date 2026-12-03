@@ -200,6 +200,18 @@ try {
   current=online; await page.goto(at('bb')); await page.waitForSelector('[data-bbmore]'); await page.locator('[data-bbmore] summary').click();
   check(await page.locator('[data-bb="bbPrepare"]').isDisabled(),'pas de préparation par défaut des fonctions sans bouton');
   await page.click('[data-bbscope="selected"]');check(await page.locator('[data-bb="bbPrepare"]').isEnabled(),'LMU lisible : préparation du catalogue explicitement choisie');
+  // Selected mirror directions can share a hidden seat dependency. Count it once; physical associations stay distinct.
+  current=state();
+  current.bb.page.rows=[
+    {id:'Mirror.Left.Up',family:'Poste',group:'Rétroviseurs',label:'Rétro gauche haut',kind:3,on:true,ready:false,buttons:['Volant B12'],dependency:'Key.Seat.Up',seatLabel:'Siège haut',prepareAssociated:true},
+    {id:'Mirror.Right.Up',family:'Poste',group:'Rétroviseurs',label:'Rétro droit haut',kind:3,on:true,ready:false,buttons:['Volant B13'],dependency:'Key.Seat.Up',seatLabel:'Siège haut',prepareAssociated:true}
+  ];
+  current.bb.page.comboStatus='Rétro gauche haut : impulsion envoyée ; effet à vérifier dans LMU.';
+  await page.goto(at('bb'));await page.waitForSelector('[data-combo-status]');
+  check((await page.locator('#bblist').textContent()).includes('Rétroviseur gauche')&&(await page.locator('#bblist').textContent()).includes('Rétroviseur droit')&&(await page.locator('#bblist').textContent()).includes('Liaison siège à préparer'),'rétros : regroupement et liaison manquante');
+  check((await page.locator('[data-bb="bbPrepare"]').textContent()).includes('1 liaison')&&await page.locator('[data-bb="bbPrepare"]').isEnabled(),'rétros : dépendance de siège partagée comptée une fois');
+  check((await page.locator('[data-combo-status]').textContent()).includes('effet à vérifier'),'rétros : résultat final sans confirmation inventée');
+  current=state();
   await page.goto(at('relais'));await page.waitForSelector('.dash-tile');
   check(await page.locator('.dash-tile').count()===3&&await page.locator('[data-dashfilter]').count()===0,'dashs : trois aperçus sans filtres');
   await page.goto(at('deck'));await page.waitForSelector('[data-bb="bbDeck"]');
