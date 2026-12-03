@@ -28,6 +28,7 @@ internal sealed class ControlMapperBridge : IDisposable
 	private readonly Func<FmtFunction, bool> combo;
 
 	public Func<FmtFunction, bool> testCombo;
+	public Func<FmtFunction, bool> actionCombo;
 
 	public Action<string> comboReleased;
 
@@ -264,6 +265,14 @@ internal sealed class ControlMapperBridge : IDisposable
 	}
 
 	public bool Test(FmtFunction f) => TestCore(f, 200);
+
+	// A SimHub action has no release event. Unlike the UI tester, never wait for the game to regain focus.
+	public bool FireAction(FmtFunction f)
+	{
+		if(f.Kind!=FunctionKind.Combo)return Test(f);
+		Pressed?.Invoke(f.Family + " - " + f.Label);
+		return actionCombo?.Invoke(f)??false;
+	}
 
 	// The automatic profiles only issue LMU key commands and read back each change.
 	public bool TestProfile(FmtFunction f) => f.Kind == FunctionKind.LmuKey && TestCore(f, 60);

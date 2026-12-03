@@ -139,14 +139,14 @@ internal sealed class KeyboardCombo
         // Never block the SimHub dispatcher while the worker may be waiting for it.
     }
 
-    public bool Run(FmtFunction f,int waitSeconds=0)
+    public bool Run(FmtFunction f,int waitSeconds=0,bool momentary=false)
     {
         if(disposed||Catalog.Find(f.SeatId)==null)return false;
         if(waitSeconds==0&&!LmuInFront()){Status=f.Label+" : LMU doit être au premier plan. Rien envoyé.";return false;}
         lock(gate)
         {
             if(disposed)return false;
-            string error=queue.Add(f,waitSeconds,Stopwatch.GetTimestamp());
+            string error=queue.Add(f,waitSeconds,Stopwatch.GetTimestamp(),momentary);
             if(error=="déjà appuyé")return true;
             if(error!=null){Status=f.Label+" : "+error;return false;}
             Status=f.Label+(waitSeconds>0?" : retourne dans LMU, 10 s maximum.":" : appui reçu.");

@@ -152,7 +152,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 			{
 				if (Mapper != null)
 				{
-					Mapper.Test(f2);
+					Mapper.FireAction(f2);
 				}
 			});
 		}
@@ -304,6 +304,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 		Service.Start();
 		Mapper = new ControlMapperBridge(pluginManager, Service, Settings, Output, CallApi, (FmtFunction f) => Combo.Run(f));
 		Mapper.testCombo = (FmtFunction f) => Combo.Run(f, 10);
+		Mapper.actionCombo = f => Combo.Run(f, 0, true);
 		Mapper.comboReleased = role => Combo.Release(role);
 		Mapper.Pressed = delegate(string label)
 		{

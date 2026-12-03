@@ -28,6 +28,9 @@ namespace EnduranceManager.SimHub.Replay
             ok &= q.Add(left,10,0)!=null;
             q.Next();ok &= q.Add(left,10,0)==null;
             ok &= !q.Next().Held;
+            q.Clear();q.Next();
+            ok &= q.Add(left,0,0,true)==null&&q.Add(left,0,1,true)==null;
+            ok &= !q.Next().Held&&!q.Next().Held;
             q.Clear();
             Console.WriteLine((ok?"OK":"ECHEC")+" rétros : 24 commandes, dépendances, réutilisation, appuis et relâchements");
             return ok;
