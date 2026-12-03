@@ -81,7 +81,8 @@ const server = createServer((req, res) => {
   if (url.pathname === '/etat') {
     queries.push(url.search);
     if (hang) return; // never answered: the page must give up by itself
-    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(current)); return;
+    const q=url.searchParams; const perf=current.perf; const next={...current,perf:q.has('perf')||q.has('guided')?perf:perf?.on?{on:true}:null};
+    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(next)); return;
   }
   if (url.pathname === '/action') {
     let body = ''; req.on('data', (c) => { body += c; });
@@ -328,8 +329,11 @@ try {
     await page.click('[data-developer]');
     await page.waitForSelector('[data-perfopen]', {state:'attached'});
     check(await page.locator('[data-pitrecord]').count()===1 && await page.locator('[data-act="pitfolder"]').count()===1,'collecte des stands : capture et dossier dans les outils développeur');
-    await page.evaluate(() => document.querySelectorAll('[data-diag-advanced], [data-perfopen], [data-perfopen] details').forEach((d) => { d.open = true; }));
-    await page.waitForTimeout(350);
+    await page.locator('[data-diag-advanced] > summary').click();
+    await page.locator('[data-perfopen] > summary').click();
+    await page.waitForSelector('[data-perfsection="6. Stabilité"]', {state:'attached'});
+    await page.evaluate(() => document.querySelectorAll('[data-perfopen] details').forEach(d => { d.open=true; }));
+    await page.waitForTimeout(200);
     const perf = await page.evaluate(() => { const m = document.querySelector('main'); const t = document.querySelector('[data-perfopen]').textContent; return { wide: m.scrollWidth - m.clientWidth, t }; });
     check(perf.wide <= 1 && ['1. Résumé', '2. CPU et mémoire', '3. Télémétrie', '4. Interface', '5. Réseau', '6. Stabilité'].every((x) => perf.t.includes(x)) && /WebView2 de SimHub/.test(perf.t) && /Fil de lecture du plugin/.test(perf.t),
       `mesure avancée à ${width} px : six parties, SimHub / WebView2 / plugin séparés${perf.wide > 1 ? ', déborde de ' + perf.wide + ' px' : ''}`);
@@ -337,6 +341,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 820 });
   // While it measures, the page says which page it is and how long it took to draw (ui=); never when it does not.
   queries.length = 0;
+  current={...current,perf:{...current.perf,seconds:current.perf.seconds+1}};
   await page.waitForTimeout(3500);
   check(queries.some((q) => /[?&]p=diagnostic/.test(q) && /[?&]ui=r%3A\d/.test(q)), 'mesure allumée : page et temps de rendu envoyés avec /etat');
   current = state({ perf: null });
@@ -361,7 +366,9 @@ try {
     check(await page.locator('[data-perfopen]').count()===0,'assistance : benchmark masqué par défaut');
     await page.click('[data-developer]');
     await page.waitForSelector('[data-perfopen]', {state:'attached'});
-  await page.evaluate(() => { document.querySelector('[data-diag-advanced]').open = true; document.querySelector('[data-perfopen]').open = true; });
+  await page.locator('[data-diag-advanced] > summary').click();
+  await page.locator('[data-perfopen] > summary').click();
+  await page.waitForSelector('[data-perfsection="6. Stabilité"]', {state:'attached'});
   actions.length = 0;
   await page.click('[data-perfexport="csv"]'); await page.click('[data-perfexport="json"]');
   await page.click('[data-arm="perfReset"]');

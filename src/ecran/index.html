@@ -641,6 +641,7 @@ function syncCard(technical = true) {
 function perfCard() {
   const f = S.perf, n = (x) => x == null ? '—' : String(x).replace('.', ',');
   const has = f && f.startedAt;
+  if(UI.perfOpen&&!f?.parts&&f?.on) return '<details class="card stack" data-perfopen open><summary>Mesure avancée des performances</summary><p class="mut small">Chargement de la mesure…</p></details>';
   const buttons = f && f.on
     ? '<button class="btn p s" data-perf="0">Arrêter</button><button class="btn s" data-perfdo="perfCopy">Copier le résumé</button>'
     : `<input class="field" id="perfScenario" maxlength="60" placeholder="Scénario (facultatif), ex. B écran secondaire" style="flex:1;min-width:0"><button class="btn p s" data-perf="1">Lancer la mesure</button>`;
@@ -681,7 +682,7 @@ function perfSections(f, n) {
   const parts = (test) => { const list = (f.parts || []).filter((x) => test(x.name)); return list.length ? `<table class="perf"><thead><tr><th>Partie</th><th>Nb</th><th>Moy.</th><th>P50</th><th>P95</th><th>P99</th><th>Max</th></tr></thead><tbody>${list.map((x) => `<tr><td>${esc(x.name.replace(/^\d+[a-z]? /, ''))}</td><td>${x.count}</td><td>${n(x.avg)}</td><td>${n(x.p50)}</td><td>${n(x.p95)}</td><td>${n(x.p99)}</td><td>${n(x.max)}</td></tr>`).join('')}</tbody></table><p class="mut small">En ms, temps écoulé (attentes comprises), pas du CPU. Centiles à ±2 %.</p>` : '<p class="mut small">Rien de mesuré ici pendant la mesure.</p>'; };
   const counters = (test) => { const list = (f.counters || []).filter((x) => test(x.name)).map((x) => row(x.name, `${x.total} · ${x.perHour}/h`)).concat((f.maxima || []).filter((x) => test(x.name)).map((x) => row(x.name, String(x.max)))); return list.length ? table(list) : '<p class="mut small">Aucun.</p>'; };
   const states = (key) => { const s = (f.states || {})[key]; return s ? Object.keys(s).map((k) => `${esc(k)} ${Math.round(s[k] / 60 * 10) / 10} min`).join(' · ') : '—'; };
-  const fold = (title, body, open) => `<details class="stack"${open ? ' open' : ''}><summary><b>${title}</b></summary>${body}</details>`;
+  const fold = (title, body, open) => `<details class="stack" data-perfsection="${esc(title)}"${(UI.perfFolds?.[title]??open) ? ' open' : ''}><summary><b>${title}</b></summary>${body}</details>`;
   const ctx = f.context || {};
   return fold('1. Résumé', `<p class="small mut">${f.scenario ? 'Scénario « ' + esc(f.scenario) + ' » · ' : ''}${f.on ? 'En cours depuis' : 'Arrêtée · du'} ${esc(f.startedAt)}${f.stoppedAt ? ' au ' + esc(f.stoppedAt.slice(11)) : ''} (${Math.round(f.seconds / 60)} min)${ctx.voiture ? ' · ' + esc(ctx.voiture) : ''}${ctx.circuit ? ' · ' + esc(ctx.circuit) : ''}${ctx['séance'] ? ' · ' + esc(ctx['séance']) : ''}</p>`
       + table([row('SimHub entier', `${n(h.cpuAllCores)} % du CPU (P95 ${n((h.cpuSamples || {}).p95)}, max ${n((h.cpuSamples || {}).max)}) · ${n((h.privateMb || {}).last)} Mo`),
@@ -1296,8 +1297,9 @@ document.addEventListener('input', (e) => {
 document.addEventListener('toggle', (e) => { if(e.target.dataset?.displayMonitors!==undefined)UI.displayMonitors=e.target.open; },true);
 document.addEventListener('toggle', (e) => { if(e.target.dataset?.rotAdvanced!==undefined)UI.rotAdvanced=e.target.open;if(e.target.dataset?.deckConfirm!==undefined)UI.deckConfirm=e.target.open;if(e.target.dataset?.deckHelp!==undefined)UI.deckHelp=e.target.open; }, true);
 document.addEventListener('toggle', (e) => { if (e.target.dataset?.bbmore !== undefined) UI.bbMore=e.target.open; if(e.target.dataset?.bbhelp!==undefined) UI.bbHelp=e.target.open; },true);
-document.addEventListener('toggle', (e) => { if(e.target.dataset?.diagAdvanced!==undefined)UI.diagAdvanced=e.target.open; },true);
-document.addEventListener('toggle', (e) => { if (e.target.dataset && e.target.dataset.perfopen !== undefined && UI.perfOpen!==e.target.open) {UI.perfOpen=e.target.open;requestRefresh();} }, true);
+document.addEventListener('toggle', (e) => { if(e.target.isConnected&&e.target.dataset?.diagAdvanced!==undefined)UI.diagAdvanced=e.target.open; },true);
+document.addEventListener('toggle', (e) => { if (e.target.isConnected && e.target.dataset && e.target.dataset.perfopen !== undefined && !!UI.perfOpen!==e.target.open) {UI.perfOpen=e.target.open;last='';render();requestRefresh();} }, true);
+document.addEventListener('toggle', e => {const key=e.target.dataset?.perfsection;if(e.target.isConnected&&key){UI.perfFolds=UI.perfFolds||{};UI.perfFolds[key]=e.target.open;}},true);
 // « Prochain arrêt » stays open across the screen's refreshes (each poll rebuilds the page).
 document.addEventListener('toggle', (e) => { const i = e.target.dataset && e.target.dataset.pitopen; if (i !== undefined) { UI.pitOpen = UI.pitOpen || {}; UI.pitOpen[i] = e.target.open; } }, true);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = ''; if (wantsCommands() && bbCache) UI.bbStale = true; requestRefresh(); } else if(S&&!WIN){if(UI.rotGroup||UI.rotLearn||UI.rotStarting){cancelRotaryCapture();render();}renderUpdateNotice();} });
