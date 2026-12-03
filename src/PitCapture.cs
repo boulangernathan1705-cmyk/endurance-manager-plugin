@@ -83,7 +83,7 @@ namespace EnduranceManager.SimHub
             if(SafeFile.Save(CoveragePath,coverageByLayout)==null)coverageDirty=false;
             else failure="Progression non sauvegardée · captures conservées";
         }
-        static void CountPassage(int family,bool entry,int id,sbyte control)
+        static void CountPassage(int family,bool entry,int id,int control)
         {
             if(coverage==null)return;
             if(entry)coverage.Entries[family]++;else coverage.Exits[family]++;
@@ -331,7 +331,7 @@ namespace EnduranceManager.SimHub
                 if(n.Contains("GTE")||n.Contains("GT3"))return 3;
                 return -1;
             }
-            public void Observe(object[][] cars,double et,Action<int,bool,int,sbyte> transition=null)
+            public void Observe(object[][] cars,double et,Action<int,bool,int,int> transition=null)
             {
                 double dt=et-last;
                 if(!(dt>0&&dt<=.5))previous.Clear();

@@ -15,6 +15,7 @@ namespace EnduranceManager.SimHub
     {
         readonly EnduranceManagerPlugin plugin;
         readonly ScreenReadCache<(string Version, List<Updater.Change> Changes)?> installedNotes = new ScreenReadCache<(string Version, List<Updater.Change> Changes)?>(TimeSpan.FromSeconds(30));
+        readonly ScreenReadCache<object> backupState = new ScreenReadCache<object>(TimeSpan.FromSeconds(3));
         DateTime pastedAt;
         // « Plus tard » in the guide: not shown again until SimHub starts again (never marked done).
         bool guideLater;
@@ -90,8 +91,8 @@ namespace EnduranceManager.SimHub
             var dashboards = query.Contains("dash=1") ? Timed("8k · dashs (dash=1)", () => Dashes.Catalog()) : null;
             var deckDiagnostic = query.Contains("deckdiag=1") ? Timed("8l · valeurs Stream Deck (deckdiag=1)", () => plugin.DeckDiagnostic()) : null;
             var bbPage = plugin.Companion.Running && query.Contains("bb=1") ? Timed("8m · commandes FMT (bb=1)", () => plugin.CompanionPage.State(query.Contains("rows=1"))) : null;
-            var buttons = Timed("8n · disque : sauvegardes des commandes", () => Repartir.State(plugin));
-            var profiles = Timed("8o · profils", () => Profiles());
+            var buttons = query.Contains("bb=1") ? Timed("8n · disque : sauvegardes des commandes", () => Repartir.Busy?Repartir.State(plugin):backupState.Read(()=>Repartir.State(plugin))) : null;
+            var profiles = !query.Contains("lite=1") || query.Contains("profiles=1") ? Timed("8o · profils", () => Profiles()) : null;
             // The wall's address on the network: asked of Windows (every network card) once per reading.
             bool wallUp = s.Wall && server?.Running == true;
             string networkUrl = wallUp ? Timed("8p · adresse réseau du mur (cartes réseau de Windows)", () => server.NetworkUrl) : null;
@@ -219,6 +220,7 @@ namespace EnduranceManager.SimHub
             JObject a;
             try { a = JObject.Parse(body); } catch { return new { ok = false, message = "Demande illisible." }; }
             string what = (string)a["do"] ?? "";
+            backupState.Invalidate();
             bool on = (bool?)a["on"] ?? false;
             int i = (int?)a["i"] ?? -1;
             try

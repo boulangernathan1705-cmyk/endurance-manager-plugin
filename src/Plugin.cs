@@ -155,6 +155,7 @@ namespace EnduranceManager.SimHub
         // The game's live standings (penalties by kind, finish status) and Lovely's track and car files.
         Standings standings;
         volatile object wallTraffic;
+        readonly LiveShare.TrafficFieldCache trafficField = new LiveShare.TrafficFieldCache();
         readonly PenaltyTracker penalties = new PenaltyTracker();
         Lovely lovely;
         string home;
@@ -883,8 +884,8 @@ namespace EnduranceManager.SimHub
                             // Once a second, the race figures for the dashboards; the pit menu every 2 s, read aside.
                             // Once a second, the mur des stands on this PC (solo, Wall.cs), while it is shown: our own
                             // snapshot, nothing sent.
-                            if (driving && murLocal) wallTraffic = LiveShare.LocalTraffic(buffer, sample, Course.View?.PitEntryDist, BlackBoxPages.WallRelativeFast);
-                            else if (wallTraffic != null) wallTraffic = null;
+                            if (driving && murLocal) wallTraffic = LiveShare.LocalTraffic(buffer, sample, Course.View?.PitEntryDist, BlackBoxPages.WallRelativeFast,trafficField);
+                            else if (wallTraffic != null) {wallTraffic = null;trafficField.Clear();}
                             if (driving && murLocal && tick % 10 == 0)
                                 try { var snap = live.Local(buffer, sample, recorder, api, Computed); if (snap != null) { var field = standings?.FreshWallField(); if (field != null) snap["wallLiveLevels"] = field; var suspension = Game.FreshSuspension(); if (suspension != null) snap["wallSuspension"] = suspension; snap["wallRelative"] = Newtonsoft.Json.Linq.JArray.FromObject(BlackBoxPages.WallRelative()); snap["wallSettings"] = Newtonsoft.Json.Linq.JArray.FromObject(BlackBoxPages.Settings(sample, Course.View)); snap["wallMenu"] = Newtonsoft.Json.Linq.JArray.FromObject(Menu.Items); snap["wallPitEstimate"] = Course.View.EstimateTotal.HasValue ? new Newtonsoft.Json.Linq.JValue(Course.View.EstimateTotal.Value) : Newtonsoft.Json.Linq.JValue.CreateNull(); snap["wallLimitThreshold"] = sample.LimitsPerPoint > 0 && sample.LimitsPerPenalty > 0 ? new Newtonsoft.Json.Linq.JValue((double)sample.LimitsPerPenalty / sample.LimitsPerPoint) : Newtonsoft.Json.Linq.JValue.CreateNull(); var pitLaps = new Newtonsoft.Json.Linq.JObject(); var pitElapsed = new Newtonsoft.Json.Linq.JObject(); foreach (var car in (Newtonsoft.Json.Linq.JArray)snap["field"]) { int id = (int)car[0]; var pit = Computed.Pit(id); if (pit != null && pit.LastEntryLap >= 0) pitLaps[id.ToString()] = pit.LastEntryLap; if (pit != null && pit.InLane && pit.EnterET >= 0 && sample.ET >= pit.EnterET) pitElapsed[id.ToString()] = Math.Round(sample.ET - pit.EnterET,1); } snap["wallPitLaps"] = pitLaps; snap["wallPitElapsed"] = pitElapsed; wall.Local(snap, new object[] { Math.Round(sample.LapDist), Math.Round(sample.Speed, 1), Math.Round(sample.Throttle * 100), Math.Round(sample.BrakePedal * 100), Math.Round(sample.Steer * 100), sample.Gear }); } }
                                 catch (Exception e) { EnduranceManager.SimHub.Report.Error("Mur", e); }

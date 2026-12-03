@@ -66,7 +66,7 @@ const state = (over = {}) => Object.assign({
     mapper: { ready: true, roles: 40, status: null }, output: { usable: true, name: 'vJoy 1', bridge: false }, prepare: { summary: null, busy: false, log: [] } } },
   mur: { running: true, address: 'http://192.168.1.23:8686/?k=AbCdEfGhJk', local: 'http://localhost:8686/', network: 'http://192.168.1.23:8686/?k=AbCdEfGhJk', serving: 1, status: 'Mur prêt.' },
   memo: 'Dernière séance : Le Mans, 18 tours.', equipe: 'Partage actif · dernier envoi à 21:00:01', dev: 'Journal en cours.', recording: false, record: 'Coupé.',
-  pitEnabled:true, pitProgress:{track:'Le Mans',entries:12,exits:9,maps:1,complete:false}, pitRecording:false,
+  pitEnabled:true, pitProgress:{track:'Le Mans',entries:12,exits:9,maps:1,sessions:1,cars:3,humanEntries:2,humanExits:1,families:[{name:'Hypercar',entries:7,exits:6},{name:'LMP2',entries:5,exits:3},{name:'LMP3',entries:0,exits:0},{name:'GT',entries:0,exits:0}],complete:false}, pitRecording:false,
   profiles: { car: 'Porsche 963', track: 'Le Mans', tracks: ['Le Mans'], here: 'Le Mans', other: false, driving: false, active: 'Sec', wet: 0, notes: [],
     applying: null, result: 'partiel', resultMs: 2300, savedAt: '20:59:01', saveError: null, loadNote: null,
     slots: [{ i: 0, name: 'Sec', active: true, drive: [{ k: 'TC', v: '5' }, { k: 'ABS', v: '4' }], pit: [] }, { i: 1, name: 'Inter', active: false, drive: [], pit: [] }, { i: 2, name: 'Pluie', active: false, drive: [], pit: [] }] },
@@ -123,6 +123,7 @@ try {
   await page.goto(at('home'));
   await page.waitForSelector('#main .page');
   check(await page.locator('[data-pitcard]').count()===1 && await page.locator('[data-pitcard] [data-pitrecord]').getAttribute('aria-checked')==='true' && /12 entrées · 9 sorties/.test(await page.locator('[data-pitcard]').textContent()),'accueil : collecte active par défaut et compteurs observés');
+  { const t=await page.locator('[data-pitcard]').textContent(); check(/Manque 38/.test(t)&&/Manque 41/.test(t)&&/Hypercar/.test(t)&&/Entrées : 3 à faire/.test(t)&&/aucune validation automatique/.test(t),'accueil : objectifs restants et validation distincte'); }
   await page.click('[data-pitcard] [data-pitrecord]'); await page.waitForFunction(()=>document.querySelector('[data-pitcard] [data-pitrecord]')?.getAttribute('aria-checked')==='false');
   check(actions.some(a=>a.do==='pitrecord'&&a.on===false),'accueil : collecte désactivable');
   current.pitEnabled=true; current.pitProgress.complete=true; await page.goto(at('home')); await page.waitForSelector('#main .page');

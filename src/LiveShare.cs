@@ -205,15 +205,29 @@ namespace EnduranceManager.SimHub
 
         // Lightweight local traffic only; no room calculations, no network sharing.
         // pitEntry: the game's official start of the pit lane (REST GetGameState.PitEntryDist), null when unknown.
-        public static object LocalTraffic(byte[] b, Sample s, double? pitEntry = null, BlackBoxRow[] relative = null)
+        public sealed class TrafficFieldCache
+        {
+            internal string Track;
+            internal int Session, Player;
+            internal double Length, Et;
+            internal double? Entry, Own;
+            internal List<object[]> Cars;
+            internal object Pit;
+            public void Clear(){Cars=null;Pit=null;Own=null;}
+        }
+
+        public static object LocalTraffic(byte[] b, Sample s, double? pitEntry = null, BlackBoxRow[] relative = null, TrafficFieldCache cache = null)
         {
             double length = F64(b, ScoringInfo + 88);
             if (!(length > 0) || double.IsInfinity(length)) return null;
+            double et = F64(b, ScoringInfo + 68);
+            if (double.IsNaN(et) || double.IsInfinity(et)) return null;
+            bool cached=cache?.Cars!=null && cache.Track==s.Track && cache.Session==s.Session && cache.Player==s.Id && cache.Length==length && cache.Et==et && cache.Entry==pitEntry;
             int count = Math.Max(0, Math.Min(I32(b, ScoringInfo + 104), MaxVehicles));
-            var cars = new List<object[]>(count);
-            double? own = null, farthestBox = null;
+            var cars = cached?cache.Cars:new List<object[]>(count);
+            double? own = cached?cache.Own:null, farthestBox = null;
             bool entryKnown = pitEntry >= 0 && pitEntry < length;
-            for (int i = 0; i < count; i++)
+            if(!cached)for (int i = 0; i < count; i++)
             {
                 int at = VehScoring + i * VehSize;
                 // mPitLapDist (+524, float): where each car's own pit box is along the lap. The farthest box after the
@@ -232,9 +246,8 @@ namespace EnduranceManager.SimHub
             }
             // Positions come from the scoring block (5 Hz): they carry its clock mCurrentET, never the 100 Hz telemetry
             // clock, so a frame whose positions did not move keeps the same time and the page skips it.
-            double et = F64(b, ScoringInfo + 68);
-            if (double.IsNaN(et) || double.IsInfinity(et)) return null;
-            var pit = entryKnown ? new { entry = R(pitEntry.Value, 1), boxes = farthestBox.HasValue ? R(farthestBox.Value, 1) : (double?)null } : null;
+            object pit = cached?cache.Pit:entryKnown ? new { entry = R(pitEntry.Value, 1), boxes = farthestBox.HasValue ? R(farthestBox.Value, 1) : (double?)null } : null;
+            if(!cached && cache!=null){cache.Track=s.Track;cache.Session=s.Session;cache.Player=s.Id;cache.Length=length;cache.Et=et;cache.Entry=pitEntry;cache.Own=own;cache.Cars=cars;cache.Pit=pit;}
             return new { track = s.Track, session = s.Session, et = R(et, 3), length, me = s.Id, dist = R(own ?? s.LapDist, 1), pit, yellow = s.UnderYellow == 1, sectors = s.SectorFlags, cars, relative, inputs = new[] { R(s.Throttle * 100, 1), R(s.BrakePedal * 100, 1), R(s.Steer * 100, 1), R(s.Speed, 1) } };
         }
 
@@ -281,7 +294,7 @@ namespace EnduranceManager.SimHub
                 }
                 field.Add(new object[]
                 {
-                    id, b[at + 199], Text(b, at + 200, 32), Text(b, at + 4, 32), vehicle, Number(id, vehicle), I16(b, at + 100), R(F64(b, at + 104), 1),
+                    id, b[at + 199], Text(b, at + 200, 32), driver, vehicle, Number(id, vehicle), I16(b, at + 100), R(F64(b, at + 104), 1),
                     b[at + 507] != 0 ? 2 : b[at + 198] != 0 ? 1 : 0, I16(b, at + 192), I16(b, at + 194), T(F64(b, at + 168)), T(F64(b, at + 144)),
                     T(F64(b, at + 152)), T(F64(b, at + 160)), T(F64(b, at + 128)), T(F64(b, at + 136)), T(F64(b, at + 176)), T(F64(b, at + 184)),
                     // The game's gaps are not sent: the site measures them on track (0 for a lapped car in LMU).
