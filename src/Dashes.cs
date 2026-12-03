@@ -61,6 +61,13 @@ namespace EnduranceManager.SimHub
                 }
             };
 
+        internal static JObject Shade(double x, double y, double w, double h, int radius = 0)
+        {
+            var box = Box("Luminosite", x, y, w, h, "#00000000", "#00000000", radius);
+            box["Bindings"] = new JObject { ["BackgroundColor"] = Bind("BackgroundColor", "[EnduranceManagerPlugin.Affichage.Voile]") };
+            return box;
+        }
+
         // One figure (Tour, Energie, Usure) at the card's top-left corner (x, y).
         static IEnumerable<JObject> Block(string name, double x, double y)
         {
@@ -85,6 +92,8 @@ namespace EnduranceManager.SimHub
             var children = new JArray();
             for (int i = 0; i < 3; i++)
                 foreach (var item in column ? Block(Names[i], 0, i * (BlockHeight + RowGap)) : Block(Names[i], i * (BlockWidth + Gap), 0)) children.Add(item);
+            for (int i = 0; i < 3; i++)
+                children.Add(Shade(column ? 0 : i * (BlockWidth + Gap), column ? i * (BlockHeight + RowGap) : 0, BlockWidth, BlockHeight, 8));
             // Shown in practice and in a race, car on track: change the formula in Dash Studio for other sessions.
             var layer = new JObject
             {

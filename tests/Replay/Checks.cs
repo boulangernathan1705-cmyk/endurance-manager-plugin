@@ -221,7 +221,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & DashStartupChecks.Run() & PitCaptureChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run();
+            bool allOk = CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitCaptureChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);
@@ -584,6 +584,11 @@ namespace EnduranceManager.SimHub.Replay
             Is((string)PV("BlackBox.2.Nom") == "Répartition des freins" && (string)PV("BlackBox.2.Valeur") == "52.3:47.7", "Électronique : répartition avant:arrière");
             var peugeot = BlackBoxPages.Settings(new Sample { AntiSwayFront = 4, AntiSwayFrontMax = 15, AntiSwayRear = 0, AntiSwayRearMax = 15, Migration = 1, MigrationMax = 5,
                 MotorMap = 10, MotorMapMax = 10, MotorState = 2, Regen = 60 }, null).ToDictionary(x => x.Key, x => x.Value);
+            foreach (var cls in new[] {"LMP2", "LMP2 WEC", "LMP2_ELMS", "LMP3"})
+            {
+                var proto = BlackBoxPages.Settings(new Sample { Class = cls, AntiSwayFrontMax = 15, AntiSwayRearMax = 15, TCMax = 8 }, null);
+                Is(proto.All(x => x.Key != "FrontARB" && x.Key != "RearARB") && proto.Any(x => x.Key == "TC"), "ARB non réglable : " + cls);
+            }
             Is(peugeot["FrontARB"] == "P4" && peugeot["RearARB"] == "Detached" && peugeot["Migration"] == "2.0% F" && peugeot["MotorMap"] == "200kW" && peugeot["Regen"] == "60kW",
                 "Électronique : textes du jeu (ARB, migration, carto, recharge)");
             Is((string)PV("BlackBox.3.Nom") == "Niveau de recharge" && (string)PV("BlackBox.4.Nom") == "", "Électronique : seulement les réglages de la voiture");

@@ -124,3 +124,5 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - 03/12/2026 : première utilisation Commandes, choix conserver les réglages (recommandé) ou repartir de zéro, sauvegarde avant écriture, confirmation explicite du reset et de l'essai réel. Pas de nouvelle obligation pour un pilote déjà confirmé. Ne jamais confondre association détectée et fonctionnement en jeu.
 
 - 03/12/2026 : mur pilote unique, page locale embarquée ; pas de distribution ni recommandation de l'ancien Dash Studio. Migration sauvegardée et ciblée, dashs personnels conservés. Référence visuelle et moteurs existants inchangés.
+
+- 04/12/2026 : luminosité des affichages fournis et du mur pilote : fixe ou adaptative LMU uniquement, jamais les phares. Défaut fixe 100 %, minimum adaptatif 45 % ; retour au plein éclairage si donnée inconnue. ARB LMP2/LMP3 absent de la vraie Black Box selon le pilote, autres modèles à auditer individuellement. Aucun changement de commandes ni de contrat site.

@@ -1,6 +1,16 @@
 {
-  "version": "0.4.6",
+  "version": "0.4.7",
   "changes": [
+    {
+      "type": "nouveau",
+      "text": "Luminosité fixe ou adaptative LMU sur les dashs fournis et le mur pilote.",
+      "page": "displays"
+    },
+    {
+      "type": "corrige",
+      "text": "Black Box LMP2/LMP3 : ARB non réglables retirés ; transition visuelle des entrées tardives aux stands adoucie.",
+      "page": "mur"
+    },
     {
       "type": "corrige",
       "text": "Mur pilote : un seul affichage récent, ancien dash d’origine sauvegardé et retiré, guide et secours navigateur corrigés.",

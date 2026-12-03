@@ -160,7 +160,8 @@ try {
    });
    return {entry:path(6600-slip/2,false,2),requested,ordinary,exitingOk,exitState:path(end+slip/2,false,4),entryTops,exitTops,otherTops,delayedEntry,lengths,provisional:path(6600-slip/2,false,2,{...pit,provisional:true})};
  });
- assert.equal(pitChecks.entry,true);assert.equal(pitChecks.requested,false);assert.equal(pitChecks.ordinary,false);
+ const blend=await page.evaluate(()=>{const o={};return [entryBlend(o,false,51,51,0),entryBlend(o,true,51,111,100),entryBlend(o,true,51,111,250),entryBlend(o,true,51,111,400),entryBlend(o,false,51,51,401)];});assert.deepEqual(blend,[51,51,81,111,51]);
+assert.equal(pitChecks.entry,true);assert.equal(pitChecks.requested,false);assert.equal(pitChecks.ordinary,false);
  assert.equal(pitChecks.exitingOk,true);assert.equal(pitChecks.exitState,true);assert.equal(pitChecks.delayedEntry,true);assert.equal(pitChecks.provisional,false);
  assert.equal(pitChecks.entryTops[0],51);assert.ok(Math.abs(pitChecks.entryTops[1]-81)<.02);assert.equal(pitChecks.entryTops[2],111);
  assert.equal(pitChecks.exitTops[0],111);assert.ok(Math.abs(pitChecks.exitTops[1]-81)<.02);assert.equal(pitChecks.exitTops[2],51);

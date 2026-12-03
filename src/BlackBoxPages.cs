@@ -213,8 +213,8 @@ namespace EnduranceManager.SimHub
             Add(s.ABSMax > 0, "ABS", "ABS", N(s.ABS), "ABS.Previous", "ABS.Next");
             // As the game (Nathan's captures, 23/11): 0 is « Detached », then P1, P2… (P15 at most on the Peugeot).
             string Arb(int level) => level <= 0 ? "Detached" : "P" + N(level);
-            Add(s.AntiSwayFrontMax > 0, "FrontARB", "ARB avant", Arb(s.AntiSwayFront), "FrontARB.Previous", "FrontARB.Next");
-            Add(s.AntiSwayRearMax > 0, "RearARB", "ARB arrière", Arb(s.AntiSwayRear), "RearARB.Previous", "RearARB.Next");
+            Add(CarCapabilities.LiveArb(s) && s.AntiSwayFrontMax > 0, "FrontARB", "ARB avant", Arb(s.AntiSwayFront), "FrontARB.Previous", "FrontARB.Next");
+            Add(CarCapabilities.LiveArb(s) && s.AntiSwayRearMax > 0, "RearARB", "ARB arrière", Arb(s.AntiSwayRear), "RearARB.Previous", "RearARB.Next");
             if (s.RearBrakeBias > 0 && s.RearBrakeBias < 1)
             {
                 double front = Math.Round((1 - s.RearBrakeBias) * 100, 1, MidpointRounding.AwayFromZero);

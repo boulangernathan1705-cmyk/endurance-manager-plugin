@@ -477,6 +477,7 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 .cockpit .wheel .temps strong{font-size:32px}
 .cockpit .wheel .temps small{font-size:17px}
 .cockpit .inputChart{height:178px}
+#brightnessVeil{position:fixed;inset:0;pointer-events:none;background:#000;opacity:0;z-index:2147483647}
 </style></head>
 <body class="pw-body"><main id="dash" class="wall offline"><div id="waiting" role="status">En attente d'une séance LMU</div>
 <header class="panel header"><div class="brand" aria-label="FMT">FMT</div><div id="headerFacts" style="display:flex;gap:26px;align-items:center"></div><div class="hfact setupfact"><span>Setup</span><b id="setup">—</b><small id="car" class="carLabel"></small></div><div id="live" class="live">● HORS LIGNE</div><b id="remaining" class="remaining mono">—</b></header>
@@ -752,6 +753,15 @@ function pitPathAt(o,absolute,l,pit,t){
  const exitSeen=e&&exitOffset>=-endSlip&&exitOffset<=endSlip&&t-e.et<=45&&t-e.et>=-.5;
  return {path:!!(s.pit||s.state===4||exitSeen),pit:s.pit};
 }
+function entryBlend(o,onPath,roadTop,target,now){
+ if(onPath&&!o.wasPitPath&&o.wasPitPath===false&&target>roadTop+1)o.entryAt=now;
+ if(!onPath)o.entryAt=null;
+ o.wasPitPath=onPath;
+ if(!onPath||o.entryAt==null)return target;
+ const t=Math.max(0,Math.min(1,(now-o.entryAt)/300));
+ if(t>=1){o.entryAt=null;return target;}
+ return roadTop+(target-roadTop)*t*t*(3-2*t);
+}
 function pitPathTop(x,lanes,roadTop){
  const pitTop=pitCarTop(x,lanes);
  const k=Math.max(0,Math.min(1,(pitTop-PIT.carRoad)/(PIT.carPit-PIT.carRoad)));
@@ -906,7 +916,7 @@ for(const {o,d,x,pitPath} of positions){
  if(o.el.dataset.category!==o.category)o.el.dataset.category=o.category;
  const transform='translate3d('+x.toFixed(2)+'px,0,0)';if(o.el.style.transform!==transform)o.el.style.transform=transform;
  const roadTop=o.other?30:crowded?75:PIT.carRoad;
- const top=onPitPath?pitPathTop(x,pitLanes,roadTop).toFixed(1)+'px':'';if(o.el.style.top!==top)o.el.style.top=top;
+ const blended=entryBlend(o,onPitPath,roadTop,onPitPath?pitPathTop(x,pitLanes,roadTop):roadTop,now);const top=onPitPath?blended.toFixed(1)+'px':'';if(o.el.style.top!==top)o.el.style.top=top;
  if(o.distanceEl.textContent!==label&&(!o.labelAt||now-o.labelAt>=100)){o.distanceEl.textContent=label;o.labelAt=now;}
 }
 const liveMarkers=new Set();
@@ -985,7 +995,7 @@ set('inputStats',[['Gaz',v.Throttle,'#4ade80'],['Frein',v.Brake,'#f87171'],['Vol
 }
 let lastInputPaint=0,lastInputIdle=false;
 function paintInputs(now){if(now-lastInputPaint<33||view!=='race')return;const idle=!last?.vue?.Live&&!inputHistory.length;if(idle&&lastInputIdle)return;lastInputIdle=idle;lastInputPaint=now;const canvas=$('inputChart'),ctx=canvas.getContext('2d');if(!ctx)return;const w=canvas.width,h=canvas.height,left=36,top=12,bottom=h-20;ctx.clearRect(0,0,w,h);ctx.font='18px sans-serif';ctx.fillStyle='#94a3b8';ctx.strokeStyle='#293344';ctx.lineWidth=1;for(const n of [0,25,50,75,100]){const y=bottom-n/100*(bottom-top);ctx.fillText(String(n),0,y+6);ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w,y);ctx.stroke();}const recent=inputHistory.filter(x=>now-x[0]<=10000);for(const [i,color] of [[1,'#4ade80'],[2,'#f87171']]){ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=3;let started=false;for(const sample of recent){if(!Number.isFinite(sample[i])){started=false;continue;}const x=left+(w-left)*(1-(now-sample[0])/10000),y=bottom-Math.max(0,Math.min(100,sample[i]))/100*(bottom-top);if(started)ctx.lineTo(x,y);else ctx.moveTo(x,y);started=true;}ctx.stroke();}}
-function render(data){last=data;const v=data.vue||{};header(v,data);if(view==='race'){board(v);tyres(v);context(v);cockpit(v);}energy(v);updateBoundaries(v);}
+function render(data){const veil=$('brightnessVeil');if(veil){const b=Number.isFinite(data.brightness)?Math.max(20,Math.min(100,data.brightness)):100;const opacity=String((100-b)/100);if(veil.style.opacity!==opacity)veil.style.opacity=opacity;}last=data;const v=data.vue||{};header(v,data);if(view==='race'){board(v);tyres(v);context(v);cockpit(v);}energy(v);updateBoundaries(v);}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(b?.dataset.stop){const row=(last?.vue?.FullStanding||[]).find(r=>String(r.Id)===b.dataset.stop);if(row){const pop=$('pitpop'),dash=$('dash'),rect=dash.getBoundingClientRect(),at=b.getBoundingClientRect(),z=rect.width/1920;set('pitpop','<b>'+esc(row.Name)+' · Tour '+esc(row.PitLap)+'</b><div><span>Immobilisé</span><strong>'+esc(fmt(row.PitBox,'s'))+'</strong></div><div><span>Voie des stands</span><strong>'+esc(fmt(row.PitLane,'s'))+'</strong></div>');pop.style.left=Math.max(12,Math.min(1650,(at.left-rect.left)/z))+'px';pop.style.top=Math.max(12,Math.min(950,(at.bottom-rect.top)/z+4))+'px';pop.hidden=false;}return;}$('pitpop').hidden=true;if(!b)return;if(b.dataset.view){view=b.dataset.view;$('dash').classList.toggle('fuelMode',view==='fuel');$('race').hidden=view!=='race';$('fuel').hidden=view!=='fuel';document.querySelectorAll('[data-view]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.view===view));}else if(b.dataset.filter){filter=b.dataset.filter;}else if(b.id==='rangeCycle'){range=ranges[(ranges.indexOf(range)+1)%ranges.length];updateRange();try{localStorage.setItem('pitwallRange',String(range));}catch{}}else return;if(last)render(last);});
 for(const id of ['arrival','target','change'])$(id).addEventListener('input',()=>{if(last)simulate(last.vue||{});});
 document.addEventListener('keydown',e=>{if(!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&['1','2'].includes(e.key))document.querySelector('[data-view="'+(e.key==='1'?'race':'fuel')+'"]').click();});
@@ -995,4 +1005,4 @@ let placeTimer;function place(){clearTimeout(placeTimer);placeTimer=setTimeout((
 addEventListener('resize',()=>{fit();place();});setInterval(()=>{if(screenX!==place.x||screenY!==place.y){place.x=screenX;place.y=screenY;place();}},2000);
 try{const saved=Number(localStorage.getItem('pitwallRange'));if([0,500,1000,2000].includes(saved))range=saved;}catch{}updateRange();
 fit();render({vue:{}});poll();trafficPoll();requestAnimationFrame(animateTraffic);
-</script></body></html>
+</script><div id="brightnessVeil" aria-hidden="true"></div></body></html>

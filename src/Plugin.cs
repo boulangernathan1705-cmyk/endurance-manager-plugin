@@ -23,6 +23,9 @@ namespace EnduranceManager.SimHub
     {
         public RotaryConfig[] Rotaries { get; set; } = new RotaryConfig[0];
         public DisplayAssignment[] Displays { get; set; } = new DisplayAssignment[0];
+        public bool AdaptiveBrightness { get; set; }
+        public int FixedBrightness { get; set; } = 100;
+        public int MinimumBrightness { get; set; } = 45;
         // The link code (the pilot's permanent key to the site). In memory only: written to SimHub's settings encrypted
         // for this Windows account (DPAPI, « CodeProtege »), never in clear any more (0.3.0, docs/securite-0.3.0.md).
         [Newtonsoft.Json.JsonIgnore]
@@ -209,6 +212,8 @@ namespace EnduranceManager.SimHub
             Settings = this.ReadCommonSettings("GeneralSettings", () => new Settings { Enabled = false, Share = false });
             // Written back at once: a code read in clear from an older version goes encrypted (Settings.Code, DPAPI).
             this.SaveCommonSettings("GeneralSettings", Settings);
+            AttachNamedProperty("Affichage.Luminosite", () => Brightness);
+            AttachNamedProperty("Affichage.Voile", () => DisplayBrightness.Shade(Brightness));
             PitCatalog.Load();
             PitCapture.Initialize();
             // Once at startup, never scan captures while driving.
@@ -533,10 +538,22 @@ namespace EnduranceManager.SimHub
 
         ScreenApi screenApi;
         public ScreenApi ScreenApi => screenApi;
+        readonly DisplayBrightness brightness = new DisplayBrightness();
+        public int Brightness => brightness.Read(Settings.AdaptiveBrightness, Settings.FixedBrightness, Settings.MinimumBrightness,
+            GameState == "track" ? api.CurrentLight() : null);
+        public void SaveBrightness(bool adaptive, int fixedLevel, int minimum)
+        {
+            if (fixedLevel < 20 || fixedLevel > 100 || minimum < 40 || minimum > 100) throw new ArgumentException("Luminosité hors limites.");
+            var old = (Settings.AdaptiveBrightness, Settings.FixedBrightness, Settings.MinimumBrightness);
+            Settings.AdaptiveBrightness = adaptive; Settings.FixedBrightness = fixedLevel; Settings.MinimumBrightness = minimum;
+            try { this.SaveCommonSettings("GeneralSettings", Settings); }
+            catch { Settings.AdaptiveBrightness = old.Item1; Settings.FixedBrightness = old.Item2; Settings.MinimumBrightness = old.Item3; throw; }
+        }
+
         void MakeServer()
         {
             screenApi = new ScreenApi(this);
-            wallServer = new WallServer(() => { wallSeen.Seen(); return new { vue = wall.View, setup = api?.Setup, profil = Settings.Profiles ? Profiles?.Active : null }; }, (x, y, w, h) =>
+            wallServer = new WallServer(() => { wallSeen.Seen(); return new { vue = wall.View, setup = api?.Setup, profil = Settings.Profiles ? Profiles?.Active : null, brightness = Brightness }; }, (x, y, w, h) =>
             {
                 if (Settings.MurX == x && Settings.MurY == y && Settings.MurW == w && Settings.MurH == h) return;
                 Settings.MurX = x; Settings.MurY = y; Settings.MurW = w; Settings.MurH = h;

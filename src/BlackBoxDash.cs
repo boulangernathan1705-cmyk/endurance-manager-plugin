@@ -389,6 +389,7 @@ namespace EnduranceManager.SimHub
             items.Add(Text("PlusHaut", Width / 2 - 20, Header, 40, 22, 16, "'▲'", Arrow, 1, P("Haut")));
             items.Add(Text("PlusBas", Width / 2 - 20, Height - 24, 40, 22, 16, "'▼'", Arrow, 1, P("Bas")));
             foreach (var item in TyreItems(tyres, svg)) items.Add(item);
+            items.Add(Dashes.Shade(0, 0, Width, Height));
             // Touch (format of Dash Studio's buttons, read in Lovely Dashboard; Dash Studio has no swipe, only touches, and
             // buttons on top of each other all fire: none overlap). A line touched is chosen (the first or last one shown
             // also scrolls by one); a line that − + adjust (the chosen one, Chrono's and Carburant's headers): left half −,
