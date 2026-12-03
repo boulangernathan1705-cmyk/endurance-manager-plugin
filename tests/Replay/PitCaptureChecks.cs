@@ -29,6 +29,12 @@ namespace EnduranceManager.SimHub.Replay
             ok &= map!=null && map.Count==120 && (string)map[119]["type"]=="unknown";
             I(LmuMemory.ScoringInfo+104,105);ok &= PitCapture.Cars(b).Length==0;
             I(LmuMemory.ScoringInfo+104,4);
+            var coverage=new PitCapture.Coverage();
+            ok &= coverage.MissingEntries==50 && !coverage.CountsReady;
+            coverage.Entries=new[]{20,10,10,10};coverage.Exits=new[]{20,10,10,10};
+            coverage.Cars=5;coverage.Sessions=3;coverage.Map=true;
+            ok &= coverage.CountsReady && coverage.MissingEntries==0 && coverage.MissingExits==0;
+            coverage.Exits=new[]{21,9,10,10};ok &= !coverage.CountsReady;
             var counter=new PitCapture.PassageCounter();
             counter.Observe(PitCapture.Cars(b),1);
             int player=LmuMemory.VehScoring;

@@ -308,7 +308,7 @@ namespace EnduranceManager.SimHub
                         }
                     case "folder": System.IO.Directory.CreateDirectory(Report.Folder); Process.Start(new ProcessStartInfo(Report.Folder) { UseShellExecute = true }); return Ok();
                     case "record": plugin.SetRecording(on); return Ok();
-                    case "pitrecord": plugin.SetModule(x => x.PitCollect = on); if (!on) PitCapture.EndSession(); return Ok(on ? "Collecte automatique activée." : "Collecte désactivée.");
+                    case "pitrecord": plugin.SetModule(x => x.PitCollect = on); if (!on) PitCapture.Suspend(); return Ok(on ? "Collecte automatique activée." : "Collecte désactivée.");
                     case "pitfolder": System.IO.Directory.CreateDirectory(PitCapture.Folder); Process.Start(new ProcessStartInfo(PitCapture.Folder) { UseShellExecute = true }); return Ok();
                     case "guideDone": plugin.SetModule(x => x.GuideDone = true); return Ok();
                     case "guideLater": guideLater = true; return Ok();

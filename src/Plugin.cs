@@ -209,6 +209,7 @@ namespace EnduranceManager.SimHub
             // Written back at once: a code read in clear from an older version goes encrypted (Settings.Code, DPAPI).
             this.SaveCommonSettings("GeneralSettings", Settings);
             PitCatalog.Load();
+            PitCapture.Initialize();
             // Once at startup, never scan captures while driving.
             System.Threading.ThreadPool.QueueUserWorkItem(_ => { try { PitCatalog.CleanupValidated(PitCapture.Folder); } catch { } });
             ListenRotaryInput(pluginManager);
@@ -567,9 +568,9 @@ namespace EnduranceManager.SimHub
             EnduranceManager.SimHub.Report.Close("SimHub fermé", Modules());
             this.SaveCommonSettings("GeneralSettings", Settings);
             Tape.Stop();
-            PitCapture.Stop();
-            // SimHub closes: the session being driven is written to disk before the process goes.
+            // Let the reader finish before draining the dedicated capture worker.
             reader?.Join(3000);
+            PitCapture.Stop();
         }
 
         // SimHub calls this sixty times a second; the plugin reads the game on its own thread, ten times a second (our car
@@ -834,7 +835,7 @@ namespace EnduranceManager.SimHub
                             lastEt = sample.ET;
                             bool driving = ok && sample.Realtime && frozen < 50;
                             long pitPerf = Perf.Begin();
-                            PitCapture.AutoTick(running && Settings.PitCollect, driving, buffer, sample);
+                            PitCapture.Offer(running && Settings.PitCollect, driving, buffer, sample);
                             Perf.End("Collecte locale des stands", pitPerf);
                             if (driving) hybridTelemetry.Apply(ref sample, simHubBattery, DateTime.UtcNow);
                             else { hybridTelemetry.Reset(); simHubBattery = null; }
