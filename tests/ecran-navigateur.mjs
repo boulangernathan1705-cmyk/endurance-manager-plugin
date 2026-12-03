@@ -29,7 +29,7 @@ const rows = [
 const state = (over = {}) => Object.assign({
   version: '0.3.0', build: '0.3.0-beta.1', update: null, commit: 'abc1234',
   upd: { changes: [], phase: null, error: null, checkedOk: true, checkError: null, manual: false, rollback: true, last: 'Version 0.3.0 installée et vérifiée.' },
-  installed: [], go: { n: 0, page: null }, guideDone: true, guideFinished: true,
+  installed: [], go: { n: 0, page: null }, guideDone: true, guideFinished: true, commandMethod:'existing',
   setup: { dash: { at: '2026-11-28 21:10', stale: false }, deck: { at: '2026-11-28 21:12', stale: false }, deckImported: { at: '2026-11-28 21:15', stale: true } },
   deck: { app: '7.6.1', appOk: true, running: true, plugin: '1.4.2', simhub: '9.13.7', simhubOk: true, installer: true, exported: '28/11 21:14', fingerprint: 'aaaaaaaaaaaa' },
   sync: { waiting: 2, held: 1, lastSent: '28/11 20:58', lastRefusal: null, reports: { on: true, waiting: 3, held: 0, refused: 1, lastRefusal: '(403) module coupé', lastSent: '20:40' } },
@@ -86,7 +86,7 @@ const server = createServer((req, res) => {
   }
   if (url.pathname === '/action') {
     let body = ''; req.on('data', (c) => { body += c; });
-    req.on('end', () => { const a = JSON.parse(body); actions.push(a); let result={ok:true}; if(a.do==='rotaryLearn'){const ticket=current.rotary.capture.ticket+1;current.rotary.capture={ticket,armed:false,property:'InputStatus.JoystickPlugin.GT_Neo_B'+String(ticket).padStart(2,'0')};result.ticket=ticket;} if(a.do==='pitrecord')current.pitEnabled=a.on; if(a.do==='bbCheck')current.bb.page.rows=current.bb.page.rows.map(r=>r.id===a.id?{...r,on:a.on}:r); if(a.do==='setup'&&a.on)current.setup[a.key]={at:'maintenant',stale:false}; if(a.do==='displaySave')current.displays.config=a.config; if(a.do==='displayLaunch')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'&&current.displays.config.some(c=>c.Tool===t.id&&c.Monitor)){t.wanted=true;t.running=true;}}); if(a.do==='displayClose')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'){t.wanted=false;t.running=false;}}); if(a.do==='rotarySave')current.rotary.config=a.config; if(a.do==='rotaryCancel')current.rotary.capture={ticket:current.rotary.capture.ticket,armed:false,property:null}; setTimeout(() => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(result)); }, a.do === 'slow' ? 400 : 150); });
+    req.on('end', () => { const a = JSON.parse(body); actions.push(a); let result={ok:true}; if(a.do==='commandMethod')current.commandMethod=a.method;if(a.do==='zero'){if(a.confirm!==true)result={ok:false};else {current.commandMethod='existing';current.bb.buttons={busy:true,status:'Sauvegarder…',backup:null};delete current.setup.bb;}} if(a.do==='rotaryLearn'){const ticket=current.rotary.capture.ticket+1;current.rotary.capture={ticket,armed:false,property:'InputStatus.JoystickPlugin.GT_Neo_B'+String(ticket).padStart(2,'0')};result.ticket=ticket;} if(a.do==='pitrecord')current.pitEnabled=a.on; if(a.do==='bbCheck')current.bb.page.rows=current.bb.page.rows.map(r=>r.id===a.id?{...r,on:a.on}:r); if(a.do==='setup'&&a.on)current.setup[a.key]={at:'maintenant',stale:false}; if(a.do==='displaySave')current.displays.config=a.config; if(a.do==='displayLaunch')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'&&current.displays.config.some(c=>c.Tool===t.id&&c.Monitor)){t.wanted=true;t.running=true;}}); if(a.do==='displayClose')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'){t.wanted=false;t.running=false;}}); if(a.do==='rotarySave')current.rotary.config=a.config; if(a.do==='rotaryCancel')current.rotary.capture={ticket:current.rotary.capture.ticket,armed:false,property:null}; setTimeout(() => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(result)); }, a.do === 'slow' ? 400 : 150); });
     return;
   }
   const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
@@ -200,6 +200,24 @@ try {
   current=online; await page.goto(at('bb')); await page.waitForSelector('[data-bbmore]'); await page.locator('[data-bbmore] summary').click();
   check(await page.locator('[data-bb="bbPrepare"]').isDisabled(),'pas de préparation par défaut des fonctions sans bouton');
   await page.click('[data-bbscope="selected"]');check(await page.locator('[data-bb="bbPrepare"]').isEnabled(),'LMU lisible : préparation du catalogue explicitement choisie');
+  // A new pilot makes a choice, not a destructive action. Old confirmed pilots bypass the choice.
+  current=state({commandMethod:null}); actions.length=0;
+  await page.goto(at('bb'));await page.waitForSelector('[data-command-start]');
+  check(!actions.some(a=>a.do==='zero'||a.do==='bbPrepare'),'configuration initiale : aucune écriture automatique');
+  await page.click('[data-command-choice="reset"]');await page.click('[data-command-continue]');await page.waitForSelector('[data-command-reset]');
+  check(actions.some(a=>a.do==='commandMethod'&&a.method==='reset')&&!actions.some(a=>a.do==='zero'),'configuration initiale : choisir zéro ne supprime rien');
+  await page.click('[data-command-reset]');await page.waitForSelector('[data-command-reset-cancel]');
+  check(!actions.some(a=>a.do==='zero'),'configuration initiale : premier clic non destructif');
+  await page.click('[data-command-reset-cancel]');
+  await page.click('[data-command-reopen]');await page.click('[data-command-choice="keep"]');await page.click('[data-command-continue]');
+  await page.waitForSelector('[data-command-prepare]');
+  check(await page.locator('[data-command-prepare]').isEnabled(),'configuration initiale : préparer les liaisons sélectionnées après sauvegarde');
+  await page.click('[data-command-prepare]');await page.waitForTimeout(300);
+  check(actions.some(a=>a.do==='bbPrepare'&&a.id==='selected')&&!actions.some(a=>a.do==='zero'),'configuration initiale : garder appelle uniquement la préparation');
+  current=state({commandMethod:null});current.setup.bb={at:'2026-12-01',stale:false};
+  await page.goto(at('bb'));await page.waitForSelector('[data-command-reopen]');
+  check(await page.locator('[data-command-start]').count()===0,'configuration initiale : ancien pilote confirmé non bloqué');
+  current=state();
   // Selected mirror directions can share a hidden seat dependency. Count it once; physical associations stay distinct.
   current=state();
   current.bb.page.rows=[

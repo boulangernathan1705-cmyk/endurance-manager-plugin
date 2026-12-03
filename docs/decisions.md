@@ -120,3 +120,5 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - Audit commandes : lecture seule des associations existantes/rôles réutilisés, numérotation utilisateur et périphérique ; Mes associations en premier, catalogue complet, préparation avancée ciblée et retour télémétrique prudent pour tests manuels. Les identifiants historiques, la logique API de stands et les chemins d'exécution restent inchangés.
 
 - 03/12/2026 : suivi de la collecte sur l'accueil (objectifs manquants par layout et famille), progression locale cumulée, validation géométrique distincte ; optimisation CPU sans altérer la logique des commandes ni la cadence LMU.
+
+- 03/12/2026 : première utilisation Commandes, choix conserver les réglages (recommandé) ou repartir de zéro, sauvegarde avant écriture, confirmation explicite du reset et de l'essai réel. Pas de nouvelle obligation pour un pilote déjà confirmé. Ne jamais confondre association détectée et fonctionnement en jeu.

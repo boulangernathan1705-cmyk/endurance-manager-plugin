@@ -309,7 +309,7 @@ namespace EnduranceManager.SimHub
                     case "zero": {
                         if((bool?)a["confirm"]!=true)return new {ok=false,message="Confirme explicitement la remise à zéro."};
                         if(plugin.GameState!="menu")return new {ok=false,message="Ouvre LMU au menu principal avant de repartir de zéro."};
-                        var result=Repartir.Zero(plugin);if((bool?)JObject.FromObject(result)["ok"]==true)Forget("bb");return result;}
+                        var result=Repartir.Zero(plugin);if((bool?)JObject.FromObject(result)["ok"]==true){plugin.SetModule(x=>{x.Setup=x.Setup??new Dictionary<string,string>();x.Setup.Remove("bb");x.Setup["bbMethod"]=SetupMarks.Mark("existing");});}return result;}
                     case "commandMethod": {
                         string method=(string)a["method"];
                         if(!SetupMarks.ValidCommandMethod(method))return new {ok=false,message="Méthode inconnue."};
@@ -417,6 +417,7 @@ namespace EnduranceManager.SimHub
         object Mark(string key, bool on)
         {
             if (!SetupMarks.Keys.Contains(key)) return new { ok = false, message = "Étape inconnue." };
+            if(key=="bb"&&on&&(Repartir.Busy||Nettoyage.Busy||plugin.CompanionPage.Preparing||SetupMarks.CommandMethod(plugin.Settings.Setup)=="reset"))return new {ok=false,message="Termine la préparation avant de confirmer l’essai des boutons."};
             string context = null;
             if (key == "deckImported" || key == "deckTested") context = deckFingerprint = DeckCheck.ProfileFingerprint();
             plugin.SetModule(x =>

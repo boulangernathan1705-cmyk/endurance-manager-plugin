@@ -2,6 +2,11 @@
   "version": "0.4.5",
   "changes": [
     {
+      "type": "nouveau",
+      "text": "Premier accès aux commandes : conserver ses réglages ou repartir de zéro, préparation sauvegardée et essai réel à confirmer.",
+      "page": "bb"
+    },
+    {
       "type": "corrige",
       "text": "Rétroviseurs : réutilisation des commandes de siège existantes, préparation des liaisons nécessaires et appuis mieux gérés.",
       "page": "bb"
