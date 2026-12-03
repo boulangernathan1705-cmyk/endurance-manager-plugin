@@ -135,8 +135,8 @@ try {
   check(await page.locator('#nav .nv').count()===5,'navigation : cinq entrées principales');
   const home = await page.textContent('#main');
   check(/Affichage placé/.test(home) && /réimporte/.test(home) && /sur \d+ prêt/.test(home), 'accueil : suivi de configuration (confirmé, à refaire, progression)');
-  await page.waitForFunction(()=>document.querySelector('#main')?.textContent.includes('Associations existantes détectées'));
-  check(await page.locator('[data-setup="bb"][data-on="1"]').count()===0,'accueil : associations existantes détectées sans reconfiguration forcée');
+  await page.waitForFunction(()=>document.querySelector('#main')?.textContent.includes('Essayer les boutons dans LMU, puis confirmer'));
+  check(await page.locator('[data-setup="bb"][data-on="1"]').count()===0,'accueil : associations détectées sans confirmation automatique ni reconfiguration forcée');
   // Optional confirmation from the command page, no write to LMU.
   await page.goto(at('bb')); await page.waitForSelector('[data-setup="bb"][data-on="1"]');
   actions.length = 0;
@@ -217,6 +217,14 @@ try {
   current=state({commandMethod:null});current.setup.bb={at:'2026-12-01',stale:false};
   await page.goto(at('bb'));await page.waitForSelector('[data-command-reopen]');
   check(await page.locator('[data-command-start]').count()===0,'configuration initiale : ancien pilote confirmé non bloqué');
+  await page.click('[data-command-reopen]');await page.click('[data-command-choice="reset"]');await page.click('[data-command-continue]');
+  await page.waitForSelector('[data-command-reset]');await page.click('[data-command-reset]');await page.click('[data-command-reset]');await page.waitForTimeout(300);
+  check(actions.filter(a=>a.do==='zero').length===1&&actions.some(a=>a.do==='zero'&&a.confirm===true),'configuration initiale : reset explicite après double confirmation');
+  current=state({commandMethod:null});current.game={state:'idle',title:'Fermé',detail:''};current.bb.page.lmu.controls=false;
+  await page.goto(at('bb'));await page.waitForSelector('[data-command-start]');await page.click('[data-command-later]');
+  check(await page.locator('[data-command-start]').count()===0&&current.commandMethod===null,'configuration initiale : Plus tard ne valide aucun choix');
+  await page.click('[data-command-reopen]');await page.click('[data-command-continue]');await page.waitForSelector('[data-command-prepare]');
+  check(await page.locator('[data-command-prepare]').isDisabled(),'configuration initiale : préparation bloquée si LMU fermé');
   current=state();
   // Selected mirror directions can share a hidden seat dependency. Count it once; physical associations stay distinct.
   current=state();
