@@ -1258,7 +1258,9 @@ public sealed class CompanionControl : UserControl
 		case FunctionKind.Combo:
 		{
 			byId.TryGetValue(function.SeatId, out var value);
-			row.Ready = value?.Ready ?? false;
+			var seat=Catalog.Find(function.SeatId);
+			row.Ready=false;
+			if(di!=null&&seat!=null){string state=Preparer.State(di,seat,n=>plugin.Output.OutputRole(n),plugin.Output.Bridge,out var verified);row.Ready=verified&&ComboRules.SeatRole(seat,plugin.Output.ButtonFor,plugin.Settings.Reused)!=null;text3+=Environment.NewLine+seat.Label+" : "+state;}
 			text3 = text3 + Environment.NewLine + KeyboardCombo.Help(function);
 			ShowStatus(row);
 			break;
@@ -1359,7 +1361,7 @@ public sealed class CompanionControl : UserControl
 			{
 				plugin.Mapper.RefreshRoles();
 			}
-			List<FmtFunction> wanted = Catalog.All.Where((FmtFunction f) => f.Kind == FunctionKind.LmuKey && plugin.Settings.VisibleCommands.Contains(f.Id)).ToList();
+			List<FmtFunction> wanted = ComboRules.WithSeats(Catalog.All.Where(f=>plugin.Settings.VisibleCommands.Contains(f.Id))).Where(f=>f.Kind==FunctionKind.LmuKey).ToList();
 			await Task.Run(() => plugin.Preparer.Prepare(wanted, log, CancellationToken.None));
 		}
 		finally
