@@ -155,6 +155,8 @@ namespace EnduranceManager.SimHub
                 pitEnabled = s.PitCollect,
                 pitProgress = query.Contains("pit=1") ? PitCapture.Progress : null,
                 pitLayouts = query.Contains("pit=1") ? PitCapture.LayoutProgress : null,
+                pitReferences = query.Contains("pit=1") ? PitReferenceCatalog.All : null,
+                pitAliases = query.Contains("pit=1") ? s.PitAliases : null,
                 pitRecording = PitCapture.Recording,
                 pitRecord = query.Contains("pit=1") ? PitCapture.Status : null,
                 profiles,
@@ -336,6 +338,8 @@ namespace EnduranceManager.SimHub
                         }
                     case "folder": System.IO.Directory.CreateDirectory(Report.Folder); Process.Start(new ProcessStartInfo(Report.Folder) { UseShellExecute = true }); return Ok();
                     case "record": plugin.SetRecording(on); return Ok();
+                    case "pitAlias":
+                        plugin.SavePitAlias((string)a["key"],(string)a["id"]); return Ok("Association de référence enregistrée.");
                     case "pitrecord": plugin.SetModule(x => x.PitCollect = on); if (!on) PitCapture.Suspend(); return Ok(on ? "Collecte automatique activée." : "Collecte désactivée.");
                     case "pitfolder": System.IO.Directory.CreateDirectory(PitCapture.Folder); Process.Start(new ProcessStartInfo(PitCapture.Folder) { UseShellExecute = true }); return Ok();
                     case "guideDone": plugin.SetModule(x => x.GuideDone = true); return Ok();

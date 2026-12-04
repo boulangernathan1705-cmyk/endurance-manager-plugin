@@ -86,6 +86,7 @@ namespace EnduranceManager.SimHub
             }).Where(x=>x!=null).OrderBy(x=>x.track,StringComparer.OrdinalIgnoreCase).ThenBy(x=>x.length).ToArray();
         }
         // Immutable copies published by the worker; API never blocks on compression or file reads.
+        public static bool KnownLayout(string key) => summaries.Any(x=>x.key==key) || PitCatalog.LayoutKeys().Contains(key,StringComparer.Ordinal);
         public static object LayoutProgress
         {
             get

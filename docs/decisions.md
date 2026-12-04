@@ -130,3 +130,5 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - 04/12/2026 : huit références Black Box et menu stands conditionnel, moteur API/commandes conservé. MurLancer/MurFermer indépendants du cockpit, via affectation native. Le navigateur de secours reste manuel, aucune fermeture forcée d'un navigateur externe.
 
 - 04/12/2026 : onglet Collecte dédié au suivi par configuration, bloc détaillé retiré d'Accueil et Assistance ; interrupteur pilote dans Modules. Aucun compteur ne vaut validation. Inventaire exhaustif et registre d'analyse restent à construire.
+
+- 04/12/2026 : inventaire de référence 18 circuits/38 configurations fourni par le pilote, IDs indépendants des noms LMU ; alias manuels pour la présentation, pas de fusion des relevés ni de réutilisation automatique des géométries.

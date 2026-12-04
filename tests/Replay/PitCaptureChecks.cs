@@ -53,6 +53,12 @@ namespace EnduranceManager.SimHub.Replay
             ok &= summary.Length==3 && summary.Count(x=>x.track=="Le Mans")==2 && summary.Single(x=>x.track=="Spa").validated;
             ok &= summary.Single(x=>x.key=="Le Mans|13626").entries==50 && !summary.Single(x=>x.key=="Le Mans|13626").countsReady;
             coverage.Entries[0]=0;ok &= summary.Single(x=>x.key=="Le Mans|13626").entries==50;
+            ok &= PitReferenceCatalog.All.Length==38 && PitReferenceCatalog.All.Select(x=>x.circuit).Distinct().Count()==18
+                && PitReferenceCatalog.All.Select(x=>x.id).Distinct().Count()==38;
+            ok &= PitReferenceCatalog.CanAssociate("Renamed|7004","spa.elms",key=>key=="Renamed|7004")
+                && !PitReferenceCatalog.CanAssociate("Unknown|7004","spa.elms",key=>false)
+                && !PitReferenceCatalog.CanAssociate("Renamed|7004","invalid",key=>true)
+                && PitReferenceCatalog.CanAssociate("Renamed|7004","",key=>true);
             var counter=new PitCapture.PassageCounter();
             counter.Observe(PitCapture.Cars(b),1);
             int player=LmuMemory.VehScoring;

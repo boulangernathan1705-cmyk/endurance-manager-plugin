@@ -67,6 +67,8 @@ namespace EnduranceManager.SimHub
         public bool Wall { get; set; } = false;
         // Local calibration only, independent of site sharing; the pilot can disable it from Home.
         public bool PitCollect { get; set; } = true;
+        // Presentation aliases only; raw evidence/validated geometry keys remain intact.
+        public System.Collections.Generic.Dictionary<string,string> PitAliases { get; set; } = new System.Collections.Generic.Dictionary<string,string>();
         // FMT companion, whole, run by this plugin (Companion.cs). Not chosen yet: on when its DLL is already in our folder
         // (an older installer moved it there, or the module ran before); off for a new pilot, who turns it on. Takes effect at SimHub's next start.
         public bool? Companion { get; set; }
@@ -661,6 +663,21 @@ namespace EnduranceManager.SimHub
         void CockpitAction(bool launch)
         {
             Displays?.FromButton(launch);
+        }
+
+        readonly object pitAliasGate = new object();
+        public void SavePitAlias(string key,string id)
+        {
+            if(!PitReferenceCatalog.CanAssociate(key,id,PitCapture.KnownLayout)) throw new ArgumentException("Association de circuit inconnue.");
+            lock(pitAliasGate)
+            {
+                var old=Settings.PitAliases;
+                var next=new System.Collections.Generic.Dictionary<string,string>(old ?? new System.Collections.Generic.Dictionary<string,string>(),StringComparer.Ordinal);
+                if(string.IsNullOrEmpty(id)) next.Remove(key); else next[key]=id;
+                Settings.PitAliases=next;
+                try { this.SaveCommonSettings("GeneralSettings", Settings); }
+                catch { Settings.PitAliases=old; throw; }
+            }
         }
 
         public void SaveDisplays(DisplayAssignment[] requested)

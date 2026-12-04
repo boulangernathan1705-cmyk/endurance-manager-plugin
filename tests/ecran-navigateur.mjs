@@ -362,11 +362,18 @@ try {
   check(actions.some(a=>a.do==='perfGuideOpen'&&a.id==='test-D')&&actions.some(a=>a.do==='perfGuideAll'),'test guidé : récupération individuelle et groupée');
   current=state();
   // Dedicated collection page, including previously validated and same-name layouts.
+  current.pitReferences=[{id:'lemans.24h',circuit:'Le Mans',layout:'24 Heures',pack:'Jeu de base'},{id:'spa.wec',circuit:'Spa',layout:'WEC',pack:'Jeu de base'},{id:'spa.elms',circuit:'Spa',layout:'ELMS',pack:'Jeu de base'}];
+  current.pitAliases={'Le Mans|13626':'lemans.24h'};
   current.pitLayouts={active:'Le Mans|13626',layouts:[{key:'Le Mans|13626',track:'Le Mans',length:13626,entries:12,exits:9,sessions:1,cars:3,maps:1,families:[{name:'Hypercar',entries:7,exits:6}],humanEntries:2,humanExits:1},{key:'Le Mans|4000',track:'Le Mans',length:4000,entries:50,exits:50,countsReady:true,families:[]},{key:'Spa|7004',track:'Spa',length:7004,validated:true,families:[]}]};
   await page.goto(at('diagnostic'));await page.waitForSelector('[data-developer]');await page.click('[data-developer]');
   await page.click('#nav [data-go="collecte"]');await page.waitForSelector('[data-pit-layout]');
   check(await page.locator('[data-pit-layout]').count()===3&&/Validé/.test(await page.textContent('#main'))&&/À analyser/.test(await page.textContent('#main')),'collecte : toutes les configurations et états');
   await page.locator('[data-pit-layout]').first().click();check(/Hypercar/.test(await page.textContent('#main'))&&/38 entrées/.test(await page.textContent('#main')),'collecte : détail par famille');
+  check(await page.locator('[data-pit-circuit]').count()===2,'collecte : inventaire distinct des observations');
+  await page.locator('[data-pit-circuit="Spa"]').click();check(/Non identifiée/.test(await page.textContent('#main')),'collecte : tracé jamais associé visible');
+  check(await page.locator('#pit-alias-choice option').count()===4,'collecte : association explicite, aucun nom déduit');
+  await page.selectOption('#pit-alias-choice','lemans.24h');await page.locator('[data-pit-alias]').click();
+  check(actions.some(a=>a.do==='pitAlias'&&a.key==='Le Mans|13626'&&a.id==='lemans.24h'),'collecte : alias enregistré séparément');
   check(queries.some(q=>q.includes('pit=1')),'collecte : requête détaillée seulement dans onglet');
   await page.click('[data-pitrecord]');await page.waitForFunction(()=>document.querySelector('[data-pitrecord]')?.getAttribute('aria-checked')==='false');
   check(actions.some(a=>a.do==='pitrecord'&&a.on===false),'collecte : désactivable');
