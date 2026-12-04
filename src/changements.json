@@ -1,9 +1,9 @@
 {
-  "version": "0.4.13",
+  "version": "0.4.14",
   "changes": [
     {
       "type": "mieux",
-      "text": "DEV Imola : essai de détection spatiale à l’entrée des stands, carte LMU vérifiée, sortie inchangée. Aucun changement de catalogue.",
+      "text": "DEV de test : diagnostic des raccourcis rétroviseurs (combinaison, sortie, impulsions, relâchement). Aucun changement des directions ni des délais.",
       "page": "bb"
     }
   ]
