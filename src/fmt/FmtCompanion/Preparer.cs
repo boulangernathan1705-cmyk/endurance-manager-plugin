@@ -179,7 +179,7 @@ internal sealed class Preparer
 				Ui(delegate
 				{
 					ButtonMap map = output.Output(mine);
-					if (map != null && map.TargetRole == fn.Role)
+					if (map != null && output.InternalRole(map.TargetRole) == fn.Role)
 					{
 						map.TargetRole = null;
 					}
@@ -280,7 +280,7 @@ internal sealed class Preparer
 				string role = f.Role;
 				Ui(delegate
 				{
-					output.Output(button).TargetRole = role;
+					output.Output(button).TargetRole = output.ExternalRole(role);
 				});
 				string error;
 				try
@@ -296,7 +296,7 @@ internal sealed class Preparer
 					Ui(delegate
 					{
 						ButtonMap buttonMap = output.Output(button);
-						if (buttonMap != null && buttonMap.TargetRole == role)
+						if (buttonMap != null && output.InternalRole(buttonMap.TargetRole) == role)
 						{
 							buttonMap.TargetRole = null;
 						}
@@ -448,7 +448,7 @@ internal sealed class Preparer
 				Ui(delegate
 				{
 					ButtonMap buttonMap = output.Output(e.Button);
-					if (buttonMap != null && buttonMap.TargetRole == e.Role)
+					if (buttonMap != null && output.InternalRole(buttonMap.TargetRole) == e.Role)
 					{
 						buttonMap.TargetRole = null;
 					}

@@ -1,39 +1,9 @@
 {
-  "version": "0.4.7",
+  "version": "0.4.13",
   "changes": [
     {
-      "type": "nouveau",
-      "text": "Catalogue partagé des circuits validés, synchronisé au démarrage et utilisable hors ligne.",
-      "page": "mur"
-    },
-    {
-      "type": "nouveau",
-      "text": "Luminosité fixe ou adaptative LMU sur les dashs fournis et le mur pilote.",
-      "page": "displays"
-    },
-    {
-      "type": "corrige",
-      "text": "Black Box LMP2/LMP3 : ARB non réglables retirés ; transition visuelle des entrées tardives aux stands adoucie.",
-      "page": "mur"
-    },
-    {
-      "type": "corrige",
-      "text": "Mur pilote : un seul affichage récent, ancien dash d’origine sauvegardé et retiré, guide et secours navigateur corrigés.",
-      "page": "mur"
-    },
-    {
-      "type": "nouveau",
-      "text": "Premier accès aux commandes : conserver ses réglages ou repartir de zéro, préparation sauvegardée et essai réel à confirmer.",
-      "page": "bb"
-    },
-    {
-      "type": "corrige",
-      "text": "Rétroviseurs : réutilisation des commandes de siège existantes, préparation des liaisons nécessaires et appuis mieux gérés.",
-      "page": "bb"
-    },
-    {
       "type": "mieux",
-      "text": "État et résultat d’envoi des raccourcis de rétroviseurs dans le diagnostic.",
+      "text": "DEV Imola : essai de détection spatiale à l’entrée des stands, carte LMU vérifiée, sortie inchangée. Aucun changement de catalogue.",
       "page": "bb"
     }
   ]
