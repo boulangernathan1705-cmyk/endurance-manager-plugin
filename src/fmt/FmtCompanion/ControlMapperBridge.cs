@@ -195,7 +195,7 @@ internal sealed class ControlMapperBridge : IDisposable
 				string[] desired = ComboRules.WithSeats(Catalog.All.Where(f=>settings.VisibleCommands.Contains(f.Id))).Select(f=>f.Role).Concat(new string[2] { Suspend, Resume }).Select(output.ExternalRole).ToArray();
 				HashSet<string> assigned = AssignedRoles(controlMapperPluginSettings);
                 assigned.UnionWith(output.ProtectedRoles);
-                var externalOwned=owned.Select(output.ExternalRole).ToHashSet(StringComparer.Ordinal);
+                var externalOwned=new HashSet<string>(owned.Select(output.ExternalRole),StringComparer.Ordinal);
 				if (desired.Any((string n) => !roles.Any((VirtualButtonMap r) => r.TargetRole == n)) || roles.Any((VirtualButtonMap r) => externalOwned.Contains(r.TargetRole) && !desired.Contains(r.TargetRole) && !assigned.Contains(r.TargetRole)))
 				{
 					output.Backup();
