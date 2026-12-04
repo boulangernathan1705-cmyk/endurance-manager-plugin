@@ -45,6 +45,8 @@ internal sealed class ControlMapperBridge : IDisposable
 	private bool disposed;
 
 	private bool subscribed;
+    private bool migrationAttempted, migrationOk;
+    private readonly Action saveSettings;
 
 	public Action<string> Pressed;
 
@@ -52,15 +54,16 @@ internal sealed class ControlMapperBridge : IDisposable
 
 	public bool Ready => subscribed;
 
-	public int RoleCount => output.Settings?.OutputMapping.ControllerMapping.VirtualButtons.Count((VirtualButtonMap r) => owned.Contains(r.TargetRole)) ?? 0;
+	public int RoleCount => output.Settings?.OutputMapping.ControllerMapping.VirtualButtons.Count((VirtualButtonMap r) => output.OwnsRole(r.TargetRole)) ?? 0;
 
-	public ControlMapperBridge(PluginManager manager, PitService service, Settings settings, MapperOutput output, Action<FmtFunction> api, Func<FmtFunction, bool> combo)
+	public ControlMapperBridge(PluginManager manager, PitService service, Settings settings, MapperOutput output, Action<FmtFunction> api, Func<FmtFunction, bool> combo, Action saveSettings)
 	{
 		this.manager = manager;
 		this.settings = settings;
 		this.output = output;
 		this.service = service;
 		this.combo = combo;
+		this.saveSettings = saveSettings;
 		timer = new DispatcherTimer(DispatcherPriority.Background, Application.Current.Dispatcher)
 		{
 			Interval = TimeSpan.FromSeconds(1.0)
@@ -186,16 +189,19 @@ internal sealed class ControlMapperBridge : IDisposable
 			ControlMapperPluginSettings controlMapperPluginSettings = output.Settings;
 			if (controlMapperPluginSettings != null)
 			{
-				ObservableCollection<VirtualButtonMap> roles = controlMapperPluginSettings.OutputMapping.ControllerMapping.VirtualButtons;
-				string[] desired = ComboRules.WithSeats(Catalog.All.Where(f=>settings.VisibleCommands.Contains(f.Id))).Select(f=>f.Role).Concat(new string[2] { "FMT - Commandes - Suspendre", "FMT - Commandes - Activer" }).ToArray();
+				if(!migrationAttempted){migrationAttempted=true;migrationOk=output.MigrateRoles(settings,saveSettings);}
+                if(!migrationOk){Status=output.MigrationStatus;return;}
+                ObservableCollection<VirtualButtonMap> roles = controlMapperPluginSettings.OutputMapping.ControllerMapping.VirtualButtons;
+				string[] desired = ComboRules.WithSeats(Catalog.All.Where(f=>settings.VisibleCommands.Contains(f.Id))).Select(f=>f.Role).Concat(new string[2] { Suspend, Resume }).Select(output.ExternalRole).ToArray();
 				HashSet<string> assigned = AssignedRoles(controlMapperPluginSettings);
-				if (desired.Any((string n) => !roles.Any((VirtualButtonMap r) => r.TargetRole == n)) || roles.Any((VirtualButtonMap r) => owned.Contains(r.TargetRole) && !desired.Contains(r.TargetRole) && !assigned.Contains(r.TargetRole)))
+                var externalOwned=new HashSet<string>(owned.Select(output.ExternalRole),StringComparer.Ordinal);
+				if (desired.Any((string n) => !roles.Any((VirtualButtonMap r) => r.TargetRole == n)) || roles.Any((VirtualButtonMap r) => externalOwned.Contains(r.TargetRole) && !desired.Contains(r.TargetRole) && !assigned.Contains(r.TargetRole)))
 				{
 					output.Backup();
-					SynchronizeRoles(roles, desired, owned, assigned);
+					SynchronizeRoles(roles, desired, externalOwned, assigned);
 					output.Save();
 				}
-				Status = roles.Count((VirtualButtonMap r) => owned.Contains(r.TargetRole)) + " rôles FMT dans Control Mapper.";
+				Status = RoleCount + " rôles Endurance Manager dans Control Mapper. " + output.MigrationStatus;
 			}
 		}
 		catch (Exception ex)
@@ -236,7 +242,7 @@ internal sealed class ControlMapperBridge : IDisposable
 		{
 			return false;
 		}
-		string key = input.Substring("ControlMapperPlugin.".Length);
+		string key = output.InternalRole(input.Substring("ControlMapperPlugin.".Length));
 		if (labels.TryGetValue(key, out var value) && Pressed != null)
 		{
 			Pressed(value);
@@ -255,12 +261,12 @@ internal sealed class ControlMapperBridge : IDisposable
 
 	private bool OnReleased(string input)
 	{
-		if (!disposed && input != null && input.StartsWith("ControlMapperPlugin.", StringComparison.Ordinal))
-			service.EndRefuelHold(input.Substring("ControlMapperPlugin.".Length));
-		if (!disposed && input != null && input.StartsWith("ControlMapperPlugin.", StringComparison.Ordinal) && comboRoles.Contains(input.Substring("ControlMapperPlugin.".Length)) && comboReleased != null)
-		{
-			comboReleased(input.Substring("ControlMapperPlugin.".Length));
-		}
+        if (!disposed && input != null && input.StartsWith("ControlMapperPlugin.", StringComparison.Ordinal))
+        {
+            string key=output.InternalRole(input.Substring("ControlMapperPlugin.".Length));
+            service.EndRefuelHold(key);
+            if(comboRoles.Contains(key)&&comboReleased!=null)comboReleased(key);
+        }
 		return false;
 	}
 

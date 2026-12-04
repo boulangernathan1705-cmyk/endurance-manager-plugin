@@ -1235,7 +1235,7 @@ public sealed class CompanionControl : UserControl
 		{
 			SetPill(row.Button, "Stream Deck", Blue);
 		}
-		string text3 = function.Role;
+		string text3 = plugin.Output.ExternalRole(function.Role);
 		if (list.Count > 0)
 		{
 			text3 = text3 + Environment.NewLine + "Bouton : " + string.Join(", ", list.Select((KeyValuePair<string, int> a) => a.Key + ((a.Value >= 0) ? (" bouton " + (a.Value + 1)) : "")));
