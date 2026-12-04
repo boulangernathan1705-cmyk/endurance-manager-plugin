@@ -18,7 +18,7 @@ namespace EnduranceManager.SimHub.Replay
         static bool Reject(Action a){try{a();return false;}catch{return true;}}
         public static bool Run()
         {
-            var first=Make(1),next=Make(2,true);
+            var first=Make(1);var next=Make(2,true);
             int calls=0;
             var same=PitCatalogSync.FetchOnce(first,(file,max)=>{calls++;if(file!="revision.json")throw new Exception();return Header(first);});
             bool ok=!same.changed&&calls==1;
