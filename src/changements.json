@@ -1,19 +1,9 @@
 {
-  "version": "0.4.11",
+  "version": "0.4.12",
   "changes": [
     {
-      "type": "corrige",
-      "text": "DEV : analyse des stands par empreinte de circulation (piste et voie des stands) et repères géométriques fixes. Détail des rejets, seuils et validation manuelle conservés.",
-      "page": "bb"
-    },
-    {
-      "type": "mieux",
-      "text": "DEV : objectif initial 20 entrées/20 sorties, 5 par famille, 2 séances. Détail des mesures concordantes et des critères manquants ; précision et contrôle humain conservés.",
-      "page": "bb"
-    },
-    {
-      "type": "mieux",
-      "text": "DEV : retrait du seuil de voitures distinctes par séance. Les quatre familles et deux séances restent obligatoires ; nombre de voitures indicatif.",
+      "type": "nouveau",
+      "text": "DEV uniquement : géométrie candidate Imola active dans le mur pilote pour vérifier les bretelles. Aucun changement de catalogue, aucune suppression de captures.",
       "page": "bb"
     }
   ]

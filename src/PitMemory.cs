@@ -93,6 +93,11 @@ namespace EnduranceManager.SimHub
             if (!double.TryParse(query("length"), NumberStyles.Float, CultureInfo.InvariantCulture, out length) || double.IsNaN(length) || double.IsInfinity(length)) return null;
             var validated=PitCatalog.Get(track,length);
             if(validated!=null)return new { entry=validated.Entry, span=validated.Span, slipIn=validated.SlipIn, slipOut=validated.SlipOut, validated=true, revision=validated.Revision };
+#if EM_DEV
+            // Never insert this local experiment into PitCatalog, or write it to Stands.json.
+            var preview=PitPreview.Answer(track,length);
+            if(preview!=null)return preview;
+#endif
             if (double.TryParse(query("entry"), NumberStyles.Float, CultureInfo.InvariantCulture, out entry) && double.TryParse(query("span"), NumberStyles.Float, CultureInfo.InvariantCulture, out span))
                 Save(track, length, entry, span);
             if (double.TryParse(query("limitIn"), NumberStyles.Float, CultureInfo.InvariantCulture, out limitIn) && double.TryParse(query("limitOut"), NumberStyles.Float, CultureInfo.InvariantCulture, out limitOut))

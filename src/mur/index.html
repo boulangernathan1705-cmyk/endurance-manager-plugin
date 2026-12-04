@@ -641,7 +641,7 @@ function apiPit(o,l){
 function loadPits(track,length,key){
  if(!track||!(length>0))return;
  fetch('pits?track='+encodeURIComponent(track)+'&length='+length,{cache:'no-store'}).then(r=>r.ok?r.json():null).then(p=>{
-  if(key===pitTrackKey&&p&&Number.isFinite(p.entry)&&Number.isFinite(p.span)){pitSaved={entry:p.entry,span:p.span,official:true,saved:true};if(p.validated===true&&Number.isFinite(p.slipIn)&&p.slipIn>0&&Number.isFinite(p.slipOut)&&p.slipOut>0){pitSaved.validated=true;pitSaved.slipIn=p.slipIn;pitSaved.slipOut=p.slipOut;pitLocked=pitSaved;pitGeometryCache.set(key,pitSaved);}if(Number.isFinite(p.limitIn)&&Number.isFinite(p.limitOut)){pitSaved.limitIn=p.limitIn;pitSaved.limitOut=p.limitOut;}}
+  if(key===pitTrackKey&&p&&Number.isFinite(p.entry)&&Number.isFinite(p.span)){pitSaved={entry:p.entry,span:p.span,official:true,saved:true};if((p.validated===true||p.preview===true)&&Number.isFinite(p.slipIn)&&p.slipIn>0&&Number.isFinite(p.slipOut)&&p.slipOut>0){pitSaved.validated=p.validated===true;pitSaved.preview=p.preview===true;pitSaved.slipIn=p.slipIn;pitSaved.slipOut=p.slipOut;pitLocked=pitSaved;pitGeometryCache.set(key,pitSaved);}if(Number.isFinite(p.limitIn)&&Number.isFinite(p.limitOut)){pitSaved.limitIn=p.limitIn;pitSaved.limitOut=p.limitOut;}}
  }).catch(()=>{});
 }
 function savePits(pit){
@@ -671,13 +671,14 @@ function pitSpan(l){
 // des bretelles : l'entrée et la sortie observées sont les deux traits du limiteur, et les bretelles sont dessinées
 // avant et après (longueur à l'échelle de la voie, 50 à 120 m).
 const pitSlip=span=>Math.max(50,Math.min(120,span*.2));
-const slipIn=pit=>pit.validated?pit.slipIn:pitSlip(pit.span),slipOut=pit=>pit.validated?pit.slipOut:pitSlip(pit.span);
+const slipIn=pit=>(pit.validated||pit.preview)?pit.slipIn:pitSlip(pit.span),slipOut=pit=>(pit.validated||pit.preview)?pit.slipOut:pitSlip(pit.span);
 function renderPitRoad(l,ownDist,extent,px,pit=pitSpan(l)){
  const parts=[];
  const S=pit?slipIn(pit):0,E=pit?slipOut(pit):0;if(pit){const start=wrap(pit.entry-ownDist,l)-S;for(const shift of [-l,0,l]){const a=Math.max(-extent,start+shift),b=Math.min(extent,start+shift+pit.span+S+E);if(b>a)parts.push([a,b]);}}
  for(let i=0;i<2;i++){const el=$('pitRoad'+i),part=parts[i];if(el.hidden===!!part)el.hidden=!part;if(part){el.style.left=px(part[0]).toFixed(2)+'px';el.style.width=Math.max(1,px(part[1])-px(part[0])).toFixed(2)+'px';}}
  for(let i=0;i<2;i++){const el=$('pitRoad'+i);el.classList.toggle('official',!!pit?.official);el.classList.toggle('provisional',!!pit?.provisional);}
- $('pitUnmapped').hidden=!!pit;
+ $('pitUnmapped').textContent=pit?.preview?'STANDS · CALIBRATION IMOLA DEV (TEST)':'STANDS · MESURE EN COURS';
+ $('pitUnmapped').hidden=!!pit&&!pit.preview;
  const lanes=[];if(pit){const start=wrap(pit.entry-ownDist,l)-S;for(const shift of [-l,0,l]){const a=start+shift,b=a+pit.span+S+E;if(b>-extent&&a<extent)lanes.push({xa:px(a),xl0:px(a+S),xl1:px(a+S+pit.span),xb:px(b)});}}
  return drawPitLane(lanes,!!pit?.provisional);
 }
