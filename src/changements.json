@@ -10,6 +10,11 @@
       "type": "mieux",
       "text": "DEV : objectif initial 20 entrées/20 sorties, 5 par famille, 2 séances. Détail des mesures concordantes et des critères manquants ; précision et contrôle humain conservés.",
       "page": "bb"
+    },
+    {
+      "type": "mieux",
+      "text": "DEV : retrait du seuil de voitures distinctes par séance. Les quatre familles et deux séances restent obligatoires ; nombre de voitures indicatif.",
+      "page": "bb"
     }
   ]
 }

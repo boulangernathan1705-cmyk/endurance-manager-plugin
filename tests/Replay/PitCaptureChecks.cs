@@ -44,7 +44,7 @@ namespace EnduranceManager.SimHub.Replay
             var coverage=new PitCapture.Coverage();
             ok &= coverage.MissingEntries==20 && !coverage.CountsReady;
             coverage.Entries=new[]{5,5,5,5};coverage.Exits=new[]{5,5,5,5};
-            coverage.Cars=5;coverage.Sessions=2;coverage.Map=true;
+            coverage.Cars=2;coverage.Sessions=2;coverage.Map=true;
             ok &= coverage.CountsReady && coverage.MissingEntries==0 && coverage.MissingExits==0 && coverage.HumanEntries==0;
             coverage.Exits=new[]{6,4,5,5};ok &= !coverage.CountsReady;
             var summary=PitCapture.Summarize(new System.Collections.Generic.Dictionary<string,PitCapture.Coverage>{
@@ -85,8 +85,11 @@ namespace EnduranceManager.SimHub.Replay
             var observations=Enumerable.Range(0,60).Select(i=>(new PitCalibration.Point{d=(i%2==0?6999:1),slot=i%5,control=i%10==0?0:1,family=i%4},"session-"+(i%3))).ToArray();
             var estimate=PitCalibration.Measure("test",observations,7000);
             ok &= estimate.enough && estimate.within5==100 && (estimate.distance<2||estimate.distance>6998);
-            var minimum=Enumerable.Range(0,20).Select(i=>(new PitCalibration.Point{d=(i%2==0?6999:1),slot=(i/2)%5,control=i==0?0:1,family=i%4},"session-"+(i%2))).ToArray();
-            ok &= PitCalibration.Measure("minimum",minimum,7000).enough;
+            var minimum=Enumerable.Range(0,20).Select(i=>(new PitCalibration.Point{d=(i%2==0?6999:1),slot=(i%4)/2,control=i==0?0:1,family=i%4},"session-"+(i%2))).ToArray();
+            var minimumEstimate=PitCalibration.Measure("minimum",minimum,7000);
+            ok &= minimumEstimate.enough && minimumEstimate.cars==2;
+            ok &= !PitCalibration.Measure("une séance",minimum.Select(x=>(x.Item1,"unique")),7000).enough;
+            ok &= !PitCalibration.Measure("famille manquante",minimum.Select(x=>(new PitCalibration.Point{d=x.Item1.d,slot=x.Item1.slot,control=x.Item1.control,family=x.Item1.family==3?2:x.Item1.family},x.Item2)),7000).enough;
             ok &= !PitCalibration.Measure("19",minimum.Take(19),7000).enough;
             var aiOnly=minimum.Select(x=>(new PitCalibration.Point{d=x.Item1.d,slot=x.Item1.slot,control=1,family=x.Item1.family},x.Item2));
             var ai=PitCalibration.Measure("IA seules",aiOnly,7000);ok &= !ai.enough&&ai.inliers==20&&ai.missing.Length==1;

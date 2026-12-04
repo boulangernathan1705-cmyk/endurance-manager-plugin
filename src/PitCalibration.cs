@@ -301,7 +301,6 @@ namespace EnduranceManager.SimHub
             var names=new[]{"Hypercar","LMP2","LMP3","GT"};
             for(int i=0;i<4;i++)if(r.families[i]<PitCapture.TargetFamily)missing.Add(names[i]+" : "+(PitCapture.TargetFamily-r.families[i])+" passage(s)");
             if(r.sessions<PitCapture.TargetSessions)missing.Add((PitCapture.TargetSessions-r.sessions)+" contexte(s) de séance");
-            if(r.cars<PitCapture.TargetCars)missing.Add((PitCapture.TargetCars-r.cars)+" voiture(s) distincte(s) dans une séance");
             if(r.human<PitCapture.TargetHuman)missing.Add("Un passage humain concordant");
             r.missing=missing.ToArray();
             r.enough=missing.Count==0;

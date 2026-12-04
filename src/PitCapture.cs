@@ -15,10 +15,10 @@ namespace EnduranceManager.SimHub
 {
     public static class PitCapture
     {
-        public const int TargetPassages=20, TargetFamily=5, TargetSessions=2, TargetCars=5, DiagnosticPassages=50;
+        public const int TargetPassages=20, TargetFamily=5, TargetSessions=2, DiagnosticPassages=50;
         public const int TargetHuman=1;
         public const double TargetAgreement=95, TargetTolerance=5;
-        public static object Targets => new { passages=TargetPassages, family=TargetFamily, sessions=TargetSessions, cars=TargetCars, human=TargetHuman, agreement=TargetAgreement, tolerance=TargetTolerance, diagnostic=DiagnosticPassages };
+        public static object Targets => new { passages=TargetPassages, family=TargetFamily, sessions=TargetSessions, human=TargetHuman, agreement=TargetAgreement, tolerance=TargetTolerance, diagnostic=DiagnosticPassages };
         static readonly object Gate = new object();
         static readonly HttpClient MapClient = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
         const string MapUrl = "http://localhost:6397/rest/watch/trackmap";
@@ -155,7 +155,7 @@ namespace EnduranceManager.SimHub
             public int MissingEntries => Math.Max(0,TargetPassages-Entries.Sum());
             public int MissingExits => Math.Max(0,TargetPassages-Exits.Sum());
             // AI passages count for collection. Human proof and spatial concordance are checked per candidate by calibration.
-            public bool CountsReady => MissingEntries==0 && MissingExits==0 && Entries.All(n=>n>=TargetFamily) && Exits.All(n=>n>=TargetFamily) && Sessions>=TargetSessions && Cars>=TargetCars && Map;
+            public bool CountsReady => MissingEntries==0 && MissingExits==0 && Entries.All(n=>n>=TargetFamily) && Exits.All(n=>n>=TargetFamily) && Sessions>=TargetSessions && Map;
             public object Families() => new[]{"Hypercar","LMP2","LMP3","GT"}.Select((name,i)=>new { name, entries=Entries[i], exits=Exits[i], missingEntries=Math.Max(0,TargetFamily-Entries[i]), missingExits=Math.Max(0,TargetFamily-Exits[i]) }).ToArray();
         }
         static void SelectCoverage(string track,double length)
@@ -193,7 +193,7 @@ namespace EnduranceManager.SimHub
             var c=coverage??new Coverage();
             progress=new { track=trackName, frames, maps=c.Map?1:0, entries=c.Entries.Sum(), exits=c.Exits.Sum(), families=c.Families(),
                 missingEntries=c.MissingEntries, missingExits=c.MissingExits, sessions=c.Sessions, missingSessions=Math.Max(0,TargetSessions-c.Sessions),
-                cars=c.Cars, missingCars=Math.Max(0,TargetCars-c.Cars), humanEntries=c.HumanEntries, humanExits=c.HumanExits,
+                cars=c.Cars, humanEntries=c.HumanEntries, humanExits=c.HumanExits,
                 countsReady=c.CountsReady, dropped=Volatile.Read(ref dropped), complete=hasCurrentLayout?currentValidated:PitCatalog.Complete };
         }
         public static void Initialize()
