@@ -19,7 +19,12 @@ namespace EnduranceManager.SimHub
         const string PluginType = "SimHub.Plugins.OutputPlugins.ControlRemapper.ControlMapperPlugin";
 
         // Only FMT companion's (Nathan 24/11 : « retirer que les touches FMT ») : the « EM - … » links stay.
-        static bool Ours(object item) => Member(item, "TargetRole") is string role && role.StartsWith("FMT - ", StringComparison.OrdinalIgnoreCase);
+        static bool Ours(object item,object output)
+        {
+            if(!(Member(item,"TargetRole") is string role))return false;
+            var method=output?.GetType().GetMethod("OwnsRole",BindingFlags.Public|BindingFlags.Instance);
+            return method!=null&&(bool)method.Invoke(output,new object[]{role});
+        }
 
         static int cleaning;
         public static bool Busy=>Volatile.Read(ref cleaning)!=0;
@@ -44,10 +49,12 @@ namespace EnduranceManager.SimHub
                     var mapper = type == null ? null : get?.MakeGenericMethod(type).Invoke(pm, null);
                     var settings = Member(mapper, "controlMapperPluginSettings");
                     if (settings == null) { error = "Control Mapper absent."; return; }
+                    var fmtOutput=Member(plugin.Companion.Instance,"Output");
+                    if(fmtOutput==null){error="Moteur des commandes indisponible.";return;}
                     void Unlink(object list)
                     {
                         if (!(list is IEnumerable items)) return;
-                        foreach (var item in items.Cast<object>().Where(Ours).ToList()) { Set(item, "TargetRole", null); unlinked++; }
+                        foreach (var item in items.Cast<object>().Where(item=>Ours(item,fmtOutput)).ToList()) { Set(item, "TargetRole", null); unlinked++; }
                     }
                     if (Member(settings, "ControllerMappings") is IEnumerable sources)
                         foreach (var source in sources)
@@ -58,7 +65,7 @@ namespace EnduranceManager.SimHub
                     var output = Member(Member(settings, "OutputMapping"), "ControllerMapping");
                     Unlink(Member(output, "Buttons"));
                     if (Member(output, "VirtualButtons") is IList virtuals)
-                        foreach (var item in virtuals.Cast<object>().Where(Ours).ToList()) { virtuals.Remove(item); removed++; }
+                        foreach (var item in virtuals.Cast<object>().Where(item=>Ours(item,fmtOutput)).ToList()) { virtuals.Remove(item); removed++; }
                     type.GetMethod("SaveSettings", Type.EmptyTypes)?.Invoke(mapper, null);
                     // FMT companion: the pilot's buttons it reused are forgotten.
                     var fmtSettings = Member(plugin.Companion.Instance, "Settings");

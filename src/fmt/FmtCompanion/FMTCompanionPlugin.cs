@@ -302,7 +302,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 		});
 		Service.EnableWrites(value: true);
 		Service.Start();
-		Mapper = new ControlMapperBridge(pluginManager, Service, Settings, Output, CallApi, (FmtFunction f) => Combo.Run(f));
+		Mapper = new ControlMapperBridge(pluginManager, Service, Settings, Output, CallApi, (FmtFunction f) => Combo.Run(f), Save);
 		Mapper.testCombo = (FmtFunction f) => Combo.Run(f, 10);
 		Mapper.actionCombo = f => Combo.Run(f, 0, true);
 		Mapper.comboReleased = role => Combo.Release(role);
@@ -499,7 +499,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 		list.Add(new CheckLine
 		{
 			Ok = (Mapper != null && Mapper.Ready && num > 0),
-			Text = num + " rôles FMT dans Control Mapper"
+			Text = num + " rôles Endurance Manager dans Control Mapper"
 		});
 		ServiceState state = Service.State;
 		list.Add(new CheckLine
@@ -577,9 +577,10 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 						{
 							foreach (JProperty item in ((JContainer)JToken.Parse(File.ReadAllText(path4))).Descendants().OfType<JProperty>())
 							{
-								if (item.Name == "rolename" && item.Value.Type == JTokenType.String)
+								if ((item.Name.Equals("rolename",StringComparison.OrdinalIgnoreCase)||item.Name.Equals("ControlMapperRoleName",StringComparison.OrdinalIgnoreCase)) && item.Value.Type == JTokenType.String)
 								{
-									hashSet.Add((string?)item.Value);
+									string role=(string)item.Value;
+									hashSet.Add(Output?.InternalRole(role)??role);
 								}
 							}
 						}
@@ -643,7 +644,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 				throw new InvalidOperationException("Profil Stream Deck absent de cette version.");
 			}
 			using FileStream destination = File.Create(text2);
-			stream2.CopyTo(destination);
+			RoleNames.RewriteProfile(stream2,destination,role=>Output?.ExternalRole(role)??role);
 		}
 		Process.Start(text2);
 		return text2;

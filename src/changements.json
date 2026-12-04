@@ -1,20 +1,10 @@
 {
-  "version": "0.4.8",
+  "version": "0.4.9",
   "changes": [
     {
-      "type": "corrige",
-      "text": "Redémarrage SimHub : confirmation de l'assistant externe, arrêt complet vérifié et journal de chaque étape.",
-      "page": "maj"
-    },
-    {
-      "type": "nouveau",
-      "text": "Mur pilote : un seul bouton Ouvrir/Fermer dans Control Mapper, indépendant des autres écrans.",
-      "page": "displays"
-    },
-    {
-      "type": "corrige",
-      "text": "Ancien mur Dash Studio : reconnaissance du modèle historique même si SimHub l'a réenregistré, avec sauvegarde.",
-      "page": "displays"
+      "type": "mieux",
+      "text": "Control Mapper : migration prudente des noms FMT vers EM, sans changer les associations, les sorties LMU ni les commandes. Les noms nécessaires aux profils externes restent compatibles.",
+      "page": "bb"
     }
   ]
 }
