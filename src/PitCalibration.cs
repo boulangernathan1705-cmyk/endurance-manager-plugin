@@ -21,6 +21,10 @@ namespace EnduranceManager.SimHub
             public int lap,slot,control,family;
             public bool pits;
         }
+        public sealed class MapGate
+        {
+            public Point center,direction;
+        }
         public sealed class Estimate
         {
             public string label;
@@ -34,6 +38,8 @@ namespace EnduranceManager.SimHub
             public string key,track,phase="done",message,at,fingerprint;
             public double length;
             public int files, rejectedFiles, rejectedEvents, normalLaps;
+            public Dictionary<string,int> rejectionReasons=new Dictionary<string,int>();
+            public string branchMethod="map-corridor-8m-v2";
             public bool conflict, ready, retained;
             public Estimate[] points;
             public double[][][] traces;
@@ -79,6 +85,14 @@ namespace EnduranceManager.SimHub
             public bool conflict,overflow;
             public double length;
             public int laps,rejected;
+            public JArray circulation;
+            public Dictionary<string,int> reasons=new Dictionary<string,int>();
+            public void Reject(string reason,int n=1)
+            {
+                if(n<=0)return;
+                rejected+=n;
+                reasons.TryGetValue(reason,out int count);reasons[reason]=count+n;
+            }
             public Dictionary<int,Reference> line=new Dictionary<int,Reference>();
             public List<Event> events=new List<Event>();
         }
@@ -121,7 +135,7 @@ namespace EnduranceManager.SimHub
         }
         static void Finish(Data data,Event e)
         {
-            if(e.samples.Count<4||e.samples[0].t>e.b.t-Window+.5||e.samples.Last().t<e.b.t+Window-.5){data.rejected++;return;}
+            if(e.samples.Count<4||e.samples[0].t>e.b.t-Window+.5||e.samples.Last().t<e.b.t+Window-.5){data.Reject("fenêtre incomplète");return;}
             if(data.events.Count>=EventLimit){data.overflow=true;return;}
             data.events.Add(e);
         }
@@ -151,12 +165,12 @@ namespace EnduranceManager.SimHub
                         string hash=PitFingerprint.Create(j["points"] as JArray,data.length);
                         if(hash==null)continue;
                         if(data.hash!=null&&data.hash!=hash)data.conflict=true;
-                        data.hash=hash;continue;
+                        data.hash=hash;data.circulation=PitFingerprint.Circulation(j["points"] as JArray);continue;
                     }
                     double t=(double?)j["et"]??double.NaN;
                     if(!Finite(t))throw new InvalidDataException("Horloge absente.");
                     string context=data.capture+"|"+(string)j["session"]+"|"+(string)j["epoch"];
-                    if(context!=session||!(t>last&&t-last<=.5)){data.rejected+=cars.Values.Sum(c=>c.pending.Count);cars.Clear();}
+                    if(context!=session||!(t>last&&t-last<=.5)){data.Reject("rupture de séance ou de trames",cars.Values.Sum(c=>c.pending.Count));cars.Clear();}
                     session=context;last=t;
                     var seen=new HashSet<int>();
                     foreach(var raw in j["cars"] as JArray??new JArray())
@@ -165,7 +179,7 @@ namespace EnduranceManager.SimHub
                         if(p==null||!seen.Add(p.slot))continue;
                         if(!cars.TryGetValue(p.slot,out var c))cars[p.slot]=c=new Car();
                         if(!Continuous(c.last,p,data.length))
-                        {data.rejected+=c.pending.Count;c.pending.Clear();c.history.Clear();c.lap.Clear();c.clean=false;c.last=null;}
+                        {data.Reject("discontinuité véhicule",c.pending.Count);c.pending.Clear();c.history.Clear();c.lap.Clear();c.clean=false;c.last=null;}
                         if(c.last==null||p.lap!=c.last.lap)
                         {
                             if(c.last!=null&&p.lap==c.last.lap+1&&p.d<50&&!p.pits)CompleteLap(data,c);
@@ -182,15 +196,15 @@ namespace EnduranceManager.SimHub
                         {
                             if(c.pending.Count<4&&c.history.Count>0&&c.history.Peek().t<=t-Window+.5)
                                 c.pending.Add(new Event{a=c.last,b=p,entry=p.pits,session=session,samples=c.history.Concat(new[]{p}).ToList()});
-                            else data.rejected++;
+                            else data.Reject("historique avant passage insuffisant ou file pleine");
                         }
                         c.history.Enqueue(p);while(c.history.Count>0&&t-c.history.Peek().t>Window+.5)c.history.Dequeue();
                         c.last=p;
                     }
-                    foreach(int slot in cars.Keys.Where(k=>!seen.Contains(k)).ToArray()){data.rejected+=cars[slot].pending.Count;cars.Remove(slot);}
+                    foreach(int slot in cars.Keys.Where(k=>!seen.Contains(k)).ToArray()){data.Reject("véhicule absent ou non admissible",cars[slot].pending.Count);cars.Remove(slot);}
                 }
             }
-            data.rejected+=cars.Values.Sum(c=>c.pending.Count);
+            data.Reject("fin de capture",cars.Values.Sum(c=>c.pending.Count));
             return data;
         }
         static double Segment(Point p,Point a,Point b)
@@ -200,38 +214,65 @@ namespace EnduranceManager.SimHub
             double t=Math.Max(0,Math.Min(1,((p.x-a.x)*x+(p.y-a.y)*y+(p.z-a.z)*z)/den));
             return Dist(p,new Point{x=a.x+x*t,y=a.y+y*t,z=a.z+z*t});
         }
-        static double? Offset(Point p,Dictionary<int,Point> line,double length)
+        // The type-1 polyline shares long sections with the main line. Endpoints are NOT junctions.
+        // Anchor an 8 m corridor crossing to the fixed map, first sustained split and last sustained
+        // rejoin, measured from opposite ends. The same 8 m convention as the previous analyzer,
+        // now independent of the racing line. This remains a candidate, not an official boundary.
+        public static MapGate[] MapGates(JArray points)
         {
-            int bin=(int)(p.d/Bin),count=(int)Math.Ceiling(length/Bin);double best=double.PositiveInfinity;
-            for(int i=-3;i<=3;i++)
+            var map=PitFingerprint.Circulation(points);
+            if(map==null)return null;
+            Point[] Read(int type)=>map.Where(p=>(int)p["type"]==type)
+                .Select(p=>new Point{x=(double)p["x"],y=(double)p["y"],z=(double)p["z"]}).ToArray();
+            var main=Read(0);var pit=Read(1);
+            if((long)main.Length*pit.Length>10000000||pit.Length<8)return null;
+            // Do not infer a gate from a broken/open polyline or implausible point spacing.
+            if(main.Where((p,i)=>Dist(p,main[(i+1)%main.Length])>20).Any()||
+               pit.Take(pit.Length-1).Where((p,i)=>Dist(p,pit[i+1])>20).Any())return null;
+            var offsets=pit.Select(p=>main.Select((a,i)=>Segment(p,a,main[(i+1)%main.Length])).Min()).ToArray();
+            if(offsets.Take(3).Any(d=>d>8)||offsets.Skip(offsets.Length-3).Any(d=>d>8))return null;
+            int Find(bool entry)
             {
-                int k=(bin+i+count)%count;
-                if(!line.TryGetValue(k,out var a))continue;
-                for(int gap=1;gap<=2;gap++)
-                    if(line.TryGetValue((k+gap)%count,out var b)&&Dist(a,b)<=40)best=Math.Min(best,Segment(p,a,b));
+                var indices=Enumerable.Range(0,pit.Length);var order=(entry?indices:indices.Reverse()).ToArray();
+                for(int i=2;i<order.Length-3;i++)
+                    if(order.Skip(i-2).Take(3).All(j=>offsets[j]<=8)&&order.Skip(i+1).Take(3).All(j=>offsets[j]>8))
+                        return Math.Min(order[i],order[i+1]);
+                return -1;
             }
-            return Finite(best)?(double?)best:null;
+            int first=Find(true),last=Find(false);
+            if(first<0||last<=first)return null;
+            MapGate Build(int i)
+            {
+                var a=pit[i];var b=pit[i+1];double span=Dist(a,b),den=offsets[i+1]-offsets[i];
+                if(span<.01||span>10||Math.Abs(den)<.001)return null;
+                double f=(8-offsets[i])/den;
+                if(f<0||f>1)return null;
+                return new MapGate{center=new Point{x=a.x+f*(b.x-a.x),y=a.y+f*(b.y-a.y),z=a.z+f*(b.z-a.z)},
+                    direction=new Point{x=(b.x-a.x)/span,y=(b.y-a.y)/span,z=(b.z-a.z)/span}};
+            }
+            var entryGate=Build(first);var exitGate=Build(last);
+            return entryGate==null||exitGate==null?null:new[]{entryGate,exitGate};
         }
-        // Provisional crossing of an 8 m corridor around clean normal laps, NOT a proven physical junction.
-        // Require near and far sustained evidence and a narrow observation bracket. No extrapolation.
-        static Point Branch(Event e,Dictionary<int,Point> line,double length)
+        public static Point CrossGate(MapGate gate,IEnumerable<Point> samples,double length)
         {
-            var p=e.samples.Where(x=>e.entry?x.t<e.b.t:x.t>=e.b.t).ToArray();
-            if(p.Length<6)return null;
-            var offsets=p.Select(x=>Offset(x,line,length)).ToArray();
-            if(offsets.Any(x=>!x.HasValue))return null;
-            var candidates=new List<Point>();
-            for(int i=2;i<p.Length-3;i++)
+            if(gate==null)return null;
+            double Side(Point p)=>(p.x-gate.center.x)*gate.direction.x+(p.y-gate.center.y)*gate.direction.y+(p.z-gate.center.z)*gate.direction.z;
+            var values=samples.ToArray();Point candidate=null;
+            for(int i=1;i<values.Length;i++)
             {
-                bool nearBefore=offsets[i-2]<=8&&offsets[i-1]<=8&&offsets[i]<=8;
-                bool farBefore=offsets[i-2]>8&&offsets[i-1]>8&&offsets[i]>8;
-                bool nearAfter=offsets[i+1]<=8&&offsets[i+2]<=8&&offsets[i+3]<=8;
-                bool farAfter=offsets[i+1]>8&&offsets[i+2]>8&&offsets[i+3]>8;
-                if((e.entry?nearBefore&&farAfter:farBefore&&nearAfter)&&Dist(p[i],p[i+1])<=10&&Math.Abs(Delta(p[i].d,p[i+1].d,length))<=10)
-                    candidates.Add(Mid(p[i],p[i+1],length));
+                var a=values[i-1];var b=values[i];double u=Side(a),v=Side(b),dd=Delta(a.d,b.d,length);
+                if(u>0||v<=0||!Continuous(a,b,length)||Dist(a,b)>10||dd<0||dd>10)continue;
+                double f=-u/(v-u);
+                var p=new Point{d=Mod(a.d+f*dd,length),x=a.x+f*(b.x-a.x),y=a.y+f*(b.y-a.y),z=a.z+f*(b.z-a.z),slot=b.slot,control=b.control,family=b.family};
+                // Reject cars crossing a remote extension of the plane; no extrapolation.
+                if(Dist(p,gate.center)>12)continue;
+                if(candidate!=null)return null;
+                candidate=p;
             }
-            return candidates.Count==1?candidates[0]:null;
+            return candidate;
         }
+        static Point Branch(Event e,MapGate gate,double length)
+            => CrossGate(gate,e.samples.Where(x=>e.entry?x.t<e.b.t:x.t>=e.b.t),length);
         public static Estimate Measure(string label,IEnumerable<(Point point,string session)> values,double length)
         {
             var a=values.Where(x=>x.point!=null).ToArray();var r=new Estimate{label=label,count=a.Length};
@@ -257,7 +298,7 @@ namespace EnduranceManager.SimHub
         public static Result Analyze(string folder,string key,Func<bool> cancel)
         {
             var result=new Result{key=key,at=DateTime.UtcNow.ToString("o")};
-            var reference=new Dictionary<int,Reference>();var events=new List<Event>();var captures=new HashSet<string>();
+            var reference=new Dictionary<int,Reference>();var events=new List<Event>();var captures=new HashSet<string>();JArray circulation=null;
             foreach(string path in Directory.Exists(folder)?Directory.EnumerateFiles(folder,"stands-*.jsonl.gz").OrderBy(x=>x,StringComparer.Ordinal):Enumerable.Empty<string>())
             {
                 if(cancel())throw new OperationCanceledException();
@@ -272,6 +313,8 @@ namespace EnduranceManager.SimHub
                 if(result.fingerprint!=null&&result.fingerprint!=data.hash){result.conflict=true;continue;}
                 if(data.overflow||events.Count+data.events.Count>EventLimit){result.message="Limite d'analyse atteinte : sélectionner des captures moins nombreuses.";return result;}
                 result.track=data.track;result.length=data.length;result.fingerprint=data.hash;result.files++;result.normalLaps+=data.laps;result.rejectedEvents+=data.rejected;
+                if(circulation==null)circulation=data.circulation;
+                foreach(var kv in data.reasons){result.rejectionReasons.TryGetValue(kv.Key,out int count);result.rejectionReasons[kv.Key]=count+kv.Value;}
                 events.AddRange(data.events);
                 foreach(var kv in data.line){if(!reference.TryGetValue(kv.Key,out var r))reference[kv.Key]=r=new Reference();r.Merge(kv.Value);}
             }
@@ -281,8 +324,9 @@ namespace EnduranceManager.SimHub
             bool narrow(Event e)=>Dist(e.a,e.b)<=10&&Math.Abs(Delta(e.a.d,e.b.d,result.length))<=10;
             var e1=entry.Where(narrow).Select(e=>(Mid(e.a,e.b,result.length),e.session));
             var e2=exit.Where(narrow).Select(e=>(Mid(e.a,e.b,result.length),e.session));
-            var separation=entry.Select(e=>(Branch(e,line,result.length),e.session));
-            var junction=exit.Select(e=>(Branch(e,line,result.length),e.session));
+            var gates=MapGates(circulation);
+            var separation=entry.Select(e=>(Branch(e,gates?[0],result.length),e.session));
+            var junction=exit.Select(e=>(Branch(e,gates?[1],result.length),e.session));
             result.points=new[]{Measure("Séparation candidate",separation,result.length),Measure("Transition inPits entrée",e1,result.length),Measure("Transition inPits sortie",e2,result.length),Measure("Jonction candidate",junction,result.length)};
             var p=result.points;
             if(p.All(x=>x.distance.HasValue))
@@ -291,8 +335,9 @@ namespace EnduranceManager.SimHub
                 result.ready=p.All(x=>x.enough)&&a>0&&b>5&&c>0&&a+b+c<result.length/2;
             }
             result.traces=new[]{line.OrderBy(x=>x.Key).Select(x=>new[]{x.Value.x,x.Value.z}).ToArray()}
+                .Concat(circulation==null?Enumerable.Empty<double[][]>():new[]{0,1}.Select(type=>circulation.Where(x=>(int)x["type"]==type).Select(x=>new[]{(double)x["x"],(double)x["z"]}).ToArray()))
                 .Concat(entry.Take(6).Concat(exit.Take(6)).Select(e=>e.samples.Select(s=>new[]{s.x,s.z}).ToArray())).ToArray();
-            result.message=result.ready?"Seuils locaux atteints : vérifier les quatre points dans LMU avant validation.":"À compléter : preuves insuffisantes ou points non concordants.";
+            result.message=gates==null?"Carte sans bretelles géométriques identifiables : transitions inPits seules, pas de validation.":result.ready?"Seuils locaux atteints : vérifier les quatre points dans LMU avant validation.":"À compléter : preuves insuffisantes ou points non concordants. Les bretelles sont des repères géométriques candidats.";
             return result;
         }
         public static bool Start(string key,Func<bool> cancel,out string message)
@@ -307,6 +352,7 @@ namespace EnduranceManager.SimHub
                     {
                         r=Analyze(PitCapture.Folder,key,cancel);
                         if(cancel())throw new OperationCanceledException();
+                        PitCapture.RecordAnalyzedFingerprint(r.key,r.fingerprint,r.conflict,r.rejectedFiles);
                         string name="analyse-"+Guid.NewGuid().ToString("N")+".json";
                         r.reportPath=Path.Combine(Folder,name);
                         string error=SafeFile.Save(r.reportPath,r);if(error!=null){r.reportPath=null;r.message+=" Rapport non sauvegardé : "+error;}

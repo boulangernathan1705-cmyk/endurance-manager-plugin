@@ -69,7 +69,7 @@ if ($copyOnly) { Copy-Plugin; return }
 
 # Temporary 0.4.10 transition: the packaged helper and its Newtonsoft dependency stay outside SimHub.
 $migration = Join-Path (Split-Path $env:EM_SELF) 'Migration-EM\RoleMigration.exe'
-$transition = ([Reflection.AssemblyName]::GetAssemblyName($dll).Version.ToString(3) -eq '0.4.10')
+$transition = ([Reflection.AssemblyName]::GetAssemblyName($dll).Version.ToString(3) -in @('0.4.10','0.4.11'))
 if ($transition -and -not (Test-Path -LiteralPath $migration)) { Done 'ZIP 0.4.10 incomplet : extrais tout le ZIP, puis relance cet installeur.'; return }
 $backup = $null
 $deckPath = $null

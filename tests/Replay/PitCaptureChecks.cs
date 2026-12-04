@@ -59,6 +59,20 @@ namespace EnduranceManager.SimHub.Replay
             var modified=(Newtonsoft.Json.Linq.JArray)typedMap.DeepClone();modified[115]["x"]=9000.0;
             ok &= fingerprint!=null && fingerprint==PitFingerprint.Create((Newtonsoft.Json.Linq.JArray)typedMap.DeepClone(),7004)
                 && fingerprint!=PitFingerprint.Create(modified,7004);
+            var parking=(Newtonsoft.Json.Linq.JArray)typedMap.DeepClone();
+            parking.Add(new Newtonsoft.Json.Linq.JObject{["x"]=123.0,["y"]=0.0,["z"]=45.0,["type"]=106});
+            ok &= fingerprint.StartsWith("v2:")&&fingerprint==PitFingerprint.Create(parking,7004);
+            parking[120]["x"]=456.0;
+            ok &= fingerprint==PitFingerprint.Create(parking,7004);
+            var noPit=new Newtonsoft.Json.Linq.JArray(typedMap.Take(100).Select(p=>p.DeepClone()));
+            ok &= PitFingerprint.Create(noPit,7004)==null;
+            var gate=new PitCalibration.MapGate{center=new PitCalibration.Point{x=0,y=0,z=0},direction=new PitCalibration.Point{x=1}};
+            var beforeGate=new PitCalibration.Point{x=-2,z=1,d=6998,t=1,family=0,control=0};
+            var afterGate=new PitCalibration.Point{x=2,z=1,d=2,t=1.2,family=0,control=0};
+            var cross=PitCalibration.CrossGate(gate,new[]{beforeGate,afterGate},7000);
+            ok &= cross!=null&&(cross.d<.01||cross.d>6999.99)&&Math.Abs(cross.x)<.01;
+            beforeGate.z=afterGate.z=25;
+            ok &= PitCalibration.CrossGate(gate,new[]{beforeGate,afterGate},7000)==null;
             var aliases=PitFingerprint.Resolve(new[]{("Old|7004",fingerprint,false),("New|7004",fingerprint,false),("Other|7004",PitFingerprint.Create(modified,7004),false)},new System.Collections.Generic.Dictionary<string,string>{{"Old|7004","spa.elms"}});
             ok &= aliases.TryGetValue("New|7004",out string resolved)&&resolved=="spa.elms"&&!aliases.ContainsKey("Other|7004");
             ok &= PitReferenceCatalog.All.Length==38 && PitReferenceCatalog.All.Select(x=>x.circuit).Distinct().Count()==18

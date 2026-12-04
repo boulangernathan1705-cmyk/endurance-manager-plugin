@@ -1,9 +1,9 @@
 {
-  "version": "0.4.10",
+  "version": "0.4.11",
   "changes": [
     {
       "type": "corrige",
-      "text": "Transition Control Mapper FMT vers EM : l’installeur migre les références reconnues SimHub et Stream Deck, conserve les affectations et effectue une sauvegarde avant toute écriture.",
+      "text": "DEV : analyse des stands par empreinte de circulation (piste et voie des stands) et repères géométriques fixes. Détail des rejets, seuils et validation manuelle conservés.",
       "page": "bb"
     }
   ]

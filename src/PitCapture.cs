@@ -109,6 +109,30 @@ namespace EnduranceManager.SimHub
         {
             if(coverageByLayout==null)coverageByLayout=SafeFile.Load<Dictionary<string,Coverage>>(CoveragePath,out _)??new Dictionary<string,Coverage>();
         }
+        // Rebuild only the fingerprint metadata from the existing closed captures. Never reset
+        // passage counts, catalogue or aliases. Old v1 conflicts are cleared only by a complete v2 analysis.
+        internal static void RecordAnalyzedFingerprint(string key,string hash,bool conflict,int rejectedFiles)
+        {
+            if(string.IsNullOrEmpty(key)||rejectedFiles!=0)return;
+            lock(Gate)
+            {
+                if(recording)return;
+                LoadCoverage();
+                if(!coverageByLayout.TryGetValue(key,out var c)||c==null)return;
+                if(conflict){c.FingerprintConflict=true;}
+                else
+                {
+                    if(string.IsNullOrEmpty(hash)||!hash.StartsWith("v2:",StringComparison.Ordinal))return;
+                    // Current v2 evidence may come from captures no longer present: retain a real conflict.
+                    if(c.Fingerprint?.StartsWith("v2:",StringComparison.Ordinal)==true)
+                    {
+                        if(c.Fingerprint!=hash)c.FingerprintConflict=true;
+                    }
+                    else {c.Fingerprint=hash;c.FingerprintConflict=false;}
+                }
+                coverageDirty=true;summaryDirty=true;SaveCoverage();PublishSummary();
+            }
+        }
         static void PublishSummary()
         {
             if(!summaryDirty)return;
@@ -448,7 +472,7 @@ namespace EnduranceManager.SimHub
                 try
                 {
                     Write(new { kind="map", track=name, length, points }); writer.Flush();
-                    maps.Add(layout); mapCount++;if(coverage!=null){coverage.Map=true;if(fingerprint!=null){if(coverage.Fingerprint!=null&&coverage.Fingerprint!=fingerprint)coverage.FingerprintConflict=true;else coverage.Fingerprint=fingerprint;}coverageDirty=true;summaryDirty=true;SaveCoverage();}Publish(true);
+                    maps.Add(layout); mapCount++;if(coverage!=null){coverage.Map=true;if(fingerprint!=null){if(coverage.Fingerprint?.StartsWith("v2:",StringComparison.Ordinal)==true){if(coverage.Fingerprint!=fingerprint)coverage.FingerprintConflict=true;}else if(!coverage.FingerprintConflict)coverage.Fingerprint=fingerprint;}coverageDirty=true;summaryDirty=true;SaveCoverage();}Publish(true);
                 }
                 catch { failure="Capture interrompue (carte)"; StopLocked(); }
             }
