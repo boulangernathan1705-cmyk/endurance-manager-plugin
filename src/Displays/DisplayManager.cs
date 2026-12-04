@@ -104,6 +104,20 @@ namespace EnduranceManager.SimHub
             catch (Exception e) { Report.Error("Commande cockpit", e); }
         }), DispatcherPriority.Background);
 
+        // The requested state includes a window waiting for its monitor. Toggle on the UI thread,
+        // never the LMU/input thread; do not toggle the server or other cockpit windows.
+        DateTime lastWallToggle = DateTime.MinValue;
+        public void ToggleWallFromButton() => dispatcher.BeginInvoke(new Action(() => {
+            if (stopped) return;
+            var now = DateTime.UtcNow;
+            if (now - lastWallToggle < TimeSpan.FromMilliseconds(250)) return;
+            lastWallToggle = now;
+            try {
+                if (wanted.Contains("wall") || windows.ContainsKey("wall")) Close("wall");
+                else Launch("wall");
+            } catch (Exception e) { Report.Error("Commande mur pilote", e); }
+        }), DispatcherPriority.Background);
+
         public void Close(string tool)
         {
             dispatcher.Invoke(() => {

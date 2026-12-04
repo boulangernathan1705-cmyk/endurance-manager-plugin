@@ -572,6 +572,43 @@ namespace EnduranceManager.SimHub.Replay
             return new JObject { ["payload"] = Convert.ToBase64String(data), ["signature"] = Convert.ToBase64String(signature), ["cle"] = id }.ToString();
         }
 
+        // Exercise the real PowerShell watchdog on a disposable sleeping process, never SimHub.
+        static void RestartProcessCheck()
+        {
+            string root = Temp();
+            string ps = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+            string exe = Path.Combine(Environment.SystemDirectory, "where.exe");
+            try {
+                foreach (bool stuck in new[] { false, true }) {
+                    string log = Path.Combine(root, stuck ? "stuck.log" : "normal.log");
+                    string ready = log + ".ready", go = log + ".go";
+                    using (var target = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ps, "-NoProfile -NonInteractive -Command \"Start-Sleep -Seconds 60\"") { UseShellExecute=false, CreateNoWindow=true }))
+                    {
+                        try {
+                            var script = Updater.RestartScript(target.Id, target.StartTime.ToUniversalTime().Ticks, exe, log, ready, go, 500);
+                            var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+                            using (var helper = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ps, "-NoProfile -NonInteractive -EncodedCommand " + encoded) { UseShellExecute=false, CreateNoWindow=true }))
+                            {
+                                try {
+                                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                                    while (!File.Exists(ready) && !helper.HasExited && clock.ElapsedMilliseconds < 15000) Thread.Sleep(50);
+                                    Is(File.Exists(ready) && !target.HasExited, "assistant réellement lancé avant fermeture");
+                                    if (!File.Exists(ready)) continue;
+                                    if (!stuck) { target.Kill(); target.WaitForExit(5000); }
+                                    File.WriteAllText(go, "go");
+                                    Is(helper.WaitForExit(20000) && helper.ExitCode == 0, "assistant termine normalement");
+                                    Is(target.HasExited, "ancien processus effectivement terminé");
+                                    string trace = File.Exists(log) ? File.ReadAllText(log) : "";
+                                    Is(trace.Contains("Arrêt complet confirmé") && trace.Contains("SimHub relancé") &&
+                                        trace.Contains("Arrêt forcé") == stuck, "journal fermeture normale / processus resté en arrière-plan");
+                                } finally { if (!helper.HasExited) helper.Kill(); }
+                            }
+                        } finally { if (!target.HasExited) target.Kill(); }
+                    }
+                }
+            } finally { try { Directory.Delete(root, true); } catch { } }
+        }
+
         static void UpdateSigned()
         {
             var restart = Updater.RestartScript(123, 456, @"C:\SimHub\SimHubWPF.exe", @"C:\SimHub\redemarrage.log");

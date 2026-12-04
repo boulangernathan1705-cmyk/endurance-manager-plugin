@@ -319,35 +319,76 @@ namespace EnduranceManager.SimHub
             });
         }
 
-        // A separate watchdog waits for the exact old process (not merely the window). Allow graceful
-        // shutdown first; if SimHub remains in the tray or hangs, stop only this PID and creation time.
-        // Never start the replacement if the original process has not exited.
-        public static string RestartScript(int pid, long startedUtcTicks, string executable, string log, int graceMs = 30000)
+        // The external helper must acknowledge the exact process before we ask WPF to shut down.
+        // The commit marker is unique per attempt; without it the helper never stops or starts a process.
+        public static string RestartScript(int pid, long startedUtcTicks, string executable, string log, string ready, string go, int graceMs = 30000)
         {
-            return Script(
+            return string.Join("\n", new[] {
                 "$ErrorActionPreference = 'Stop'",
                 $"$log = {Quote(log)}",
+                $"$ready = {Quote(ready)}",
+                $"$go = {Quote(go)}",
                 "function Write-RestartLog($message) { try { Add-Content -LiteralPath $log -Value ((Get-Date -Format o) + ' ' + $message) } catch {} }",
-                "try { " +
-                $"$p = $null; try {{ $p = [System.Diagnostics.Process]::GetProcessById({pid}) }} catch [System.ArgumentException] {{}}; " +
-                $"if ($null -ne $p) {{ try {{ $null = $p.Handle; $same = $p.StartTime.ToUniversalTime().Ticks -eq {startedUtcTicks} }} catch {{ if ($p.HasExited) {{ $same = $false }} else {{ throw }} }}; " +
-                $"if ($same -and -not $p.WaitForExit({graceMs})) {{ Write-RestartLog 'Arrêt forcé du processus SimHub après fermeture normale'; try {{ $p.Kill() }} catch {{ if (-not $p.HasExited) {{ throw }} }}; if (-not $p.WaitForExit(15000)) {{ throw 'SimHub est toujours actif' }} }}; $p.Dispose() }}; " +
-                $"Start-Process -FilePath {Quote(executable)} -WorkingDirectory {Quote(Path.GetDirectoryName(executable))} -ErrorAction Stop; Write-RestartLog 'SimHub relancé' " +
-                "} catch { Write-RestartLog ('Redémarrage impossible : ' + $_.Exception.Message); exit 1 }");
+                "$p = $null",
+                "try {",
+                "  Write-RestartLog 'Assistant de redémarrage démarré'",
+                $"  $p = [System.Diagnostics.Process]::GetProcessById({pid})",
+                "  $null = $p.Handle",
+                $"  if ($p.StartTime.ToUniversalTime().Ticks -ne [long]::Parse('{startedUtcTicks.ToString(System.Globalization.CultureInfo.InvariantCulture)}', [System.Globalization.CultureInfo]::InvariantCulture)) {{ throw 'Processus SimHub différent' }}",
+                "  [System.IO.File]::WriteAllText($ready, 'ready')",
+                "  $clock = [System.Diagnostics.Stopwatch]::StartNew()",
+                "  while (-not [System.IO.File]::Exists($go)) { if ($clock.ElapsedMilliseconds -gt 20000) { throw 'Fermeture non confirmée' }; Start-Sleep -Milliseconds 100 }",
+                "  Write-RestartLog 'Fermeture normale demandée'",
+                $"  if (-not $p.WaitForExit({graceMs})) {{",
+                "    Write-RestartLog 'Arrêt forcé du processus SimHub identifié'",
+                "    try { $p.Kill() } catch { if (-not $p.HasExited) { throw } }",
+                "    if (-not $p.WaitForExit(15000)) { throw 'SimHub est toujours actif' }",
+                "  }",
+                "  Write-RestartLog 'Arrêt complet confirmé'",
+                $"  Start-Process -FilePath {Quote(executable)} -WorkingDirectory {Quote(Path.GetDirectoryName(executable))} -ErrorAction Stop",
+                "  Write-RestartLog 'SimHub relancé'",
+                "} catch { Write-RestartLog ('Redémarrage impossible : ' + $_.Exception.Message); exit 1 }",
+                "finally { if ($null -ne $p) { $p.Dispose() }; Remove-Item -LiteralPath $ready,$go -Force -ErrorAction SilentlyContinue }"
+            });
+        }
+
+        static void RestartLog(string path, string message)
+        {
+            // Trace even if PowerShell cannot start or is blocked by Windows.
+            try { File.AppendAllText(path, DateTimeOffset.Now.ToString("o") + " " + message + Environment.NewLine); }
+            catch (Exception e) { Report.Error("Journal redémarrage", e); }
         }
 
         void Restart(Action quit)
         {
-            using (var simhub = Process.GetCurrentProcess())
+            Directory.CreateDirectory(folder);
+            string log = Path.Combine(folder, "redemarrage.log");
+            string token = Guid.NewGuid().ToString("N");
+            string ready = Path.Combine(folder, "restart-" + token + ".ready"), go = Path.Combine(folder, "restart-" + token + ".go");
+            RestartLog(log, "DLL vérifiée · préparation du redémarrage");
+            try
             {
-                string script = RestartScript(simhub.Id, simhub.StartTime.ToUniversalTime().Ticks, simhub.MainModule.FileName, Path.Combine(folder, "redemarrage.log"));
-                using (var helper = Hidden(script, admin: false))
+                using (var simhub = Process.GetCurrentProcess())
                 {
-                    if (helper == null) throw new IOException("impossible de lancer le processus de redémarrage");
+                    string script = RestartScript(simhub.Id, simhub.StartTime.ToUniversalTime().Ticks, simhub.MainModule.FileName, log, ready, go);
+                    using (var helper = Hidden(script, admin: false))
+                    {
+                        if (helper == null) throw new IOException("impossible de lancer le processus de redémarrage");
+                        var clock = Stopwatch.StartNew();
+                        while (!File.Exists(ready))
+                        {
+                            if (helper.HasExited) throw new IOException("assistant de redémarrage arrêté (code " + helper.ExitCode + ")");
+                            if (clock.ElapsedMilliseconds >= 10000) throw new IOException("assistant de redémarrage sans réponse");
+                            Thread.Sleep(100);
+                        }
+                        if (helper.HasExited) throw new IOException("assistant de redémarrage arrêté");
+                        RestartLog(log, "Assistant prêt · fermeture demandée");
+                        File.WriteAllText(go, "go");
+                        quit();
+                    }
                 }
             }
-            Thread.Sleep(600);
-            quit();
+            catch (Exception e) { RestartLog(log, "Redémarrage impossible : " + Plain(e)); throw; }
         }
 
         // The DLL SimHub runs is renamed (allowed while loaded) and the new one put in its place. false: no rights.
