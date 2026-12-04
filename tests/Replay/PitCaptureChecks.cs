@@ -42,17 +42,17 @@ namespace EnduranceManager.SimHub.Replay
             ok &= (double)next["cars"][0][1]==150;
             D(LmuMemory.VehScoring+104,100);
             var coverage=new PitCapture.Coverage();
-            ok &= coverage.MissingEntries==50 && !coverage.CountsReady;
-            coverage.Entries=new[]{20,10,10,10};coverage.Exits=new[]{20,10,10,10};
-            coverage.Cars=5;coverage.Sessions=3;coverage.Map=true;
-            ok &= coverage.CountsReady && coverage.MissingEntries==0 && coverage.MissingExits==0;
-            coverage.Exits=new[]{21,9,10,10};ok &= !coverage.CountsReady;
+            ok &= coverage.MissingEntries==20 && !coverage.CountsReady;
+            coverage.Entries=new[]{5,5,5,5};coverage.Exits=new[]{5,5,5,5};
+            coverage.Cars=5;coverage.Sessions=2;coverage.Map=true;
+            ok &= coverage.CountsReady && coverage.MissingEntries==0 && coverage.MissingExits==0 && coverage.HumanEntries==0;
+            coverage.Exits=new[]{6,4,5,5};ok &= !coverage.CountsReady;
             var summary=PitCapture.Summarize(new System.Collections.Generic.Dictionary<string,PitCapture.Coverage>{
                 ["Le Mans|13626"]=coverage,["Le Mans|4000"]=new PitCapture.Coverage(),["invalide"]=coverage
             },new[]{"Spa|7004"});
             ok &= summary.Length==3 && summary.Count(x=>x.track=="Le Mans")==2 && summary.Single(x=>x.track=="Spa").validated;
-            ok &= summary.Single(x=>x.key=="Le Mans|13626").entries==50 && !summary.Single(x=>x.key=="Le Mans|13626").countsReady;
-            coverage.Entries[0]=0;ok &= summary.Single(x=>x.key=="Le Mans|13626").entries==50;
+            ok &= summary.Single(x=>x.key=="Le Mans|13626").entries==20 && !summary.Single(x=>x.key=="Le Mans|13626").countsReady;
+            coverage.Entries[0]=0;ok &= summary.Single(x=>x.key=="Le Mans|13626").entries==20;
             var typedMap=new Newtonsoft.Json.Linq.JArray(Enumerable.Range(0,120).Select(i=>new Newtonsoft.Json.Linq.JObject{
                 ["x"]=i*2.0,["y"]=0.0,["z"]=i*3.0,["type"]=i<100?0:1}));
             string fingerprint=PitFingerprint.Create(typedMap,7004);
@@ -85,6 +85,11 @@ namespace EnduranceManager.SimHub.Replay
             var observations=Enumerable.Range(0,60).Select(i=>(new PitCalibration.Point{d=(i%2==0?6999:1),slot=i%5,control=i%10==0?0:1,family=i%4},"session-"+(i%3))).ToArray();
             var estimate=PitCalibration.Measure("test",observations,7000);
             ok &= estimate.enough && estimate.within5==100 && (estimate.distance<2||estimate.distance>6998);
+            var minimum=Enumerable.Range(0,20).Select(i=>(new PitCalibration.Point{d=(i%2==0?6999:1),slot=(i/2)%5,control=i==0?0:1,family=i%4},"session-"+(i%2))).ToArray();
+            ok &= PitCalibration.Measure("minimum",minimum,7000).enough;
+            ok &= !PitCalibration.Measure("19",minimum.Take(19),7000).enough;
+            var aiOnly=minimum.Select(x=>(new PitCalibration.Point{d=x.Item1.d,slot=x.Item1.slot,control=1,family=x.Item1.family},x.Item2));
+            var ai=PitCalibration.Measure("IA seules",aiOnly,7000);ok &= !ai.enough&&ai.inliers==20&&ai.missing.Length==1;
             var insufficient=PitCalibration.Measure("test",observations.Take(12),7000);
             ok &= !insufficient.enough;
             var split=PitCalibration.Measure("test",observations.Select((x,i)=>(new PitCalibration.Point{d=i%2==0?100:3500,family=x.Item1.family},x.Item2)),7000);

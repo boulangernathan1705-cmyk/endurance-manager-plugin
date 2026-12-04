@@ -5,6 +5,11 @@
       "type": "corrige",
       "text": "DEV : analyse des stands par empreinte de circulation (piste et voie des stands) et repères géométriques fixes. Détail des rejets, seuils et validation manuelle conservés.",
       "page": "bb"
+    },
+    {
+      "type": "mieux",
+      "text": "DEV : objectif initial 20 entrées/20 sorties, 5 par famille, 2 séances. Détail des mesures concordantes et des critères manquants ; précision et contrôle humain conservés.",
+      "page": "bb"
     }
   ]
 }

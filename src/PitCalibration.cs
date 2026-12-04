@@ -12,7 +12,7 @@ namespace EnduranceManager.SimHub
 {
     public static class PitCalibration
     {
-        const double Window=30, Bin=10, Tolerance=5;
+        const double Window=30, Bin=10, Tolerance=PitCapture.TargetTolerance;
         const int EventLimit=2000;
         static readonly string[] Fields={"slot","class","control","lap","lapDist","x","y","z","speedKmh","inPits","pitState","garage","finish","sector"};
         public sealed class Point
@@ -29,7 +29,8 @@ namespace EnduranceManager.SimHub
         {
             public string label;
             public double? distance,x,z,within5,p95;
-            public int count, human, sessions, cars;
+            public int count, inliers, human, sessions, cars;
+            public string[] missing=new string[0];
             public int[] families=new int[4];
             public bool enough;
         }
@@ -276,10 +277,10 @@ namespace EnduranceManager.SimHub
         public static Estimate Measure(string label,IEnumerable<(Point point,string session)> values,double length)
         {
             var a=values.Where(x=>x.point!=null).ToArray();var r=new Estimate{label=label,count=a.Length};
-            if(a.Length==0)return r;
+            if(a.Length==0){r.missing=new[]{"Aucune mesure exploitable"};return r;}
             // Circular median around a circular-mean anchor; reject opposing clusters.
             double sin=a.Average(x=>Math.Sin(x.point.d*2*Math.PI/length)),cos=a.Average(x=>Math.Cos(x.point.d*2*Math.PI/length));
-            if(Math.Sqrt(sin*sin+cos*cos)<.5)return r;
+            if(Math.Sqrt(sin*sin+cos*cos)<.5){r.missing=new[]{"Positions dispersées ou groupes opposés"};return r;}
             double anchor=Mod(Math.Atan2(sin,cos)*length/(2*Math.PI),length);
             var ds=a.Select(x=>Delta(anchor,x.point.d,length)).OrderBy(x=>x).ToArray();
             double median=Mod(anchor+(ds[(ds.Length-1)/2]+ds[ds.Length/2])/2,length);
@@ -292,7 +293,18 @@ namespace EnduranceManager.SimHub
             r.sessions=inliers.Select(x=>x.session).Distinct().Count();
             r.cars=inliers.GroupBy(x=>x.session).Select(g=>g.Select(x=>x.point.slot).Distinct().Count()).DefaultIfEmpty(0).Max();
             for(int i=0;i<4;i++)r.families[i]=inliers.Count(x=>x.point.family==i);
-            r.enough=inliers.Length>=50&&r.within5>=95&&r.families.All(n=>n>=10)&&r.sessions>=3&&r.cars>=5&&r.human>=1;
+            r.inliers=inliers.Length;
+            var missing=new List<string>();
+            if(r.inliers<PitCapture.TargetPassages)missing.Add((PitCapture.TargetPassages-r.inliers)+" mesure(s) concordante(s)");
+            // Compare the unrounded fraction; display rounding must not accept 94.96%.
+            if(100.0*r.inliers/a.Length<PitCapture.TargetAgreement)missing.Add("Concordance inférieure à "+PitCapture.TargetAgreement+" %");
+            var names=new[]{"Hypercar","LMP2","LMP3","GT"};
+            for(int i=0;i<4;i++)if(r.families[i]<PitCapture.TargetFamily)missing.Add(names[i]+" : "+(PitCapture.TargetFamily-r.families[i])+" passage(s)");
+            if(r.sessions<PitCapture.TargetSessions)missing.Add((PitCapture.TargetSessions-r.sessions)+" contexte(s) de séance");
+            if(r.cars<PitCapture.TargetCars)missing.Add((PitCapture.TargetCars-r.cars)+" voiture(s) distincte(s) dans une séance");
+            if(r.human<PitCapture.TargetHuman)missing.Add("Un passage humain concordant");
+            r.missing=missing.ToArray();
+            r.enough=missing.Count==0;
             return r;
         }
         public static Result Analyze(string folder,string key,Func<bool> cancel)
@@ -337,7 +349,7 @@ namespace EnduranceManager.SimHub
             result.traces=new[]{line.OrderBy(x=>x.Key).Select(x=>new[]{x.Value.x,x.Value.z}).ToArray()}
                 .Concat(circulation==null?Enumerable.Empty<double[][]>():new[]{0,1}.Select(type=>circulation.Where(x=>(int)x["type"]==type).Select(x=>new[]{(double)x["x"],(double)x["z"]}).ToArray()))
                 .Concat(entry.Take(6).Concat(exit.Take(6)).Select(e=>e.samples.Select(s=>new[]{s.x,s.z}).ToArray())).ToArray();
-            result.message=gates==null?"Carte sans bretelles géométriques identifiables : transitions inPits seules, pas de validation.":result.ready?"Seuils locaux atteints : vérifier les quatre points dans LMU avant validation.":"À compléter : preuves insuffisantes ou points non concordants. Les bretelles sont des repères géométriques candidats.";
+            result.message=gates==null?"Carte sans bretelles géométriques identifiables : transitions inPits seules, pas de validation.":result.ready?"Seuils locaux atteints : vérifier les quatre points dans LMU avant validation.":entry.Length>=PitCapture.DiagnosticPassages&&exit.Length>=PitCapture.DiagnosticPassages?"50 passages complets par sens atteints : examiner les critères manquants et la géométrie avant de poursuivre la collecte.":"À compléter selon les critères manquants. Les bretelles sont des repères géométriques candidats.";
             return result;
         }
         public static bool Start(string key,Func<bool> cancel,out string message)
