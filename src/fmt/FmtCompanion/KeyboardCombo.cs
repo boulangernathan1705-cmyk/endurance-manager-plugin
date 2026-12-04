@@ -147,7 +147,7 @@ internal sealed class KeyboardCombo
         {
             if(disposed)return false;
             string error=queue.Add(f,waitSeconds,Stopwatch.GetTimestamp(),momentary);
-            if(error=="déjà appuyé")return true;
+            if(error=="déjà appuyé"){Status=f.Label+" : appui ignoré, relâchement précédent non reçu.";return true;}
             if(error!=null){Status=f.Label+" : "+error;return false;}
             Status=f.Label+(waitSeconds>0?" : retourne dans LMU, 10 s maximum.":" : appui reçu.");
             if(!worker){worker=true;Task.Run(Drain);}
@@ -175,12 +175,14 @@ internal sealed class KeyboardCombo
     }
 
     string Resolve(FmtFunction seat)=>output.Usable?ComboRules.SeatRole(seat,output.ButtonFor,settings.Reused):null;
-    bool Pulse(FmtFunction seat,int ms)
+    bool Pulse(FmtFunction seat,int ms,Action<string> observe)
     {
         if(!CanSend)return false;
         return Application.Current.Dispatcher.Invoke(()=>{
             if(!CanSend)return false;
-            string role=Resolve(seat);return role!=null&&output.Trigger(role,ms);
+            string role=Resolve(seat);
+            observe(role==null?null:output.ExternalRole(role)+" ("+(output.Bridge?"Bridge":"vJoy")+")");
+            return role!=null&&output.Trigger(role,ms);
         });
     }
 
@@ -190,7 +192,9 @@ internal sealed class KeyboardCombo
         var seat=Catalog.Find(f.SeatId);
         var injected=new List<ushort>(3);
         int pulses=0;
+        string route=null;
         string failure=null;
+        var elapsed=Stopwatch.StartNew();
         try
         {
             if(press.Wait==0&&(Stopwatch.GetTimestamp()-press.At)/(double)Stopwatch.Frequency>2)
@@ -216,14 +220,14 @@ internal sealed class KeyboardCombo
             // Give LMU a full frame or more to observe modifiers before moving the seat.
             if(!Wait(60)){failure="focus LMU perdu.";return;}
             var swHold=Stopwatch.StartNew();
-            if(!Pulse(seat,120)){failure="sortie manette non confirmée (liaison ou focus).";return;}
+            if(!Pulse(seat,120,r=>route=r)){failure="sortie manette non confirmée (liaison ou focus).";return;}
             pulses++;
             if(!Wait(140)){failure="focus LMU perdu ; répétition arrêtée.";return;}
             while(press.Held&&!Pending&&swHold.ElapsedMilliseconds<400)
             {if(!Wait(10)){failure="focus LMU perdu ; répétition arrêtée.";return;}}
             while(press.Held&&!Pending&&swHold.ElapsedMilliseconds<8000)
             {
-                if(!Pulse(seat,120)){failure="sortie manette non confirmée ; répétition arrêtée.";return;}
+                if(!Pulse(seat,120,r=>route=r)){failure="sortie manette non confirmée ; répétition arrêtée.";return;}
                 pulses++;
                 if(!Wait(150)){failure="focus LMU perdu ; répétition arrêtée.";return;}
             }
@@ -236,7 +240,8 @@ internal sealed class KeyboardCombo
                 if(Send(scan,true)!=1&&Send(scan,true)!=1)releaseOk=false;
             }
             Status=f.Label+" : "+(failure??(pulses+" impulsion(s) envoyée(s) ; effet à vérifier dans LMU."))+
-                (!releaseOk?" Relâche les touches Ctrl/Alt/Shift : Windows n’a pas confirmé le relâchement.":"");
+                (!releaseOk?" Relâche les touches Ctrl/Alt/Shift : Windows n’a pas confirmé le relâchement.":"")+
+                " | "+ComboRules.AttemptSummary(f,route,injected.Count,pulses,releaseOk,elapsed.ElapsedMilliseconds);
         }
     }
 }
