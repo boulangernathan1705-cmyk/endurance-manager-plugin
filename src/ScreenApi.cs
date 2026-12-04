@@ -294,6 +294,8 @@ namespace EnduranceManager.SimHub
                         if (plugin.Displays == null) return new { ok = false, message = "Gestionnaire Windows indisponible." };
                         plugin.Displays.Identify(); return Ok();
                     case "wall": plugin.OpenWall(on); return Ok();
+                    case "wallBrowser": plugin.OpenWallBrowser(on); return Ok();
+                    case "wallClose": plugin.Displays?.Close("wall"); return Ok();
                     case "wallKey":
                         plugin.SetModule(x => x.WallKey = WallServer.NewKey());
                         if (plugin.WallServer != null) plugin.WallServer.Key = plugin.Settings.WallKey;

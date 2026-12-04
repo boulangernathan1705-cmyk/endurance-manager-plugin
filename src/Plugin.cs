@@ -132,9 +132,16 @@ namespace EnduranceManager.SimHub
         // « Ouvrir le mur » / « Plein écran » on the mur's tab.
         public void OpenWall(bool fullScreen)
         {
-            try { wallServer?.Open(home, Settings.MurX, Settings.MurY, Settings.MurW, Settings.MurH, fullScreen); }
+            try
+            {
+                // With a native assignment, both launch buttons use the same managed window.
+                if (Displays != null && Settings.Displays?.Any(a => a.Tool == "wall" && !string.IsNullOrEmpty(a.Monitor)) == true)
+                    Displays.Launch("wall");
+                else OpenWallBrowser(fullScreen);
+            }
             catch (Exception e) { EnduranceManager.SimHub.Report.Error("Mur", e); }
         }
+        public void OpenWallBrowser(bool fullScreen) => wallServer?.Open(home, Settings.MurX, Settings.MurY, Settings.MurW, Settings.MurH, fullScreen);
         public Practice Practice { get; } = new Practice();
         // The race figures a dashboard reads (Course.cs), and the game's pit menu they come with.
         public Course Course { get; } = new Course();
@@ -321,7 +328,9 @@ namespace EnduranceManager.SimHub
             // The wheel's black box (BlackBoxDash.cs, BlackBoxPages.cs): six actions, the six MFD commands of LMU (page,
             // line, value), each doing what the game's black box does on the page shown. A change of the pit menu is read
             // back at once from the game; on Électronique − + are FMT companion's commands.
-            BlackBox = new BlackBox(() => Menu.Raw, () => { Menu.Read(); BlackBox.Update(Menu.Items); });
+            BlackBox = new BlackBox(() => Menu.Raw, () => { Menu.Read(); BlackBox.Update(Menu.Items); },
+                () => latest is Sample s ? (Sample?)s : null,
+                () => { var values = Game.FreshSuspension(); return values == null ? (bool?)null : values.Any(x => (double?)x > 0); });
             BlackBoxPages = new BlackBoxPages(BlackBox, id => CompanionPage.Send(id));
             // The profiles too, when a Control Mapper role moves nothing (Profiles.Reach).
             Profiles.SendFmt = id => ProfileCommand.Send(CompanionPage == null ? null : new Func<string, string>(CompanionPage.SendProfile), id);
@@ -400,6 +409,9 @@ namespace EnduranceManager.SimHub
             actions.Add("ToursParRelaisMoins", () => Settings.Overlays, (manager, button) => SetStintLaps(Settings.StintLaps - 1));
             actions.Add("CockpitLancer", () => Settings.Displays?.Any(a => !string.IsNullOrEmpty(a.Monitor)) == true, (manager, button) => CockpitAction(true));
             actions.Add("CockpitFermer", () => Settings.Displays?.Any(a => !string.IsNullOrEmpty(a.Monitor)) == true, (manager, button) => CockpitAction(false));
+            // Independent wall actions, available even before assignment so the pilot can bind them.
+            actions.Add("MurLancer", () => true, (manager, button) => Displays?.FromButton(true, "wall"));
+            actions.Add("MurFermer", () => true, (manager, button) => Displays?.FromButton(false, "wall"));
             actions.Sync();
             // The dashes' own buttons A and B, that pilots already have on their wheel, do the same while the overlays show
             // (practice or race, car on track): A one lap more, B one lap less.

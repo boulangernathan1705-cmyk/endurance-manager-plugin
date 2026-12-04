@@ -69,14 +69,14 @@ namespace EnduranceManager.SimHub
             // Names and order of the in-car menu « Électronique » of LMU in French (screenshots by Nathan, 24/11/2026).
             new Setting { Key = "TC", Label = "Contrôle de traction", Words = new[] { "tc" }, Read = s => s.TCMax > 0 ? s.TC : (double?)null },
             new Setting { Key = "TCCut", Label = "TC Power cut", Words = new[] { "tc cut", "tc2", "coupure" }, Read = s => s.TCCutMax > 0 ? s.TCCut : (double?)null },
-            new Setting { Key = "TCSlip", Label = "TC Slip angle", Words = new[] { "tc angle", "tc slip", "tcslip", "slip", "tc glisse", "glisse" }, Read = s => s.TCSlipMax > 0 ? s.TCSlip : (double?)null },
-            new Setting { Key = "ABS", Label = "ABS", Words = new[] { "abs" }, Read = s => s.ABSMax > 0 ? s.ABS : (double?)null },
+            new Setting { Key = "TCSlip", Label = "TC Slip angle", Words = new[] { "tc angle", "tc slip", "tcslip", "slip", "tc glisse", "glisse" }, Read = s => CarCapabilities.Allows(s, "TCSlip") && s.TCSlipMax > 0 ? s.TCSlip : (double?)null },
+            new Setting { Key = "ABS", Label = "ABS", Words = new[] { "abs" }, Read = s => CarCapabilities.Allows(s, "ABS") && s.ABSMax > 0 ? s.ABS : (double?)null },
             new Setting { Key = "ArbFront", Label = "ARB avant", Words = new[] { "arb av", "arb front", "front arb", "frontarb", "barre av", "antiroulis av" }, Read = s => CarCapabilities.LiveArb(s) && s.AntiSwayFrontMax > 0 ? s.AntiSwayFront : (double?)null },
             new Setting { Key = "ArbRear", Label = "ARB arrière", Words = new[] { "arb arr", "arb rear", "rear arb", "reararb", "barre arr", "antiroulis arr" }, Read = s => CarCapabilities.LiveArb(s) && s.AntiSwayRearMax > 0 ? s.AntiSwayRear : (double?)null },
             new Setting { Key = "Bias", Label = "Répartition des freins", Words = new[] { "bb", "bias", "répartition", "repartition" }, Tolerance = 0.05,
                 Read = s => s.RearBrakeBias > 0 && s.RearBrakeBias < 1 ? Math.Round((1 - s.RearBrakeBias) * 100, 1) : (double?)null },
-            new Setting { Key = "Migration", Label = "Répartition des freins (migration)", Words = new[] { "migration" }, Read = s => s.MigrationMax > 0 ? s.Migration : (double?)null },
-            new Setting { Key = "MotorMap", Label = "Cartographie moteur", Words = new[] { "carto", "motor map", "motormap", "map" }, Read = s => s.MotorMapMax > 0 ? s.MotorMap : (double?)null },
+            new Setting { Key = "Migration", Label = "Répartition des freins (migration)", Words = new[] { "migration" }, Read = s => CarCapabilities.Allows(s, "Migration") && s.MigrationMax > 0 ? s.Migration : (double?)null },
+            new Setting { Key = "MotorMap", Label = "Cartographie moteur", Words = new[] { "carto", "motor map", "motormap", "map" }, Read = s => CarCapabilities.Allows(s, "MotorMap") && s.MotorMapMax > 0 ? s.MotorMap : (double?)null },
         };
     }
 

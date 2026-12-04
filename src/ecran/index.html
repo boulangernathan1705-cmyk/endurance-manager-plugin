@@ -858,7 +858,7 @@ function displayPage(){
   return '<div class="page display-page"><div class="display-head"><div class="btns" style="align-items:center"><h1>Mes affichages</h1><button class="btn s" data-brightness-open>Luminosité</button></div>'+cockpitButtons(true)+'</div>'+
     '<div class="display-list">'+(rows||'<p class="display-empty">Aucun affichage natif configuré.</p>')+'</div>'+
     '<div class="display-footer">'+add+'<details data-display-monitors '+(UI.displayMonitors?'open':'')+'><summary>'+d.monitors.length+' écrans détectés</summary><div class="stack"><div class="display-monitor-grid">'+tiles+'</div><div><button type="button" class="btn s" data-display-identify '+(busy?'disabled':'')+'>Identifier les écrans</button></div></div></details></div>'+
-    '<details class="display-help"><summary>Commandes volant et compatibilité</summary><p class="mut small">Dans Contrôles et événements de SimHub, associe CockpitFermer et CockpitLancer. Les dashs USB restent gérés dans SimHub. Évite l’écran de LMU pour le mur plein écran.</p></details></div>';
+    '<details class="display-help"><summary>Commandes volant et compatibilité</summary><p class="mut small">Dans Contrôles et événements de SimHub : MurLancer / MurFermer pour le mur seul, CockpitLancer / CockpitFermer pour tous les affichages. Les dashs USB restent gérés dans SimHub. Évite l’écran de LMU pour le mur plein écran.</p></details></div>';
 }
 function displayPlacement(a,disabled){
   const range=(field,label,min,max,value)=>'<label class="mut small">'+label+' · '+value+' %<input style="width:100%;accent-color:var(--accent)" type="range" min="'+min+'" max="'+max+'" step="1" value="'+value+'" data-display-field="'+field+'" data-tool="'+a.Tool+'" '+(disabled?'disabled':'')+'></label>';
@@ -1032,8 +1032,8 @@ const PAGES = {
     const show = (u) => esc(String(u || '').replace(/^http:\/\//, '').replace(/\/$/, ''));
     return `<div class="page">${head('mur', '', 'Ta voiture et la course, sur un 2e écran ou une tablette.')}
       <div class="grid duo">
-        <section class="card stack"><h2>Sur ce PC</h2><p class="mut">Même mur pilote dans le gestionnaire d’écrans ou dans le navigateur. Si le plein écran natif échoue, utilise « Ouvrir le mur ».</p>
-          <div class="btns"><button type="button" class="btn p" data-act="wall" ${S.modules.mur ? '' : 'disabled'}>Ouvrir le mur</button><button type="button" class="btn" data-act="wallFull" ${S.modules.mur ? '' : 'disabled'}>Plein écran</button></div>
+        <section class="card stack"><h2>Sur ce PC</h2><p class="mut">Affecte un écran dans Mes affichages pour ouvrir et fermer le mur avec MurLancer / MurFermer (volant ou Stream Deck). Le navigateur reste un secours manuel.</p>
+          <div class="btns"><button type="button" class="btn p" data-act="wall" ${S.modules.mur ? '' : 'disabled'}>Ouvrir le mur</button><button type="button" class="btn" data-act="wallFull" ${S.modules.mur ? '' : 'disabled'}>Plein écran</button><button type="button" class="btn" data-act="wallClose">Fermer le mur</button><button type="button" class="btn s" data-act="wallBrowser" ${S.modules.mur ? '' : 'disabled'}>Secours navigateur</button></div>
           ${m.local ? `<div class="kv"><span>Adresse sur ce PC</span><b>${show(m.local)}</b></div>` : ''}
           <p class="mut small">${esc(m.status)}</p></section>
         <section class="card stack"><h2>Tablette ou téléphone</h2>

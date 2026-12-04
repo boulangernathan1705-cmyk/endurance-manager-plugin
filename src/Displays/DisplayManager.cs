@@ -99,8 +99,8 @@ namespace EnduranceManager.SimHub
             });
         }
 
-        public void FromButton(bool launch) => dispatcher.BeginInvoke(new Action(() => {
-            try { if (launch) Launch("all"); else Close("all"); }
+        public void FromButton(bool launch, string tool = "all") => dispatcher.BeginInvoke(new Action(() => {
+            try { if (launch) Launch(tool); else Close(tool); }
             catch (Exception e) { Report.Error("Commande cockpit", e); }
         }), DispatcherPriority.Background);
 

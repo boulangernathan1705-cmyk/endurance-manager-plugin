@@ -204,13 +204,12 @@ namespace EnduranceManager.SimHub
             var list = new List<Setting>();
             void Add(bool has, string key, string name, string value, string down, string up)
             {
-                if (has) list.Add(new Setting { Key = key, Name = name, Value = value, Down = down, Up = up });
+                if (has && CarCapabilities.Allows(s, key)) list.Add(new Setting { Key = key, Name = name, Value = value, Down = down, Up = up });
             }
             string N(int value) => value.ToString(Inv);
             Add(s.TCMax > 0, "TC", "Contrôle de traction", N(s.TC), "TC.Previous", "TC.Next");
             Add(s.TCCutMax > 0, "TC2", "TC Power cut", N(s.TCCut), "TC2.Previous", "TC2.Next");
             Add(s.TCSlipMax > 0, "TCSlip", "TC Slip angle", N(s.TCSlip), "TCSlip.Previous", "TCSlip.Next");
-            Add(s.ABSMax > 0, "ABS", "ABS", N(s.ABS), "ABS.Previous", "ABS.Next");
             // As the game (Nathan's captures, 23/11): 0 is « Detached », then P1, P2… (P15 at most on the Peugeot).
             string Arb(int level) => level <= 0 ? "Detached" : "P" + N(level);
             Add(CarCapabilities.LiveArb(s) && s.AntiSwayFrontMax > 0, "FrontARB", "ARB avant", Arb(s.AntiSwayFront), "FrontARB.Previous", "FrontARB.Next");
@@ -220,12 +219,13 @@ namespace EnduranceManager.SimHub
                 double front = Math.Round((1 - s.RearBrakeBias) * 100, 1, MidpointRounding.AwayFromZero);
                 Add(true, "Bias", "Répartition des freins", front.ToString("0.0", Inv) + ":" + (100 - front).ToString("0.0", Inv), "Bias.Rearward", "Bias.Forward");
             }
+            Add(s.ABSMax > 0, "ABS", "ABS", N(s.ABS), "ABS.Previous", "ABS.Next");
             // As the game (Nathan's captures on the Peugeot, 23/11): migration 0 is « 2.5% F », each step 0.5 % less, the last
             // « Disabled »; motor map 0 « Off », then 20 kW a step (10 is « 200kW »); regen from the memory, in kW (the garage
             // value was read only in the pits and stayed on 10). To check on other cars.
             double migration = (s.MigrationMax - s.Migration) * 0.5;
-            Add(s.MigrationMax > 0, "Migration", "Migration du freinage", migration > 0 ? migration.ToString("0.0", Inv) + "% F" : "Disabled", "Migration.Rearward", "Migration.Forward");
-            Add(s.MotorMapMax > 0, "MotorMap", "Cartographie moteur", Telemetry.Cartography(s).Replace(" kW", "kW"), "MotorMap.Previous", "MotorMap.Next");
+            Add(s.MigrationMax > 0, "Migration", "Répartition des freins", migration > 0 ? migration.ToString("0.0", Inv) + "% F" : "Disabled", "Migration.Rearward", "Migration.Forward");
+            Add(s.MotorMapMax > 0, "MotorMap", "Cartographie moteur", CarCapabilities.MapText(s), "MotorMap.Previous", "MotorMap.Next");
             string regen = s.Regen > 0 ? Math.Round(s.Regen).ToString("0", Inv) + "kW" : v?.RegenLevel is int level ? N(level) : "-";
             Add(s.MotorState != 0, "Regen", "Niveau de recharge", regen, "Regen.Previous", "Regen.Next");
             return list;
