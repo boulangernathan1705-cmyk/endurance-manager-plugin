@@ -142,7 +142,7 @@ jobs:
           path: streamdeck
 
       - name: Compiler le plugin (façade SimHub)
-        run: dotnet build src/EnduranceManager.SimHub.csproj -c Release -p:UseSimHubFacade=true
+        run: dotnet build src/EnduranceManager.SimHub.csproj -c Release -p:UseSimHubFacade=true -p:EmEdition=PUBLIC
 
       - name: Vérifier le profil Racing embarqué dans le ZIP de test
         run: |
@@ -209,7 +209,10 @@ jobs:
           $notes = Get-Content src/changements.json -Raw -Encoding UTF8 | ConvertFrom-Json
           if ($notes.version -ne $version) { "::error::src/changements.json est pour la $($notes.version), le plugin est en $version : écrire ses changements."; exit 1 }
           $dll = Get-Item zip/EnduranceManager.SimHub.dll
-          [ordered]@{ version = $version; size = $dll.Length; sha256 = (Get-FileHash $dll -Algorithm SHA256).Hash; changes = @($notes.changes) } | ConvertTo-Json -Depth 5 | Set-Content zip/plugin.json -Encoding UTF8
+          $pilotAssembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($dll.FullName))
+          $edition = $pilotAssembly.GetType('EnduranceManager.SimHub.BuildEdition').GetField('Name').GetRawConstantValue()
+          if ($edition -ne 'PUBLIC') { throw 'Refus : le paquet destiné aux pilotes doit être PUBLIC.' }
+          [ordered]@{ version = $version; edition = 'PUBLIC'; size = $dll.Length; sha256 = (Get-FileHash $dll -Algorithm SHA256).Hash; changes = @($notes.changes) } | ConvertTo-Json -Depth 5 | Set-Content zip/plugin.json -Encoding UTF8
           # The payload of the signed manifest (UpdateTrust.cs): signed on main only, by the step below.
           [ordered]@{ product = 'EnduranceManager.SimHub'; channel = 'stable'; version = $version; size = $dll.Length; sha256 = (Get-FileHash $dll -Algorithm SHA256).Hash; commit = $env:GITHUB_SHA; changes = @($notes.changes) } | ConvertTo-Json -Depth 5 -Compress | Set-Content manifeste-payload.json -Encoding UTF8
           Compress-Archive -Path zip/* -DestinationPath "plugin-endurance-manager-$version.zip" -Force
@@ -224,8 +227,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $public = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Resolve-Path 'zip/EnduranceManager.SimHub.dll').Path))
           $dev = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Resolve-Path 'dev-build/EnduranceManager.SimHub.dll').Path))
-          if ($public.GetType('EnduranceManager.SimHub.PitCapture') -or $public.GetType('EnduranceManager.SimHub.GuidedBenchmark')) { throw 'Outils DEV présents dans PUBLIC' }
+          if ($public.GetType('EnduranceManager.SimHub.PitCapture') -or $public.GetType('EnduranceManager.SimHub.GuidedBenchmark') -or $public.GetType('EnduranceManager.SimHub.PitCalibration')) { throw 'Outils DEV présents dans PUBLIC' }
           if (-not $dev.GetType('EnduranceManager.SimHub.PitCapture') -or -not $dev.GetType('EnduranceManager.SimHub.GuidedBenchmark')) { throw 'Outils absents de DEV' }
+          if ($dev.GetType('EnduranceManager.SimHub.BuildEdition').GetField('Name').GetRawConstantValue() -ne 'DEV') { throw 'Édition DEV incorrecte' }
           if ($public.GetName().Name -ne $dev.GetName().Name) { throw 'Identité SimHub modifiée' }
           $version = '${{ steps.zip.outputs.version }}'
           New-Item -ItemType Directory -Force zip-dev/Benchmark | Out-Null
@@ -339,6 +343,10 @@ jobs:
           git checkout -b $branch
           $to = "connectors/simhub-plugin/v0"
           New-Item -ItemType Directory -Force $to | Out-Null
+          $manifest = Get-Content "$root/zip/plugin.json" -Raw | ConvertFrom-Json
+          $pilotDll = Get-Item "$root/zip/EnduranceManager.SimHub.dll"
+          $pilotAssembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($pilotDll.FullName))
+          if ($manifest.edition -ne 'PUBLIC' -or $pilotAssembly.GetType('EnduranceManager.SimHub.BuildEdition').GetField('Name').GetRawConstantValue() -ne 'PUBLIC' -or $manifest.sha256 -ne (Get-FileHash $pilotDll -Algorithm SHA256).Hash -or $manifest.size -ne $pilotDll.Length) { throw 'Publication bloquée : paquet PUBLIC non vérifié' }
           Copy-Item "$root/zip/EnduranceManager.SimHub.dll", "$root/zip/plugin.json" $to -Force
           if (Test-Path "$root/zip/manifeste.json") { Copy-Item "$root/zip/manifeste.json" $to -Force }
           Copy-Item "$root/zip/Installer le plugin.cmd" "$to/installer.cmd" -Force

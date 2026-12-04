@@ -343,8 +343,12 @@ try {
   await page.waitForTimeout(300);
   check(actions.some((a) => a.do === 'wallKey'), 'nouvelle clé : envoyée après confirmation');
 
-  // Guided flow is available without the developer switch.
-  current=state({perf:null});
+  // PUBLIC never offers development tools, even from Assistance.
+  current=state({developerBuild:false,perf:null});
+  await page.goto(at('diagnostic'));await page.waitForSelector('#main .page');
+  check(await page.locator('[data-go="benchmark"], [data-developer], [data-go="collecte"]').count()===0,'PUBLIC : aucun outil de développement');
+  // DEV guided flow is available without the developer switch.
+  current=state({developerBuild:true,perf:null});
   await page.goto(at('diagnostic'));await page.waitForSelector('[data-go="benchmark"]');
   await page.click('[data-go="benchmark"]');await page.waitForSelector('[data-benchscenario]');
   await page.selectOption('[data-benchscenario]','D');
@@ -419,7 +423,7 @@ try {
   await page.waitForTimeout(3500);
   check(hiddenAsked === 0 && queries.length > 0, `page masquée : aucune lecture (${hiddenAsked}), reprise quand elle revient`);
   // A stopped measure: export CSV / JSON, copy, reset after confirmation.
-  current = state({ perf: Object.assign({}, state().perf, { on: false, stoppedAt: '2026-11-28 21:21:00' }) });
+  current = state({ developerBuild:true, perf: Object.assign({}, state().perf, { on: false, stoppedAt: '2026-11-28 21:21:00' }) });
   await page.goto(at('diagnostic'));
   await page.waitForSelector('[data-developer]');
     check(await page.locator('[data-perfopen]').count()===0,'assistance : benchmark masqué par défaut');

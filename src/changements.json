@@ -3,8 +3,8 @@
   "changes": [
     {
       "type": "nouveau",
-      "text": "Onglet Collecte en mode développeur : suivi des configurations et compteurs sauvegardés.",
-      "page": "collecte"
+      "text": "Catalogue partagé des circuits validés, synchronisé au démarrage et utilisable hors ligne.",
+      "page": "mur"
     },
     {
       "type": "nouveau",
@@ -35,11 +35,6 @@
       "type": "mieux",
       "text": "État et résultat d’envoi des raccourcis de rétroviseurs dans le diagnostic.",
       "page": "bb"
-    },
-    {
-      "type": "nouveau",
-      "text": "Tests de performance guidés et historique local (depuis la 0.4.4 de test).",
-      "page": "diagnostic"
     }
   ]
 }
