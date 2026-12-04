@@ -1,9 +1,9 @@
 {
-  "version": "0.4.9",
+  "version": "0.4.10",
   "changes": [
     {
-      "type": "mieux",
-      "text": "Control Mapper : migration prudente des noms FMT vers EM, sans changer les associations, les sorties LMU ni les commandes. Les noms nécessaires aux profils externes restent compatibles.",
+      "type": "corrige",
+      "text": "Transition Control Mapper FMT vers EM : l’installeur migre les références reconnues SimHub et Stream Deck, conserve les affectations et effectue une sauvegarde avant toute écriture.",
       "page": "bb"
     }
   ]

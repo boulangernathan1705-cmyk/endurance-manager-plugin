@@ -195,6 +195,16 @@ jobs:
           }
           if ($bad) { exit 1 }
 
+      - name: Compiler et tester la migration hors ligne 0.4.10
+        run: |
+          dotnet build tools/RoleMigration/RoleMigration.csproj -c Release -o migration-em
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ./migration-em/RoleMigration.exe self-test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $code = ((Get-Content 'src/Installer le plugin.cmd' -Raw -Encoding UTF8) -split '#\s*POWERSHELL\s*#')[1]
+          $errors = $null; [void][System.Management.Automation.Language.Parser]::ParseInput($code, [ref]$null, [ref]$errors)
+          if ($errors.Count -gt 0) { throw ($errors | Out-String) }
+
       - name: Préparer le zip
         id: zip
         run: |
@@ -202,6 +212,8 @@ jobs:
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           New-Item -ItemType Directory -Force zip | Out-Null
           Copy-Item src/bin/Release/EnduranceManager.SimHub.dll, "src/bin/Release/Installer le plugin.cmd", "src/bin/Release/Convertir un dash NeoRed.ps1" zip/
+          New-Item -ItemType Directory -Force zip/Migration-EM | Out-Null
+          Copy-Item migration-em/RoleMigration.exe, migration-em/Newtonsoft.Json.dll zip/Migration-EM/
           # Zips de test des PR : le benchmark en un double-clic (tests/Benchmark/pc), jamais dans une version publiée.
           # Les outils de benchmark sont empaquetés exclusivement dans le ZIP DEV.
           # plugin.json for the site's update folder (/downloads/simhub/v0/, docs/publier.md): version, size, fingerprint
@@ -234,6 +246,8 @@ jobs:
           $version = '${{ steps.zip.outputs.version }}'
           New-Item -ItemType Directory -Force zip-dev/Benchmark | Out-Null
           Copy-Item dev-build/EnduranceManager.SimHub.dll, "src/Installer le plugin.cmd", "src/Convertir un dash NeoRed.ps1" zip-dev/
+          New-Item -ItemType Directory -Force zip-dev/Migration-EM | Out-Null
+          Copy-Item migration-em/RoleMigration.exe, migration-em/Newtonsoft.Json.dll zip-dev/Migration-EM/
           Copy-Item tests/Benchmark/pc/*.ps1, "tests/Benchmark/pc/Lancer le benchmark.cmd" zip-dev/Benchmark/
           'Edition DEV uniquement. Une seule DLL dans SimHub. Les mises à jour du site sont désactivées. Installer le prochain ZIP DEV de la PR.' | Set-Content zip-dev/DEV.txt -Encoding UTF8
           Compress-Archive -Path zip-dev/* -DestinationPath "plugin-endurance-manager-$version-DEV.zip" -Force
