@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using Newtonsoft.Json.Linq;
 using System.Text;
@@ -46,6 +47,12 @@ namespace EnduranceManager.SimHub.Replay
             coverage.Cars=5;coverage.Sessions=3;coverage.Map=true;
             ok &= coverage.CountsReady && coverage.MissingEntries==0 && coverage.MissingExits==0;
             coverage.Exits=new[]{21,9,10,10};ok &= !coverage.CountsReady;
+            var summary=PitCapture.Summarize(new System.Collections.Generic.Dictionary<string,PitCapture.Coverage>{
+                ["Le Mans|13626"]=coverage,["Le Mans|4000"]=new PitCapture.Coverage(),["invalide"]=coverage
+            },new[]{"Spa|7004"});
+            ok &= summary.Length==3 && summary.Count(x=>x.track=="Le Mans")==2 && summary.Single(x=>x.track=="Spa").validated;
+            ok &= summary.Single(x=>x.key=="Le Mans|13626").entries==50 && !summary.Single(x=>x.key=="Le Mans|13626").countsReady;
+            coverage.Entries[0]=0;ok &= summary.Single(x=>x.key=="Le Mans|13626").entries==50;
             var counter=new PitCapture.PassageCounter();
             counter.Observe(PitCapture.Cars(b),1);
             int player=LmuMemory.VehScoring;

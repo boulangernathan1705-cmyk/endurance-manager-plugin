@@ -3,6 +3,11 @@
   "changes": [
     {
       "type": "nouveau",
+      "text": "Onglet Collecte en mode développeur : suivi des configurations et compteurs sauvegardés.",
+      "page": "collecte"
+    },
+    {
+      "type": "nouveau",
       "text": "Luminosité fixe ou adaptative LMU sur les dashs fournis et le mur pilote.",
       "page": "displays"
     },

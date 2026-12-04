@@ -124,13 +124,8 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 820 } });
   await page.goto(at('home'));
   await page.waitForSelector('#main .page');
-  check(await page.locator('[data-pitcard]').count()===1 && await page.locator('[data-pitcard] [data-pitrecord]').getAttribute('aria-checked')==='true' && /12 entrées · 9 sorties/.test(await page.locator('[data-pitcard]').textContent()),'accueil : collecte active par défaut et compteurs observés');
-  { const t=await page.locator('[data-pitcard]').textContent(); check(/Manque 38/.test(t)&&/Manque 41/.test(t)&&/Hypercar/.test(t)&&/Entrées : 3 à faire/.test(t)&&/aucune validation automatique/.test(t),'accueil : objectifs restants et validation distincte'); }
-  await page.click('[data-pitcard] [data-pitrecord]'); await page.waitForFunction(()=>document.querySelector('[data-pitcard] [data-pitrecord]')?.getAttribute('aria-checked')==='false');
-  check(actions.some(a=>a.do==='pitrecord'&&a.on===false),'accueil : collecte désactivable');
-  current.pitEnabled=true; current.pitProgress.complete=true; await page.goto(at('home')); await page.waitForSelector('#main .page');
-  check(await page.locator('[data-pitcard]').count()===0,'accueil : carte masquée quand la validation commune sera complète');
-  current.pitProgress.complete=false; await page.goto(at('home')); await page.waitForSelector('#main .page');
+  check(await page.locator('[data-pitcard]').count()===0 && await page.locator('#nav [data-go="collecte"]').count()===0,'accueil pilote : pas de bloc collecte ni onglet développeur');
+  check(!queries.at(-1)?.includes('pit=1'),'accueil : pas de lecture des compteurs détaillés');
   // Setup: dash confirmed, deck steps « à refaire » (profile exported again since the import).
   check(await page.locator('#nav .nv').count()===5,'navigation : cinq entrées principales');
   const home = await page.textContent('#main');
@@ -366,6 +361,16 @@ try {
   await page.waitForSelector('[data-benchopen]');actions.length=0;await page.locator('[data-benchopen]').first().click();await page.click('[data-benchall]');await page.waitForTimeout(300);
   check(actions.some(a=>a.do==='perfGuideOpen'&&a.id==='test-D')&&actions.some(a=>a.do==='perfGuideAll'),'test guidé : récupération individuelle et groupée');
   current=state();
+  // Dedicated collection page, including previously validated and same-name layouts.
+  current.pitLayouts={active:'Le Mans|13626',layouts:[{key:'Le Mans|13626',track:'Le Mans',length:13626,entries:12,exits:9,sessions:1,cars:3,maps:1,families:[{name:'Hypercar',entries:7,exits:6}],humanEntries:2,humanExits:1},{key:'Le Mans|4000',track:'Le Mans',length:4000,entries:50,exits:50,countsReady:true,families:[]},{key:'Spa|7004',track:'Spa',length:7004,validated:true,families:[]}]};
+  await page.goto(at('diagnostic'));await page.waitForSelector('[data-developer]');await page.click('[data-developer]');
+  await page.click('#nav [data-go="collecte"]');await page.waitForSelector('[data-pit-layout]');
+  check(await page.locator('[data-pit-layout]').count()===3&&/Validé/.test(await page.textContent('#main'))&&/À analyser/.test(await page.textContent('#main')),'collecte : toutes les configurations et états');
+  await page.locator('[data-pit-layout]').first().click();check(/Hypercar/.test(await page.textContent('#main'))&&/38 entrées/.test(await page.textContent('#main')),'collecte : détail par famille');
+  check(queries.some(q=>q.includes('pit=1')),'collecte : requête détaillée seulement dans onglet');
+  await page.click('[data-pitrecord]');await page.waitForFunction(()=>document.querySelector('[data-pitrecord]')?.getAttribute('aria-checked')==='false');
+  check(actions.some(a=>a.do==='pitrecord'&&a.on===false),'collecte : désactivable');
+  current=state();
   // Mesure avancée: six folded parts that never overflow, opened all at once at 860 px.
   for (const width of [1280, 860]) {
     await page.setViewportSize({ width, height: 820 });
@@ -374,7 +379,7 @@ try {
     check(await page.locator('[data-perfopen]').count()===0,'assistance : benchmark masqué par défaut');
     await page.click('[data-developer]');
     await page.waitForSelector('[data-perfopen]', {state:'attached'});
-    check(await page.locator('[data-pitrecord]').count()===1 && await page.locator('[data-act="pitfolder"]').count()===1,'collecte des stands : capture et dossier dans les outils développeur');
+    check(await page.locator('[data-pitrecord]').count()===0 && await page.locator('#nav [data-go="collecte"]').count()===1,'collecte : onglet dédié en mode développeur, pas de doublon assistance');
     await page.locator('[data-diag-advanced] > summary').click();
     await page.locator('[data-perfopen] > summary').click();
     await page.waitForSelector('[data-perfsection="6. Stabilité"]', {state:'attached'});

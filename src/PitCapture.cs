@@ -55,7 +55,63 @@ namespace EnduranceManager.SimHub
         static Dictionary<string, Coverage> coverageByLayout;
         static Coverage coverage;
         static string coverageKey;
-        static bool countedSession, coverageDirty;
+        static bool countedSession, coverageDirty, summaryDirty;
+        static volatile LayoutSummary[] summaries = new LayoutSummary[0];
+        static volatile string activeLayout;
+        public sealed class LayoutSummary
+        {
+            public string key, track;
+            public double length;
+            public int entries, exits, sessions, cars, humanEntries, humanExits, maps;
+            public bool countsReady, validated;
+            public object families;
+        }
+
+        // Copy only counters, never capture files. Keys keep separate layouts with the same name.
+        public static LayoutSummary[] Summarize(IDictionary<string,Coverage> source, IEnumerable<string> validated)
+        {
+            var valid = new HashSet<string>(validated ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
+            return (source?.Keys ?? Enumerable.Empty<string>()).Concat(valid).Distinct(StringComparer.Ordinal).Select(key =>
+            {
+                int split = key.LastIndexOf('|');
+                if (split <= 0 || !double.TryParse(key.Substring(split+1), System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out double length) || !Finite(length) || length <= 100) return null;
+                Coverage c = null;
+                source?.TryGetValue(key,out c);
+                if(c==null || c.Entries?.Length!=4 || c.Exits?.Length!=4) c=new Coverage();
+                return new LayoutSummary { key=key, track=key.Substring(0,split), length=length,
+                    entries=c.Entries.Sum(), exits=c.Exits.Sum(), sessions=c.Sessions, cars=c.Cars,
+                    humanEntries=c.HumanEntries, humanExits=c.HumanExits, maps=c.Map?1:0,
+                    countsReady=c.CountsReady, validated=valid.Contains(key), families=c.Families() };
+            }).Where(x=>x!=null).OrderBy(x=>x.track,StringComparer.OrdinalIgnoreCase).ThenBy(x=>x.length).ToArray();
+        }
+        // Immutable copies published by the worker; API never blocks on compression or file reads.
+        public static object LayoutProgress
+        {
+            get
+            {
+                var current = summaries;
+                var validated = PitCatalog.LayoutKeys();
+                var valid = new HashSet<string>(validated, StringComparer.Ordinal);
+                var existing = new HashSet<string>(current.Select(x=>x.key), StringComparer.Ordinal);
+                var missing = Summarize(null,validated.Where(k=>!existing.Contains(k)));
+                var layouts = current.Concat(missing).Select(x=>new {
+                    x.key,x.track,x.length,x.entries,x.exits,x.sessions,x.cars,x.humanEntries,x.humanExits,x.maps,
+                    x.countsReady,x.families,validated=valid.Contains(x.key)
+                }).OrderBy(x=>x.track,StringComparer.OrdinalIgnoreCase).ThenBy(x=>x.length).ToArray();
+                return new { layouts, active=recording?activeLayout:null, catalogueComplete=PitCatalog.Complete };
+            }
+        }
+        static void LoadCoverage()
+        {
+            if(coverageByLayout==null)coverageByLayout=SafeFile.Load<Dictionary<string,Coverage>>(CoveragePath,out _)??new Dictionary<string,Coverage>();
+        }
+        static void PublishSummary()
+        {
+            if(!summaryDirty)return;
+            summaries=Summarize(coverageByLayout,null);
+            summaryDirty=false;
+        }
         static readonly HashSet<int> sessionCars = new HashSet<int>();
         static string CoveragePath => Path.Combine(Path.GetDirectoryName(Folder), "Collecte-progression.json");
         public sealed class Coverage
@@ -72,10 +128,10 @@ namespace EnduranceManager.SimHub
         {
             string key=PitMemory.Key(track,length);
             if(key==coverageKey && coverage!=null)return;
-            if(coverageByLayout==null)coverageByLayout=SafeFile.Load<Dictionary<string,Coverage>>(CoveragePath,out _)??new Dictionary<string,Coverage>();
+            LoadCoverage();
             if(!coverageByLayout.TryGetValue(key,out coverage)||coverage==null||coverage.Entries?.Length!=4||coverage.Exits?.Length!=4)
                 coverageByLayout[key]=coverage=new Coverage();
-            coverageKey=key;
+            coverageKey=key; activeLayout=key; summaryDirty=true;
         }
         static void SaveCoverage()
         {
@@ -90,13 +146,13 @@ namespace EnduranceManager.SimHub
             if(control==0||control==2){if(entry)coverage.HumanEntries++;else coverage.HumanExits++;}
             if(!countedSession){coverage.Sessions++;countedSession=true;}
             sessionCars.Add(id);coverage.Cars=Math.Max(coverage.Cars,sessionCars.Count);
-            coverageDirty=true;
+            coverageDirty=true; summaryDirty=true;
         }
         static void Publish(bool force=false)
         {
             var now=DateTime.UtcNow;
             if(!force && now-publishedAt<TimeSpan.FromSeconds(1))return;
-            publishedAt=now; recording=writer!=null;
+            publishedAt=now; recording=writer!=null; PublishSummary();
             status=(recording?"Capture en cours":file!=null?"Dernière capture":"Prêt")+
                 (file==null?"":$" · {frames} images scoring · {mapCount} carte(s) · {Path.GetFileName(file)}")+
                 (failure==null?"":" · "+failure);
@@ -108,6 +164,7 @@ namespace EnduranceManager.SimHub
         }
         public static void Initialize()
         {
+            lock(Gate){LoadCoverage();summaryDirty=true;PublishSummary();}
             lock(QueueGate){if(worker==null){accepting=true;progress=null;status="Prêt";recording=false;dropped=0;}}
         }
         static void StartWorker()
@@ -386,7 +443,7 @@ namespace EnduranceManager.SimHub
                 try
                 {
                     Write(new { kind="map", track=name, length, points }); writer.Flush();
-                    maps.Add(layout); mapCount++;if(coverage!=null){coverage.Map=true;coverageDirty=true;SaveCoverage();}Publish(true);
+                    maps.Add(layout); mapCount++;if(coverage!=null){coverage.Map=true;coverageDirty=true;summaryDirty=true;SaveCoverage();}Publish(true);
                 }
                 catch { failure="Capture interrompue (carte)"; StopLocked(); }
             }

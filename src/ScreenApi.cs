@@ -153,9 +153,10 @@ namespace EnduranceManager.SimHub
                 recording = Tape.Recording,
                 record = Tape.Status,
                 pitEnabled = s.PitCollect,
-                pitProgress = !query.Contains("lite=1") || query.Contains("pit=1") ? PitCapture.Progress : null,
+                pitProgress = query.Contains("pit=1") ? PitCapture.Progress : null,
+                pitLayouts = query.Contains("pit=1") ? PitCapture.LayoutProgress : null,
                 pitRecording = PitCapture.Recording,
-                pitRecord = !query.Contains("lite=1") || query.Contains("pit=1") ? PitCapture.Status : null,
+                pitRecord = query.Contains("pit=1") ? PitCapture.Status : null,
                 profiles,
             };
             Perf.End("8q · assemblage de la réponse (états des modules, mise à jour, mur)", perfAnswer);

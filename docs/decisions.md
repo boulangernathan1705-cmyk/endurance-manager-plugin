@@ -128,3 +128,5 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - 04/12/2026 : luminosité des affichages fournis et du mur pilote : fixe ou adaptative LMU uniquement, jamais les phares. Défaut fixe 100 %, minimum adaptatif 45 % ; retour au plein éclairage si donnée inconnue. ARB LMP2/LMP3 absent de la vraie Black Box selon le pilote, autres modèles à auditer individuellement. Aucun changement de commandes ni de contrat site.
 
 - 04/12/2026 : huit références Black Box et menu stands conditionnel, moteur API/commandes conservé. MurLancer/MurFermer indépendants du cockpit, via affectation native. Le navigateur de secours reste manuel, aucune fermeture forcée d'un navigateur externe.
+
+- 04/12/2026 : onglet Collecte dédié au suivi par configuration, bloc détaillé retiré d'Accueil et Assistance ; interrupteur pilote dans Modules. Aucun compteur ne vaut validation. Inventaire exhaustif et registre d'analyse restent à construire.

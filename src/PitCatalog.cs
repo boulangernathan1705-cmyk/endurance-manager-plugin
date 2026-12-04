@@ -1,3 +1,4 @@
+using System.Linq;
 // Versioned cache of explicitly validated geometries; never promote local limiter estimates.
 // The future server supplies this catalogue after administrative validation. Missing/invalid cache = unknown.
 using System;
@@ -38,6 +39,7 @@ namespace EnduranceManager.SimHub
             &&Finite(g.Span)&&g.Span>5&&g.Span<g.Length/2&&Finite(g.SlipIn)&&g.SlipIn>0&&Finite(g.SlipOut)&&g.SlipOut>0
             &&g.Span+g.SlipIn+g.SlipOut<g.Length/2;
         public static bool Complete { get { lock(Gate)return complete; } }
+        public static string[] LayoutKeys() { lock(Gate)return known.Keys.ToArray(); }
         public static Geometry Get(string track,double length) { lock(Gate)return known.TryGetValue(PitMemory.Key(track,length),out var g)?g:null; }
         public static bool Replace(Snapshot snapshot)
         {
