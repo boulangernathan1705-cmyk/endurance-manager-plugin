@@ -147,7 +147,7 @@ internal sealed class KeyboardCombo
         {
             if(disposed)return false;
             string error=queue.Add(f,waitSeconds,Stopwatch.GetTimestamp(),momentary);
-            if(error=="déjà appuyé"){Status=f.Label+" : appui ignoré, relâchement précédent non reçu.";return true;}
+            if(error=="déjà appuyé"){Status=f.Label+" : appui déjà actif ; en attente du relâchement.";return true;}
             if(error!=null){Status=f.Label+" : "+error;return false;}
             Status=f.Label+(waitSeconds>0?" : retourne dans LMU, 10 s maximum.":" : appui reçu.");
             if(!worker){worker=true;Task.Run(Drain);}
