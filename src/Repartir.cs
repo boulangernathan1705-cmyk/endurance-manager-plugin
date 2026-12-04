@@ -215,19 +215,21 @@ namespace EnduranceManager.SimHub
                 {
                     var settings = MapperSettings(plugin);
                     if (settings == null) { error = "Control Mapper absent."; return; }
+                    var fmtOutput=Nettoyage.Member(plugin.Companion.Instance,"Output");
+                    string External(string role)=>role==null||fmtOutput==null?role:(string)(fmtOutput.GetType().GetMethod("ExternalRole")?.Invoke(fmtOutput,new object[]{role})??role);
                     var sources = Items(Nettoyage.Member(settings, "ControllerMappings")).ToList();
                     foreach (var link in snapshot["links"] ?? new JArray())
                     {
                         var source = sources.ElementAtOrDefault((int)link["s"]);
                         if (source == null || Name(source) != (string)link["name"]) continue;
                         var item = Items(Nettoyage.Member(Nettoyage.Member(source, "ControllerMapping"), (string)link["list"])).ElementAtOrDefault((int)link["n"]);
-                        if (item != null) Nettoyage.Set(item, "TargetRole", (string)link["role"]);
+                        if (item != null) Nettoyage.Set(item, "TargetRole", External((string)link["role"]));
                     }
                     var outputs = Items(Nettoyage.Member(Nettoyage.Member(Nettoyage.Member(settings, "OutputMapping"), "ControllerMapping"), "Buttons")).ToList();
                     foreach (var o in snapshot["outputs"] ?? new JArray())
                     {
                         var map = outputs.ElementAtOrDefault((int)o["n"]);
-                        if (map != null) Nettoyage.Set(map, "TargetRole", (string)o["role"]);
+                        if (map != null) Nettoyage.Set(map, "TargetRole", External((string)o["role"]));
                     }
                     Mapper(plugin)?.GetType().GetMethod("SaveSettings", Type.EmptyTypes)?.Invoke(Mapper(plugin), null);
                     var fmt = Nettoyage.Member(plugin.Companion.Instance, "Settings");

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>RoleMigration</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\fmt\FmtCompanion\Catalog.cs;..\..\src\fmt\FmtCompanion\FmtFunction.cs;..\..\src\fmt\FmtCompanion\FunctionKind.cs;..\..\src\fmt\FmtCompanion\RoleNames.cs;..\..\src\fmt\FmtCompanion\Commands.cs;..\..\src\fmt\FmtCompanion\PitMenu.cs;..\..\src\fmt\FmtCompanion\PitCommand.cs" LinkBase="Catalogue" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="System.IO.Compression" />
+  </ItemGroup>
+</Project>

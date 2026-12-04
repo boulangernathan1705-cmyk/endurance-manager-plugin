@@ -59,6 +59,13 @@ namespace EnduranceManager.SimHub.Replay
                 File.WriteAllText(Path.Combine(folder, "note-pilote.txt"), "à garder");
                 Is(!Dashes.RetireLegacyWall(templates, home, known) && File.Exists(file), "dossier contenant des fichiers personnels préservé");
                 Is(File.ReadAllText(custom) == "personnalisé", "second démarrage ne remplace pas le dash personnalisé");
+                File.Delete(Path.Combine(folder, "note-pilote.txt"));
+                string rewritten = "{\"Id\":\"0b5c6c9e-4f0a-4d39-9d3e-6a1d2b7c1a05\",\"Metadata\":{\"Title\":\"Endurance Manager · Mur\",\"Author\":\"Endurance Manager\",\"Category\":\"Endurance Manager\"},\"Extra\":true}";
+                File.WriteAllText(file, rewritten);
+                Is(Dashes.RetireLegacyWall(templates, home, new Dictionary<string, string>()), "ancien modèle identifié malgré re-sérialisation et registre absent");
+                Is(Directory.GetFiles(Path.Combine(home, "Dashs-retirés"), Legacy + ".djson", SearchOption.AllDirectories)
+                    .Any(p => File.ReadAllText(p) == rewritten), "contenu exact du modèle archivé");
+                Is(!Dashes.LegacyWallIdentity(rewritten.Replace("0b5c6c9e-4f0a-4d39-9d3e-6a1d2b7c1a05", Guid.NewGuid().ToString())), "copie avec autre identité préservée");
             }
             catch (Exception e) { Is(false, e.ToString()); }
             finally { if (Directory.Exists(root)) Directory.Delete(root, true); }

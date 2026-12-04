@@ -226,8 +226,22 @@ namespace EnduranceManager.SimHub
             lock (installGate) InstallCore(home, Templates, SvgImages);
         }
 
-        // Only retire the exact former template when we can prove it is ours and unchanged.
-        // Back it up outside DashTemplates before removing it; never remove a custom dashboard.
+        // Dash Studio may reserialize the original template, so the hash alone is not enough.
+        // Recognize only the canonical original identity, not copies with another title/ID.
+        internal static bool LegacyWallIdentity(string json)
+        {
+            try {
+                var dash = JObject.Parse(json);
+                var metadata = dash["Metadata"] as JObject;
+                return string.Equals((string)dash["Id"], "0b5c6c9e-4f0a-4d39-9d3e-6a1d2b7c1a05", StringComparison.OrdinalIgnoreCase)
+                    && (string)metadata?["Title"] == "Endurance Manager · Mur"
+                    && (string)metadata?["Author"] == "Endurance Manager"
+                    && (string)metadata?["Category"] == "Endurance Manager";
+            } catch { return false; }
+        }
+
+        // Retire only the known old template. Keep the actual bytes, including any edits, outside DashTemplates.
+        // Unknown/custom identities and extra personal files are not touched.
         internal static bool RetireLegacyWall(string templates, string home, Dictionary<string, string> written)
         {
             const string name = "Endurance Manager · Mur";
@@ -239,9 +253,14 @@ namespace EnduranceManager.SimHub
             if (Directory.GetDirectories(folder).Length != 0 ||
                 files.Any(p => !allowed.Contains(p, StringComparer.OrdinalIgnoreCase) ||
                                (File.GetAttributes(p) & FileAttributes.ReparsePoint) != 0)) return false;
-            string hash = Hash(File.ReadAllText(file));
+            string original = File.ReadAllText(file);
+            string hash = Hash(original);
             if ((!written.TryGetValue(name, out var recorded) || recorded != hash) &&
-                Hash(MakeWall().dash.ToString(Formatting.None)) != hash) return false;
+                Hash(MakeWall().dash.ToString(Formatting.None)) != hash && !LegacyWallIdentity(original))
+            {
+                Report.Log("dashs", "Ancien mur non retiré : identité non reconnue (fichier conservé).");
+                return false;
+            }
             string backup = Path.Combine(home, "Dashs-retirés", Guid.NewGuid().ToString("N"), name);
             Directory.CreateDirectory(backup);
             foreach (string p in files) File.Copy(p, Path.Combine(backup, Path.GetFileName(p)));
@@ -251,6 +270,7 @@ namespace EnduranceManager.SimHub
             foreach (string p in files.Where(p => !string.Equals(p, file, StringComparison.OrdinalIgnoreCase))) File.Delete(p);
             if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
             written.Remove(name);
+            Report.Log("dashs", "Ancien mur archivé hors DashTemplates : " + backup);
             return true;
         }
 

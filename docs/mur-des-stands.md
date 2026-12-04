@@ -91,3 +91,7 @@ Au démarrage, `Dashes.All` ne distribue plus le mur Dash Studio historique du 1
 
 ## 04/12/2026 — commandes individuelles
 Affecter un écran au mur dans Mes affichages, puis associer MurLancer / MurFermer dans Contrôles et événements de SimHub. Les boutons d'ouverture utilisent le gestionnaire natif si affecté. Fermer le mur ne coupe ni le module ni le serveur local ni les rotaries. Secours navigateur explicitement séparé : fermeture manuelle, pas de fermeture de processus navigateur. Test réel Windows : lancement/fermeture seuls, cockpit complet, fermeture en piste sans réouverture avant prochaine entrée, tablette et rotaries intacts.
+
+## 04/12/2026 — 0.4.8
+Rôle Control Mapper `EM - Mur pilote - Ouvrir/Fermer` créé indépendamment de la Black Box et des profils. Un appui ouvre, le suivant ferme uniquement la fenêtre native (écran affecté et module actif). Si l'écran est absent, annule aussi l'attente de lancement. Les anciennes actions MurLancer/MurFermer restent ; MurBasculer est également disponible dans Contrôles et événements, ne pas associer les deux voies au même bouton. La page navigateur et la tablette restent indépendantes.
+L'ancien modèle dans le dossier canonique DashTemplates est aussi reconnu par son ID d'origine et ses métadonnées intégrées, même réenregistré par Dash Studio. Archivage des octets avant retrait ; identités inconnues, copies personnalisées sous une autre identité, dossiers enrichis et liens conservés. Une actualisation de Dash Studio peut être nécessaire. Vérifier sur le vrai SimHub.

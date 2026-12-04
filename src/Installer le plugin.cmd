@@ -47,8 +47,6 @@ if (-not (Test-Path (Join-Path $simhub 'SimHubWPF.exe'))) { Done "SimHub est int
 # The copy alone, run again as administrator when the SimHub folder needs it.
 # FMT companion goes in our folder, run by the plugin's module of the same name (never twice: no more alone in SimHub's).
 function Copy-Plugin {
-    Copy-Item $dll $simhub -Force -ErrorAction Stop
-    Unblock-File (Join-Path $simhub 'EnduranceManager.SimHub.dll')
     $kept = Join-Path $simhub 'EnduranceManager'
     $alone = Join-Path $simhub 'FMTCompanion.dll'
     $shipped = Join-Path (Split-Path $env:EM_SELF) 'FMTCompanion.dll'
@@ -56,12 +54,63 @@ function Copy-Plugin {
     if (Test-Path $alone) { Move-Item $alone (Join-Path $kept 'FMTCompanion.dll') -Force -ErrorAction Stop }
     if (Test-Path $shipped) { Copy-Item $shipped $kept -Force -ErrorAction Stop }
     if (Test-Path (Join-Path $kept 'FMTCompanion.dll')) { Unblock-File (Join-Path $kept 'FMTCompanion.dll') }
+    # Publish the DLL last and atomically; a failed copy leaves the previous DLL intact.
+    $target = Join-Path $simhub 'EnduranceManager.SimHub.dll'
+    $stage = $target + '.' + [Guid]::NewGuid().ToString('N') + '.part'
+    try {
+        Copy-Item -LiteralPath $dll -Destination $stage -ErrorAction Stop
+        Unblock-File -LiteralPath $stage -ErrorAction Stop
+        if ((Get-FileHash -LiteralPath $stage).Hash -ne (Get-FileHash -LiteralPath $dll).Hash) { throw 'Copie DLL non conforme.' }
+        if ([IO.File]::Exists($target)) { [IO.File]::Replace($stage, $target, $null) }
+        else { [IO.File]::Move($stage, $target) }
+    } finally { if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Force -ErrorAction SilentlyContinue } }
 }
 if ($copyOnly) { Copy-Plugin; return }
 
+# Temporary 0.4.10 transition: the packaged helper and its Newtonsoft dependency stay outside SimHub.
+$migration = Join-Path (Split-Path $env:EM_SELF) 'Migration-EM\RoleMigration.exe'
+$transition = ([Reflection.AssemblyName]::GetAssemblyName($dll).Version.ToString(3) -eq '0.4.10')
+if ($transition -and -not (Test-Path -LiteralPath $migration)) { Done 'ZIP 0.4.10 incomplet : extrais tout le ZIP, puis relance cet installeur.'; return }
+$backup = $null
+$deckPath = $null
+$deckWasRunning = $false
+$simWasRunning = [bool](Get-Process SimHubWPF -ErrorAction SilentlyContinue)
+function Restart-Deck {
+    if ($deckWasRunning -and $deckPath -and (Test-Path -LiteralPath $deckPath) -and -not (Get-Process StreamDeck -ErrorAction SilentlyContinue)) {
+        Start-Process -FilePath $deckPath -ErrorAction SilentlyContinue
+    }
+}
+function Close-Cleanly($name, $label) {
+    $p = Get-Process -Name $name -ErrorAction SilentlyContinue
+    if (-not $p) { return }
+    $p | ForEach-Object { try { $null = $_.CloseMainWindow() } catch {} }
+    $p | ForEach-Object { try { $null = $_.WaitForExit(3000) } catch {} }
+    while (Get-Process -Name $name -ErrorAction SilentlyContinue) {
+        Read-Host "Quitte complètement $label depuis son icône près de l'horloge, puis appuie sur Entrée" | Out-Null
+    }
+}
+if ($transition) {
+    $deckProcess = Get-Process StreamDeck -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($deckProcess) { $deckWasRunning = $true; try { $deckPath = $deckProcess.Path } catch {} }
+    Write-Host 'Transition unique des commandes FMT vers EM : sauvegarde et vérification automatiques.'
+    Close-Cleanly 'SimHubWPF' 'SimHub'
+    Close-Cleanly 'StreamDeck' 'Stream Deck'
+    $backup = Join-Path (Join-Path $env:LOCALAPPDATA 'EnduranceManager\Migration-0.4.10') ([Guid]::NewGuid().ToString('N'))
+    & $migration apply $simhub (Join-Path $env:APPDATA 'Elgato\StreamDeck') $backup
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Migration non validée. Sauvegarde et journal : $backup"
+        if ($LASTEXITCODE -ne 3) {
+            if ($simWasRunning -and -not (Get-Process SimHubWPF -ErrorAction SilentlyContinue)) { Start-Process (Join-Path $simhub 'SimHubWPF.exe') -WorkingDirectory $simhub }
+            Restart-Deck
+            Done 'Installation annulée : aucune migration non vérifiée ne sera utilisée.'
+        } else { Read-Host 'Restauration à vérifier : ne redémarre pas les applications. Appuie sur Entrée pour fermer' | Out-Null }
+        return
+    }
+}
+
 Write-Host 'Installation du plugin Fiches combo dans SimHub'
 $running = Get-Process SimHubWPF -ErrorAction SilentlyContinue
-if ($running) {
+if ($running -and -not $transition) {
     # Asked politely first (the plugin's button already closes SimHub itself); SimHub can stay in the tray or wait on a
     # question, so after 15 s it is stopped: its settings are saved as it goes.
     Write-Host 'Fermeture de SimHub...'
@@ -75,16 +124,30 @@ if ($running) {
     while (Get-Process SimHubWPF -ErrorAction SilentlyContinue) { Read-Host 'SimHub est encore ouvert : ferme-le, puis appuie sur Entrée' | Out-Null }
 }
 
+if ($transition -and ((Get-Process SimHubWPF -ErrorAction SilentlyContinue) -or (Get-Process StreamDeck -ErrorAction SilentlyContinue))) {
+    Write-Host "Une application a redémarré pendant la migration. Ne relance pas l'installation sans vérifier la sauvegarde : $backup"
+    Read-Host 'Appuie sur Entrée pour fermer' | Out-Null
+    return
+}
 try { Copy-Plugin }
 catch {
     Write-Host 'Le dossier de SimHub demande les droits administrateur : accepte la fenêtre de Windows.'
     try { Start-Process $env:EM_SELF -ArgumentList 'copie' -Verb RunAs -Wait -WindowStyle Hidden } catch { }
 }
 $installed = Get-Item (Join-Path $simhub 'EnduranceManager.SimHub.dll') -ErrorAction SilentlyContinue
-if (-not $installed -or $installed.Length -ne (Get-Item $dll).Length) { Done "La copie n'a pas pu se faire. SimHub n'a pas été modifié."; return }
+if (-not $installed -or (Get-FileHash -LiteralPath $installed.FullName).Hash -ne (Get-FileHash -LiteralPath $dll).Hash) {
+    if ($transition) {
+        & $migration rollback $backup
+        if ($LASTEXITCODE -ne 0) { Write-Host "Restauration à vérifier : $backup"; Read-Host 'Ne redémarre pas les applications. Appuie sur Entrée' | Out-Null; return }
+        if ($simWasRunning) { Start-Process (Join-Path $simhub 'SimHubWPF.exe') -WorkingDirectory $simhub }
+        Restart-Deck
+    }
+    Done "La copie n'a pas pu se faire. La DLL précédente a été conservée."; return
+}
 
 Write-Host 'Plugin copié, SimHub redémarre.'
 Start-Process (Join-Path $simhub 'SimHubWPF.exe') -WorkingDirectory $simhub
+if ($transition) { Restart-Deck; Write-Host "Migration EM terminée. Sauvegarde conservée : $backup" }
 if ($update) { Write-Host "C'est fait, ta liaison est gardée."; Start-Sleep 3; return }
 # A first install: the fiches combo page of the same site opens, for the code.
 if ($site -match '^https://') { Start-Process "$site/fiches-combo.html" }
