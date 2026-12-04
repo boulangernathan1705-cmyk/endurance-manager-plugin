@@ -53,6 +53,14 @@ namespace EnduranceManager.SimHub.Replay
             ok &= summary.Length==3 && summary.Count(x=>x.track=="Le Mans")==2 && summary.Single(x=>x.track=="Spa").validated;
             ok &= summary.Single(x=>x.key=="Le Mans|13626").entries==50 && !summary.Single(x=>x.key=="Le Mans|13626").countsReady;
             coverage.Entries[0]=0;ok &= summary.Single(x=>x.key=="Le Mans|13626").entries==50;
+            var typedMap=new Newtonsoft.Json.Linq.JArray(Enumerable.Range(0,120).Select(i=>new Newtonsoft.Json.Linq.JObject{
+                ["x"]=i*2.0,["y"]=0.0,["z"]=i*3.0,["type"]=i<100?0:1}));
+            string fingerprint=PitFingerprint.Create(typedMap,7004);
+            var modified=(Newtonsoft.Json.Linq.JArray)typedMap.DeepClone();modified[115]["x"]=9000.0;
+            ok &= fingerprint!=null && fingerprint==PitFingerprint.Create((Newtonsoft.Json.Linq.JArray)typedMap.DeepClone(),7004)
+                && fingerprint!=PitFingerprint.Create(modified,7004);
+            var aliases=PitFingerprint.Resolve(new[]{("Old|7004",fingerprint,false),("New|7004",fingerprint,false),("Other|7004",PitFingerprint.Create(modified,7004),false)},new System.Collections.Generic.Dictionary<string,string>{{"Old|7004","spa.elms"}});
+            ok &= aliases.TryGetValue("New|7004",out string resolved)&&resolved=="spa.elms"&&!aliases.ContainsKey("Other|7004");
             ok &= PitReferenceCatalog.All.Length==38 && PitReferenceCatalog.All.Select(x=>x.circuit).Distinct().Count()==18
                 && PitReferenceCatalog.All.Select(x=>x.id).Distinct().Count()==38;
             ok &= PitReferenceCatalog.CanAssociate("Renamed|7004","spa.elms",key=>key=="Renamed|7004")

@@ -196,7 +196,7 @@ namespace EnduranceManager.SimHub
         volatile int deckPitScoring = -1;
         public string Status => !Settings.Enabled ? "En pause" : uploader?.Status ?? "";
         // The game is read while one module at least needs it.
-        bool Reading => Settings.PitCollect || Settings.Enabled || Settings.Share || Settings.Overlays || Settings.Wall || Settings.Profiles || Settings.CompanionOn || Settings.Displays?.Any(a => a.AutoTrack && !string.IsNullOrEmpty(a.Monitor)) == true;
+        bool Reading => (BuildEdition.Developer && Settings.PitCollect) || Settings.Enabled || Settings.Share || Settings.Overlays || Settings.Wall || Settings.Profiles || Settings.CompanionOn || Settings.Displays?.Any(a => a.AutoTrack && !string.IsNullOrEmpty(a.Monitor)) == true;
         public bool CockpitOnTrack => GameState == "track" && latest is Sample s && !s.Garage;
         // The race figures for the dashs (Course.cs): no switch of their own, they run for the overlay and the mur des stands.
         public bool CourseOn => Settings.Overlays || Settings.Wall;
@@ -224,9 +224,11 @@ namespace EnduranceManager.SimHub
             AttachNamedProperty("Affichage.Luminosite", () => Brightness);
             AttachNamedProperty("Affichage.Voile", () => DisplayBrightness.Shade(Brightness));
             PitCatalog.Load();
+#if EM_DEV
             PitCapture.Initialize();
             // Once at startup, never scan captures while driving.
             System.Threading.ThreadPool.QueueUserWorkItem(_ => { try { PitCatalog.CleanupValidated(PitCapture.Folder); } catch { } });
+#endif
             ListenRotaryInput(pluginManager);
             try { Rotary.Configure(Settings.Rotaries); }
             catch (Exception e) { Settings.Rotaries = new RotaryConfig[0]; EnduranceManager.SimHub.Report.Error("Rotary configuration", e); }
@@ -583,7 +585,9 @@ namespace EnduranceManager.SimHub
 
         public void End(PluginManager pluginManager)
         {
+#if EM_DEV
             GuidedBenchmark.Shared.Shutdown();
+#endif
             try { Displays?.Stop(); } catch (Exception e) { EnduranceManager.SimHub.Report.Error("Fermeture affichages", e); }
             RotaryCapture.Cancel();
             try { if (rotaryPressHandler != null) rotaryPressEvent?.RemoveEventHandler(pluginManager, rotaryPressHandler); } catch { }
@@ -603,7 +607,9 @@ namespace EnduranceManager.SimHub
             Tape.Stop();
             // Let the reader finish before draining the dedicated capture worker.
             reader?.Join(3000);
+#if EM_DEV
             PitCapture.Stop();
+#endif
         }
 
         // SimHub calls this sixty times a second; the plugin reads the game on its own thread, ten times a second (our car
@@ -665,6 +671,7 @@ namespace EnduranceManager.SimHub
             Displays?.FromButton(launch);
         }
 
+#if EM_DEV
         readonly object pitAliasGate = new object();
         public void SavePitAlias(string key,string id)
         {
@@ -680,6 +687,7 @@ namespace EnduranceManager.SimHub
             }
         }
 
+#endif
         public void SaveDisplays(DisplayAssignment[] requested)
         {
             var previous = Settings.Displays;
@@ -767,7 +775,7 @@ namespace EnduranceManager.SimHub
         // The recorder's switch (Tape.cs): never saved, a new SimHub run starts without recording.
         public void SetRecording(bool on)
         {
-            if (on) Tape.Start(GetType().Assembly.GetName().Version.ToString(3));
+            if (on && BuildEdition.Developer) Tape.Start(GetType().Assembly.GetName().Version.ToString(3));
             else Tape.Stop();
         }
 
@@ -849,7 +857,9 @@ namespace EnduranceManager.SimHub
                     Game.ClearDeckRegen();
                     regenSchedule.Reset();
                     GameState = "closed";
+#if EM_DEV
                     PitCapture.EndSession();
+#endif
                     penalties.Reset();
                     Practice.Hide();
                     recorder.Flush();
@@ -888,7 +898,9 @@ namespace EnduranceManager.SimHub
                             lastEt = sample.ET;
                             bool driving = ok && sample.Realtime && frozen < 50;
                             long pitPerf = Perf.Begin();
+#if EM_DEV
                             PitCapture.Offer(running && Settings.PitCollect, driving, buffer, sample);
+#endif
                             Perf.End("Collecte locale des stands", pitPerf);
                             if (driving) hybridTelemetry.Apply(ref sample, simHubBattery, DateTime.UtcNow);
                             else { hybridTelemetry.Reset(); simHubBattery = null; }
@@ -1016,7 +1028,9 @@ namespace EnduranceManager.SimHub
                 catch (Exception e) { deckPitScoring = -1; EnduranceManager.SimHub.Report.Error("Lecture du jeu", e); Practice.Hide(); Thread.Sleep(5000); }
                 // A minute without driving: the session is over, and the memory is let go so the game can close cleanly.
                 deckPitScoring = -1;
+#if EM_DEV
                 PitCapture.Suspend();
+#endif
                 recorder.Flush();
                 EnduranceManager.SimHub.Report.Close("fin de séance", Modules());
             }

@@ -63,7 +63,8 @@ namespace EnduranceManager.SimHub
             public string key, track;
             public double length;
             public int entries, exits, sessions, cars, humanEntries, humanExits, maps;
-            public bool countsReady, validated;
+            public bool countsReady, validated, fingerprintConflict;
+            public string fingerprint;
             public object families;
         }
 
@@ -82,10 +83,11 @@ namespace EnduranceManager.SimHub
                 return new LayoutSummary { key=key, track=key.Substring(0,split), length=length,
                     entries=c.Entries.Sum(), exits=c.Exits.Sum(), sessions=c.Sessions, cars=c.Cars,
                     humanEntries=c.HumanEntries, humanExits=c.HumanExits, maps=c.Map?1:0,
-                    countsReady=c.CountsReady, validated=valid.Contains(key), families=c.Families() };
+                    countsReady=c.CountsReady, validated=valid.Contains(key), families=c.Families(),fingerprint=c.Fingerprint,fingerprintConflict=c.FingerprintConflict };
             }).Where(x=>x!=null).OrderBy(x=>x.track,StringComparer.OrdinalIgnoreCase).ThenBy(x=>x.length).ToArray();
         }
         // Immutable copies published by the worker; API never blocks on compression or file reads.
+        public static Dictionary<string,string> ResolveAliases(IDictionary<string,string> manual) => PitFingerprint.Resolve(summaries.Select(x=>(x.key,x.fingerprint,x.fingerprintConflict)),manual);
         public static bool KnownLayout(string key) => summaries.Any(x=>x.key==key) || PitCatalog.LayoutKeys().Contains(key,StringComparer.Ordinal);
         public static object LayoutProgress
         {
@@ -98,7 +100,7 @@ namespace EnduranceManager.SimHub
                 var missing = Summarize(null,validated.Where(k=>!existing.Contains(k)));
                 var layouts = current.Concat(missing).Select(x=>new {
                     x.key,x.track,x.length,x.entries,x.exits,x.sessions,x.cars,x.humanEntries,x.humanExits,x.maps,
-                    x.countsReady,x.families,validated=valid.Contains(x.key)
+                    x.countsReady,x.families,x.fingerprint,x.fingerprintConflict,validated=valid.Contains(x.key)
                 }).OrderBy(x=>x.track,StringComparer.OrdinalIgnoreCase).ThenBy(x=>x.length).ToArray();
                 return new { layouts, active=recording?activeLayout:null, catalogueComplete=PitCatalog.Complete };
             }
@@ -120,6 +122,8 @@ namespace EnduranceManager.SimHub
             public int[] Entries = new int[4], Exits = new int[4];
             public int Sessions, Cars, HumanEntries, HumanExits;
             public bool Map;
+            public string Fingerprint;
+            public bool FingerprintConflict;
             public int MissingEntries => Math.Max(0,50-Entries.Sum());
             public int MissingExits => Math.Max(0,50-Exits.Sum());
             public bool CountsReady => MissingEntries==0 && MissingExits==0 && Entries.All(n=>n>=10) && Exits.All(n=>n>=10) && Sessions>=3 && Cars>=5 && Map;
@@ -433,8 +437,8 @@ namespace EnduranceManager.SimHub
         static bool Number(JToken t) => t!=null && (t.Type==JTokenType.Integer || t.Type==JTokenType.Float) && Finite((double)t);
         static void ReadMap(int token,string expected,string layout,string name,double length)
         {
-            JArray points=null;
-            try { points=MapPoints(MapClient.GetStringAsync(MapUrl).GetAwaiter().GetResult()); } catch { }
+            JArray points=null; string fingerprint=null;
+            try { points=MapPoints(MapClient.GetStringAsync(MapUrl).GetAwaiter().GetResult()); fingerprint=PitFingerprint.Create(points,length); } catch { }
             lock(Gate)
             {
                 if(token!=generation || writer==null) return;
@@ -444,7 +448,7 @@ namespace EnduranceManager.SimHub
                 try
                 {
                     Write(new { kind="map", track=name, length, points }); writer.Flush();
-                    maps.Add(layout); mapCount++;if(coverage!=null){coverage.Map=true;coverageDirty=true;summaryDirty=true;SaveCoverage();}Publish(true);
+                    maps.Add(layout); mapCount++;if(coverage!=null){coverage.Map=true;if(fingerprint!=null){if(coverage.Fingerprint!=null&&coverage.Fingerprint!=fingerprint)coverage.FingerprintConflict=true;else coverage.Fingerprint=fingerprint;}coverageDirty=true;summaryDirty=true;SaveCoverage();}Publish(true);
                 }
                 catch { failure="Capture interrompue (carte)"; StopLocked(); }
             }

@@ -132,3 +132,5 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - 04/12/2026 : onglet Collecte dédié au suivi par configuration, bloc détaillé retiré d'Accueil et Assistance ; interrupteur pilote dans Modules. Aucun compteur ne vaut validation. Inventaire exhaustif et registre d'analyse restent à construire.
 
 - 04/12/2026 : inventaire de référence 18 circuits/38 configurations fourni par le pilote, IDs indépendants des noms LMU ; alias manuels pour la présentation, pas de fusion des relevés ni de réutilisation automatique des géométries.
+
+- 04/12/2026 : reprise de la décision validée le 03/12 — source et identité SimHub communes, builds PUBLIC/DEV, deux ZIP, outils avancés DEV seuls ; aucune mise à jour PUBLIC sur DEV. Reconnaissance géométrique stricte de cartes déjà collectées, sans fusion ni validation automatique.

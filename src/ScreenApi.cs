@@ -94,8 +94,8 @@ namespace EnduranceManager.SimHub
             var installed = Timed("8g · disque : notes de la version installée", () => installedNotes.Read(plugin.Updater.Installed));
             var setup = Timed("8h · suivi de configuration", () => SetupMarks.State(s.Setup, deckFingerprint ?? (deckFingerprint = DeckCheck.ProfileFingerprint())));
             var deck = query.Contains("deck=1") ? Timed("8i · Stream Deck : détection (deck=1)", () => DeckCheck.State(AppDomain.CurrentDomain.BaseDirectory)) : null;
-            bool guidedPage=query.Contains("guided=1");
-            var perf=query.Contains("perf=1")?Timed("8j · mesure avancée",()=>Perf.State()):guidedPage?Perf.LightState():Perf.On?new {on=true}:null;
+            bool guidedPage=BuildEdition.Developer && query.Contains("guided=1");
+            var perf=BuildEdition.Developer && query.Contains("perf=1")?Timed("8j · mesure avancée",()=>Perf.State()):guidedPage?Perf.LightState():Perf.On?new {on=true}:null;
             var dashboards = query.Contains("dash=1") ? Timed("8k · dashs (dash=1)", () => Dashes.Catalog()) : null;
             var deckDiagnostic = query.Contains("deckdiag=1") ? Timed("8l · valeurs Stream Deck (deckdiag=1)", () => plugin.DeckDiagnostic()) : null;
             var bbPage = plugin.Companion.Running && query.Contains("bb=1") ? Timed("8m · commandes FMT (bb=1)", () => plugin.CompanionPage.State(query.Contains("rows=1"))) : null;
@@ -109,6 +109,8 @@ namespace EnduranceManager.SimHub
             {
                 version = Updater.Current.ToString(3),
                 build = Updater.Build,
+                developerBuild = BuildEdition.Developer,
+                edition = BuildEdition.Name,
                 update = plugin.Updater.Available?.ToString(3),
                 upd = new { changes = Lines(plugin.Updater.Changes), phase = plugin.Updater.Phase, error = plugin.Updater.Error, checkedOk = plugin.Updater.CheckSucceeded, checkError = plugin.Updater.CheckError, manual = plugin.Updater.ManualOnly, rollback = plugin.Updater.CanRollBack, last = Updater.LastInstall, dismissed = plugin.DismissedUpdate },
                 installed = installed != null ? Lines(installed.Value.Changes) : null,
@@ -127,7 +129,9 @@ namespace EnduranceManager.SimHub
                     reports = new { on = s.Report, waiting = files, held = reportsHeld, refused = reportsRefused, lastRefusal = Report.LastRefusal, lastSent = Report.LastSent },
                 },
                 perf,
+#if EM_DEV
                 benchmark=guidedPage?GuidedBenchmark.Shared.State(true):null,
+#endif
                 site = new { site.state, site.title, site.detail, linked = saved != null, verified = check.State == LinkCheck.Ok, status = plugin.TeamOn && code != null ? check.State : code == null ? "none" : "off", checkedAt = check.CheckedAt?.ToString("HH:mm"), origin = code?.Origin },
                 game = new { game.state, game.title, game.detail },
                 modules = new { relais = s.Overlays, profils = s.Profiles, bb = s.CompanionOn, mur = s.Wall, memo = s.Enabled, equipe = s.Share, dev = s.Report },
@@ -152,13 +156,15 @@ namespace EnduranceManager.SimHub
                 dev = !s.Report ? "Module coupé : rien n'est noté." : "Journal en cours, écrit à la fin de chaque séance." + (files > 0 ? $" {files} fichier{(files > 1 ? "s" : "")} en attente." : "") + (Report.LastSent is string at ? $" Dernier envoi à {at}." : ""),
                 recording = Tape.Recording,
                 record = Tape.Status,
+#if EM_DEV
                 pitEnabled = s.PitCollect,
                 pitProgress = query.Contains("pit=1") ? PitCapture.Progress : null,
                 pitLayouts = query.Contains("pit=1") ? PitCapture.LayoutProgress : null,
                 pitReferences = query.Contains("pit=1") ? PitReferenceCatalog.All : null,
-                pitAliases = query.Contains("pit=1") ? s.PitAliases : null,
+                pitAliases = query.Contains("pit=1") ? PitCapture.ResolveAliases(s.PitAliases) : null,
                 pitRecording = PitCapture.Recording,
                 pitRecord = query.Contains("pit=1") ? PitCapture.Status : null,
+#endif
                 profiles,
             };
             Perf.End("8q · assemblage de la réponse (états des modules, mise à jour, mur)", perfAnswer);
@@ -234,6 +240,8 @@ namespace EnduranceManager.SimHub
             JObject a;
             try { a = JObject.Parse(body); } catch { return new { ok = false, message = "Demande illisible." }; }
             string what = (string)a["do"] ?? "";
+            if(!BuildEdition.Developer && (what.StartsWith("pit",StringComparison.Ordinal) && what!="pit" || what.StartsWith("perf",StringComparison.Ordinal) || what=="record"))
+                return new {ok=false,message="Disponible dans l’édition DEV uniquement."};
             backupState.Invalidate();
             queueState.Invalidate();
             bool on = (bool?)a["on"] ?? false;
@@ -338,14 +346,17 @@ namespace EnduranceManager.SimHub
                         }
                     case "folder": System.IO.Directory.CreateDirectory(Report.Folder); Process.Start(new ProcessStartInfo(Report.Folder) { UseShellExecute = true }); return Ok();
                     case "record": plugin.SetRecording(on); return Ok();
+#if EM_DEV
                     case "pitAlias":
                         plugin.SavePitAlias((string)a["key"],(string)a["id"]); return Ok("Association de référence enregistrée.");
                     case "pitrecord": plugin.SetModule(x => x.PitCollect = on); if (!on) PitCapture.Suspend(); return Ok(on ? "Collecte automatique activée." : "Collecte désactivée.");
                     case "pitfolder": System.IO.Directory.CreateDirectory(PitCapture.Folder); Process.Start(new ProcessStartInfo(PitCapture.Folder) { UseShellExecute = true }); return Ok();
+#endif
                     case "guideDone": plugin.SetModule(x => x.GuideDone = true); return Ok();
                     case "guideLater": guideLater = true; return Ok();
                     case "setup": return Mark((string)a["key"], on);
                     case "diagCopy": { string text = Diagnostic(); OnScreen(() => Clipboard.SetText(text)); return Ok("Diagnostic copié, sans ton code ni ton nom. Colle-le dans ton message."); }
+#if EM_DEV
                     case "perfGuideStart":
                         {bool ok=GuidedBenchmark.Shared.Start((string)a["scenario"],()=>Diagnostic(false),out string message);return new {ok,message};}
                     case "perfGuideStop":
@@ -362,6 +373,7 @@ namespace EnduranceManager.SimHub
                         if(!GuidedBenchmark.Shared.Manual(()=>{if(on)Perf.Start((string)a["scenario"]);else Perf.Stop();}))return new {ok=false,message="Termine le test guidé avant une mesure manuelle."};
                         return Ok(on ? "Mesure lancée. Roule normalement, puis arrête et exporte." : "Mesure arrêtée : les chiffres sont figés.");
                     case "perfReset": if(!GuidedBenchmark.Shared.Manual(Perf.Reset))return new {ok=false,message="Un test guidé est en cours."};return Ok("Mesure effacée.");
+#endif
                     case "perfExport":
                         {
                             if (Perf.StartedAt == null) return new { ok = false, message = "Aucune mesure à exporter." };

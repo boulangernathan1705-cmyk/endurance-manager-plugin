@@ -34,7 +34,7 @@ namespace EnduranceManager.SimHub
             get
             {
                 string commit = Commit;
-                return Current.ToString(3) + (commit.Length > 0 ? " (" + (commit.Length > 7 ? commit.Substring(0, 7) : commit) + ")" : "");
+                return Current.ToString(3) + (BuildEdition.Developer ? " DEV" : "") + (commit.Length > 0 ? " (" + (commit.Length > 7 ? commit.Substring(0, 7) : commit) + ")" : "");
             }
         }
 
@@ -142,6 +142,7 @@ namespace EnduranceManager.SimHub
         // At most once an hour, aside: a slow site never holds up anything. Never throws.
         public void Check(LinkCode code, bool force = false)
         {
+            if(BuildEdition.Developer){ CheckError = "Canal DEV : installer uniquement le ZIP DEV de GitHub."; CheckSucceeded=true; return; }
             if (!force && DateTime.Now - checkedAt < TimeSpan.FromHours(1)) return;
             if (Interlocked.Exchange(ref busy, 1) == 1) return;
             checkedAt = DateTime.Now;
@@ -151,6 +152,7 @@ namespace EnduranceManager.SimHub
         // The check itself (also for the tests, on the calling thread).
         public void CheckNow(LinkCode code)
         {
+            if(BuildEdition.Developer){ CheckError = "Canal DEV : installer uniquement le ZIP DEV de GitHub."; CheckSucceeded=true; return; }
             string site = PublicSite;
             try
             {
@@ -250,6 +252,7 @@ namespace EnduranceManager.SimHub
         // that fails puts the previous DLL back. Returns the version installed.
         public Version Prepare(LinkCode code, string target)
         {
+            if(BuildEdition.Developer) throw new UpdateRefused("Le canal DEV ne peut pas installer une version publique.");
             string site = PublicSite;
             var manifest = Manifest(site, out var changes);
             // Never an older or the same version: a replayed old manifest cannot take a pilot back.
@@ -287,9 +290,10 @@ namespace EnduranceManager.SimHub
         }
 
         // « Revenir à la version précédente »: the DLL kept by the last update goes back, checked the same way.
-        public bool CanRollBack => File.Exists(Backup);
+        public bool CanRollBack => !BuildEdition.Developer && File.Exists(Backup);
         public void RollBack(Action quit)
         {
+            if(BuildEdition.Developer) throw new UpdateRefused("Retour de version DEV par ZIP uniquement.");
             if (Interlocked.Exchange(ref installing, 1) == 1) return;
             Error = null;
             Phase = "redemarrage";

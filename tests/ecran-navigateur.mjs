@@ -362,6 +362,7 @@ try {
   check(actions.some(a=>a.do==='perfGuideOpen'&&a.id==='test-D')&&actions.some(a=>a.do==='perfGuideAll'),'test guidé : récupération individuelle et groupée');
   current=state();
   // Dedicated collection page, including previously validated and same-name layouts.
+  current.developerBuild=true;
   current.pitReferences=[{id:'lemans.24h',circuit:'Le Mans',layout:'24 Heures',pack:'Jeu de base'},{id:'spa.wec',circuit:'Spa',layout:'WEC',pack:'Jeu de base'},{id:'spa.elms',circuit:'Spa',layout:'ELMS',pack:'Jeu de base'}];
   current.pitAliases={'Le Mans|13626':'lemans.24h'};
   current.pitLayouts={active:'Le Mans|13626',layouts:[{key:'Le Mans|13626',track:'Le Mans',length:13626,entries:12,exits:9,sessions:1,cars:3,maps:1,families:[{name:'Hypercar',entries:7,exits:6}],humanEntries:2,humanExits:1},{key:'Le Mans|4000',track:'Le Mans',length:4000,entries:50,exits:50,countsReady:true,families:[]},{key:'Spa|7004',track:'Spa',length:7004,validated:true,families:[]}]};
@@ -377,7 +378,7 @@ try {
   check(queries.some(q=>q.includes('pit=1')),'collecte : requête détaillée seulement dans onglet');
   await page.click('[data-pitrecord]');await page.waitForFunction(()=>document.querySelector('[data-pitrecord]')?.getAttribute('aria-checked')==='false');
   check(actions.some(a=>a.do==='pitrecord'&&a.on===false),'collecte : désactivable');
-  current=state();
+  current=state({developerBuild:true});
   // Mesure avancée: six folded parts that never overflow, opened all at once at 860 px.
   for (const width of [1280, 860]) {
     await page.setViewportSize({ width, height: 820 });
