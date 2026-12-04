@@ -328,7 +328,7 @@ namespace EnduranceManager.SimHub
                 $"$log = {Quote(log)}",
                 $"$ready = {Quote(ready)}",
                 $"$go = {Quote(go)}",
-                "function Write-RestartLog($message) { try { Add-Content -LiteralPath $log -Value ((Get-Date -Format o) + ' ' + $message) } catch {} }",
+                "function Write-RestartLog($message) { try { Add-Content -LiteralPath $log -Encoding UTF8 -Value ((Get-Date -Format o) + ' ' + $message) } catch {} }",
                 "$p = $null",
                 "try {",
                 "  Write-RestartLog 'Assistant de redémarrage démarré'",

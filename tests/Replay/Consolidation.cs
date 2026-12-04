@@ -600,7 +600,7 @@ namespace EnduranceManager.SimHub.Replay
                                     Is(target.HasExited, "ancien processus effectivement terminé");
                                     string trace = File.Exists(log) ? File.ReadAllText(log) : "";
                                     Is(trace.Contains("Arrêt complet confirmé") && trace.Contains("SimHub relancé") &&
-                                        trace.Contains("Arrêt forcé") == stuck, "journal fermeture normale / processus resté en arrière-plan");
+                                        trace.Contains("Arrêt forcé") == stuck, "journal fermeture normale / processus resté en arrière-plan : " + trace);
                                 } finally { if (!helper.HasExited) helper.Kill(); }
                             }
                         } finally { if (!target.HasExited) target.Kill(); }
