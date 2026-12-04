@@ -28,8 +28,9 @@ internal sealed class ControlMapperBridge : IDisposable
 	private readonly Func<FmtFunction, bool> combo;
 
 	public Func<FmtFunction, bool> testCombo;
+	public Func<FmtFunction, bool> actionCombo;
 
-	public Action comboReleased;
+	public Action<string> comboReleased;
 
 	private readonly HashSet<string> comboRoles = new HashSet<string>(StringComparer.Ordinal);
 
@@ -186,9 +187,7 @@ internal sealed class ControlMapperBridge : IDisposable
 			if (controlMapperPluginSettings != null)
 			{
 				ObservableCollection<VirtualButtonMap> roles = controlMapperPluginSettings.OutputMapping.ControllerMapping.VirtualButtons;
-				string[] desired = (from f in Catalog.All
-					where settings.VisibleCommands.Contains(f.Id)
-					select f.Role).Concat(new string[2] { "FMT - Commandes - Suspendre", "FMT - Commandes - Activer" }).ToArray();
+				string[] desired = ComboRules.WithSeats(Catalog.All.Where(f=>settings.VisibleCommands.Contains(f.Id))).Select(f=>f.Role).Concat(new string[2] { "FMT - Commandes - Suspendre", "FMT - Commandes - Activer" }).ToArray();
 				HashSet<string> assigned = AssignedRoles(controlMapperPluginSettings);
 				if (desired.Any((string n) => !roles.Any((VirtualButtonMap r) => r.TargetRole == n)) || roles.Any((VirtualButtonMap r) => owned.Contains(r.TargetRole) && !desired.Contains(r.TargetRole) && !assigned.Contains(r.TargetRole)))
 				{
@@ -260,12 +259,20 @@ internal sealed class ControlMapperBridge : IDisposable
 			service.EndRefuelHold(input.Substring("ControlMapperPlugin.".Length));
 		if (!disposed && input != null && input.StartsWith("ControlMapperPlugin.", StringComparison.Ordinal) && comboRoles.Contains(input.Substring("ControlMapperPlugin.".Length)) && comboReleased != null)
 		{
-			comboReleased();
+			comboReleased(input.Substring("ControlMapperPlugin.".Length));
 		}
 		return false;
 	}
 
 	public bool Test(FmtFunction f) => TestCore(f, 200);
+
+	// A SimHub action has no release event. Unlike the UI tester, never wait for the game to regain focus.
+	public bool FireAction(FmtFunction f)
+	{
+		if(f.Kind!=FunctionKind.Combo)return Test(f);
+		Pressed?.Invoke(f.Family + " - " + f.Label);
+		return actionCombo?.Invoke(f)??false;
+	}
 
 	// The automatic profiles only issue LMU key commands and read back each change.
 	public bool TestProfile(FmtFunction f) => f.Kind == FunctionKind.LmuKey && TestCore(f, 60);

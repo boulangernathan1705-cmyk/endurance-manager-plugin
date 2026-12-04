@@ -45,6 +45,9 @@ namespace EnduranceManager.SimHub
         Snapshot pending;
         // The quick message between two snapshots (2.4.0): our car's last frames and, map shown, where the cars are.
         Dictionary<string, object> fastPending;
+        List<object[]> fastPositions;
+        double fastPositionsEt=double.NaN,fastPositionsLength;
+        int fastPositionsSession,fastPositionsCount;
         // Our car thirty times a second while someone watches, sent with the next message (snapshot or quick one).
         // Each: metres into the lap, km/h, throttle %, brake %, steering %, gear.
         List<object[]> frames = new List<object[]>();
@@ -79,6 +82,9 @@ namespace EnduranceManager.SimHub
         // The time at each percent of the lap from the best lap driven, kept per car and track while SimHub runs:
         // the qualifying lap still serves in the race, and after a driver swap.
         readonly Dictionary<string, double[]> profiles = new Dictionary<string, double[]>();
+        WeakReference<LapTrace> lastProfileTrace;
+        string lastProfileKey;
+        double lastProfileLength;
         readonly VirtualEnergyTracker energyTracker = new VirtualEnergyTracker();
 
         public LiveShare(Func<LinkCode> code)
@@ -108,7 +114,7 @@ namespace EnduranceManager.SimHub
         static double? T(double value) => value > 0 && value < 3600 ? R(value, 3) : null;
 
         // One snapshot of the game: the session (Top), our car (Me) and the field's rows (FIELD order, id first).
-        class Snapshot
+        internal sealed class Snapshot
         {
             public Dictionary<string, object> Top, Me;
             public List<object[]> Field;
@@ -144,15 +150,22 @@ namespace EnduranceManager.SimHub
             List<object[]> positions = null;
             if (mapShown)
             {
-                int count = Math.Min(I32(b, ScoringInfo + 104), MaxVehicles);
-                positions = new List<object[]>(count);
-                for (int i = 0; i < count; i++)
+                int count = Math.Max(0,Math.Min(I32(b, ScoringInfo + 104), MaxVehicles)),session=I32(b,ScoringInfo+64);
+                double et=F64(b,ScoringInfo+68),length=F64(b,ScoringInfo+88);
+                if(fastPositions==null||fastPositionsEt!=et||fastPositionsLength!=length||fastPositionsSession!=session||fastPositionsCount!=count)
                 {
-                    int at = VehScoring + i * VehSize;
-                    double x = F64(b, at + 264), z = F64(b, at + 280);
-                    if (!double.IsNaN(x) && !double.IsNaN(z)) positions.Add(new object[] { I32(b, at), Math.Round(x), Math.Round(z) });
+                    positions = new List<object[]>(count);
+                    for (int i = 0; i < count; i++)
+                    {
+                        int at = VehScoring + i * VehSize;
+                        double x = F64(b, at + 264), z = F64(b, at + 280);
+                        if (!double.IsNaN(x) && !double.IsNaN(z)) positions.Add(new object[] { I32(b, at), Math.Round(x), Math.Round(z) });
+                    }
+                    fastPositions=positions;fastPositionsEt=et;fastPositionsLength=length;fastPositionsSession=session;fastPositionsCount=count;
                 }
+                else positions=fastPositions;
             }
+            else fastPositions=null;
             lock (gate)
             {
                 var message = new Dictionary<string, object> { ["v"] = 2, ["f"] = 1, ["et"] = R(F64(b, ScoringInfo + 68), 2) };
@@ -170,13 +183,18 @@ namespace EnduranceManager.SimHub
         // One snapshot from the copy of the game's memory, handed to the sending thread; the previous one, if not
         // sent yet, is replaced (only the latest state matters).
         public void Offer(byte[] b, Sample s, Recorder recorder, LmuApi api, Computed computed = null)
+            => OfferShared(b,s,recorder,api,computed);
+
+        // Only the reader can reuse this snapshot in the same tick; the sender treats it as immutable.
+        internal Snapshot OfferShared(byte[] b, Sample s, Recorder recorder, LmuApi api, Computed computed = null)
         {
-            if (s.Control < 0 || s.Control > 1) return;
+            if (s.Control < 0 || s.Control > 1) return null;
             Snapshot message;
-            try { message = Build(b, s, recorder, api, computed); } catch { return; }
+            try { message = Build(b, s, recorder, api, computed); } catch { return null; }
             lock (gate) { if (pending != null) Perf.Count("Partage · instantanés remplacés avant envoi"); pending = message; offeredAt = DateTime.Now; }
             wake.Set();
             Numbers(s);
+            return message;
         }
 
         // Sharing on but no team code: nothing is built nor read from the game, the screen says why.
@@ -186,14 +204,19 @@ namespace EnduranceManager.SimHub
         // the site connection keeps (the track's map, what was sent) is left alone. Null when nobody drives our car.
         // read: the game's API for the cars' numbers too (not in the replay tests, whose answers come from the recording).
         public JObject Local(byte[] b, Sample s, Recorder recorder, LmuApi api, Computed computed = null, bool read = true)
+            => LocalShared(b,s,recorder,api,computed,read,null);
+
+        internal JObject LocalShared(byte[] b, Sample s, Recorder recorder, LmuApi api, Computed computed, bool read, Snapshot shared)
         {
             if (s.Control < 0 || s.Control > 1) return null;
-            var snap = Build(b, s, recorder, api, computed, false);
+            var snap = shared ?? Build(b, s, recorder, api, computed, false);
             if (read) Numbers(s, false);
             var all = JObject.FromObject(snap.Top);
             all["v"] = 2;
             all["me"] = JObject.FromObject(snap.Me);
             all["field"] = JArray.FromObject(snap.Field);
+            // Local output has never included site map/XY fields. Modify only our JSON projection, not the shared snapshot.
+            if(shared!=null){all.Remove("map");foreach(var row in (JArray)all["field"]){row[24]=JValue.CreateNull();row[25]=JValue.CreateNull();}}
             // Local wall uses the identical full-precision calculation as the black box.
             all["wallTyreTemps"] = JArray.FromObject(s.Wheels.Select(w => w.Off ? (double?)null : R(BlackBoxPages.TyreTemperature(w.Temp, w.InnerIn, w.InnerMid, w.InnerOut), 1)).ToArray());
             all["wallBrakeTemps"] = JArray.FromObject(s.Wheels.Select(w => R(w.Brake, 1)).ToArray());
@@ -205,15 +228,29 @@ namespace EnduranceManager.SimHub
 
         // Lightweight local traffic only; no room calculations, no network sharing.
         // pitEntry: the game's official start of the pit lane (REST GetGameState.PitEntryDist), null when unknown.
-        public static object LocalTraffic(byte[] b, Sample s, double? pitEntry = null, BlackBoxRow[] relative = null)
+        public sealed class TrafficFieldCache
+        {
+            internal string Track;
+            internal int Session, Player;
+            internal double Length, Et;
+            internal double? Entry, Own;
+            internal List<object[]> Cars;
+            internal object Pit;
+            public void Clear(){Cars=null;Pit=null;Own=null;}
+        }
+
+        public static object LocalTraffic(byte[] b, Sample s, double? pitEntry = null, BlackBoxRow[] relative = null, TrafficFieldCache cache = null)
         {
             double length = F64(b, ScoringInfo + 88);
             if (!(length > 0) || double.IsInfinity(length)) return null;
+            double et = F64(b, ScoringInfo + 68);
+            if (double.IsNaN(et) || double.IsInfinity(et)) return null;
+            bool cached=cache?.Cars!=null && cache.Track==s.Track && cache.Session==s.Session && cache.Player==s.Id && cache.Length==length && cache.Et==et && cache.Entry==pitEntry;
             int count = Math.Max(0, Math.Min(I32(b, ScoringInfo + 104), MaxVehicles));
-            var cars = new List<object[]>(count);
-            double? own = null, farthestBox = null;
+            var cars = cached?cache.Cars:new List<object[]>(count);
+            double? own = cached?cache.Own:null, farthestBox = null;
             bool entryKnown = pitEntry >= 0 && pitEntry < length;
-            for (int i = 0; i < count; i++)
+            if(!cached)for (int i = 0; i < count; i++)
             {
                 int at = VehScoring + i * VehSize;
                 // mPitLapDist (+524, float): where each car's own pit box is along the lap. The farthest box after the
@@ -226,13 +263,14 @@ namespace EnduranceManager.SimHub
                 double vx = F64(b, at + 288), vy = F64(b, at + 296), vz = F64(b, at + 304), v = Math.Sqrt(vx * vx + vy * vy + vz * vz) * 3.6;
                 int id = I32(b, at);
                 if (id == s.Id) own = d;
-                cars.Add(new object[] { id, R(d, 1), b[at + 198] != 0, b[at + 505] == 1, (sbyte)b[at + 102], double.IsNaN(v) || double.IsInfinity(v) ? (double?)null : R(v, 1) });
+                // mPitState (+457), already used in Field(): 0 none, 1 asked, 2 entering, 3 stopped, 4 leaving.
+                // Append it to the local wall only; the existing six fields retain their indices.
+                cars.Add(new object[] { id, R(d, 1), b[at + 198] != 0, b[at + 505] == 1, (sbyte)b[at + 102], double.IsNaN(v) || double.IsInfinity(v) ? (double?)null : R(v, 1), b[at + 457] });
             }
             // Positions come from the scoring block (5 Hz): they carry its clock mCurrentET, never the 100 Hz telemetry
             // clock, so a frame whose positions did not move keeps the same time and the page skips it.
-            double et = F64(b, ScoringInfo + 68);
-            if (double.IsNaN(et) || double.IsInfinity(et)) return null;
-            var pit = entryKnown ? new { entry = R(pitEntry.Value, 1), boxes = farthestBox.HasValue ? R(farthestBox.Value, 1) : (double?)null } : null;
+            object pit = cached?cache.Pit:entryKnown ? new { entry = R(pitEntry.Value, 1), boxes = farthestBox.HasValue ? R(farthestBox.Value, 1) : (double?)null } : null;
+            if(!cached && cache!=null){cache.Track=s.Track;cache.Session=s.Session;cache.Player=s.Id;cache.Length=length;cache.Et=et;cache.Entry=pitEntry;cache.Own=own;cache.Cars=cars;cache.Pit=pit;}
             return new { track = s.Track, session = s.Session, et = R(et, 3), length, me = s.Id, dist = R(own ?? s.LapDist, 1), pit, yellow = s.UnderYellow == 1, sectors = s.SectorFlags, cars, relative, inputs = new[] { R(s.Throttle * 100, 1), R(s.BrakePedal * 100, 1), R(s.Steer * 100, 1), R(s.Speed, 1) } };
         }
 
@@ -250,7 +288,7 @@ namespace EnduranceManager.SimHub
         }
 
         // site: for the site (positions only when a page shows the map, the track's map once); else for this PC.
-        Snapshot Build(byte[] b, Sample s, Recorder recorder, LmuApi api, Computed computed, bool site = true)
+        internal Snapshot Build(byte[] b, Sample s, Recorder recorder, LmuApi api, Computed computed, bool site = true)
         {
             int count = Math.Min(I32(b, ScoringInfo + 104), MaxVehicles);
             double length = F64(b, ScoringInfo + 88);
@@ -279,7 +317,7 @@ namespace EnduranceManager.SimHub
                 }
                 field.Add(new object[]
                 {
-                    id, b[at + 199], Text(b, at + 200, 32), Text(b, at + 4, 32), vehicle, Number(id, vehicle), I16(b, at + 100), R(F64(b, at + 104), 1),
+                    id, b[at + 199], Text(b, at + 200, 32), driver, vehicle, Number(id, vehicle), I16(b, at + 100), R(F64(b, at + 104), 1),
                     b[at + 507] != 0 ? 2 : b[at + 198] != 0 ? 1 : 0, I16(b, at + 192), I16(b, at + 194), T(F64(b, at + 168)), T(F64(b, at + 144)),
                     T(F64(b, at + 152)), T(F64(b, at + 160)), T(F64(b, at + 128)), T(F64(b, at + 136)), T(F64(b, at + 176)), T(F64(b, at + 184)),
                     // The game's gaps are not sent: the site measures them on track (0 for a lapped car in LMU).
@@ -300,8 +338,10 @@ namespace EnduranceManager.SimHub
             bool hasEnergy = energyTracker.Observe(s);
             var session = recorder.Current;
             string profileKey = s.Track + "|" + s.Car;
-            if (session?.Trace != null && length > 100)
+            if (session?.Trace != null && length > 100 &&
+                (lastProfileTrace==null || !lastProfileTrace.TryGetTarget(out var oldTrace) || !ReferenceEquals(oldTrace,session.Trace) || lastProfileLength!=length || lastProfileKey!=profileKey))
             {
+                lastProfileTrace=new WeakReference<LapTrace>(session.Trace);lastProfileLength=length;lastProfileKey=profileKey;
                 var made = Profile(session.Trace, length);
                 if (made != null && (!profiles.TryGetValue(profileKey, out var known) || made[100] < known[100])) profiles[profileKey] = made;
             }
@@ -457,11 +497,11 @@ namespace EnduranceManager.SimHub
 
         // The message the plugin would send now for this copy of the game's memory (tests/Replay: the mur des stands
         // without the site, nothing sent).
-        internal string Message(byte[] b, Sample s, Recorder recorder, LmuApi api, Computed computed)
+        internal string Message(byte[] b, Sample s, Recorder recorder, LmuApi api, Computed computed, Snapshot shared = null)
         {
             List<object[]> moments;
             lock (gate) { moments = frames; frames = new List<object[]>(); }
-            return Encode(Build(b, s, recorder, api, computed), moments);
+            return Encode(shared ?? Build(b, s, recorder, api, computed), moments);
         }
 
         // What the site says: {type:'mode', watch, map} or {type:'full'}.

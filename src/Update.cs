@@ -1,6 +1,6 @@
 // Mise à jour du plugin, toute dans SimHub (22/11/2026, maquette validée par Nathan) : le site publie la dernière version
 // (/downloads/simhub/v0/plugin.json : version, taille, empreinte, changements ; la DLL à côté). Une petite fenêtre
-// (UpdateWindow.cs) l'annonce avec ses changements ; « Mettre à jour » télécharge la DLL, la vérifie, la met à la place
+// (ecran/index.html) l'annonce dans le plugin avec ses changements ; « Mettre à jour » télécharge la DLL, la vérifie, la met à la place
 // de celle de SimHub (Windows laisse renommer une DLL chargée), puis SimHub se ferme et revient tout seul. Aucune fenêtre
 // noire ; Windows demande les droits seulement si le dossier de SimHub l'exige. Jamais pendant que le pilote roule.
 using System;
@@ -19,7 +19,6 @@ namespace EnduranceManager.SimHub
     {
         readonly HttpClient client;
         readonly string folder;
-        readonly Func<string> channelSetting;
         readonly IDictionary<string, (string X, string Y)> keys;
         DateTime checkedAt = DateTime.MinValue;
         int busy, installing;
@@ -35,7 +34,7 @@ namespace EnduranceManager.SimHub
             get
             {
                 string commit = Commit;
-                return Current.ToString(3) + (commit.Length > 0 ? " (" + (commit.Length > 7 ? commit.Substring(0, 7) : commit) + ")" : "");
+                return Current.ToString(3) + (BuildEdition.Developer ? " DEV" : "") + (commit.Length > 0 ? " (" + (commit.Length > 7 ? commit.Substring(0, 7) : commit) + ")" : "");
             }
         }
 
@@ -70,20 +69,17 @@ namespace EnduranceManager.SimHub
         public volatile string Error;
         public volatile bool CheckSucceeded;
         public volatile string CheckError;
-        // The channel and site the last check used ("stable" / "beta").
-        public string ChannelName { get; private set; } = "stable";
         // The previous version kept by the last update, to go back to it (« Revenir à la version précédente »).
         public string Backup => Path.Combine(folder, "precedente", DllName);
         // After an update: did the DLL SimHub loaded match the one expected? null when there was no update to check.
         public static string LastInstall { get; private set; }
 
-        // channel: the setting (« stable », « beta » or empty = from the link). transport and keys: for the tests.
-        public Updater(string home, Func<string> channel = null, HttpMessageHandler transport = null, IDictionary<string, (string X, string Y)> keys = null)
+        // transport and keys: for the tests.
+        public Updater(string home, HttpMessageHandler transport = null, IDictionary<string, (string X, string Y)> keys = null)
         {
             folder = Path.Combine(home, "update");
-            channelSetting = channel ?? (() => null);
             this.keys = keys ?? UpdateTrust.Production;
-            // No redirect is followed: an update comes from the two sites themselves, or not at all.
+            // No redirect is followed: an update comes from the official site itself, or not at all.
             client = new HttpClient(new Perf.SiteHandler(transport)) { Timeout = TimeSpan.FromSeconds(60) };
         }
 
@@ -96,7 +92,6 @@ namespace EnduranceManager.SimHub
             .Select(c => new Change { Type = (string)c["type"] ?? "mieux", Text = (string)c["text"] ?? "", Page = (string)c["page"] })
             .Where(c => c.Text.Length > 0).ToList();
 
-        string Site(LinkCode code) { ChannelName = UpdateTrust.Channel(channelSetting(), code); return UpdateTrust.Site(ChannelName); }
 
         // One file of the update folder, from an allowed site only, no redirect, at most max bytes.
         byte[] Fetch(string url, long max)
@@ -125,7 +120,7 @@ namespace EnduranceManager.SimHub
             }
         }
 
-        // The signed manifest of the channel, verified (UpdateTrust.Verify). Without any trusted key (Nathan's choice,
+        // The signed manifest of the official site, verified (UpdateTrust.Verify). Without any trusted key (Nathan's choice,
         // 01/12/2026: « faire confiance au site »), plugin.json of the allowed site stands for it: version, size and
         // fingerprint are still checked against the DLL downloaded, on disk and in SimHub's folder.
         UpdateTrust.Manifest Manifest(string site, out List<Change> changes)
@@ -133,12 +128,12 @@ namespace EnduranceManager.SimHub
             if (keys == null || keys.Count == 0)
             {
                 var info = JObject.Parse(Encoding.UTF8.GetString(Fetch(site + Channel + "plugin.json", UpdateTrust.MaxManifest)).TrimStart('\uFEFF'));
-                var announced = UpdateTrust.FromSite(info, ChannelName);
+                var announced = UpdateTrust.FromSite(info);
                 changes = Read(info["changes"]);
                 return announced;
             }
             string envelope = Encoding.UTF8.GetString(Fetch(site + Channel + "manifeste.json", UpdateTrust.MaxManifest)).TrimStart('\uFEFF');
-            var manifest = UpdateTrust.Verify(envelope, ChannelName, keys);
+            var manifest = UpdateTrust.Verify(envelope, keys);
             var payload = JObject.Parse(Encoding.UTF8.GetString(Convert.FromBase64String((string)JObject.Parse(envelope)["payload"]))) ;
             changes = Read(payload["changes"]);
             return manifest;
@@ -147,6 +142,7 @@ namespace EnduranceManager.SimHub
         // At most once an hour, aside: a slow site never holds up anything. Never throws.
         public void Check(LinkCode code, bool force = false)
         {
+            if(BuildEdition.Developer){ CheckError = "Canal DEV : installer uniquement le ZIP DEV de GitHub."; CheckSucceeded=true; return; }
             if (!force && DateTime.Now - checkedAt < TimeSpan.FromHours(1)) return;
             if (Interlocked.Exchange(ref busy, 1) == 1) return;
             checkedAt = DateTime.Now;
@@ -156,7 +152,8 @@ namespace EnduranceManager.SimHub
         // The check itself (also for the tests, on the calling thread).
         public void CheckNow(LinkCode code)
         {
-            string site = Site(code);
+            if(BuildEdition.Developer){ CheckError = "Canal DEV : installer uniquement le ZIP DEV de GitHub."; CheckSucceeded=true; return; }
+            string site = PublicSite;
             try
             {
                 try
@@ -243,7 +240,7 @@ namespace EnduranceManager.SimHub
                 catch (Exception e)
                 {
                     Report.Error("Mise à jour", e);
-                    Error = "La mise à jour n'a pas marché (" + Plain(e) + "). Rien n'a changé.";
+                    Error = Phase == "redemarrage" ? "DLL installée, mais redémarrage impossible (" + Plain(e) + "). Ferme puis relance SimHub." : "La mise à jour n'a pas marché (" + Plain(e) + "). Rien n'a changé.";
                     Phase = null;
                     installing = 0;
                 }
@@ -255,7 +252,8 @@ namespace EnduranceManager.SimHub
         // that fails puts the previous DLL back. Returns the version installed.
         public Version Prepare(LinkCode code, string target)
         {
-            string site = Site(code);
+            if(BuildEdition.Developer) throw new UpdateRefused("Le canal DEV ne peut pas installer une version publique.");
+            string site = PublicSite;
             var manifest = Manifest(site, out var changes);
             // Never an older or the same version: a replayed old manifest cannot take a pilot back.
             if (Full(manifest.Version) <= Full(Current)) throw new UpdateRefused("version " + manifest.Version.ToString(3) + " pas plus récente que la " + Current.ToString(3));
@@ -292,9 +290,10 @@ namespace EnduranceManager.SimHub
         }
 
         // « Revenir à la version précédente »: the DLL kept by the last update goes back, checked the same way.
-        public bool CanRollBack => File.Exists(Backup);
+        public bool CanRollBack => !BuildEdition.Developer && File.Exists(Backup);
         public void RollBack(Action quit)
         {
+            if(BuildEdition.Developer) throw new UpdateRefused("Retour de version DEV par ZIP uniquement.");
             if (Interlocked.Exchange(ref installing, 1) == 1) return;
             Error = null;
             Phase = "redemarrage";
@@ -313,20 +312,40 @@ namespace EnduranceManager.SimHub
                 catch (Exception e)
                 {
                     Report.Error("Retour à la version précédente", e);
-                    Error = "Retour impossible (" + Plain(e) + "). Rien n'a changé.";
+                    Error = "Retour ou redémarrage impossible (" + Plain(e) + "). Vérifie la version après relance.";
                     Phase = null;
                     installing = 0;
                 }
             });
         }
 
-        // SimHub closes and a hidden PowerShell starts it again once it is gone.
-        static void Restart(Action quit)
+        // A separate watchdog waits for the exact old process (not merely the window). Allow graceful
+        // shutdown first; if SimHub remains in the tray or hangs, stop only this PID and creation time.
+        // Never start the replacement if the original process has not exited.
+        public static string RestartScript(int pid, long startedUtcTicks, string executable, string log, int graceMs = 30000)
         {
-            var simhub = Process.GetCurrentProcess();
-            Hidden(Script(
-                $"Wait-Process -Id {simhub.Id} -Timeout 90 -ErrorAction SilentlyContinue",
-                $"Start-Process -FilePath {Quote(simhub.MainModule.FileName)} -WorkingDirectory {Quote(Path.GetDirectoryName(simhub.MainModule.FileName))}"), admin: false);
+            return Script(
+                "$ErrorActionPreference = 'Stop'",
+                $"$log = {Quote(log)}",
+                "function Write-RestartLog($message) { try { Add-Content -LiteralPath $log -Value ((Get-Date -Format o) + ' ' + $message) } catch {} }",
+                "try { " +
+                $"$p = $null; try {{ $p = [System.Diagnostics.Process]::GetProcessById({pid}) }} catch [System.ArgumentException] {{}}; " +
+                $"if ($null -ne $p) {{ try {{ $null = $p.Handle; $same = $p.StartTime.ToUniversalTime().Ticks -eq {startedUtcTicks} }} catch {{ if ($p.HasExited) {{ $same = $false }} else {{ throw }} }}; " +
+                $"if ($same -and -not $p.WaitForExit({graceMs})) {{ Write-RestartLog 'Arrêt forcé du processus SimHub après fermeture normale'; try {{ $p.Kill() }} catch {{ if (-not $p.HasExited) {{ throw }} }}; if (-not $p.WaitForExit(15000)) {{ throw 'SimHub est toujours actif' }} }}; $p.Dispose() }}; " +
+                $"Start-Process -FilePath {Quote(executable)} -WorkingDirectory {Quote(Path.GetDirectoryName(executable))} -ErrorAction Stop; Write-RestartLog 'SimHub relancé' " +
+                "} catch { Write-RestartLog ('Redémarrage impossible : ' + $_.Exception.Message); exit 1 }");
+        }
+
+        void Restart(Action quit)
+        {
+            using (var simhub = Process.GetCurrentProcess())
+            {
+                string script = RestartScript(simhub.Id, simhub.StartTime.ToUniversalTime().Ticks, simhub.MainModule.FileName, Path.Combine(folder, "redemarrage.log"));
+                using (var helper = Hidden(script, admin: false))
+                {
+                    if (helper == null) throw new IOException("impossible de lancer le processus de redémarrage");
+                }
+            }
             Thread.Sleep(600);
             quit();
         }

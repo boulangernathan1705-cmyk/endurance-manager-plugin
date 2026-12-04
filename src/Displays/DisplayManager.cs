@@ -26,6 +26,7 @@ namespace EnduranceManager.SimHub
         Screen[] screens = new Screen[0];
         DateTime nextScreens;
         bool stopped;
+        readonly TrackEntry trackEntry = new TrackEntry();
 
         public DisplayManager(EnduranceManagerPlugin plugin, Dispatcher dispatcher)
         {
@@ -37,7 +38,9 @@ namespace EnduranceManager.SimHub
 
         public static DisplayAssignment[] Validate(DisplayAssignment[] input) => DisplayPlan.Validate(input);
 
-        DisplayAssignment[] Config => plugin.Settings.Displays ?? new DisplayAssignment[0];
+        DisplayAssignment[] Config => plugin.Settings.Displays ?? Array.Empty<DisplayAssignment>();
+        DisplayAssignment[] lastAutoConfig,autoAssignments=Array.Empty<DisplayAssignment>();
+        DisplayAssignment[] Automatic(){var config=Config;if(!ReferenceEquals(lastAutoConfig,config)){lastAutoConfig=config;autoAssignments=config.Where(a=>a.AutoTrack&&!string.IsNullOrEmpty(a.Monitor)).ToArray();}return autoAssignments;}
         bool Enabled(string tool)
         {
             if (tool == "wall") return plugin.Settings.Wall && plugin.WallServer?.Running == true;
@@ -95,6 +98,11 @@ namespace EnduranceManager.SimHub
                 Refresh();
             });
         }
+
+        public void FromButton(bool launch, string tool = "all") => dispatcher.BeginInvoke(new Action(() => {
+            try { if (launch) Launch(tool); else Close(tool); }
+            catch (Exception e) { Report.Error("Commande cockpit", e); }
+        }), DispatcherPriority.Background);
 
         public void Close(string tool)
         {
@@ -180,7 +188,12 @@ namespace EnduranceManager.SimHub
         {
             if (stopped) return;
             try {
-                if (wanted.Count>0 && DateTime.UtcNow>=nextScreens) Scan();
+                var nowUtc = DateTime.UtcNow;
+                var automatic = Automatic();
+                if (automatic.Length == 0) trackEntry.Reset();
+                else if (trackEntry.Update(plugin.CockpitOnTrack, nowUtc))
+                    foreach (var a in automatic.Where(a=>Enabled(a.Tool))) { errors.Remove(a.Tool); wanted.Add(a.Tool); }
+                if (wanted.Count>0 && nowUtc>=nextScreens) Scan();
                 foreach (var key in wanted.ToArray()) {
                     var a=Config.FirstOrDefault(x=>x.Tool==key);
                     if (a==null || !Enabled(key)) { wanted.Remove(key); CloseWindow(key); continue; }
@@ -193,9 +206,9 @@ namespace EnduranceManager.SimHub
                                 NativeWindow created=null;
                                 var view=WebScreen.Make(plugin.WallServer.LocalUrl, ()=>dispatcher.BeginInvoke(new Action(()=> {
                                     if(created!=null && windows.TryGetValue(key,out var current) && ReferenceEquals(current,created))
-                                        Failed(key,"WebView2 indisponible · utilise l’ancien mur");
+                                        Failed(key,"WebView2 indisponible · ouvre le mur dans Affichages > Mur des stands pilote");
                                 })));
-                                if (view==null) { Failed(key,"WebView2 indisponible · utilise l’ancien mur"); continue; }
+                                if (view==null) { Failed(key,"WebView2 indisponible · ouvre le mur dans Affichages > Mur des stands pilote"); continue; }
                                 w=created=new NativeWindow("Endurance Manager · Mur",view);
                                 windows[key]=w;
                             }
@@ -215,9 +228,11 @@ namespace EnduranceManager.SimHub
                     } catch(Exception e) { Report.Error("Affichage "+key,e); Failed(key,e.Message); }
                 }
             } catch(Exception e) { Report.Error("Gestionnaire d'écrans",e); }
-            timer.Interval=TimeSpan.FromMilliseconds(wanted.Any(k=>k.StartsWith("rotary"))?100:500);
-            if(wanted.Count>0 && !timer.IsEnabled)timer.Start();
-            else if(wanted.Count==0)timer.Stop();
+            var interval=TimeSpan.FromMilliseconds(wanted.Any(k=>k.StartsWith("rotary"))?100:500);
+            if(timer.Interval!=interval)timer.Interval=interval;
+            bool needed = wanted.Count>0 || Automatic().Length>0;
+            if(needed && !timer.IsEnabled)timer.Start();
+            else if(!needed)timer.Stop();
         }
 
         public void Stop()
@@ -231,7 +246,8 @@ namespace EnduranceManager.SimHub
         sealed class NativeWindow : Window
         {
             readonly FrameworkElement element;
-            string lastRows, lastPlacement;
+            string lastRows;
+            (int,int,int,int)? lastPlacement;
             public NativeWindow(string title, FrameworkElement content)
             {
                 Title=title; element=content; Content=content is StackPanel ? new Viewbox { Stretch=Stretch.Uniform,Child=content } : content;
@@ -263,14 +279,14 @@ namespace EnduranceManager.SimHub
             {
                 var b=s.Bounds;
                 var (x,y,w,h)=DisplayPlan.Place(b.X,b.Y,b.Width,b.Height,corner,full,rows,identify,offsetX,offsetY,scale);
-                var place=x+":"+y+":"+w+":"+h;
+                var place=(x,y,w,h);
                 bool wasVisible=IsVisible;
                 if(!wasVisible) {
                     var handle=new WindowInteropHelper(this).EnsureHandle();
                     SetWindowPos(handle,new IntPtr(-1),x,y,w,h,0x0010);
                     Show();
                 }
-                if(!wasVisible || place!=lastPlacement) {
+                if(!wasVisible || !lastPlacement.HasValue || !lastPlacement.Value.Equals(place)) {
                     if(!SetWindowPos(new WindowInteropHelper(this).Handle,new IntPtr(-1),x,y,w,h,0x0010|0x0040))
                         throw new InvalidOperationException("Impossible de placer la fenêtre sur cet écran.");
                     lastPlacement=place;

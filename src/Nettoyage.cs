@@ -10,6 +10,7 @@ using System;
 using System.Collections;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 
 namespace EnduranceManager.SimHub
 {
@@ -20,14 +21,19 @@ namespace EnduranceManager.SimHub
         // Only FMT companion's (Nathan 24/11 : « retirer que les touches FMT ») : the « EM - … » links stay.
         static bool Ours(object item) => Member(item, "TargetRole") is string role && role.StartsWith("FMT - ", StringComparison.OrdinalIgnoreCase);
 
+        static int cleaning;
+        public static bool Busy=>Volatile.Read(ref cleaning)!=0;
         public static object Run(EnduranceManagerPlugin plugin)
         {
+            if(Interlocked.Exchange(ref cleaning,1)!=0)return new {ok=false,message="Maintenance déjà en cours."};
             try
             {
                 var page = plugin.CompanionPage;
                 bool fmt = plugin.Companion.Running;
-                if (fmt) page.Act("bbBackup", null, false);
-                if (fmt) page.Act("bbUndo", null, false);
+                if(!fmt)return new {ok=false,message="Moteur FMT arrêté : aucune liaison n’a été retirée."};
+                // Full recoverable snapshot before the existing destructive action.
+                Repartir.BackupForMaintenance(plugin);
+                if(!page.UndoForCleanup(out string reason))return new {ok=false,message=reason+" Sauvegarde conservée."};
                 int unlinked = 0, removed = 0;
                 string error = null;
                 void Clean()
@@ -70,6 +76,7 @@ namespace EnduranceManager.SimHub
                 };
             }
             catch (Exception e) { return new { ok = false, message = "Nettoyage interrompu : " + (e.InnerException ?? e).Message }; }
+            finally { Volatile.Write(ref cleaning,0); }
         }
 
         static int Depth(Type type) { int depth = 0; for (; type != null; type = type.BaseType) depth++; return depth; }

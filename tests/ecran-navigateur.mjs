@@ -28,8 +28,8 @@ const rows = [
 ];
 const state = (over = {}) => Object.assign({
   version: '0.3.0', build: '0.3.0-beta.1', update: null, commit: 'abc1234',
-  upd: { changes: [], phase: null, error: null, checkedOk: true, checkError: null, manual: false, channel: 'stable', rollback: true, last: 'Version 0.3.0 installée et vérifiée.' },
-  installed: [], go: { n: 0, page: null }, guideDone: true, guideFinished: true,
+  upd: { changes: [], phase: null, error: null, checkedOk: true, checkError: null, manual: false, rollback: true, last: 'Version 0.3.0 installée et vérifiée.' },
+  installed: [], go: { n: 0, page: null }, guideDone: true, guideFinished: true, commandMethod:'existing',
   setup: { dash: { at: '2026-11-28 21:10', stale: false }, deck: { at: '2026-11-28 21:12', stale: false }, deckImported: { at: '2026-11-28 21:15', stale: true } },
   deck: { app: '7.6.1', appOk: true, running: true, plugin: '1.4.2', simhub: '9.13.7', simhubOk: true, installer: true, exported: '28/11 21:14', fingerprint: 'aaaaaaaaaaaa' },
   sync: { waiting: 2, held: 1, lastSent: '28/11 20:58', lastRefusal: null, reports: { on: true, waiting: 3, held: 0, refused: 1, lastRefusal: '(403) module coupé', lastSent: '20:40' } },
@@ -53,6 +53,7 @@ const state = (over = {}) => Object.assign({
     { name: '8a écran · construire l\'état · léger + commandes sans la liste', count: 266, avg: 3.2, min: 1.1, p50: 2.9, p90: 5, p95: 6.1, p99: 9.8, max: 12.4 },
     { name: '9a commandes FMT · attente du fil de SimHub', count: 120, avg: 21.3, min: 0.4, p50: 18.2, p90: 50, p95: 61.5, p99: 151.2, max: 193.6 },
     { name: '13 API LMU · temps de réponse', count: 431, avg: 2.1, min: 0.6, p50: 1.4, p90: 3.9, p95: 5.2, p99: 12.5, max: 31 }] },
+  benchmark:{phase:'idle',scenarios:[{id:'A',name:'Accueil',seconds:120,game:'LMU fermé',instructions:'Ouvre Accueil'},{id:'D',name:'Mur des stands',seconds:300,game:'LMU en piste',instructions:'Ouvre le mur pilote'}],history:[]},
   site: { state: 'ok', title: 'Connecté', detail: 'Max · FMT · endurance-manager.app · dernier envoi à 20:58', linked: true, verified: true, status: 'ok', checkedAt: '21:00', origin: 'https://endurance-manager.app' },
   game: { state: 'idle', title: 'Ouvert', detail: 'Au menu ou au garage' },
   modules: { relais: true, profils: true, bb: true, mur: true, memo: true, equipe: true, dev: true },
@@ -62,31 +63,34 @@ const state = (over = {}) => Object.assign({
   deckDiagnostic: { wiper: 0, garageLevel: 4, garageText: '80 kW', regenSource: 'lu en sortie des stands à 20:51:12', regenNote: 'LMU met à jour la recharge au stand et en sortie des stands seulement.', rawRegen: 0, motorState: 2 },
   bb: { running: true, pending: false, status: 'Démarré', buttons: { busy: false, status: null, backup: null }, page: {
     rows, version: '0.5', writes: true, test: null, checks: [{ ok: true, text: 'Commandes lues' }],
-    lmu: { connected: true, menu: true, version: '1.2', readOnly: null, notice: null },
+    lmu: { connected: true, controls: true, menu: true, version: '1.2', readOnly: null, notice: null },
     mapper: { ready: true, roles: 40, status: null }, output: { usable: true, name: 'vJoy 1', bridge: false }, prepare: { summary: null, busy: false, log: [] } } },
   mur: { running: true, address: 'http://192.168.1.23:8686/?k=AbCdEfGhJk', local: 'http://localhost:8686/', network: 'http://192.168.1.23:8686/?k=AbCdEfGhJk', serving: 1, status: 'Mur prêt.' },
   memo: 'Dernière séance : Le Mans, 18 tours.', equipe: 'Partage actif · dernier envoi à 21:00:01', dev: 'Journal en cours.', recording: false, record: 'Coupé.',
+  pitEnabled:true, pitProgress:{track:'Le Mans',entries:12,exits:9,maps:1,sessions:1,cars:3,humanEntries:2,humanExits:1,families:[{name:'Hypercar',entries:7,exits:6},{name:'LMP2',entries:5,exits:3},{name:'LMP3',entries:0,exits:0},{name:'GT',entries:0,exits:0}],complete:false}, pitRecording:false,
   profiles: { car: 'Porsche 963', track: 'Le Mans', tracks: ['Le Mans'], here: 'Le Mans', other: false, driving: false, active: 'Sec', wet: 0, notes: [],
     applying: null, result: 'partiel', resultMs: 2300, savedAt: '20:59:01', saveError: null, loadNote: null,
     slots: [{ i: 0, name: 'Sec', active: true, drive: [{ k: 'TC', v: '5' }, { k: 'ABS', v: '4' }], pit: [] }, { i: 1, name: 'Inter', active: false, drive: [], pit: [] }, { i: 2, name: 'Pluie', active: false, drive: [], pit: [] }] },
 }, over);
 
 // The fake plugin: /etat answers the current state (or hangs when asked to), /action records what it got.
-let current = state(), hang = false, visit = 0;
+let current = state({guideFinished:false}), hang = false, visit = 0;
 const actions = [], queries = [];
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/etat') {
     queries.push(url.search);
     if (hang) return; // never answered: the page must give up by itself
-    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(current)); return;
+    const q=url.searchParams; const perf=current.perf; const next={...current,perf:q.has('perf')||q.has('guided')?perf:perf?.on?{on:true}:null};
+    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(next)); return;
   }
   if (url.pathname === '/action') {
     let body = ''; req.on('data', (c) => { body += c; });
-    req.on('end', () => { const a = JSON.parse(body); actions.push(a); let result={ok:true}; if(a.do==='rotaryLearn'){const ticket=current.rotary.capture.ticket+1;current.rotary.capture={ticket,armed:false,property:'InputStatus.JoystickPlugin.GT_Neo_B01'};result.ticket=ticket;} if(a.do==='displaySave')current.displays.config=a.config; if(a.do==='displayLaunch')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'&&current.displays.config.some(c=>c.Tool===t.id&&c.Monitor)){t.wanted=true;t.running=true;}}); if(a.do==='displayClose')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'){t.wanted=false;t.running=false;}}); if(a.do==='rotarySave')current.rotary.config=a.config; if(a.do==='rotaryCancel')current.rotary.capture={ticket:current.rotary.capture.ticket,armed:false,property:null}; setTimeout(() => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(result)); }, a.do === 'slow' ? 400 : 150); });
+    req.on('end', () => { const a = JSON.parse(body); actions.push(a); let result={ok:true}; if(a.do==='commandMethod')current.commandMethod=a.method;if(a.do==='zero'){if(a.confirm!==true)result={ok:false};else {current.commandMethod='existing';current.bb.buttons={busy:true,status:'Sauvegarder…',backup:null};delete current.setup.bb;}} if(a.do==='rotaryLearn'){const ticket=current.rotary.capture.ticket+1;current.rotary.capture={ticket,armed:false,property:'InputStatus.JoystickPlugin.GT_Neo_B'+String(ticket).padStart(2,'0')};result.ticket=ticket;} if(a.do==='pitrecord')current.pitEnabled=a.on; if(a.do==='bbCheck')current.bb.page.rows=current.bb.page.rows.map(r=>r.id===a.id?{...r,on:a.on}:r); if(a.do==='setup'&&a.on)current.setup[a.key]={at:'maintenant',stale:false}; if(a.do==='displaySave')current.displays.config=a.config; if(a.do==='displayLaunch')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'&&current.displays.config.some(c=>c.Tool===t.id&&c.Monitor)){t.wanted=true;t.running=true;}}); if(a.do==='displayClose')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'){t.wanted=false;t.running=false;}}); if(a.do==='rotarySave')current.rotary.config=a.config; if(a.do==='rotaryCancel')current.rotary.capture={ticket:current.rotary.capture.ticket,armed:false,property:null}; setTimeout(() => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(result)); }, a.do === 'slow' ? 400 : 150); });
     return;
   }
   const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+  if(file.startsWith('fonts/')) { try {const data=readFileSync(new URL('../mur/'+file,root));res.writeHead(200,{'content-type':'font/woff2'});res.end(data);} catch {res.writeHead(404);res.end();} return; }
   try { const data = readFileSync(new URL(file, root)); res.writeHead(200, { 'content-type': file.endsWith('.html') ? 'text/html; charset=utf-8' : file.endsWith('.svg') ? 'image/svg+xml' : 'image/jpeg' }); res.end(data); }
   catch { res.writeHead(404); res.end(); }
 });
@@ -99,7 +103,7 @@ const browser = await chromium.launch();
 const failures = [];
 const check = (ok, text) => { console.log((ok ? 'OK    ' : 'ÉCHEC ') + text); if (!ok) failures.push(text); };
 try {
-  const pages = ['home', 'commands', 'team', 'settings', 'support', 'relais', 'profils', 'bb', 'deck', 'rotary', 'displays', 'mur', 'memo', 'equipe', 'site', 'diagnostic', 'guide', 'dev', 'souci', 'maj'];
+  const pages = ['home', 'commands', 'team', 'teamwall', 'settings', 'support', 'relais', 'profils', 'bb', 'deck', 'rotary', 'displays', 'mur', 'memo', 'equipe', 'site', 'diagnostic', 'guide', 'dev', 'souci', 'maj'];
   for (const width of [1280, 860]) {
     const page = await browser.newPage({ viewport: { width, height } });
     const errors = [];
@@ -120,17 +124,23 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 820 } });
   await page.goto(at('home'));
   await page.waitForSelector('#main .page');
+  check(await page.locator('[data-pitcard]').count()===0 && await page.locator('#nav [data-go="collecte"]').count()===0,'accueil pilote : pas de bloc collecte ni onglet développeur');
+  check(!queries.at(-1)?.includes('pit=1'),'accueil : pas de lecture des compteurs détaillés');
   // Setup: dash confirmed, deck steps « à refaire » (profile exported again since the import).
   check(await page.locator('#nav .nv').count()===5,'navigation : cinq entrées principales');
   const home = await page.textContent('#main');
   check(/Affichage placé/.test(home) && /réimporte/.test(home) && /sur \d+ prêt/.test(home), 'accueil : suivi de configuration (confirmé, à refaire, progression)');
-  // « C'est fait » goes to the plugin, once, even on a double click.
+  await page.waitForFunction(()=>document.querySelector('#main')?.textContent.includes('Essayer les boutons dans LMU, puis confirmer'));
+  check(await page.locator('[data-setup="bb"][data-on="1"]').count()===0,'accueil : associations détectées sans confirmation automatique ni reconfiguration forcée');
+  // Optional confirmation from the command page, no write to LMU.
+  await page.goto(at('bb')); await page.waitForSelector('[data-setup="bb"][data-on="1"]');
   actions.length = 0;
   const done = page.locator('button[data-setup="bb"][data-on="1"]');
   await done.dblclick();
   await page.waitForTimeout(400);
   check(actions.filter((a) => a.do === 'setup' && a.key === 'bb').length === 1, 'double clic sur « C’est fait » : une seule action envoyée');
 
+  await page.goto(at('home')); await page.waitForSelector('#main .page');
   // A reading that never comes back is dropped after its deadline, and the screen says so.
   hang = true;
   await page.waitForTimeout(6500);
@@ -140,6 +150,19 @@ try {
   await page.waitForTimeout(2500);
   check(await page.evaluate(() => !document.querySelector('#main .note[role=alert]')), 'retour du plugin : l’avertissement disparaît');
 
+  // Update notification is in the plugin DOM, dismissible, never forced during driving.
+  current=state({update:'0.4.4',upd:{...state().upd,changes:[{type:'corrige',text:'Test'}]}});
+  await page.goto(at('home'));
+  await page.waitForSelector('#updateOverlay [data-later]');
+  check(await page.locator('#updateOverlay [role="dialog"]').count()===1,'mise à jour : notification intégrée à la page');
+  await page.click('#updateOverlay [data-later]');
+  check(await page.locator('#updateOverlay [role="dialog"]').count()===0,'mise à jour : Plus tard masque le dialogue');
+  current.game={state:'ok',title:'En piste',detail:''};
+  await page.goto(at('home')); await page.waitForSelector('#main .page');
+  check(await page.locator('#updateOverlay [role="dialog"]').count()===0,'mise à jour : aucun dialogue en piste');
+  current=state();
+  await page.goto(at('maj')); await page.waitForSelector('#main .page');
+  check(await page.locator('[data-channel]').count()===0 && await page.locator('[data-arm="rollback"]').count()===1,'mises à jour : aucun choix de canal, retour arrière conservé');
   // Commands: filters « À configurer » (TC+) and « Sans bouton associé » (TC+, ABS+).
   await page.goto(at('bb'));
   await page.waitForSelector('[data-bbfilter="todo"]');
@@ -150,23 +173,94 @@ try {
   list = await page.textContent('#bblist');
   check(/TC \+/.test(list) && /ABS \+/.test(list) && !/Carburant/.test(list), 'Commandes : filtre « Sans bouton associé »');
 
-  // Rotary: four independent selectors, a user-defined label, and explicit capture confirmation.
-  await page.goto(at('rotary'));
-  await page.waitForSelector('[data-rot-count]');
-  await page.selectOption('[data-rot-count]', '4');
-  check(await page.locator('[data-rot-open]').count()===4 && await page.locator('[data-rot-size]').count()===1, 'rotary : quatre sélecteurs, un seul éditeur ouvert');
-  await page.selectOption('[data-rot-count]', '1');
-  await page.selectOption('[data-rot-size="0"]', '2');
-  check(await page.locator('[data-rot-field="Label"]').count()===1 && !await page.locator('[data-rot-field="Input"]').isVisible(),'rotary : une position à la fois et saisie technique masquée');
+  // A checkbox changes only the selection, never removes the command from the catalogue.
+  await page.click('[data-bbfilter="selected"]');
+  await page.locator('[data-bbcheck="car.tc"]').uncheck();
+  await page.waitForFunction(()=>document.querySelector('[data-bbcheck="car.tc"]')?.checked===false);
+  check(await page.locator('[data-bbcheck="car.tc"]').count()===1,'commande décochée : reste visible même depuis un filtre');
+  await page.click('[data-bbfilter="unselected"]');
+  check(await page.locator('[data-bbcheck="car.tc"]').count()===1,'commande décochée : retrouvée dans Non sélectionnées');
+  await page.locator('[data-bbcheck="car.tc"]').check();
+  await page.waitForFunction(()=>document.querySelector('[data-bbcheck="car.tc"]')?.checked===true);
+  check(await page.locator('[data-bbcheck="car.tc"]').count()===1,'commande recochée : reste visible');
+  await page.click('[data-bbfilter="all"]'); await page.fill('#bbq','Caméra suivante');
+  check(await page.locator('[data-bbcheck="cam.next"]').count()===1,'recherche : retrouve une commande non sélectionnée dans une autre famille');
+  await page.fill('#bbq','');
+  const online=current; current=state(); current.bb.page={...current.bb.page,lmu:{...current.bb.page.lmu,connected:false,controls:false,menu:false},prepare:{busy:false,summary:'Préparation arrêtée : An error occurred while sending the request.',log:[]},rows:rows.map(r=>({...r,buttons:r.id==='car.tc'?['B33']:r.buttons}))};
+  await page.goto(at('bb')); await page.waitForSelector('[data-bbmore]'); await page.locator('[data-bbmore] summary').click();
+  check(await page.locator('[data-bb="bbPrepare"]').isDisabled() && /0/.test(await page.locator('[data-bbfilter="todo"]').textContent()) && /LMU non vérifiable/.test(await page.locator('#main').textContent()) && !/An error occurred/.test(await page.locator('#main').textContent()),'LMU fermé : aucune fausse préparation, aucun ancien message anglais');
+  await page.click('[data-bbtab="Voiture"]');
+  check(/B33/.test(await page.locator('#bblist').textContent()),'LMU fermé : association existante conservée');
+  await page.click('[data-bbfilter="todo"]');check(/Rien dans ce filtre/.test(await page.locator('#bblist').textContent()),'LMU fermé : filtre exclut les inconnues');
+  current=online; await page.goto(at('bb')); await page.waitForSelector('[data-bbmore]'); await page.locator('[data-bbmore] summary').click();
+  check(await page.locator('[data-bb="bbPrepare"]').isDisabled(),'pas de préparation par défaut des fonctions sans bouton');
+  await page.click('[data-bbscope="selected"]');check(await page.locator('[data-bb="bbPrepare"]').isEnabled(),'LMU lisible : préparation du catalogue explicitement choisie');
+  // A new pilot makes a choice, not a destructive action. Old confirmed pilots bypass the choice.
+  current=state({commandMethod:null}); actions.length=0;
+  await page.goto(at('bb'));await page.waitForSelector('[data-command-start]');
+  check(!actions.some(a=>a.do==='zero'||a.do==='bbPrepare'),'configuration initiale : aucune écriture automatique');
+  await page.click('[data-command-choice="reset"]');await page.click('[data-command-continue]');await page.waitForSelector('[data-command-reset]');
+  check(actions.some(a=>a.do==='commandMethod'&&a.method==='reset')&&!actions.some(a=>a.do==='zero'),'configuration initiale : choisir zéro ne supprime rien');
+  await page.click('[data-command-reset]');await page.waitForSelector('[data-command-reset-cancel]');
+  check(!actions.some(a=>a.do==='zero'),'configuration initiale : premier clic non destructif');
+  await page.click('[data-command-reset-cancel]');
+  await page.click('[data-command-reopen]');await page.click('[data-command-choice="keep"]');await page.click('[data-command-continue]');
+  await page.waitForSelector('[data-command-prepare]');
+  check(await page.locator('[data-command-prepare]').isEnabled(),'configuration initiale : préparer les liaisons sélectionnées après sauvegarde');
+  await page.click('[data-command-prepare]');await page.waitForTimeout(300);
+  check(actions.some(a=>a.do==='bbPrepare'&&a.id==='selected')&&!actions.some(a=>a.do==='zero'),'configuration initiale : garder appelle uniquement la préparation');
+  current=state({commandMethod:null});current.setup.bb={at:'2026-12-01',stale:false};
+  await page.goto(at('bb'));await page.waitForSelector('[data-command-reopen]');
+  check(await page.locator('[data-command-start]').count()===0,'configuration initiale : ancien pilote confirmé non bloqué');
+  await page.click('[data-command-reopen]');await page.click('[data-command-choice="reset"]');await page.click('[data-command-continue]');
+  await page.waitForSelector('[data-command-reset]');await page.click('[data-command-reset]');await page.click('[data-command-reset]');await page.waitForTimeout(300);
+  check(actions.filter(a=>a.do==='zero').length===1&&actions.some(a=>a.do==='zero'&&a.confirm===true),'configuration initiale : reset explicite après double confirmation');
+  current=state({commandMethod:null});current.game={state:'idle',title:'Fermé',detail:''};current.bb.page.lmu.controls=false;
+  await page.goto(at('bb'));await page.waitForSelector('[data-command-start]');await page.click('[data-command-later]');
+  check(await page.locator('[data-command-start]').count()===0&&current.commandMethod===null,'configuration initiale : Plus tard ne valide aucun choix');
+  await page.click('[data-command-reopen]');await page.click('[data-command-continue]');await page.waitForSelector('[data-command-prepare]');
+  check(await page.locator('[data-command-prepare]').isDisabled(),'configuration initiale : préparation bloquée si LMU fermé');
+  current=state();
+  // Selected mirror directions can share a hidden seat dependency. Count it once; physical associations stay distinct.
+  current=state();
+  current.bb.page.rows=[
+    {id:'Mirror.Left.Up',family:'Poste',group:'Rétroviseurs',label:'Rétro gauche haut',kind:3,on:true,ready:false,buttons:['Volant B12'],dependency:'Key.Seat.Up',seatLabel:'Siège haut',prepareAssociated:true},
+    {id:'Mirror.Right.Up',family:'Poste',group:'Rétroviseurs',label:'Rétro droit haut',kind:3,on:true,ready:false,buttons:['Volant B13'],dependency:'Key.Seat.Up',seatLabel:'Siège haut',prepareAssociated:true}
+  ];
+  current.bb.page.comboStatus='Rétro gauche haut : impulsion envoyée ; effet à vérifier dans LMU.';
+  await page.goto(at('bb'));await page.waitForSelector('[data-combo-status]');
+  check((await page.locator('#bblist').textContent()).includes('Rétroviseur gauche')&&(await page.locator('#bblist').textContent()).includes('Rétroviseur droit')&&(await page.locator('#bblist').textContent()).includes('Liaison siège à préparer'),'rétros : regroupement et liaison manquante');
+  check((await page.locator('[data-bb="bbPrepare"]').textContent()).includes('1 liaison')&&await page.locator('[data-bb="bbPrepare"]').isEnabled(),'rétros : dépendance de siège partagée comptée une fois');
+  check((await page.locator('[data-combo-status]').textContent()).includes('effet à vérifier'),'rétros : résultat final sans confirmation inventée');
+  current=state();
+  await page.goto(at('relais'));await page.waitForSelector('.dash-tile');
+  check(await page.locator('.dash-tile').count()===3&&await page.locator('[data-dashfilter]').count()===0,'dashs : trois aperçus sans filtres');
+  await page.goto(at('deck'));await page.waitForSelector('[data-bb="bbDeck"]');
+  check(await page.locator('[data-module]').count()===0&&await page.locator('h1').textContent()==='Installer le Stream Deck','stream deck : installation et états sans interrupteurs');
+  await page.goto(at('team'));await page.waitForSelector('[data-module="equipe"]');
+  check(await page.locator('h1').textContent()==='Partager'&&await page.locator('[data-site="/mur.html"]').count()===0,'partager : état et activation, pas de raccourci mur');
+  await page.goto(at('teamwall'));await page.waitForSelector('[data-site="/mur.html"]');
+  check(await page.locator('h1').textContent()==='Mur des stands équipage'&&await page.locator('[data-module]').count()===0,'mur équipage : onglet affichages dédié');
+  // Rotary: direct editing, explicit confirmation for individual capture, automatic multi-position capture.
+  await page.goto(at('rotary'));await page.waitForSelector('[data-rot-add]');
+  await page.click('[data-rot-add]');
+  await page.selectOption('[data-rot-size="0"]','2');
+  check(await page.locator('[data-rot-field="Label"]').count()===2 && !await page.locator('[data-rot-field="Input"]').first().isVisible(),'rotary : toutes les positions éditables, propriétés repliées');
   await page.fill('[data-rot-field="Label"][data-r="0"][data-p="0"]','Volume radio');
-  await page.click('[data-rot-learn="0:0"]');
-  await page.waitForSelector('[data-rot-use]', {timeout:5000});
-  await page.click('[data-rot-use]');
-  await page.click('[data-rot-save]');
-  await page.waitForTimeout(500);
-  const rotarySave=actions.filter(a=>a.do==='rotarySave').at(-1);
-  check(rotarySave?.config.length===1 && rotarySave.config[0].Positions.length===2 && rotarySave.config[0].Positions[0].Label==='Volume radio' && rotarySave.config[0].Positions[0].Input==='InputStatus.JoystickPlugin.GT_Neo_B01','rotary : apprentissage confirmé et configuration envoyée');
-  current.rotary.config=[];
+  await page.click('[data-rot-learn="0:0"]');await page.waitForSelector('[data-rot-use]',{timeout:5000});await page.click('[data-rot-use]');
+  await page.click('[data-rot-save]');await page.waitForTimeout(500);
+  let rotarySave=actions.filter(a=>a.do==='rotarySave').at(-1);
+  check(rotarySave?.config.length===1&&rotarySave.config[0].Positions.length===2&&rotarySave.config[0].Positions[0].Label==='Volume radio'&&rotarySave.config[0].Positions[0].Input==='InputStatus.JoystickPlugin.GT_Neo_B01','rotary : association individuelle enregistrée');
+  await page.click('[data-rot-all="0"]');
+  await page.waitForFunction(()=>!UI.rotGroup&&UI.rotDraft?.[0]?.Positions?.[1]?.Input==='InputStatus.JoystickPlugin.GT_Neo_B03',null,{timeout:12000});
+  await page.click('[data-rot-save]');await page.waitForTimeout(500);
+  rotarySave=actions.filter(a=>a.do==='rotarySave').at(-1);
+  check(rotarySave.config[0].Positions.map(p=>p.Input).join(',')==='InputStatus.JoystickPlugin.GT_Neo_B02,InputStatus.JoystickPlugin.GT_Neo_B03','rotary : apprentissage groupé, deux entrées distinctes');
+  await page.click('[data-rot-add]');await page.click('[data-rot-add]');await page.click('[data-rot-add]');
+  check(await page.locator('[data-rot-open]').count()===4&&await page.locator('[data-rot-add]').isDisabled(),'rotary : quatre sélecteurs maximum');
+  await page.click('[data-rot-remove="3"]');await page.click('[data-rot-remove-confirm]');
+  check(await page.locator('[data-rot-open]').count()===3,'rotary : suppression individuelle');
+  await page.click('[data-rot-cancel]');current.rotary.config=[];
   // Display Manager: save a wall assignment and launch/close all via explicit actions.
   await page.goto(at('displays'));
   await page.waitForSelector('[data-display-picker]');
@@ -175,7 +269,10 @@ try {
   await page.click('[data-display-add="wall"]');
   await page.waitForSelector('[data-display-field="Monitor"][data-tool="wall"]');
   await page.selectOption('[data-display-field="Monitor"][data-tool="wall"]','DISPLAY2');
-  await page.check('[data-display-field="Auto"][data-tool="wall"]');
+  await page.selectOption('[data-display-field="LaunchMode"][data-tool="wall"]','track');
+  check(await page.locator('[data-display-picker]').isDisabled(),'affichages : un seul éditeur non enregistré à la fois');
+  await page.click('[data-display-save]');
+  await page.waitForTimeout(500);
   await page.click('[data-display-picker]');
   await page.click('[data-display-add="rotary"]');
   await page.selectOption('[data-display-field="Monitor"][data-tool="rotary"]','DISPLAY1');
@@ -187,11 +284,24 @@ try {
   await page.waitForTimeout(500);
   const preview=actions.filter(a=>a.do==='displayPreview').at(-1);
   check(preview?.assignment.X===35&&preview.assignment.Y===70&&preview.assignment.Scale===125,'écrans : aperçu libre avant enregistrement');
+  check(await page.locator('.display-editor [data-display-save]').count()===1,'affichages : actions dans l’éditeur');
+  check(await page.locator('[data-display-extra]').count()===0,'affichages : aucun doublon de modules');
+  const layout=await page.locator('.display-fields').evaluate(e=>({cols:getComputedStyle(e).gridTemplateColumns.split(' ').length,main:document.querySelector('main').scrollHeight-document.querySelector('main').clientHeight}));
+  check(layout.cols===2&&layout.main<=1,'affichages : deux colonnes et aucun défilement à 1280 × 820');
+  if(photos){mkdirSync(photos,{recursive:true});await page.screenshot({path:photos+'/affichages-configuration-1280.png'});}
   await page.click('[data-display-save]');
   await page.waitForTimeout(500);
   const displaySave=actions.filter(a=>a.do==='displaySave').at(-1);
-  check(displaySave?.config.some(a=>a.Tool==='wall'&&a.Monitor==='DISPLAY2'&&a.Auto),'écrans : affectation et démarrage auto enregistrés');
+  check(displaySave?.config.some(a=>a.Tool==='wall'&&a.Monitor==='DISPLAY2'&&a.AutoTrack&&!a.Auto),'écrans : affectation et lancement en piste enregistrés');
   check(displaySave?.config.some(a=>a.Tool==='rotary'&&a.Corner==='free'&&a.X===35&&a.Y===70&&a.Scale===125),'écrans : position libre et taille enregistrées');
+  await page.click('[data-brightness-open]');
+  check(await page.locator('#brightness-mode option').count()===2,'luminosité : deux modes uniquement');
+  await page.selectOption('#brightness-mode','adaptive');
+  await page.fill('#brightness-min','55');
+  await page.click('[data-brightness-save]');
+  await page.waitForTimeout(500);
+  check(actions.some(a=>a.do==='brightnessSave'&&a.adaptive===true&&a.minimum===55),'luminosité : mode et minimum enregistrés');
+  await page.click('[data-brightness-open]');
   check(await page.locator('[data-display-field="Monitor"]').count()===0,'affichages : détails repliés après sauvegarde');
   await page.goto(at('home'));
   await page.waitForSelector('[data-display-launch="all"]');
@@ -200,6 +310,18 @@ try {
   await page.click('[data-display-close="all"]');
   await page.waitForTimeout(500);
   check(actions.some(a=>a.do==='displayLaunch'&&a.tool==='all')&&actions.some(a=>a.do==='displayClose'&&a.tool==='all'),'écrans : lancement et fermeture groupés');
+  await page.goto(at('displays'));
+  await page.waitForSelector('[data-display-open="wall"]');
+  await page.click('[data-display-open="wall"]');
+  await page.click('[data-display-remove="wall"]');
+  check(await page.locator('.display-editor [data-display-save]').textContent()==='Confirmer le retrait','affichages : retrait confirmé dans la ligne');
+  await page.click('[data-display-cancel]');
+  check(await page.locator('[data-display-open="wall"]').count()===1,'affichages : annulation du retrait');
+  await page.click('[data-display-open="wall"]');
+  await page.click('[data-display-remove="wall"]');
+  await page.click('[data-display-save]');
+  await page.waitForTimeout(500);
+  check(!actions.filter(a=>a.do==='displaySave').at(-1).config.some(a=>a.Tool==='wall'),'écrans : retrait confirmé, autres affectations conservées');
   // Mur: the QR code says the network address with its key.
   await page.goto(at('mur'));
   await page.waitForSelector('svg.qr');
@@ -221,12 +343,59 @@ try {
   await page.waitForTimeout(300);
   check(actions.some((a) => a.do === 'wallKey'), 'nouvelle clé : envoyée après confirmation');
 
+  // PUBLIC never offers development tools, even from Assistance.
+  current=state({developerBuild:false,perf:null});
+  await page.goto(at('diagnostic'));await page.waitForSelector('#main .page');
+  check(await page.locator('[data-go="benchmark"], [data-developer], [data-go="collecte"]').count()===0,'PUBLIC : aucun outil de développement');
+  // DEV guided flow is available without the developer switch.
+  current=state({developerBuild:true,perf:null});
+  await page.goto(at('diagnostic'));await page.waitForSelector('[data-go="benchmark"]');
+  await page.click('[data-go="benchmark"]');await page.waitForSelector('[data-benchscenario]');
+  await page.selectOption('[data-benchscenario]','D');
+  check(await page.locator('#main').textContent().then(x=>x.includes('Ouvre le mur pilote')&&x.includes('5 min')),'test guidé : sélection et consignes');
+  actions.length=0;await page.click('[data-benchstart]');await page.waitForTimeout(300);
+  check(actions.some(a=>a.do==='perfGuideStart'&&a.scenario==='D'),'test guidé : lancement avec identifiant de scénario');
+  current.benchmark={...current.benchmark,phase:'running',scenario:'D',name:'Mur des stands',remaining:123,target:300};
+  await page.waitForSelector('[data-benchstop]');
+  check(await page.locator('#main').textContent().then(x=>x.includes('2:03')),'test guidé : compte à rebours serveur');
+  actions.length=0;await page.click('[data-benchstop]');await page.waitForTimeout(300);
+  check(actions.some(a=>a.do==='perfGuideStop'),'test guidé : arrêt anticipé');
+  const result={id:'test-D',scenario:'D',name:'Mur des stands',version:'0.4.4',date:'2026-12-03',seconds:177,target:300,early:true};
+  current.benchmark={...current.benchmark,phase:'done',latest:result,history:[result]};
+  await page.waitForSelector('[data-benchopen]');actions.length=0;await page.locator('[data-benchopen]').first().click();await page.click('[data-benchall]');await page.waitForTimeout(300);
+  check(actions.some(a=>a.do==='perfGuideOpen'&&a.id==='test-D')&&actions.some(a=>a.do==='perfGuideAll'),'test guidé : récupération individuelle et groupée');
+  current=state();
+  // Dedicated collection page, including previously validated and same-name layouts.
+  current.developerBuild=true;
+  current.pitReferences=[{id:'lemans.24h',circuit:'Le Mans',layout:'24 Heures',pack:'Jeu de base'},{id:'spa.wec',circuit:'Spa',layout:'WEC',pack:'Jeu de base'},{id:'spa.elms',circuit:'Spa',layout:'ELMS',pack:'Jeu de base'}];
+  current.pitAliases={'Le Mans|13626':'lemans.24h'};
+  current.pitLayouts={active:'Le Mans|13626',layouts:[{key:'Le Mans|13626',track:'Le Mans',length:13626,entries:12,exits:9,sessions:1,cars:3,maps:1,families:[{name:'Hypercar',entries:7,exits:6}],humanEntries:2,humanExits:1},{key:'Le Mans|4000',track:'Le Mans',length:4000,entries:50,exits:50,countsReady:true,families:[]},{key:'Spa|7004',track:'Spa',length:7004,validated:true,families:[]}]};
+  await page.goto(at('diagnostic'));await page.waitForSelector('[data-developer]');await page.click('[data-developer]');
+  await page.click('#nav [data-go="collecte"]');await page.waitForSelector('[data-pit-layout]');
+  check(await page.locator('[data-pit-layout]').count()===3&&/Validé/.test(await page.textContent('#main'))&&/À analyser/.test(await page.textContent('#main')),'collecte : toutes les configurations et états');
+  await page.locator('[data-pit-layout]').first().click();check(/Hypercar/.test(await page.textContent('#main'))&&/38 entrées/.test(await page.textContent('#main')),'collecte : détail par famille');
+  check(await page.locator('[data-pit-circuit]').count()===2,'collecte : inventaire distinct des observations');
+  await page.locator('[data-pit-circuit="Spa"]').click();check(/Non identifiée/.test(await page.textContent('#main')),'collecte : tracé jamais associé visible');
+  check(await page.locator('#pit-alias-choice option').count()===4,'collecte : association explicite, aucun nom déduit');
+  await page.selectOption('#pit-alias-choice','lemans.24h');await page.locator('[data-pit-alias]').click();
+  check(actions.some(a=>a.do==='pitAlias'&&a.key==='Le Mans|13626'&&a.id==='lemans.24h'),'collecte : alias enregistré séparément');
+  check(queries.some(q=>q.includes('pit=1')),'collecte : requête détaillée seulement dans onglet');
+  await page.click('[data-pitrecord]');await page.waitForFunction(()=>document.querySelector('[data-pitrecord]')?.getAttribute('aria-checked')==='false');
+  check(actions.some(a=>a.do==='pitrecord'&&a.on===false),'collecte : désactivable');
+  current=state({developerBuild:true});
   // Mesure avancée: six folded parts that never overflow, opened all at once at 860 px.
   for (const width of [1280, 860]) {
     await page.setViewportSize({ width, height: 820 });
     await page.goto(at('diagnostic'));
+    await page.waitForSelector('[data-developer]');
+    check(await page.locator('[data-perfopen]').count()===0,'assistance : benchmark masqué par défaut');
+    await page.click('[data-developer]');
     await page.waitForSelector('[data-perfopen]', {state:'attached'});
-    await page.evaluate(() => document.querySelectorAll('[data-diag-advanced], [data-perfopen], [data-perfopen] details').forEach((d) => { d.open = true; }));
+    check(await page.locator('[data-pitrecord]').count()===0 && await page.locator('#nav [data-go="collecte"]').count()===1,'collecte : onglet dédié en mode développeur, pas de doublon assistance');
+    await page.locator('[data-diag-advanced] > summary').click();
+    await page.locator('[data-perfopen] > summary').click();
+    await page.waitForSelector('[data-perfsection="6. Stabilité"]', {state:'attached'});
+    await page.evaluate(() => document.querySelectorAll('[data-perfopen] details').forEach(d => { d.open=true; }));
     await page.waitForTimeout(200);
     const perf = await page.evaluate(() => { const m = document.querySelector('main'); const t = document.querySelector('[data-perfopen]').textContent; return { wide: m.scrollWidth - m.clientWidth, t }; });
     check(perf.wide <= 1 && ['1. Résumé', '2. CPU et mémoire', '3. Télémétrie', '4. Interface', '5. Réseau', '6. Stabilité'].every((x) => perf.t.includes(x)) && /WebView2 de SimHub/.test(perf.t) && /Fil de lecture du plugin/.test(perf.t),
@@ -235,6 +404,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 820 });
   // While it measures, the page says which page it is and how long it took to draw (ui=); never when it does not.
   queries.length = 0;
+  current={...current,perf:{...current.perf,seconds:current.perf.seconds+1}};
   await page.waitForTimeout(3500);
   check(queries.some((q) => /[?&]p=diagnostic/.test(q) && /[?&]ui=r%3A\d/.test(q)), 'mesure allumée : page et temps de rendu envoyés avec /etat');
   current = state({ perf: null });
@@ -253,10 +423,15 @@ try {
   await page.waitForTimeout(3500);
   check(hiddenAsked === 0 && queries.length > 0, `page masquée : aucune lecture (${hiddenAsked}), reprise quand elle revient`);
   // A stopped measure: export CSV / JSON, copy, reset after confirmation.
-  current = state({ perf: Object.assign({}, state().perf, { on: false, stoppedAt: '2026-11-28 21:21:00' }) });
+  current = state({ developerBuild:true, perf: Object.assign({}, state().perf, { on: false, stoppedAt: '2026-11-28 21:21:00' }) });
   await page.goto(at('diagnostic'));
-  await page.waitForSelector('[data-perfopen]', {state:'attached'});
-  await page.evaluate(() => { document.querySelector('[data-diag-advanced]').open = true; document.querySelector('[data-perfopen]').open = true; });
+  await page.waitForSelector('[data-developer]');
+    check(await page.locator('[data-perfopen]').count()===0,'assistance : benchmark masqué par défaut');
+    await page.click('[data-developer]');
+    await page.waitForSelector('[data-perfopen]', {state:'attached'});
+  await page.locator('[data-diag-advanced] > summary').click();
+  await page.locator('[data-perfopen] > summary').click();
+  await page.waitForSelector('[data-perfsection="6. Stabilité"]', {state:'attached'});
   actions.length = 0;
   await page.click('[data-perfexport="csv"]'); await page.click('[data-perfexport="json"]');
   await page.click('[data-arm="perfReset"]');

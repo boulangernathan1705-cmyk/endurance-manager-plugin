@@ -115,7 +115,11 @@ internal sealed class Preparer
 		return device.Substring(0, num);
 	}
 
-	public async Task Prepare(IList<FmtFunction> functions, Action<string> log, CancellationToken ct)
+	public Task Prepare(IList<FmtFunction> functions, Action<string> log, CancellationToken ct) => PrepareCore(functions,log,ct,false);
+
+	public Task PrepareKeeping(IList<FmtFunction> functions,Action<string> log,CancellationToken ct) => PrepareCore(functions,log,ct,true);
+
+	private async Task PrepareCore(IList<FmtFunction> functions,Action<string> log,CancellationToken ct,bool preserve)
 	{
 		if (Interlocked.Exchange(ref running, 1) == 1)
 		{
@@ -141,7 +145,7 @@ internal sealed class Preparer
 			// had 26 such out of the 128 buttons LMU sees on the bridge. FMT's is given back (its Secondaire in LMU unset, the
 			// output button freed) and FMT presses the pilot's role instead.
 			int freed = 0;
-			foreach (FmtFunction fn in functions.Where((FmtFunction x) => x.Kind == FunctionKind.LmuKey))
+			foreach (FmtFunction fn in functions.Where(x => !preserve && x.Kind == FunctionKind.LmuKey))
 			{
 				ct.ThrowIfCancellationRequested();
 				int mine = Ui(() => output.ButtonFor(fn.Role));
@@ -222,7 +226,7 @@ internal sealed class Preparer
 			int todo = functions.Where((FmtFunction x) => x.Kind == FunctionKind.LmuKey).Where(delegate(FmtFunction x)
 			{
 				State(di, x, (int n) => Ui(() => output.OutputRole(n)), bridge, out var ready2);
-				return !ready2 && LmuControlsModel.Binding(di, "Alternative Input", x.LmuControl) == null;
+				return !ready2 && (!preserve||Ui(()=>output.ButtonFor(x.Role))==0) && LmuControlsModel.Binding(di, "Alternative Input", x.LmuControl) == null;
 			}).Count();
 			log(free.Count + " bouton(s) libre(s) sur la sortie " + Ui(() => output.Describe()) + " ; " + todo + " fonction(s) cochée(s) à préparer.");
 			if (todo > free.Count)
@@ -251,6 +255,7 @@ internal sealed class Preparer
 				{
 					continue;
 				}
+				if(preserve&&Ui(()=>output.ButtonFor(f.Role))>0){log(f.Label+" : sortie existante à vérifier, conservée.");skipped++;continue;}
 				LmuBinding secondary = LmuControlsModel.Binding(di, "Alternative Input", f.LmuControl);
 				if (secondary != null)
 				{

@@ -78,3 +78,16 @@ Pour chaque voiture : gomme par roue (mémoire LMU, roue de télémétrie à t+8
 
 ## Pit Wall Foundation (01/12/2026)
 Pour toute reprise, lire [pit-wall-foundation.md](pit-wall-foundation.md) : référence épinglée, registre des sources, rejeu visuel réel du HTML, critères de validation et étapes restantes. Les données de replay incomplètes ne sont pas complétées artificiellement. Aucun changement de visuel ni de lecture LMU dans ce lot.
+
+
+### Animation des bretelles (02/12/2026)
+- La géométrie confirmée, les limites, le zoom et la mémoire des stands sont inchangés. Le flux local ajoute le septième champ `mPitState` du scoring (déjà utilisé pour le classement), sans modifier les six champs existants. La position et le statut sont lus sur la même horloge de rendu. L'entrée utilise l'état 2 (pas 1, simple demande), la sortie l'état 4 et les transitions inPits observées. La courbe suit la longueur dessinée de chaque bretelle, y compris au bouclage. Sur un tracé non confirmé on conserve le comportement prudent basé sur inPits. Les limites physiques des bretelles restent estimées par pitSlip (50–120 m) : si LMU n'annonce pas l'entrée avant le limiteur, le préavis reste limité au tampon de rendu ; validation en piste nécessaire.
+- Autres catégories : ronds de 10 à 20 px, leader de 18 à 26 px, centrage conservé.
+
+
+## 03/12/2026 — mur pilote unique (0.4.6)
+La référence est exclusivement la page embarquée `src/mur/index.html`, dans la fenêtre native, dans le navigateur et sur tablette. Le guide WPF et le secours WebView2 orientent vers Affichages > Mur des stands pilote > Ouvrir le mur. Le navigateur se lance sur demande, pas automatiquement en cas d'échec natif (éviter une fenêtre externe que CockpitFermer ne contrôle pas).
+Au démarrage, `Dashes.All` ne distribue plus le mur Dash Studio historique du 18/11. L'ancien modèle exact ou attesté par le registre local `dashes.json` est sauvegardé hors de DashTemplates dans `Dashs-retirés`, puis retiré. Un fichier personnalisé, non identifié, dossier enrichi ou lien est conservé. Un échec de retrait est isolé de l'installation des trois autres dashs. Dash Studio peut nécessiter un rafraîchissement/redémarrage pour oublier une entrée déjà chargée. Les propriétés Mur.* et la génération historique restent disponibles pour compatibilité/tests, mais aucun chemin de distribution ne les propose. Aucun changement de HTML du mur récent, de télémétrie, de commandes ou de mur équipage.
+
+## 04/12/2026 — commandes individuelles
+Affecter un écran au mur dans Mes affichages, puis associer MurLancer / MurFermer dans Contrôles et événements de SimHub. Les boutons d'ouverture utilisent le gestionnaire natif si affecté. Fermer le mur ne coupe ni le module ni le serveur local ni les rotaries. Secours navigateur explicitement séparé : fermeture manuelle, pas de fermeture de processus navigateur. Test réel Windows : lancement/fermeture seuls, cockpit complet, fermeture en piste sans réouverture avant prochaine entrée, tablette et rotaries intacts.

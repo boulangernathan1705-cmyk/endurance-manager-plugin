@@ -18,6 +18,14 @@ namespace EnduranceManager.SimHub.Replay
             try { DisplayPlan.Validate(new[]{r,new DisplayAssignment{Tool="rotary1",Monitor="DISPLAY4"}}); Is(false,"groupe et individuel simultanés"); } catch(ArgumentException){}
             try { DisplayPlan.Validate(new[]{r,r}); Is(false,"affectation dupliquée"); } catch(ArgumentException){}
             try { DisplayPlan.Validate(new[]{new DisplayAssignment{Tool="arbitrary",Monitor="DISPLAY2"}}); Is(false,"outil non supporté"); } catch(ArgumentException){}
+            var autoTrack=DisplayPlan.Validate(new[]{new DisplayAssignment{Tool="wall",Monitor="DISPLAY2",Auto=true,AutoTrack=true}})[0];
+            Is(autoTrack.AutoTrack&&!autoTrack.Auto,"un seul mode automatique");
+            Is(!DisplayPlan.Validate(new[]{new DisplayAssignment{Tool="wall",Monitor="",AutoTrack=true}})[0].AutoTrack,"pas de lancement piste sans écran");
+            var entry=new TrackEntry(); var at=DateTime.UtcNow;
+            Is(entry.Update(true,at)&&!entry.Update(true,at.AddSeconds(1)),"un lancement par entrée, fermeture persistante");
+            Is(!entry.Update(false,at.AddSeconds(2))&&!entry.Update(true,at.AddSeconds(3)),"pas de relance sur perte brève");
+            entry.Update(false,at.AddSeconds(4)); entry.Update(false,at.AddSeconds(6));
+            Is(entry.Update(true,at.AddSeconds(7)),"relance après sortie réelle");
             var full=DisplayPlan.Place(-1920,-80,1920,1080,"topRight",true,1);
             Is(full.X==-1920&&full.Y==-80&&full.W==1920&&full.H==1080,"plein écran à gauche du principal");
             var small=DisplayPlan.Place(0,0,240,100,"bottomRight",false,4);

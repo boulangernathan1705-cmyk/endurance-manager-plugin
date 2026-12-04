@@ -220,11 +220,11 @@ namespace EnduranceManager.SimHub
 
         UIElement Companion() => Info("Black box sur boutons",
             plugin.Companion.Running ? "Le moteur de commandes est déjà démarré dans le plugin." : "Le moteur de commandes démarre au prochain lancement de SimHub.",
-            "Dans son onglet, clique « Préparer LMU » : il relie les touches du jeu pour toi.",
+            "Dans Commandes, choisis de conserver tes réglages ou de repartir de zéro. La remise à zéro nécessite une confirmation et une sauvegarde.",
             "Ensuite, donne tes boutons du volant ou du Stream Deck à chaque commande.");
 
         UIElement Wall() => Info("Mur des stands",
-            "Dans SimHub › Dash Studio, ouvre le dash « Endurance Manager · Mur » sur un écran.",
+            "Dans Endurance Manager › Affichages › Mur des stands pilote, clique sur « Ouvrir le mur ». N’utilise pas Dash Studio pour le mur.",
             "Il se remplit dès que tu roules : classement, pneus, énergie, chrono, réglages.",
             "Rien ne passe par le site.");
 

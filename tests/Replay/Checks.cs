@@ -124,6 +124,20 @@ namespace EnduranceManager.SimHub.Replay
             return ok;
         }
 
+        static bool CommandFeedbackChecks()
+        {
+            var a=new Sample { Realtime=true,Track="Spa",Car="test",Session=10,Id=2,ET=10,TCMax=8,TC=3 };
+            var b=a;b.ET=10.2;b.TC=4;
+            bool ok=CommandFeedback.Observed("Key.TC.Next",a,b)?.Contains("3 → 4")==true
+                && CommandFeedback.Observed("Key.TC.Previous",a,b)?.Contains("opposé")==true
+                && CommandFeedback.Value("Key.Regen.Next",a)==null
+                && CommandFeedback.Value("Key.ABS.Next",a)==null;
+            b.Session=11;ok &= CommandFeedback.Observed("Key.TC.Next",a,b)==null;
+            b=a;b.TC=4;ok &= CommandFeedback.Observed("Key.TC.Next",a,b)==null;
+            Console.WriteLine((ok?"OK":"ECHEC")+" · observation des commandes : changement, sens, fraîcheur, session et données indisponibles");
+            return ok;
+        }
+
         static bool PluginPropertyCatalogue()
         {
             var names = PluginPropertyNames.All;
@@ -207,7 +221,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run();
+            bool allOk = CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & BlackBoxReferenceChecks.Run() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitCaptureChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);
@@ -570,6 +584,11 @@ namespace EnduranceManager.SimHub.Replay
             Is((string)PV("BlackBox.2.Nom") == "Répartition des freins" && (string)PV("BlackBox.2.Valeur") == "52.3:47.7", "Électronique : répartition avant:arrière");
             var peugeot = BlackBoxPages.Settings(new Sample { AntiSwayFront = 4, AntiSwayFrontMax = 15, AntiSwayRear = 0, AntiSwayRearMax = 15, Migration = 1, MigrationMax = 5,
                 MotorMap = 10, MotorMapMax = 10, MotorState = 2, Regen = 60 }, null).ToDictionary(x => x.Key, x => x.Value);
+            foreach (var cls in new[] {"LMP2", "LMP2 WEC", "LMP2_ELMS", "ELMS LMP2", "LMP3"})
+            {
+                var proto = BlackBoxPages.Settings(new Sample { Class = cls, AntiSwayFrontMax = 15, AntiSwayRearMax = 15, TCMax = 8 }, null);
+                Is(proto.All(x => x.Key != "FrontARB" && x.Key != "RearARB") && proto.Any(x => x.Key == "TC"), "ARB non réglable : " + cls);
+            }
             Is(peugeot["FrontARB"] == "P4" && peugeot["RearARB"] == "Detached" && peugeot["Migration"] == "2.0% F" && peugeot["MotorMap"] == "200kW" && peugeot["Regen"] == "60kW",
                 "Électronique : textes du jeu (ARB, migration, carto, recharge)");
             Is((string)PV("BlackBox.3.Nom") == "Niveau de recharge" && (string)PV("BlackBox.4.Nom") == "", "Électronique : seulement les réglages de la voiture");

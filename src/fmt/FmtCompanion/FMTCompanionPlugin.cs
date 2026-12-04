@@ -129,7 +129,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 		Service = new PitService(new LmuTransport());
 		Output = new MapperOutput(pluginManager);
 		Preparer = new Preparer(Output, Settings, Save);
-		Combo = new KeyboardCombo(Output);
+		Combo = new KeyboardCombo(Output, Settings);
 		foreach (PitCommand item2 in Commands.Create())
 		{
 			PitCommand command = item2;
@@ -152,7 +152,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 			{
 				if (Mapper != null)
 				{
-					Mapper.Test(f2);
+					Mapper.FireAction(f2);
 				}
 			});
 		}
@@ -304,10 +304,8 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 		Service.Start();
 		Mapper = new ControlMapperBridge(pluginManager, Service, Settings, Output, CallApi, (FmtFunction f) => Combo.Run(f));
 		Mapper.testCombo = (FmtFunction f) => Combo.Run(f, 10);
-		Mapper.comboReleased = delegate
-		{
-			Combo.Release();
-		};
+		Mapper.actionCombo = f => Combo.Run(f, 0, true);
+		Mapper.comboReleased = role => Combo.Release(role);
 		Mapper.Pressed = delegate(string label)
 		{
 			if (label == "Voiture - Appel de phares") Interlocked.Exchange(ref deckFlashTicks, DateTime.UtcNow.Ticks);
@@ -827,6 +825,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 
 	public void End(PluginManager manager)
 	{
+		Combo?.Stop();
 		if (guard != null)
 		{
 			guard.Dispose();

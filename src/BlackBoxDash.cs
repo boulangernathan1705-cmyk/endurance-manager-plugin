@@ -48,6 +48,8 @@ namespace EnduranceManager.SimHub
         // The menu as last read from the game (PitMenu.Raw), and a fresh read handed to Update after a change (Plugin.cs).
         readonly Func<JArray> source;
         readonly Action refresh;
+        readonly Func<Sample?> currentCar;
+        readonly Func<bool?> suspensionDamage;
         readonly object gate = new object();
         // The menu as the pilot wants it, not yet sent; its version, and the version the game has.
         JArray wanted, basis;
@@ -62,7 +64,30 @@ namespace EnduranceManager.SimHub
         volatile string message = "";
         DateTime messageUntil;
 
-        public BlackBox(Func<JArray> source = null, Action refresh = null) { this.source = source; this.refresh = refresh; }
+        public BlackBox(Func<JArray> source = null, Action refresh = null, Func<Sample?> currentCar = null, Func<bool?> suspensionDamage = null)
+        { this.source = source; this.refresh = refresh; this.currentCar = currentCar; this.suspensionDamage = suspensionDamage; }
+
+        // Projection only: the API payload and the Step/Send engine are unchanged.
+        public static List<MenuItem> VisibleMenu(List<MenuItem> read, Sample? car, bool? suspension)
+        {
+            if (read == null) return new List<MenuItem>();
+            bool KnownIntact() => car is Sample s && s.Dents != null && s.Dents.Length == 8
+                && s.Dents.All(d => d == 0) && s.Damage == 0 && !s.Detached && suspension != true;
+            return read.Where(item => {
+                if (item.Name == "DAMAGE") return !KnownIntact();
+                if (item.Name == "DRIVER") return !item.DriverChoices.HasValue || item.DriverChoices.Value > 1;
+                if (item.Name == "STOP/GO" || item.Name == "STOP GO" || item.Name == "PENALTY" || item.Name == "PENALTIES")
+                    return !(car is Sample sample) || sample.OutstandingPenalties != 0;
+                return true;
+            }).ToList();
+        }
+        List<MenuItem> Project(List<MenuItem> read) => VisibleMenu(read, currentCar?.Invoke(), suspensionDamage?.Invoke());
+        void SetVisible(List<MenuItem> visible)
+        {
+            if (chosen == null || !visible.Any(i => i.Name == chosen)) chosen = visible.FirstOrDefault()?.Name;
+            items = visible;
+            Follow();
+        }
 
         public List<MenuItem> Items => items;
         public string Chosen => chosen ?? "";
@@ -80,17 +105,16 @@ namespace EnduranceManager.SimHub
                 if (wanted != null || writing != 0 || DateTime.UtcNow < holdUntil) return;
                 // The game's own menu again: the next change starts from it.
                 basis = null;
+                var visible = Project(read);
+                if (seen != null)
+                {
+                    var before = seen.GroupBy(i => i.Name).ToDictionary(g => g.Key, g => g.First().Index);
+                    var moved = visible.FirstOrDefault(i => before.TryGetValue(i.Name, out var index) && index != i.Index);
+                    if (moved != null) chosen = moved.Name;
+                }
+                seen = read;
+                SetVisible(visible);
             }
-            if (seen != null)
-            {
-                var before = seen.GroupBy(i => i.Name).ToDictionary(g => g.Key, g => g.First().Index);
-                var moved = read.FirstOrDefault(i => before.TryGetValue(i.Name, out var index) && index != i.Index);
-                if (moved != null) chosen = moved.Name;
-            }
-            if (chosen == null || !read.Any(i => i.Name == chosen)) chosen = read.FirstOrDefault()?.Name;
-            seen = read;
-            items = read;
-            Follow();
         }
 
         // The 7-line window moves just enough to show the chosen line, as the game's does.
@@ -134,13 +158,14 @@ namespace EnduranceManager.SimHub
             if (name == null) return;
             lock (gate)
             {
+                if (!items.Any(i => i.Name == name)) return;
                 var menu = (wanted ?? basis ?? source?.Invoke())?.DeepClone() as JArray;
                 if (menu == null || !Step(menu, name, step)) return;
                 wanted = menu;
                 version++;
                 holdUntil = DateTime.UtcNow.AddMilliseconds(800);
-                items = seen = PitMenu.Parse(menu);
-                Follow();
+                seen = PitMenu.Parse(menu);
+                SetVisible(Project(seen));
                 if (writing != 0) return;
                 writing = 1;
             }
@@ -389,6 +414,7 @@ namespace EnduranceManager.SimHub
             items.Add(Text("PlusHaut", Width / 2 - 20, Header, 40, 22, 16, "'▲'", Arrow, 1, P("Haut")));
             items.Add(Text("PlusBas", Width / 2 - 20, Height - 24, 40, 22, 16, "'▼'", Arrow, 1, P("Bas")));
             foreach (var item in TyreItems(tyres, svg)) items.Add(item);
+            items.Add(Dashes.Shade(0, 0, Width, Height));
             // Touch (format of Dash Studio's buttons, read in Lovely Dashboard; Dash Studio has no swipe, only touches, and
             // buttons on top of each other all fire: none overlap). A line touched is chosen (the first or last one shown
             // also scrolls by one); a line that − + adjust (the chosen one, Chrono's and Carburant's headers): left half −,

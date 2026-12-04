@@ -32,6 +32,13 @@ namespace EnduranceManager.SimHub
         TcpListener listener;
         public bool Network { get; private set; }
         Thread thread;
+        readonly object workerGate = new object();
+        readonly Queue<Request> requests = new Queue<Request>();
+        int workers, idleWorkers;
+        sealed class Request { public TcpClient Client; public bool Local; public string Address; public Timer Deadline; }
+        readonly object trafficGate = new object();
+        object trafficSource;
+        byte[] trafficJson;
         volatile bool running;
         readonly ScreenReadCache<IPAddress> networkAddress = new ScreenReadCache<IPAddress>(TimeSpan.FromSeconds(30));
         bool networkEvents;
@@ -76,7 +83,8 @@ namespace EnduranceManager.SimHub
                 try { NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged; networkEvents = true; } catch { }
             }
             running = true;
-            thread = new Thread(Loop) { IsBackground = true, Name = "EnduranceManager.Mur" };
+            var active = listener;
+            thread = new Thread(() => Loop(active)) { IsBackground = true, Name = "EnduranceManager.Mur" };
             thread.Start();
         }
 
@@ -103,25 +111,75 @@ namespace EnduranceManager.SimHub
         // The key the tablet needs (QR code and address of the plugin's screen), kept in the plugin's settings.
         public string Key { get; set; }
 
-        void Loop()
+        void Loop(TcpListener active)
         {
-            while (running)
+            while (running && ReferenceEquals(listener, active))
             {
                 TcpClient client;
-                try { client = listener.AcceptTcpClient(); } catch { if (!running) return; Thread.Sleep(200); continue; }
+                try { client = active.AcceptTcpClient(); } catch { if (!running || !ReferenceEquals(listener,active)) return; Thread.Sleep(200); continue; }
+                if (!running || !ReferenceEquals(listener,active)) {client.Dispose();return;}
                 var remote = (client.Client.RemoteEndPoint as IPEndPoint)?.Address;
                 bool local = remote != null && IPAddress.IsLoopback(remote);
                 string address = remote?.ToString() ?? "?";
                 if (!Admit(local, address)) { try { client.Client.Close(0); } catch { } client.Dispose(); continue; }
-                // Its own short-lived thread (at most MaxConnections of them), never SimHub's or the plugin's thread pool:
-                // a slow client can never delay the game's readings done on the pool. Cut after 5 s whatever happens.
-                var timer = new Timer(_ => { try { client.Client.Close(0); } catch { } }, null, TotalMs, Timeout.Infinite);
+                var request = new Request {Client=client,Local=local,Address=address};
                 try
                 {
-                    new Thread(() => { try { Serve(client, local); } finally { timer.Dispose(); Leave(local, address); } }, 256 * 1024)
-                    { IsBackground = true, Name = "EnduranceManager.Mur.Requete" }.Start();
+                    request.Deadline = new Timer(_ => { try { client.Client.Close(0); } catch { } }, null, TotalMs, Timeout.Infinite);
+                    Enqueue(request);
                 }
-                catch { timer.Dispose(); Leave(local, address); client.Dispose(); }
+                catch { request.Deadline?.Dispose(); Leave(local,address); client.Dispose(); }
+            }
+        }
+
+        // Dedicated elastic workers, not SimHub's pool. Admission still caps clients, reserving slots for local requests.
+        // Idle workers retire; deadlines start at acceptance, including any time queued.
+        void Enqueue(Request request)
+        {
+            lock(workerGate)
+            {
+                if(requests.Count>=idleWorkers && workers<MaxConnections)
+                {
+                    var t=new Thread(WorkRequests,256*1024){IsBackground=true,Name="EnduranceManager.Mur.Requete"};
+                    workers++;
+                    try {t.Start();Perf.Count("Mur · threads serveur créés");}
+                    catch {workers--;if(workers==0)throw;}
+                }
+                if(workers==0)throw new InvalidOperationException("Serveur sans worker");
+                requests.Enqueue(request);Monitor.Pulse(workerGate);
+            }
+        }
+        void WorkRequests()
+        {
+            while(true)
+            {
+                Request request;
+                lock(workerGate)
+                {
+                    while(requests.Count==0)
+                    {
+                        idleWorkers++;
+                        bool signaled;
+                        try {signaled=Monitor.Wait(workerGate,15000);} finally {idleWorkers--;}
+                        if(!signaled && requests.Count==0){workers--;return;}
+                    }
+                    request=requests.Dequeue();
+                }
+                try {Serve(request.Client,request.Local);}
+                catch {}
+                finally {request.Deadline?.Dispose();request.Client.Dispose();Leave(request.Local,request.Address);}
+            }
+        }
+
+        // The plugin publishes immutable traffic snapshots. Serialize one reference once for all viewers.
+        byte[] TrafficBytes()
+        {
+            var frame=traffic();
+            lock(trafficGate)
+            {
+                if(trafficJson!=null && ReferenceEquals(frame,trafficSource))return trafficJson;
+                var bytes=Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(frame));
+                trafficSource=frame;trafficJson=bytes;return bytes;
             }
         }
 
@@ -182,7 +240,8 @@ namespace EnduranceManager.SimHub
                     client.ReceiveTimeout = HeadMs; client.SendTimeout = 3000;
                     var stream = client.GetStream();
                     long perfHead = Perf.Begin();
-                    var head = ReadHead(stream, HeadMs);
+                    using var input = new BufferedStream(stream,4096);
+                    var head = ReadHead(input, HeadMs);
                     if (head == null) return;
                     var parts = head.Count > 0 ? head[0].Split(' ') : new string[0];
                     if (parts.Length < 2 || (parts[0] != "GET" && parts[0] != "POST")) { Send(stream, 405, "text/plain", Encoding.UTF8.GetBytes("GET ou POST")); return; }
@@ -213,7 +272,7 @@ namespace EnduranceManager.SimHub
                             if (parts[0] != "POST") { Send(stream, 405, "text/plain", Encoding.UTF8.GetBytes("POST")); return; }
                             if (!int.TryParse(Header(head, "content-length"), out int length) || length < 0) { Send(stream, 411, "text/plain", Encoding.UTF8.GetBytes("Longueur requise")); return; }
                             if (length > MaxBody) { Send(stream, 413, "text/plain", Encoding.UTF8.GetBytes("Trop gros")); return; }
-                            string body = ReadBody(stream, length);
+                            string body = ReadBody(input, length);
                             if (body == null) return;
                             answer = act(body);
                         }
@@ -254,8 +313,10 @@ namespace EnduranceManager.SimHub
                     }
                     else if (path == "traffic" && traffic != null)
                     {
-                        var json = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(traffic()));
+                        long perfTraffic=Perf.Begin();
+                        var json = TrafficBytes();
                         Send(stream, 200, "application/json; charset=utf-8", json, cookie);
+                        Perf.End("10 mur · /traffic",perfTraffic);Perf.Count("Mur · requêtes /traffic");
                     }
                     else if (path == "pits")
                     {
@@ -294,7 +355,7 @@ namespace EnduranceManager.SimHub
 
         // The request's lines up to the blank one: the request line, then the headers.
         // null when it did not come whole in time (or was over 16 Ko).
-        static List<string> ReadHead(NetworkStream stream, int ms)
+        static List<string> ReadHead(Stream stream, int ms)
         {
             var bytes = new List<byte>();
             var clock = Stopwatch.StartNew();
@@ -322,7 +383,7 @@ namespace EnduranceManager.SimHub
         }
 
         // null when the body announced did not come whole.
-        static string ReadBody(NetworkStream stream, int length)
+        static string ReadBody(Stream stream, int length)
         {
             var body = new byte[length];
             int read = 0;

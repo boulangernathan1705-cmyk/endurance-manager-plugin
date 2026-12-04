@@ -93,3 +93,48 @@ Ce que Nathan a décidé, avec la date. Les idées refusées ne sont pas à repr
 
 ## 01/12/2026 — Pit Wall Foundation
 Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphique. Consolider les acquis avant publication. Mêmes sources et règles de calcul pour les deux murs, interfaces distinctes, cadres fixes du pilote, pas de modification visuelle du mur équipages. Référentiel et procédure de validation : [pit-wall-foundation.md](pit-wall-foundation.md).
+
+
+## Distribution du plugin (02/12/2026)
+- Choix Stable/Bêta supprimé, y compris en mode développeur. Les mises à jour automatiques ne lisent que le site officiel, indépendamment de la liaison. Tests locaux par ZIP de PR ; après validation, publication normale sur dev puis main du site. Retour arrière conservé. La vérification taille/SHA-256 reste obligatoire ; décision du 01/12 de faire confiance au site en l'absence de clé de signature maintenue.
+
+
+## Ergonomie cockpit — validation du 02/12/2026
+- Une seule PR pour les pages validées ; Volant & Black Box à traiter à part, pas de modification de son moteur.
+- Les murs pilote et équipage sont distingués dans Affichages ; la connexion et les autorisations de partage restent dans Partager. Le mur équipage ouvre la page web existante.
+
+- Rotaries : liste de positions éditable, apprentissage individuel conservé et apprentissage groupé séquentiel ; enregistrement explicite, maximum quatre.
+
+
+### 02/12/2026 — Calibration communautaire des bretelles
+50 entrées et 50 sorties, 10 par direction dans les quatre familles Hypercar, LMP2 WEC/ELMS, LMP3, GT GTE/LMGT3, 3 sessions et 5 voitures, cohérence 95 % ±5 m (initiale). IA et humains, dédoublonnage des observations. Collecte facultative, arrêt après validation par layout. Phase 1 capture locale compacte, aucune modification du rendu et aucun envoi. Voir [collecte-stands.md](collecte-stands.md).
+
+- Collecte locale des stands activée par défaut, interrupteur et compteur de passages observés à l'accueil ; arrêt et masquage après validation globale future, pas après un simple compteur brut. Plafond de stockage sans suppression automatique. Aucun envoi au site en phase de capture.
+
+- Le moteur de collecte reste disponible pour les futurs DLC ; mise en veille par layout validé, reprise sur layout inconnu, géométrie publiée prioritaire, nettoyage ciblé des captures devenues inutiles. Ne jamais promouvoir les anciennes estimations locales en géométrie validée. Pas de retrait définitif du moteur.
+
+- Volant & Black Box : priorité absolue à la stabilité des boutons et de l'API LMU. Correction ciblée de la vérification à trois états et du suivi de configuration, aucune refonte du moteur FMT ou des appels API ; aucune préparation automatique.
+
+- Volant & Black Box : expliquer chaque état en français et rendre les commandes décochées retrouvables ; catalogue complet, filtre Non sélectionnées, conservation de la ligne après changement de sélection. Aucune réécriture du moteur.
+
+- Audit commandes : lecture seule des associations existantes/rôles réutilisés, numérotation utilisateur et périphérique ; Mes associations en premier, catalogue complet, préparation avancée ciblée et retour télémétrique prudent pour tests manuels. Les identifiants historiques, la logique API de stands et les chemins d'exécution restent inchangés.
+
+- 03/12/2026 : suivi de la collecte sur l'accueil (objectifs manquants par layout et famille), progression locale cumulée, validation géométrique distincte ; optimisation CPU sans altérer la logique des commandes ni la cadence LMU.
+
+- 03/12/2026 : première utilisation Commandes, choix conserver les réglages (recommandé) ou repartir de zéro, sauvegarde avant écriture, confirmation explicite du reset et de l'essai réel. Pas de nouvelle obligation pour un pilote déjà confirmé. Ne jamais confondre association détectée et fonctionnement en jeu.
+
+- 03/12/2026 : mur pilote unique, page locale embarquée ; pas de distribution ni recommandation de l'ancien Dash Studio. Migration sauvegardée et ciblée, dashs personnels conservés. Référence visuelle et moteurs existants inchangés.
+
+- 04/12/2026 : luminosité des affichages fournis et du mur pilote : fixe ou adaptative LMU uniquement, jamais les phares. Défaut fixe 100 %, minimum adaptatif 45 % ; retour au plein éclairage si donnée inconnue. ARB LMP2/LMP3 absent de la vraie Black Box selon le pilote, autres modèles à auditer individuellement. Aucun changement de commandes ni de contrat site.
+
+- 04/12/2026 : huit références Black Box et menu stands conditionnel, moteur API/commandes conservé. MurLancer/MurFermer indépendants du cockpit, via affectation native. Le navigateur de secours reste manuel, aucune fermeture forcée d'un navigateur externe.
+
+- 04/12/2026 : onglet Collecte dédié au suivi par configuration, bloc détaillé retiré d'Accueil et Assistance ; interrupteur pilote dans Modules. Aucun compteur ne vaut validation. Inventaire exhaustif et registre d'analyse restent à construire.
+
+- 04/12/2026 : inventaire de référence 18 circuits/38 configurations fourni par le pilote, IDs indépendants des noms LMU ; alias manuels pour la présentation, pas de fusion des relevés ni de réutilisation automatique des géométries.
+
+- 04/12/2026 : reprise de la décision validée le 03/12 — source et identité SimHub communes, builds PUBLIC/DEV, deux ZIP, outils avancés DEV seuls ; aucune mise à jour PUBLIC sur DEV. Reconnaissance géométrique stricte de cartes déjà collectées, sans fusion ni validation automatique.
+
+- 04/12/2026 : analyse locale en DEV uniquement, quatre points candidats avec preuves/dispersion et visualisation ; confirmation manuelle d'une proposition de contrôle, pas de publication de géométrie non éprouvée. La validation définitive reste distincte de l'analyse.
+
+- 04/12/2026 : catalogue commun statique côté site (PR #997), synchronisation unique au démarrage PUBLIC/DEV, validation du téléchargement, cache hors ligne et sauvegarde ; pas de polling en course. Aucun circuit déclaré validé sans preuve. Collecte collaborative séparée.

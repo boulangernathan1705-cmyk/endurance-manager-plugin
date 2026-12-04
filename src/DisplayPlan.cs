@@ -9,11 +9,31 @@ namespace EnduranceManager.SimHub
         public string Tool { get; set; }
         public string Monitor { get; set; }
         public bool Auto { get; set; }
+        public bool AutoTrack { get; set; }
         public string Corner { get; set; } = "topRight";
         // Relative to the available travel on the selected monitor, not the virtual desktop.
         public int X { get; set; } = 100;
         public int Y { get; set; }
         public int Scale { get; set; } = 100;
+    }
+
+    // Launch once per track entry; brief loss of data does not rearm.
+    public sealed class TrackEntry
+    {
+        bool inside;
+        DateTime? outsideSince;
+        public bool Update(bool onTrack, DateTime now)
+        {
+            if (!onTrack) {
+                if (!outsideSince.HasValue) outsideSince = now;
+                if (now - outsideSince.Value >= TimeSpan.FromSeconds(2)) inside = false;
+                return false;
+            }
+            outsideSince = null;
+            if (inside) return false;
+            inside = true; return true;
+        }
+        public void Reset() { inside = false; outsideSince = null; }
     }
 
     public static class DisplayPlan
@@ -34,7 +54,7 @@ namespace EnduranceManager.SimHub
                 if (!Corners.Contains(a.Corner)) throw new ArgumentException("Position invalide.");
                 if (a.X < 0 || a.X > 100 || a.Y < 0 || a.Y > 100 || a.Scale < 50 || a.Scale > 200)
                     throw new ArgumentException("Placement ou taille invalide (X/Y 0–100, taille 50–200).");
-                result.Add(new DisplayAssignment { Tool=a.Tool, Monitor=a.Monitor, Auto=a.Auto && a.Monitor.Length > 0, Corner=a.Corner, X=a.X, Y=a.Y, Scale=a.Scale });
+                result.Add(new DisplayAssignment { Tool=a.Tool, Monitor=a.Monitor, Auto=a.Auto && a.Monitor.Length > 0 && !a.AutoTrack, AutoTrack=a.AutoTrack && a.Monitor.Length > 0, Corner=a.Corner, X=a.X, Y=a.Y, Scale=a.Scale });
             }
             if (result.Any(x => x.Tool == "rotary" && x.Monitor.Length > 0) &&
                 result.Any(x => x.Tool.StartsWith("rotary") && x.Tool != "rotary" && x.Monitor.Length > 0))

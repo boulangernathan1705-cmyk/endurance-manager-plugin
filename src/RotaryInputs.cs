@@ -28,6 +28,7 @@ namespace EnduranceManager.SimHub
         readonly object gate = new object();
         readonly RotaryManager manager = new RotaryManager();
         RotaryConfig[] config = new RotaryConfig[0];
+        readonly List<int> activePositions = new List<int>(12);
         long last;
         bool sampled;
         DateTimeOffset lastObservation;
@@ -91,7 +92,7 @@ namespace EnduranceManager.SimHub
                 lastObservation = now;
                 for (int i = 0; i < config.Length; i++)
                 {
-                    var active = new List<int>(2);
+                    var active = activePositions;active.Clear();
                     bool complete = read != null;
                     var positions = config[i].Positions;
                     for (int p = 0; complete && p < positions.Length; p++)

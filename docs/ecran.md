@@ -20,13 +20,7 @@ crème, petits titres or, fond à motif circuit, 4 bandes sous le bandeau, bouto
   (`SettingsControl`, `Guide`). La page Guide a aussi un bouton « Ouvrir l'ancien écran ».
 - **Black box sur boutons** : pour l'instant, « Régler mes boutons » ouvre l'écran de FMT companion dans une fenêtre.
   À refaire dans la page (onglets Préparation / Commandes, voir la maquette) quand FMT companion sera réécrit.
-- **Mise à jour** (maquette validée le 22/11/2026 : https://claude.ai/artifact/EBBcKtQ7X3TLY8bgNhRLZo) : une petite
-  fenêtre par-dessus SimHub (`UpdateWindow.cs`, la même page avec `?fenetre=maj` ou `?fenetre=installee`). Elle s'ouvre
-  au démarrage ou quand une version sort, une fois par version et par lancement, jamais en piste. Ce qui change vient de
-  `plugin.json` (`src/changements.json`) ; « Voir » ouvre la page dans l'écran du plugin (`go` dans `/etat`).
-  « Mettre à jour » (`Update.cs`) : télécharge la DLL, vérifie taille et empreinte, renomme la DLL chargée en `.old` et
-  met la nouvelle (droits administrateur demandés par Windows seulement si le dossier l'exige), puis SimHub se ferme et
-  un PowerShell caché le relance. Plus d'installeur en fenêtre noire.
+- **Mise à jour (02/12/2026)** : la vérification reste automatique, mais aucune fenêtre Windows n'est ouverte au lancement de SimHub. Le dialogue de version disponible est intégré à la WebView du plugin, hors piste et hors guide, une fois par version et par lancement après « Plus tard ». Les nouveautés installées restent dans Paramètres › Mises à jour. Le téléchargement, la vérification et le retour arrière restent inchangés. Le processus externe attend la fermeture normale de SimHub (30 s), force uniquement le processus d'origine identifié par PID et date de démarrage si nécessaire, vérifie sa sortie avant de relancer. Trace dans update/redemarrage.log ; test réel Windows nécessaire. Aucun arrêt pendant la conduite n'est autorisé par le bouton de mise à jour.
 - **Photos** : `tests/Preview` les fait avec Edge sans fenêtre (`#profils`, `#guide:1`… ouvrent une page).
 - **Non vérifié sur un vrai PC** : présence de WebView2 dans le dossier de SimHub, rendu dans l'onglet du plugin.
 
@@ -87,3 +81,34 @@ Lecture immédiate à la navigation, une seule requête locale en vol, précharg
 - La lecture des manifestes Stream Deck (cache FMT 15 s) se fait sur le fil de la requête HTTP avant le passage sur le dispatcher. Le cache partagé FMT est synchronisé. Les lectures Control Mapper et les commandes restent sur leur fil habituel. Le secours WPF FMT conserve son ancien chemin ; ses mesures ne sont pas couvertes ici.
 - Les notes de la version installée sont mémorisées 30 s dans l'écran. Les files d'envoi et sauvegardes restent lues comme avant : leur coût mesuré est faible et leur fraîcheur est importante. Pas de modification du rendu HTML, du moteur LMU ou des fréquences.
 - Mesure avancée : `9f commandes FMT · profils Stream Deck (hors fil SimHub)` isole le coût du scan, `9b` mesure désormais uniquement le travail restant sur le fil graphique.
+
+
+## Simplification ergonomique (chantier)
+
+- Titres Chakra Petch (ressource locale du mur), texte Segoe UI, surfaces neutres et boutons plats. Anciens identifiants de pages redirigés vers les pages regroupées.
+- Assistance : signalement et diagnostic réunis ; outils de mesure, valeurs brutes, capture et inventaire USB réservés à une bascule développeur de session. Secours conservés.
+- Affichages : retrait dans le brouillon, confirmé par Enregistrer ; trois modes manuel / démarrage SimHub / entrée en piste. Réutilise l'état LMU hors garage. Actions CockpitFermer et CockpitLancer conservées ; réarmement après deux secondes hors piste. Le mode piste seul peut maintenir la lecture LMU active. À vérifier dans SimHub réel.
+
+- 02/12/2026 : suppression du choix Stable/Bêta, y compris les anciens réglages et l'action locale. Mise à jour automatique exclusivement depuis endurance-manager.app, même si le compte est relié à dev. Retour arrière conservé. Tests locaux via ZIP de PR ; publication après validation vers le site dev puis main.
+
+
+### Densité et disposition des affichages (02/12/2026)
+Maquette compacte validée : barre d'actions en tête, une liste de lignes (statut, écran, mode et icônes avec titres accessibles), éditeur sous la ligne sur deux colonnes PC, une seule transaction à la fois, confirmation de retrait et sauvegarde/annulation dans l'éditeur. Écrans détectés en pied et aide contextuelle repliée. Suppression du doublon des interrupteurs de modules et de la répétition du logo (image unique). Espacements, champs et cartes réduits globalement ; deux colonnes lorsque la largeur le permet. La configuration, les actions SimHub et le moteur d'affichage restent inchangés. Tests navigateur : édition, retrait/annulation, absence de défilement pour deux affichages à 1280 × 820, capture de l'éditeur. Validation visuelle réelle et densité des autres écrans à poursuivre si nécessaire.
+
+
+### Pages validées ensemble (02/12/2026)
+- Dashs : trois aperçus existants côte à côte, sans filtres ; installation/Dash Studio/dossier, réglage relais dans un bloc. Stream Deck renommé Installer le Stream Deck, états compacts, confirmations existantes repliées si terminées ; correction de détection (processus lancé indépendant du chemin, version SimHub 1.0.0.0 non interprétée). Installation/export réel inchangé.
+- Partager : connexion et switches de partage ; Affichages comporte Mur des stands pilote (tablette et secours existants) et Mur des stands équipage (ouverture du mur web du site, pas de nouveau moteur local). Les autres pages déjà validées sont conservées ; Volant & Black Box sera un chantier distinct.
+
+- Rotaries : édition directe des noms, ajout/retrait individuel, quatre maximum ; réglages avancés repliés. Apprentissage groupé par tickets de capture existants, un cran à la fois, refus des entrées en double, abandon sans remplacer les anciennes associations si interruption ; sauvegarde explicite. Le retrait renumérote les slots suivants, le pilote est averti de vérifier les affichages individuels. Validation matérielle GT Neo nécessaire ; premier cran doit générer un événement après armement.
+
+### Vérification des commandes volant (02/12/2026)
+Un état LMU inconnu (jeu fermé, REST indisponible, sortie ou Control Mapper non vérifiable) n'est jamais compté comme une commande à préparer. Les associations détectées restent affichées indépendamment. Préparation uniquement explicite, après lecture récente des commandes et contrôle de la sortie ; aucune modification de l'API LMU, du moteur FMT, de la logique d'affectation ou des associations existantes. L'accueil distingue associations détectées et essai confirmé ; la confirmation manuelle reste disponible sur la page commandes. Le jeu doit être accessible pour vérifier la préparation réelle.
+
+Catalogue des commandes : toutes les fonctions restent accessibles, même décochées. Filtres explicites Toutes, Sélectionnées, Non sélectionnées, Liaison LMU manquante, Sans bouton ; recherche dans toutes les familles. Si une case fait sortir une commande du filtre, retour à Toutes dans sa famille, groupe ouvert. L'action existante bbCheck est conservée. L'aide explique le choix des fonctions, les associations Control Mapper, la préparation LMU, les commandes API et clavier. Aucun changement de FMT, de l'API ou des associations.
+
+Audit des commandes (02/12/2026) : Mes associations affiche les entrées physiques décrites par Control Mapper avec périphérique et numérotation utilisateur, les rôles réutilisés mémorisés/détectés et les rôles historiques ; un profil Stream Deck détecté ne garantit pas une touche opérationnelle. Catalogue toujours accessible, recherche globale, préparation avancée par défaut limitée aux fonctions associées sélectionnées (choix explicite du catalogue complet). Les secondaires occupées restent intactes ; la préparation ne reçoit que les nouvelles liaisons à créer ou réutiliser. Le reset explicite conserve son chemin de recréation à partir de la lecture LMU post-reset. Test manuel : observation des changements TC/TC2/TCSlip/ABS, carto, ARB par la télémétrie existante, sans nouvelle requête ni confirmation causale. Pas de validation temps réel de la recharge garage. La file API stands conserve son propre résultat. 
+
+Maintenance : préparation/retrait interdits en piste ; nettoyage attend le retour de l’Undo FMT et relit les liaisons précédemment possédées avant de délier Control Mapper. Sauvegarde commune avant nettoyage/reset ; restauration bloquée si structure, mode ou dossier différents, sans promesse de reconnaissance d'identifiants matériels de sauvegardes anciennes. Préparation par défaut des entrées physiques associées, pas du profil Stream Deck simplement détecté. Conflit de sortie existante laissé intact. Les opérations destructives nécessitent encore un essai dédié sur sauvegarde de test.
+
+03/12/2026 — Commandes : au premier accès, choix conserver (par défaut) ou repartir de zéro, option déjà configuré, report sans validation. Choix local distinct de la confirmation des essais. Le guide général renvoie à Commandes ; le catalogue et les actions manuelles restent accessibles. Préparation et reset explicitement déclenchés, jamais au choix de la méthode. Réinitialisation à double confirmation, sauvegarde puis contrôle de l’effacement LMU avant de toucher Control Mapper. Affichage du résultat, restauration LMU fermé.

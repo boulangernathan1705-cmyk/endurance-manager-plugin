@@ -64,6 +64,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
+      - name: Vérifier l’extraction hors ligne des captures
+        run: python3 tests/pit-capture-evidence.py --self-test
       - name: Outils du test navigateur (hors dépôt)
         run: |
           mkdir -p "$RUNNER_TEMP/outils" && cd "$RUNNER_TEMP/outils"
@@ -140,7 +142,7 @@ jobs:
           path: streamdeck
 
       - name: Compiler le plugin (façade SimHub)
-        run: dotnet build src/EnduranceManager.SimHub.csproj -c Release -p:UseSimHubFacade=true
+        run: dotnet build src/EnduranceManager.SimHub.csproj -c Release -p:UseSimHubFacade=true -p:EmEdition=PUBLIC
 
       - name: Vérifier le profil Racing embarqué dans le ZIP de test
         run: |
@@ -201,18 +203,46 @@ jobs:
           New-Item -ItemType Directory -Force zip | Out-Null
           Copy-Item src/bin/Release/EnduranceManager.SimHub.dll, "src/bin/Release/Installer le plugin.cmd", "src/bin/Release/Convertir un dash NeoRed.ps1" zip/
           # Zips de test des PR : le benchmark en un double-clic (tests/Benchmark/pc), jamais dans une version publiée.
-          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { New-Item -ItemType Directory -Force zip/Benchmark | Out-Null; Copy-Item tests/Benchmark/pc/*.ps1, "tests/Benchmark/pc/Lancer le benchmark.cmd" zip/Benchmark/ }
+          # Les outils de benchmark sont empaquetés exclusivement dans le ZIP DEV.
           # plugin.json for the site's update folder (/downloads/simhub/v0/, docs/publier.md): version, size, fingerprint
           # and « Ce qui change » from src/changements.json, which must be written for this very version.
           $notes = Get-Content src/changements.json -Raw -Encoding UTF8 | ConvertFrom-Json
           if ($notes.version -ne $version) { "::error::src/changements.json est pour la $($notes.version), le plugin est en $version : écrire ses changements."; exit 1 }
           $dll = Get-Item zip/EnduranceManager.SimHub.dll
-          [ordered]@{ version = $version; size = $dll.Length; sha256 = (Get-FileHash $dll -Algorithm SHA256).Hash; changes = @($notes.changes) } | ConvertTo-Json -Depth 5 | Set-Content zip/plugin.json -Encoding UTF8
+          $pilotAssembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($dll.FullName))
+          $edition = $pilotAssembly.GetType('EnduranceManager.SimHub.BuildEdition').GetField('Name').GetRawConstantValue()
+          if ($edition -ne 'PUBLIC') { throw 'Refus : le paquet destiné aux pilotes doit être PUBLIC.' }
+          [ordered]@{ version = $version; edition = 'PUBLIC'; size = $dll.Length; sha256 = (Get-FileHash $dll -Algorithm SHA256).Hash; changes = @($notes.changes) } | ConvertTo-Json -Depth 5 | Set-Content zip/plugin.json -Encoding UTF8
           # The payload of the signed manifest (UpdateTrust.cs): signed on main only, by the step below.
           [ordered]@{ product = 'EnduranceManager.SimHub'; channel = 'stable'; version = $version; size = $dll.Length; sha256 = (Get-FileHash $dll -Algorithm SHA256).Hash; commit = $env:GITHUB_SHA; changes = @($notes.changes) } | ConvertTo-Json -Depth 5 -Compress | Set-Content manifeste-payload.json -Encoding UTF8
           Compress-Archive -Path zip/* -DestinationPath "plugin-endurance-manager-$version.zip" -Force
           "### Plugin $version" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           "Zip prêt à essayer : « plugin-endurance-manager-$version » dans Artifacts, plus bas sur cette page." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Compiler et vérifier l’édition DEV séparée
+        run: |
+          dotnet build src/EnduranceManager.SimHub.csproj -c Release -p:UseSimHubFacade=true -p:EmEdition=DEV -t:Rebuild -o dev-build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --project reference/ApiCheck -c Release -- dev-build/EnduranceManager.SimHub.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $public = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Resolve-Path 'zip/EnduranceManager.SimHub.dll').Path))
+          $dev = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Resolve-Path 'dev-build/EnduranceManager.SimHub.dll').Path))
+          if ($public.GetType('EnduranceManager.SimHub.PitCapture') -or $public.GetType('EnduranceManager.SimHub.GuidedBenchmark') -or $public.GetType('EnduranceManager.SimHub.PitCalibration')) { throw 'Outils DEV présents dans PUBLIC' }
+          if (-not $dev.GetType('EnduranceManager.SimHub.PitCapture') -or -not $dev.GetType('EnduranceManager.SimHub.GuidedBenchmark')) { throw 'Outils absents de DEV' }
+          if ($dev.GetType('EnduranceManager.SimHub.BuildEdition').GetField('Name').GetRawConstantValue() -ne 'DEV') { throw 'Édition DEV incorrecte' }
+          if ($public.GetName().Name -ne $dev.GetName().Name) { throw 'Identité SimHub modifiée' }
+          $version = '${{ steps.zip.outputs.version }}'
+          New-Item -ItemType Directory -Force zip-dev/Benchmark | Out-Null
+          Copy-Item dev-build/EnduranceManager.SimHub.dll, "src/Installer le plugin.cmd", "src/Convertir un dash NeoRed.ps1" zip-dev/
+          Copy-Item tests/Benchmark/pc/*.ps1, "tests/Benchmark/pc/Lancer le benchmark.cmd" zip-dev/Benchmark/
+          'Edition DEV uniquement. Une seule DLL dans SimHub. Les mises à jour du site sont désactivées. Installer le prochain ZIP DEV de la PR.' | Set-Content zip-dev/DEV.txt -Encoding UTF8
+          Compress-Archive -Path zip-dev/* -DestinationPath "plugin-endurance-manager-$version-DEV.zip" -Force
+
+      - name: Joindre le ZIP DEV (jamais au site)
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-endurance-manager-${{ steps.zip.outputs.version }}-DEV
+          path: plugin-endurance-manager-${{ steps.zip.outputs.version }}-DEV.zip
 
       # Signed manifest (docs/securite-0.3.0.md): only on main, with the secret UPDATE_SIGNING_KEY that never leaves
       # GitHub. Without it the Release goes out unsigned and installed plugins say to update by hand.
@@ -265,7 +295,7 @@ jobs:
           $tag = "pr-$env:PR"
           gh release delete $tag --cleanup-tag --yes *> $null
           $notes = "Zip de test de la PR #$env:PR (commit $($env:HEAD_SHA.Substring(0,7))), pas encore fusionnée. Dézipper, double-cliquer sur « Installer le plugin.cmd »."
-          gh release create $tag "plugin-endurance-manager-$env:VERSION.zip" --target $env:HEAD_SHA --prerelease --latest=false --title "Test PR #$env:PR · $env:VERSION" --notes $notes
+          gh release create $tag "plugin-endurance-manager-$env:VERSION.zip" "plugin-endurance-manager-$env:VERSION-DEV.zip" --target $env:HEAD_SHA --prerelease --latest=false --title "Test PR #$env:PR · $env:VERSION" --notes $notes
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "Zip de test aussi dans Releases : $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/tag/$tag" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
@@ -313,6 +343,10 @@ jobs:
           git checkout -b $branch
           $to = "connectors/simhub-plugin/v0"
           New-Item -ItemType Directory -Force $to | Out-Null
+          $manifest = Get-Content "$root/zip/plugin.json" -Raw | ConvertFrom-Json
+          $pilotDll = Get-Item "$root/zip/EnduranceManager.SimHub.dll"
+          $pilotAssembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($pilotDll.FullName))
+          if ($manifest.edition -ne 'PUBLIC' -or $pilotAssembly.GetType('EnduranceManager.SimHub.BuildEdition').GetField('Name').GetRawConstantValue() -ne 'PUBLIC' -or $manifest.sha256 -ne (Get-FileHash $pilotDll -Algorithm SHA256).Hash -or $manifest.size -ne $pilotDll.Length) { throw 'Publication bloquée : paquet PUBLIC non vérifié' }
           Copy-Item "$root/zip/EnduranceManager.SimHub.dll", "$root/zip/plugin.json" $to -Force
           if (Test-Path "$root/zip/manifeste.json") { Copy-Item "$root/zip/manifeste.json" $to -Force }
           Copy-Item "$root/zip/Installer le plugin.cmd" "$to/installer.cmd" -Force

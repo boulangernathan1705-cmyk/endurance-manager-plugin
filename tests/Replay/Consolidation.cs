@@ -370,6 +370,13 @@ namespace EnduranceManager.SimHub.Replay
         {
             var marks = new System.Collections.Generic.Dictionary<string, string>();
             Is(!SetupMarks.Has(marks, "dash"), "rien de confirmé au départ");
+            Is(SetupMarks.CommandMethod(marks)==null,"nouveau pilote : aucun choix implicite");
+            marks["bbMethod"]=SetupMarks.Mark("keep");
+            Is(SetupMarks.CommandMethod(marks)=="keep"&&!SetupMarks.Has(marks,"bb"),"choix de conserver ne confirme pas le test");
+            marks.Remove("bbMethod");marks["bb"]=SetupMarks.Mark();
+            Is(SetupMarks.CommandMethod(marks)=="existing","pilote déjà confirmé : pas de nouveau parcours imposé");
+            marks.Remove("bb");
+            Is(!SetupMarks.ValidCommandMethod("invalid"),"méthode inconnue refusée");
             marks["dash"] = SetupMarks.Mark(null, new DateTime(2026, 11, 28, 21, 10, 0));
             marks["deckImported"] = SetupMarks.Mark("aaaaaaaaaaaa");
             Is(SetupMarks.Date(marks, "dash") == "2026-11-28 21:10", "date gardée");
@@ -382,6 +389,7 @@ namespace EnduranceManager.SimHub.Replay
             Is(old.Setup != null && old.Setup.Count == 0, "anciens réglages : suivi vide");
             Is(DeckCheck.AtLeast("7.6.1.21", 7, 6) == true && DeckCheck.AtLeast("7.5.9", 7, 6) == false && DeckCheck.AtLeast(null, 7, 6) == null, "Stream Deck 7.6 ou plus, inconnu ≠ trop vieux");
             Is(DeckCheck.AtLeast("9.13.7", 9, 13, 6) == true && DeckCheck.AtLeast("9.13.2", 9, 13, 6) == false && DeckCheck.AtLeast("10.0", 9, 13, 6) == true, "SimHub 9.13.6 ou plus");
+            Is(DeckCheck.KnownSimHubVersion("1.0.0.0", "9.13.9") == "9.13.9" && DeckCheck.KnownSimHubVersion("1.0.0.0", "1.0.0.0") == null, "métadonnées génériques SimHub ignorées");
             string dir = Temp();
             try
             {
@@ -566,11 +574,15 @@ namespace EnduranceManager.SimHub.Replay
 
         static void UpdateSigned()
         {
+            var restart = Updater.RestartScript(123, 456, @"C:\SimHub\SimHubWPF.exe", @"C:\SimHub\redemarrage.log");
+            Is(restart.Contains("GetProcessById(123)") && restart.Contains("Ticks -eq 456") &&
+                restart.Contains("WaitForExit(30000)") && restart.Contains("$p.Kill()") &&
+                restart.Contains("WaitForExit(15000)") && restart.IndexOf("WaitForExit(15000)") < restart.IndexOf("Start-Process"),
+                "redémarrage : arrêt normal puis ciblé, vérification avant relance");
             string home = Temp();
             try
             {
                 const string site = "https://endurance-manager.app/downloads/simhub/v0/";
-                const string beta = "https://dev.endurance-manager.app/downloads/simhub/v0/";
                 var (key, trusted) = NewKey("test-1");
                 var (other, _) = NewKey("test-1");
                 byte[] dll = Encoding.ASCII.GetBytes("MZ fausse DLL de test " + Guid.NewGuid());
@@ -587,7 +599,7 @@ namespace EnduranceManager.SimHub.Replay
                 var web = new FakeHttp();
                 web.Add(site + "manifeste.json", HttpStatusCode.OK, Envelope(key, "test-1", Payload("9.1.0")));
                 web.Add(site + "EnduranceManager.SimHub.dll", HttpStatusCode.OK, dll);
-                var updater = new Updater(home, () => null, web, trusted);
+                var updater = new Updater(home, web, trusted);
                 Reset();
                 var evil = new LinkCode { Origin = "https://evil.example", Token = new string('e', 64) };
                 updater.CheckNow(evil);
@@ -617,17 +629,15 @@ namespace EnduranceManager.SimHub.Replay
                 web.Add(site + "manifeste.json", HttpStatusCode.OK, Envelope(key, "test-1", Payload("0.0.1")));
                 Is(Throws<UpdateRefused>(() => updater.Prepare(null, target)) && Untouched(), "rétrogradation refusée");
 
-                // 5. A beta build on the stable channel: refused. On the beta channel (setting): taken, from the test site.
+                // 5. A beta build is refused even when the pilot is linked to dev.
                 web.Add(site + "manifeste.json", HttpStatusCode.OK, Envelope(key, "test-1", Payload("9.1.0", "beta")));
-                Is(Throws<UpdateRefused>(() => updater.Prepare(null, target)) && Untouched(), "version bêta refusée sur le canal stable");
-                web.Add(beta + "manifeste.json", HttpStatusCode.OK, Envelope(key, "test-1", Payload("9.1.0", "beta")));
-                web.Add(beta + "EnduranceManager.SimHub.dll", HttpStatusCode.OK, dll);
-                var betaUpdater = new Updater(home, () => "beta", web, trusted);
+                Is(Throws<UpdateRefused>(() => updater.Prepare(null, target)) && Untouched(), "version bêta refusée");
+                web.Add(site + "manifeste.json", HttpStatusCode.OK, Envelope(key, "test-1", Payload("9.1.0")));
+                var devLink = new LinkCode { Origin = "https://dev.endurance-manager.app", Token = new string('d', 64) };
                 Reset();
-                Is(betaUpdater.Prepare(null, target).ToString(3) == "9.1.0" && betaUpdater.ChannelName == "beta", "canal bêta depuis le site de test");
-                // Linked to the test site without a setting: beta too; linked to any other site: stable.
-                Is(UpdateTrust.Channel(null, new LinkCode { Origin = UpdateTrust.BetaSite }) == "beta" && UpdateTrust.Channel(null, evil) == "stable" && UpdateTrust.Channel("stable", new LinkCode { Origin = UpdateTrust.BetaSite }) == "stable", "choix du canal");
-
+                updater.CheckNow(devLink);
+                Is(updater.Available?.ToString(3) == "9.1.0" && updater.Prepare(devLink, target).ToString(3) == "9.1.0"
+                    && web.Seen.All(r => r.Url.StartsWith(site) && r.Auth == null), "liaison dev : mise à jour officielle exclusivement");
                 // 6. A redirect is never followed.
                 web.Add(site + "manifeste.json", HttpStatusCode.Found, null, "https://evil.example/manifeste.json");
                 Reset();
@@ -635,7 +645,7 @@ namespace EnduranceManager.SimHub.Replay
 
                 // 7. No trusted key (Nathan's choice: trust the site): plugin.json stands for the manifest, installed when
                 //    the DLL matches its size and fingerprint; a DLL that does not match or a plugin.json without them: refused.
-                var noKey = new Updater(home, () => null, web, new Dictionary<string, (string, string)>());
+                var noKey = new Updater(home, web, new Dictionary<string, (string, string)>());
                 web.Add(site + "plugin.json", HttpStatusCode.OK, "{\"version\":\"9.1.0\",\"size\":" + dll.Length + ",\"sha256\":\"" + sha.ToLowerInvariant() + "\",\"changes\":[{\"type\":\"corrige\",\"text\":\"Test\"}]}");
                 noKey.CheckNow(null);
                 Reset();
@@ -652,7 +662,7 @@ namespace EnduranceManager.SimHub.Replay
                 // 8. Size limit and sources allowed.
                 Is(!UpdateTrust.Allowed(new Uri("http://endurance-manager.app/x")) && !UpdateTrust.Allowed(new Uri("https://endurance-manager.app.evil.example/x"))
                     && !UpdateTrust.Allowed(new Uri("https://endurance-manager.app:8443/x")) && !UpdateTrust.Allowed(new Uri("https://user@endurance-manager.app/x"))
-                    && UpdateTrust.Allowed(new Uri("https://dev.endurance-manager.app/downloads/simhub/v0/x")), "sources autorisées");
+                    && !UpdateTrust.Allowed(new Uri("https://dev.endurance-manager.app/downloads/simhub/v0/x")) && UpdateTrust.Allowed(new Uri(site + "plugin.json")), "site officiel seul autorisé");
                 web.Add(site + "manifeste.json", HttpStatusCode.OK, Envelope(key, "test-1", Payload("9.1.0", size: UpdateTrust.MaxDll + 1)));
                 Is(Throws<UpdateRefused>(() => updater.Prepare(null, target)), "taille annoncée excessive refusée");
             }

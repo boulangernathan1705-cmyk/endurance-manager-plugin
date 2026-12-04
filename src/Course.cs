@@ -22,6 +22,8 @@ namespace EnduranceManager.SimHub
     {
         public string Name, Label, Text, Type;
         public int Index;
+        // Null for a synthetic/legacy row without choice metadata. Not part of the API payload.
+        [Newtonsoft.Json.JsonIgnore] public int? DriverChoices;
     }
 
     // The game's pit menu as the pilot has set it, read aside every few seconds (one read at a time).
@@ -66,7 +68,11 @@ namespace EnduranceManager.SimHub
                 var settings = line["settings"] as JArray;
                 var setting = settings != null && index >= 0 && index < settings.Count ? settings[index] as JObject : null;
                 string text = ((string)setting?["text"] ?? "").Trim();
-                if (name != "") items.Add(new MenuItem { Name = name, Label = ((string)line["name"] ?? "").Trim(), Index = index, Text = text, Type = (string)setting?["type"] });
+                int? driverChoices = name == "DRIVER" && settings != null
+                    ? settings.Select(choice => ((string)(choice is JObject ? choice["text"] : choice) ?? "").Trim())
+                        .Where(x => x.Length > 0 && !new[] {"INVALID","N/A","NO CHANGE","NONE","NO","AUCUN CHANGEMENT","NON","—","-"}.Contains(x, StringComparer.OrdinalIgnoreCase))
+                        .Distinct(StringComparer.OrdinalIgnoreCase).Count() : (int?)null;
+                if (name != "") items.Add(new MenuItem { Name = name, Label = ((string)line["name"] ?? "").Trim(), Index = index, Text = text, Type = (string)setting?["type"], DriverChoices = driverChoices });
             }
             return items;
         }

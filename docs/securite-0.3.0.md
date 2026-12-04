@@ -9,9 +9,7 @@ Ce qui protège le pilote, ce qui reste à faire, et comment le vérifier. Les t
 Un code de liaison venant d'un autre domaine pouvait donc faire installer n'importe quelle DLL.
 
 **Maintenant** :
-- Deux sources seulement, écrites dans le code : `https://endurance-manager.app` (stable) et
-  `https://dev.endurance-manager.app` (bêta), dossier `/downloads/simhub/v0/`. Le domaine du code de liaison ne choisit
-  plus la source (il choisit seulement le canal par défaut : bêta pour un plugin relié au site de test).
+- Depuis le 02/12/2026 : seule source automatique `https://endurance-manager.app`, dossier `/downloads/simhub/v0/`. Le code de liaison et les anciens réglages Bêta ne peuvent pas changer la source. Tests par ZIP de PR.
 - HTTPS, port par défaut, aucune redirection suivie, taille bornée (manifeste 64 Ko, DLL 20 Mo).
 - Manifeste signé `manifeste.json` = `{ payload, signature, cle }`, ECDSA P-256 / SHA-256. Seule la **clé publique** est
   dans le plugin (`UpdateTrust.Production`). Le manifeste dit le produit, le canal, la version, la taille et l'empreinte
@@ -22,8 +20,7 @@ Un code de liaison venant d'un autre domaine pouvait donc faire installer n'impo
   une DLL qui ne correspond pas est **signalée** (page Mises à jour) et la précédente reste gardée dans
   `update\precedente\` ; le retour se fait **à la main** (« Revenir à la version précédente »), jamais tout seul.
 - « Revenir à la version précédente » (page Mises à jour) remet cette copie, à la demande du pilote.
-- **Sans signature valable** (aujourd'hui : aucune clé de production créée), le plugin annonce la version mais ne
-  l'installe pas tout seul : le pilote installe à la main (`Installer le plugin.cmd`). Aucun contournement.
+- Depuis le 01/12/2026, sans clé de production configurée, le site officiel est la source de confiance : taille et SHA-256 annoncées dans plugin.json sont vérifiées. Si une clé est configurée, un manifeste non valide impose une installation manuelle. Limite : un site compromis pourrait servir une DLL et son empreinte.
 
 **À faire par Nathan, une fois** (voir `docs/publier.md`) : créer la clé (`tools/signature/Creer-cle.ps1` sur son PC),
 mettre la clé privée dans le secret GitHub `UPDATE_SIGNING_KEY`, coller la clé publique dans `UpdateTrust.Production`.
