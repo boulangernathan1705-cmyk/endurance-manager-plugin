@@ -47,7 +47,7 @@
   <!-- Les tests et la façade ont leurs propres projets : pas compilés dans la DLL du plugin. -->
   <ItemGroup>
     <Compile Remove="bin\**;obj\**" />
-    <Compile Remove="PitCapture.cs;PitReferenceCatalog.cs;PitFingerprint.cs;GuidedBenchmark.cs" Condition="'$(EmEdition)' != 'DEV'" />
+    <Compile Remove="PitCapture.cs;PitReferenceCatalog.cs;PitFingerprint.cs;PitCalibration.cs;GuidedBenchmark.cs" Condition="'$(EmEdition)' != 'DEV'" />
     <!-- FMT companion has its own project (fmt/FmtCompanion.csproj): its code is not compiled into this DLL. -->
     <Compile Remove="fmt\**" />
     <None Remove="fmt\**" />

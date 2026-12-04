@@ -67,6 +67,14 @@ namespace EnduranceManager.SimHub.Replay
                 && !PitReferenceCatalog.CanAssociate("Unknown|7004","spa.elms",key=>false)
                 && !PitReferenceCatalog.CanAssociate("Renamed|7004","invalid",key=>true)
                 && PitReferenceCatalog.CanAssociate("Renamed|7004","",key=>true);
+            // Circular boundary, rejection of insufficient coverage, distinct families and sessions.
+            var observations=Enumerable.Range(0,60).Select(i=>(new PitCalibration.Point{d=(i%2==0?6999:1),slot=i%5,control=i%10==0?0:1,family=i%4},"session-"+(i%3))).ToArray();
+            var estimate=PitCalibration.Measure("test",observations,7000);
+            ok &= estimate.enough && estimate.within5==100 && (estimate.distance<2||estimate.distance>6998);
+            var insufficient=PitCalibration.Measure("test",observations.Take(12),7000);
+            ok &= !insufficient.enough;
+            var split=PitCalibration.Measure("test",observations.Select((x,i)=>(new PitCalibration.Point{d=i%2==0?100:3500,family=x.Item1.family},x.Item2)),7000);
+            ok &= !split.enough;
             var counter=new PitCapture.PassageCounter();
             counter.Observe(PitCapture.Cars(b),1);
             int player=LmuMemory.VehScoring;

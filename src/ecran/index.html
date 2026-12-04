@@ -556,6 +556,24 @@ const plain = (eb, title, lead) => `<div class="head"><div><div class="eb">${eb}
 function pitSwitch(){
   return '<button class="sw" role="switch" aria-label="Collecte des stands" aria-checked="'+(S.pitEnabled!==false)+'" data-pitrecord><span></span></button>';
 }
+function pitCalibrationPanel(x){
+  const r=S.pitCalibration, same=r?.key===x.key, busy=r?.phase==='running', locked=UI.offline||S.game?.state==='ok'||S.pitRecording;
+  const n=v=>v==null?'—':Number(v).toLocaleString('fr-FR',{maximumFractionDigits:2});
+  const table=same&&r.points?.length?'<table class="pit-families"><thead><tr><th>Point candidat</th><th>Distance</th><th>Passages</th><th>À ±5 m</th></tr></thead><tbody>'+r.points.map(p=>'<tr><td>'+esc(p.label)+'</td><td>'+n(p.distance)+' m</td><td>'+n(p.count)+'</td><td>'+n(p.within5)+' %</td></tr>').join('')+'</tbody></table>':'';
+  let drawing='';
+  if(same&&r.traces?.length){
+    const traces=r.traces.filter(t=>Array.isArray(t)&&t.length>1), pts=traces.flat();
+    if(pts.length){
+      const xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]),minX=Math.min(...xs),minZ=Math.min(...zs),scale=Math.min(560/Math.max(1,Math.max(...xs)-minX),260/Math.max(1,Math.max(...zs)-minZ));
+      const xx=x=>(20+(x-minX)*scale).toFixed(1),zz=z=>(280-(z-minZ)*scale).toFixed(1);
+      drawing='<svg viewBox="0 0 600 300" role="img" aria-label="Trajectoires enregistrées et points candidats" style="width:100%;max-height:300px;background:#141922;border-radius:8px">'+traces.map((t,i)=>'<polyline fill="none" stroke="'+(i===0?'#9ca8b8':'#62a8f0')+'" stroke-opacity="'+(i===0?'.8':'.5')+'" stroke-width="1.5" points="'+t.map(p=>xx(p[0])+','+zz(p[1])).join(' ')+'"/>').join('')+(r.points||[]).map((p,i)=>p.x==null||p.z==null?'':'<circle cx="'+xx(p.x)+'" cy="'+zz(p.z)+'" r="5" fill="#efb84e"/><text x="'+xx(p.x)+'" y="'+(Number(zz(p.z))-8)+'" text-anchor="middle" fill="#fff" font-size="12">'+(i+1)+'</text>').join('')+'</svg><p class="mut small">Gris : tours normaux de référence. Bleu : exemples de passages. Jaune : points candidats numérotés.</p>';
+    }
+  }
+  return '<div class="pit-detail stack" data-pit-analysis><h3>Analyse et calibration</h3><div class="btns"><button class="btn p s" data-pit-analyze="'+esc(x.key)+'" '+(locked||busy?'disabled':'')+'>Analyser les captures</button><button class="btn s" data-act="pitAnalysisFolder">Rapports</button></div>'+
+    (locked?'<p class="mut small">Quitte la piste et attends la fermeture de la capture.</p>':'')+
+    (same?'<p class="mut small">'+esc(r.message||'')+'</p>'+(r.phase==='done'?'<p class="mut small">'+n(r.files)+' captures exploitables · '+n(r.rejectedFiles)+' rejetées · '+n(r.normalLaps)+' tours normaux · '+n(r.rejectedEvents)+' fenêtres incomplètes</p>':'')+table+drawing+(r.ready&&!r.retained?'<button class="btn s" data-pit-retain="'+esc(x.key)+'" '+(locked?'disabled':'')+'>Retenir la proposition pour contrôle LMU</button>':r.retained?'<p class="mut small">Proposition retenue, catalogue inchangé.</p>':''):'')+
+    '<p class="mut small">Les transitions inPits et les bretelles estimées sont des candidates. Aucun résultat n’est publié automatiquement.</p></div>';
+}
 function pitCollectionPage(){
   const data=S.pitLayouts, layouts=data?.layouts||[], enabled=S.pitEnabled!==false;
   const refs=S.pitReferences||[], aliases=S.pitAliases||{};
@@ -579,7 +597,7 @@ function pitCollectionPage(){
     const families=(x.families||[]).map(f=>'<tr><td>'+esc(f.name)+'</td><td>'+n(f.entries)+' / 10</td><td>'+n(f.exits)+' / 10</td></tr>').join('');
     return '<section class="card stack pit-layout"><button type="button" class="pit-layout-head" data-pit-layout="'+esc(x.key)+'" aria-expanded="'+open+'"><span class="t"><b>'+esc(x.track)+'</b><small class="mut">'+n(x.length).toLocaleString('fr-FR')+' m'+(ref?' · '+esc(ref.circuit+' / '+ref.layout):' · Non associée')+(active?' · Enregistrement en cours':'')+'</small></span><span class="pill'+(x.validated?' on':'')+'">'+status+'</span><span aria-hidden="true">'+(open?'▴':'▾')+'</span></button>'+
       '<div class="grid duo">'+measure('Entrées',x.entries,50)+measure('Sorties',x.exits,50)+'</div>'+
-      (open?'<div class="pit-detail stack"><div class="grid duo">'+measure('Séances',x.sessions,3)+measure('Voitures distinctes',x.cars,5)+'</div><div class="row"><span class="t">Carte du circuit</span><b>'+(x.maps?'Collectée':'Manquante')+'</b></div><table class="pit-families"><thead><tr><th>Catégorie</th><th>Entrées</th><th>Sorties</th></tr></thead><tbody>'+families+'</tbody></table><p class="mut small">Passages humains : '+n(x.humanEntries)+' entrées · '+n(x.humanExits)+' sorties. '+(x.validated?'Géométrie validée.':x.countsReady?'Objectifs atteints, contrôle spatial encore requis.':'Objectifs restants : '+Math.max(0,50-n(x.entries))+' entrées et '+Math.max(0,50-n(x.exits))+' sorties au total, plus les minimums par catégorie.')+'</p>'+association+'</div>':'')+'</section>';
+      (open?'<div class="pit-detail stack"><div class="grid duo">'+measure('Séances',x.sessions,3)+measure('Voitures distinctes',x.cars,5)+'</div><div class="row"><span class="t">Carte du circuit</span><b>'+(x.maps?'Collectée':'Manquante')+'</b></div><table class="pit-families"><thead><tr><th>Catégorie</th><th>Entrées</th><th>Sorties</th></tr></thead><tbody>'+families+'</tbody></table><p class="mut small">Passages humains : '+n(x.humanEntries)+' entrées · '+n(x.humanExits)+' sorties. '+(x.validated?'Géométrie validée.':x.countsReady?'Objectifs atteints, contrôle spatial encore requis.':'Objectifs restants : '+Math.max(0,50-n(x.entries))+' entrées et '+Math.max(0,50-n(x.exits))+' sorties au total, plus les minimums par catégorie.')+'</p>'+pitCalibrationPanel(x)+association+'</div>':'')+'</section>';
   }).join('');
   return '<div class="page pit-collection">'+plain('Développement','Collecte des circuits','Progression locale par configuration LMU.')+
     '<section class="card stack"><div class="row"><div class="t"><b>Collecte automatique</b><div class="mut small">'+esc(enabled?(S.pitRecording?'Enregistrement en cours':'En attente de la piste'):'Désactivée')+'</div></div>'+pitSwitch()+'<button class="btn s" data-act="pitfolder">Captures</button></div><div class="mut small">'+esc(S.pitRecord||'')+'</div></section>'+
@@ -1334,6 +1352,8 @@ document.addEventListener('click', async (e) => {
   if (d.site) { act({ do: 'site', path: d.site }); return; }
   if (d.record !== undefined) { S.recording = !S.recording; render(); act({ do: 'record', on: S.recording }, true); return; }
   if(d.pitCircuit!==undefined){UI.pitCircuit=UI.pitCircuit===d.pitCircuit?null:d.pitCircuit;render();return;}
+  if(d.pitAnalyze!==undefined){const result=await act({do:'pitAnalyze',key:d.pitAnalyze},true);if(result.ok){S.pitCalibration={key:d.pitAnalyze,phase:'running',message:'Analyse en cours…'};render();requestRefresh();}return;}
+  if(d.pitRetain!==undefined){await act({do:'pitRetain',key:d.pitRetain});requestRefresh();return;}
   if(d.pitAlias!==undefined){const id=$('pit-alias-choice')?.value;if(id===undefined)return;const result=await act({do:'pitAlias',key:d.pitAlias,id},true);if(result.ok){S.pitAliases={...(S.pitAliases||{}),[d.pitAlias]:id};render();}return;}
   if(d.pitLayout!==undefined){UI.pitOpen=UI.pitOpen===d.pitLayout?null:d.pitLayout;render();return;}
   if (d.pitrecord !== undefined) { const on=S.pitEnabled===false; const result=await act({ do:'pitrecord', on }, true); if(result.ok) { S.pitEnabled=on; render(); } return; }
