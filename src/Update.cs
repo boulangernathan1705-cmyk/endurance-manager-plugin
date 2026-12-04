@@ -428,7 +428,8 @@ namespace EnduranceManager.SimHub
         static Process Hidden(string script, bool admin)
         {
             string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
-            var start = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand " + encoded);
+            string powershell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+            var start = new ProcessStartInfo(powershell, "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand " + encoded);
             if (admin) { start.UseShellExecute = true; start.Verb = "runas"; start.WindowStyle = ProcessWindowStyle.Hidden; }
             else { start.UseShellExecute = false; start.CreateNoWindow = true; }
             try { return Process.Start(start); }
