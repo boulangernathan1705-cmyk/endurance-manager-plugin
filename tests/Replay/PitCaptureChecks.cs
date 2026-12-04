@@ -42,23 +42,37 @@ namespace EnduranceManager.SimHub.Replay
             ok &= (double)next["cars"][0][1]==150;
             D(LmuMemory.VehScoring+104,100);
             var coverage=new PitCapture.Coverage();
-            ok &= coverage.MissingEntries==50 && !coverage.CountsReady;
-            coverage.Entries=new[]{20,10,10,10};coverage.Exits=new[]{20,10,10,10};
-            coverage.Cars=5;coverage.Sessions=3;coverage.Map=true;
-            ok &= coverage.CountsReady && coverage.MissingEntries==0 && coverage.MissingExits==0;
-            coverage.Exits=new[]{21,9,10,10};ok &= !coverage.CountsReady;
+            ok &= coverage.MissingEntries==20 && !coverage.CountsReady;
+            coverage.Entries=new[]{5,5,5,5};coverage.Exits=new[]{5,5,5,5};
+            coverage.Cars=2;coverage.Sessions=2;coverage.Map=true;
+            ok &= coverage.CountsReady && coverage.MissingEntries==0 && coverage.MissingExits==0 && coverage.HumanEntries==0;
+            coverage.Exits=new[]{6,4,5,5};ok &= !coverage.CountsReady;
             var summary=PitCapture.Summarize(new System.Collections.Generic.Dictionary<string,PitCapture.Coverage>{
                 ["Le Mans|13626"]=coverage,["Le Mans|4000"]=new PitCapture.Coverage(),["invalide"]=coverage
             },new[]{"Spa|7004"});
             ok &= summary.Length==3 && summary.Count(x=>x.track=="Le Mans")==2 && summary.Single(x=>x.track=="Spa").validated;
-            ok &= summary.Single(x=>x.key=="Le Mans|13626").entries==50 && !summary.Single(x=>x.key=="Le Mans|13626").countsReady;
-            coverage.Entries[0]=0;ok &= summary.Single(x=>x.key=="Le Mans|13626").entries==50;
+            ok &= summary.Single(x=>x.key=="Le Mans|13626").entries==20 && !summary.Single(x=>x.key=="Le Mans|13626").countsReady;
+            coverage.Entries[0]=0;ok &= summary.Single(x=>x.key=="Le Mans|13626").entries==20;
             var typedMap=new Newtonsoft.Json.Linq.JArray(Enumerable.Range(0,120).Select(i=>new Newtonsoft.Json.Linq.JObject{
                 ["x"]=i*2.0,["y"]=0.0,["z"]=i*3.0,["type"]=i<100?0:1}));
             string fingerprint=PitFingerprint.Create(typedMap,7004);
             var modified=(Newtonsoft.Json.Linq.JArray)typedMap.DeepClone();modified[115]["x"]=9000.0;
             ok &= fingerprint!=null && fingerprint==PitFingerprint.Create((Newtonsoft.Json.Linq.JArray)typedMap.DeepClone(),7004)
                 && fingerprint!=PitFingerprint.Create(modified,7004);
+            var parking=(Newtonsoft.Json.Linq.JArray)typedMap.DeepClone();
+            parking.Add(new Newtonsoft.Json.Linq.JObject{["x"]=123.0,["y"]=0.0,["z"]=45.0,["type"]=106});
+            ok &= fingerprint.StartsWith("v2:")&&fingerprint==PitFingerprint.Create(parking,7004);
+            parking[120]["x"]=456.0;
+            ok &= fingerprint==PitFingerprint.Create(parking,7004);
+            var noPit=new Newtonsoft.Json.Linq.JArray(typedMap.Take(100).Select(p=>p.DeepClone()));
+            ok &= PitFingerprint.Create(noPit,7004)==null;
+            var gate=new PitCalibration.MapGate{center=new PitCalibration.Point{x=0,y=0,z=0},direction=new PitCalibration.Point{x=1}};
+            var beforeGate=new PitCalibration.Point{x=-2,z=1,d=6998,t=1,family=0,control=0};
+            var afterGate=new PitCalibration.Point{x=2,z=1,d=2,t=1.2,family=0,control=0};
+            var cross=PitCalibration.CrossGate(gate,new[]{beforeGate,afterGate},7000);
+            ok &= cross!=null&&(cross.d<.01||cross.d>6999.99)&&Math.Abs(cross.x)<.01;
+            beforeGate.z=afterGate.z=25;
+            ok &= PitCalibration.CrossGate(gate,new[]{beforeGate,afterGate},7000)==null;
             var aliases=PitFingerprint.Resolve(new[]{("Old|7004",fingerprint,false),("New|7004",fingerprint,false),("Other|7004",PitFingerprint.Create(modified,7004),false)},new System.Collections.Generic.Dictionary<string,string>{{"Old|7004","spa.elms"}});
             ok &= aliases.TryGetValue("New|7004",out string resolved)&&resolved=="spa.elms"&&!aliases.ContainsKey("Other|7004");
             ok &= PitReferenceCatalog.All.Length==38 && PitReferenceCatalog.All.Select(x=>x.circuit).Distinct().Count()==18
@@ -71,6 +85,14 @@ namespace EnduranceManager.SimHub.Replay
             var observations=Enumerable.Range(0,60).Select(i=>(new PitCalibration.Point{d=(i%2==0?6999:1),slot=i%5,control=i%10==0?0:1,family=i%4},"session-"+(i%3))).ToArray();
             var estimate=PitCalibration.Measure("test",observations,7000);
             ok &= estimate.enough && estimate.within5==100 && (estimate.distance<2||estimate.distance>6998);
+            var minimum=Enumerable.Range(0,20).Select(i=>(new PitCalibration.Point{d=(i%2==0?6999:1),slot=(i%4)/2,control=i==0?0:1,family=i%4},"session-"+(i%2))).ToArray();
+            var minimumEstimate=PitCalibration.Measure("minimum",minimum,7000);
+            ok &= minimumEstimate.enough && minimumEstimate.cars==2;
+            ok &= !PitCalibration.Measure("une séance",minimum.Select(x=>(x.Item1,"unique")),7000).enough;
+            ok &= !PitCalibration.Measure("famille manquante",minimum.Select(x=>(new PitCalibration.Point{d=x.Item1.d,slot=x.Item1.slot,control=x.Item1.control,family=x.Item1.family==3?2:x.Item1.family},x.Item2)),7000).enough;
+            ok &= !PitCalibration.Measure("19",minimum.Take(19),7000).enough;
+            var aiOnly=minimum.Select(x=>(new PitCalibration.Point{d=x.Item1.d,slot=x.Item1.slot,control=1,family=x.Item1.family},x.Item2));
+            var ai=PitCalibration.Measure("IA seules",aiOnly,7000);ok &= !ai.enough&&ai.inliers==20&&ai.missing.Length==1;
             var insufficient=PitCalibration.Measure("test",observations.Take(12),7000);
             ok &= !insufficient.enough;
             var split=PitCalibration.Measure("test",observations.Select((x,i)=>(new PitCalibration.Point{d=i%2==0?100:3500,family=x.Item1.family},x.Item2)),7000);
@@ -87,6 +109,21 @@ namespace EnduranceManager.SimHub.Replay
             D(player+264,5000); b[player+198]=1;
             counter.Observe(PitCapture.Cars(b),1.6);
             ok &= counter.Entries==1 && PitCapture.PassageCounter.Family("GTE")==3 && PitCapture.PassageCounter.Family("LMP2 WEC")==1;
+            var preview=JObject.FromObject(PitPreview.Answer(PitPreview.Track,PitPreview.Length));
+            ok &= (bool)preview["preview"] && !(bool)preview["validated"] && Math.Abs((double)preview["span"]-550.55431640625)<.001;
+            ok &= Math.Abs((double)preview["slipIn"]-77.80)<.001 && Math.Abs((double)preview["slipOut"]-106.42)<.001;
+            ok &= PitPreview.Answer("Other",PitPreview.Length)==null && PitPreview.Answer(PitPreview.Track,4902)==null;
+            ok &= PitCatalog.Get(PitPreview.Track,PitPreview.Length)==null;
+            var road=Enumerable.Range(0,13).Select(i=>new PitEntrySpatial.Point(i*10,0,0)).ToArray();
+            var branch=Enumerable.Range(0,12).Select(i=>new PitEntrySpatial.Point(i*10,0,10)).ToArray();
+            var spatial=PitEntrySpatial.Prepare(road,branch,10,10,90,10);
+            ok &= spatial!=null;
+            if(spatial!=null){
+                ok &= spatial.TryProject(50,0,10,4480,out double projected) && Math.Abs(projected-4531.94)<.01;
+                ok &= !spatial.TryProject(50,0,0,4480,out _) && !spatial.TryProject(50,0,5,4480,out _);
+                ok &= !spatial.TryProject(110,0,10,4600,out _) && !spatial.TryProject(50,0,10,220,out _);
+                ok &= spatial.TryProject(10,0,10,4493.04,out double entryStart) && Math.Abs(entryStart-4493.04)<.01;
+            }
             ok &= PitCatalogSyncChecks.Run();
             var valid=new PitCatalog.Geometry { Track="Test LMU",Length=7000,Revision="test-1",Entry=6900,Span=300,SlipIn=230,SlipOut=90,Validated=true };
             try {

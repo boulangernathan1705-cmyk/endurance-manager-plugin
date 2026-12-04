@@ -11,6 +11,66 @@ namespace FmtCompanion;
 internal sealed class MapperOutput
 {
 	private readonly PluginManager manager;
+    private volatile Dictionary<string,string> selected = new Dictionary<string,string>(StringComparer.Ordinal);
+    public string MigrationStatus {get;private set;} = "Noms Control Mapper : vérification en attente.";
+    public string ExternalRole(string role)=>RoleNames.External(role,selected);
+    public string InternalRole(string role)=>RoleNames.Internal(role,selected);
+    public bool OwnsRole(string role)
+    {
+        string old=RoleNames.KnownInternal(role);
+        return old!=null&&ExternalRole(old)==role;
+    }
+
+    static IEnumerable<InputMap> Entries(ControlMapperPluginSettings settings)
+    {
+        foreach(var source in settings.ControllerMappings)
+        {
+            var map=source.ControllerMapping;
+            if(map==null)continue;
+            foreach(var b in map.Buttons)yield return b;
+            foreach(var b in map.POVDirections)yield return b;
+            foreach(var b in map.AxisToButtons)yield return b;
+        }
+        var target=settings.OutputMapping.ControllerMapping;
+        foreach(var b in target.Buttons)yield return b;
+        foreach(var b in target.POVDirections)yield return b;
+        foreach(var b in target.AxisToButtons)yield return b;
+        foreach(var b in target.VirtualButtons)yield return b;
+    }
+
+    // 0.4.10: migration is done by the offline ZIP installer, never while SimHub owns its files.
+    // Keep internal catalogue identities. Refuse live renaming if someone installed the DLL alone.
+    internal bool MigrateRoles(FmtCompanion.Settings settings,Action saveSettings)
+    {
+        var mapper=Settings;
+        if(mapper?.OutputMapping?.ControllerMapping==null||mapper.ControllerMappings==null)return false;
+        var roles=Entries(mapper).Select(x=>x.TargetRole).Where(x=>x!=null).ToArray();
+        var previous=settings.ExternalRoles??new Dictionary<string,string>(StringComparer.Ordinal);
+        selected=RoleNames.Fallback(roles,previous);
+        if(roles.Any(x=>RoleNames.All.ContainsKey(x)))
+        {
+            MigrationStatus="Transition EM non effectuée : fermer SimHub et installer le ZIP 0.4.10 complet (pas la DLL seule).";
+            return false;
+        }
+        var canonical=RoleNames.All.ToDictionary(x=>x.Key,x=>x.Value,StringComparer.Ordinal);
+        selected=canonical;
+        try
+        {
+            if(previous.Count!=canonical.Count||canonical.Any(x=>!previous.TryGetValue(x.Key,out var value)||value!=x.Value))
+            {
+                settings.ExternalRoles=canonical;
+                saveSettings();
+            }
+            MigrationStatus="Noms EM actifs.";
+            return true;
+        }
+        catch(Exception e)
+        {
+            settings.ExternalRoles=previous;
+            MigrationStatus="Noms EM : sauvegarde des réglages impossible ("+e.Message+").";
+            return false;
+        }
+    }
 
 	public ControlMapperPlugin Plugin
 	{
@@ -90,11 +150,12 @@ internal sealed class MapperOutput
 
 	public string OutputRole(int button)
 	{
-		return Output(button)?.TargetRole;
+		return InternalRole(Output(button)?.TargetRole);
 	}
 
 	public int ButtonFor(string role)
 	{
+		role=ExternalRole(role);
 		ControlMapperPluginSettings settings = Settings;
 		if (settings == null)
 		{
@@ -128,6 +189,7 @@ internal sealed class MapperOutput
 
 	public string AssignedInputs(string role)
 	{
+		role=ExternalRole(role);
 		ControlMapperPluginSettings settings = Settings;
 		if (settings == null)
 		{
@@ -169,6 +231,7 @@ internal sealed class MapperOutput
 
 	public List<KeyValuePair<string, int>> AssignedButtons(string role)
 	{
+		role=ExternalRole(role);
 		List<KeyValuePair<string, int>> list = new List<KeyValuePair<string, int>>();
 		ControlMapperPluginSettings settings = Settings;
 		if (settings == null)
@@ -210,7 +273,7 @@ internal sealed class MapperOutput
 
 	public bool Trigger(string role, int milliseconds)
 	{
-		return Plugin?.TriggerRole(role, milliseconds) ?? false;
+		return Plugin?.TriggerRole(ExternalRole(role), milliseconds) ?? false;
 	}
 
 	public void Save()

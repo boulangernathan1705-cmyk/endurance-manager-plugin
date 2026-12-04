@@ -202,7 +202,7 @@ namespace EnduranceManager.SimHub
                     group = Text(Get(f, "Group")),
                     label = Text(Get(f, "Label")),
                     kind,
-                    role,
+                    role = output==null?role:Text(Call(output,"ExternalRole",role)),
                     on = visible.Contains(id),
                     buttons,
                     ready,

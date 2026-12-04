@@ -11,26 +11,41 @@ namespace EnduranceManager.SimHub
 {
     public static class PitFingerprint
     {
-        public static string Create(JArray points,double length)
+        // LMU Map: type 0 = main circulation, type 1 = pit circulation.
+        // Other numeric types describe stall/grid markers, not the circulation geometry.
+        // Preserve the order within each line; do not normalize translations or true revisions.
+        public static JArray Circulation(JArray points)
         {
-            if(points==null||points.Count<100||double.IsNaN(length)||double.IsInfinity(length)||length<=100)return null;
-            var kinds=new HashSet<string>(StringComparer.Ordinal);
-            var b=new StringBuilder("LMU-MAP-V1|").Append(Math.Round(length,1).ToString("F1",CultureInfo.InvariantCulture));
+            if(points==null||points.Count<100||points.Count>100000)return null;
+            var main=new List<JToken>();var pit=new List<JToken>();
             foreach(var p in points)
             {
-                if(!(p is JObject)||p["type"]==null||p["type"].Type==JTokenType.Null)return null;
-                string type=p["type"].ToString(Formatting.None);
-                kinds.Add(type);b.Append('|').Append(type.Length).Append(':').Append(type);
+                if(!(p is JObject)||p["type"]?.Type!=JTokenType.Integer)return null;
+                long type=(long)p["type"];
+                if(type<0)return null;
+                if(type!=0&&type!=1)continue;
                 foreach(var k in new[]{"x","y","z"})
                 {
                     var v=p[k];if(v==null||(v.Type!=JTokenType.Float&&v.Type!=JTokenType.Integer))return null;
                     double n=(double)v;if(double.IsNaN(n)||double.IsInfinity(n))return null;
-                    b.Append(':').Append(Math.Round(n,2).ToString("F2",CultureInfo.InvariantCulture));
                 }
+                (type==0?main:pit).Add(p);
             }
-            // A single untyped racing-line family cannot establish the pit-lane identity.
-            if(kinds.Count<2)return null;
-            using(var sha=SHA256.Create())return "v1:"+BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(b.ToString()))).Replace("-","").ToLowerInvariant();
+            if(main.Count<100||pit.Count<8)return null;
+            return new JArray(main.Concat(pit).Select(p=>p.DeepClone()));
+        }
+        public static string Create(JArray points,double length)
+        {
+            if(double.IsNaN(length)||double.IsInfinity(length)||length<=100)return null;
+            var circulation=Circulation(points);
+            if(circulation==null)return null;
+            var b=new StringBuilder("LMU-CIRCULATION-V2|").Append(Math.Round(length,1).ToString("F1",CultureInfo.InvariantCulture));
+            foreach(var p in circulation)
+            {
+                b.Append('|').Append((int)p["type"]);
+                foreach(var k in new[]{"x","y","z"})b.Append(':').Append(Math.Round((double)p[k],2).ToString("F2",CultureInfo.InvariantCulture));
+            }
+            using(var sha=SHA256.Create())return "v2:"+BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(b.ToString()))).Replace("-","").ToLowerInvariant();
         }
         // Never guess a layout from length, names or ambiguous existing aliases.
         public static Dictionary<string,string> Resolve(IEnumerable<(string key,string hash,bool conflict)> observations, IDictionary<string,string> manual)
