@@ -14,6 +14,15 @@ public static class ComboRules
         if(reused!=null&&reused.TryGetValue(seat.Role,out string own)&&!string.IsNullOrEmpty(own)&&buttonFor(own)>0)return own;
         return null;
     }
+    // Diagnostic only: a successful SendInput/TriggerRole is not proof of movement in LMU.
+    public static string AttemptSummary(FmtFunction f,string route,int injected,int pulses,bool releaseOk,long elapsedMs)
+    {
+        return "Combinaison "+f.Modifiers+" + "+(Catalog.Find(f.SeatId)?.Label??f.SeatId)
+            +" ; sortie "+(route??"non atteinte")
+            +" ; modificateurs envoyés "+injected+" ; impulsions "+pulses
+            +" ; relâchement "+(injected==0?"sans objet":releaseOk?"accepté par Windows":"non confirmé")
+            +" ; "+elapsedMs+" ms";
+    }
     public static IEnumerable<FmtFunction> WithSeats(IEnumerable<FmtFunction> selected)
     {
         var list=selected.ToList();
