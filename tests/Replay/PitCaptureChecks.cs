@@ -87,6 +87,7 @@ namespace EnduranceManager.SimHub.Replay
             D(player+264,5000); b[player+198]=1;
             counter.Observe(PitCapture.Cars(b),1.6);
             ok &= counter.Entries==1 && PitCapture.PassageCounter.Family("GTE")==3 && PitCapture.PassageCounter.Family("LMP2 WEC")==1;
+            ok &= PitCatalogSyncChecks.Run();
             var valid=new PitCatalog.Geometry { Track="Test LMU",Length=7000,Revision="test-1",Entry=6900,Span=300,SlipIn=230,SlipOut=90,Validated=true };
             try {
                 ok &= PitCatalog.Replace(new PitCatalog.Snapshot { Format=1,AllKnownValidated=true,Circuits=new[]{valid} });

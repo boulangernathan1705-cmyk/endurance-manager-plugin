@@ -53,3 +53,6 @@ réception antérieure (200). Les refus définitifs d’une séance restent dans
   du même dossier, la vérifie (taille + SHA-256 de `plugin.json`) et la met à la place, puis SimHub redémarre
   (`Update.cs`). La page Télémétrie Mémo donne l'installeur de `v0/` avec l'adresse du site écrite dedans.
 - Une vérification impossible (site injoignable, dossier absent) s'affiche « Non vérifié » dans Mises à jour.
+
+## Catalogue commun des stands
+GET /downloads/simhub/pits/v1/revision.json, puis seulement si nouvelle révision GET /downloads/simhub/pits/v1/catalogue-<sha256>.json. Site PR #997, format 1 et champs revision, count, size, sha256, allKnownValidated. HTTPS officiel uniquement, sans code, sans redirection ; contrôle de l'intégrité et cache atomique avec secours. Une fois au démarrage, hors lecture LMU ; aucune requête récurrente. Aucun envoi de capture dans ce lot.

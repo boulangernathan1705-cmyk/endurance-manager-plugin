@@ -224,6 +224,11 @@ namespace EnduranceManager.SimHub
             AttachNamedProperty("Affichage.Luminosite", () => Brightness);
             AttachNamedProperty("Affichage.Voile", () => DisplayBrightness.Shade(Brightness));
             PitCatalog.Load();
+            PitCatalogSync.Start(()=>{
+                if(GameState!="closed")return false;
+                try { using(var game=MemoryMappedFile.OpenExisting(LmuMemory.Name,MemoryMappedFileRights.Read))return false; }
+                catch(FileNotFoundException){return true;} catch{return false;}
+            });
 #if EM_DEV
             PitCapture.Initialize();
             // Once at startup, never scan captures while driving.

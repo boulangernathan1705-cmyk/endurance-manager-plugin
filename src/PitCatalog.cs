@@ -26,6 +26,7 @@ namespace EnduranceManager.SimHub
         public sealed class Snapshot
         {
             public int Format { get; set; }
+            public long Revision { get; set; }
             public bool AllKnownValidated { get; set; }
             public Geometry[] Circuits { get; set; }
         }
@@ -41,10 +42,12 @@ namespace EnduranceManager.SimHub
         public static bool Complete { get { lock(Gate)return complete; } }
         public static string[] LayoutKeys() { lock(Gate)return known.Keys.ToArray(); }
         public static Geometry Get(string track,double length) { lock(Gate)return known.TryGetValue(PitMemory.Key(track,length),out var g)?g:null; }
-        public static bool Replace(Snapshot snapshot)
+        public static bool IsValid(Snapshot snapshot) => TryBuild(snapshot,out _);
+        static bool TryBuild(Snapshot snapshot,out Dictionary<string,Geometry> next)
         {
-            if(snapshot==null||snapshot.Format!=1||snapshot.Circuits==null)return false;
-            var next=new Dictionary<string,Geometry>();
+            next=null;
+            if(snapshot==null||snapshot.Format!=1||snapshot.Circuits==null||snapshot.Circuits.Length>1000||snapshot.AllKnownValidated&&snapshot.Circuits.Length==0)return false;
+            next=new Dictionary<string,Geometry>();
             foreach(var g in snapshot.Circuits)
             {
                 if(!Valid(g))return false;
@@ -52,6 +55,11 @@ namespace EnduranceManager.SimHub
                 if(next.ContainsKey(key))return false;
                 next.Add(key,g);
             }
+            return true;
+        }
+        public static bool Replace(Snapshot snapshot)
+        {
+            if(!TryBuild(snapshot,out var next))return false;
             lock(Gate){known=next;complete=snapshot.AllKnownValidated&&next.Count>0;}
             return true;
         }

@@ -136,3 +136,5 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - 04/12/2026 : reprise de la décision validée le 03/12 — source et identité SimHub communes, builds PUBLIC/DEV, deux ZIP, outils avancés DEV seuls ; aucune mise à jour PUBLIC sur DEV. Reconnaissance géométrique stricte de cartes déjà collectées, sans fusion ni validation automatique.
 
 - 04/12/2026 : analyse locale en DEV uniquement, quatre points candidats avec preuves/dispersion et visualisation ; confirmation manuelle d'une proposition de contrôle, pas de publication de géométrie non éprouvée. La validation définitive reste distincte de l'analyse.
+
+- 04/12/2026 : catalogue commun statique côté site (PR #997), synchronisation unique au démarrage PUBLIC/DEV, validation du téléchargement, cache hors ligne et sauvegarde ; pas de polling en course. Aucun circuit déclaré validé sans preuve. Collecte collaborative séparée.

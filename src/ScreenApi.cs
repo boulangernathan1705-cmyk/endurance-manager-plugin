@@ -111,6 +111,7 @@ namespace EnduranceManager.SimHub
                 build = Updater.Build,
                 developerBuild = BuildEdition.Developer,
                 edition = BuildEdition.Name,
+                pitCatalogue = PitCatalogSync.State,
                 update = plugin.Updater.Available?.ToString(3),
                 upd = new { changes = Lines(plugin.Updater.Changes), phase = plugin.Updater.Phase, error = plugin.Updater.Error, checkedOk = plugin.Updater.CheckSucceeded, checkError = plugin.Updater.CheckError, manual = plugin.Updater.ManualOnly, rollback = plugin.Updater.CanRollBack, last = Updater.LastInstall, dismissed = plugin.DismissedUpdate },
                 installed = installed != null ? Lines(installed.Value.Changes) : null,
