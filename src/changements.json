@@ -1,9 +1,9 @@
 {
-  "version": "0.4.12",
+  "version": "0.4.13",
   "changes": [
     {
-      "type": "nouveau",
-      "text": "DEV uniquement : géométrie candidate Imola active dans le mur pilote pour vérifier les bretelles. Aucun changement de catalogue, aucune suppression de captures.",
+      "type": "mieux",
+      "text": "DEV Imola : essai de détection spatiale à l’entrée des stands, carte LMU vérifiée, sortie inchangée. Aucun changement de catalogue.",
       "page": "bb"
     }
   ]

@@ -30,6 +30,7 @@ try {
  await page.goto('http://mur.test/');await page.waitForFunction(()=>document.querySelectorAll('#board tr').length===10);await page.evaluate(()=>document.fonts.ready);
  const learned=await page.evaluate(()=>{const p={entry:6900,span:300,validated:true,slipIn:230,slipOut:90};return [slipIn(p),slipOut(p),pitOffset(6700,p,7000),pitOffset(250,p,7000)];});assert.deepEqual(learned,[230,90,-200,350]);
  const preview=await page.evaluate(()=>{const p={entry:4570.84,span:550.55431640625,validated:false,preview:true,slipIn:77.8,slipOut:106.42};return [slipIn(p),slipOut(p)];});assert.deepEqual(preview,[77.8,106.42]);
+ const spatialPath=await page.evaluate(()=>{const l=4900.67431640625,p={entry:4570.84,span:550.55431640625,validated:false,preview:true,slipIn:77.8,slipOut:106.42},d=4530;const path=(flag,g)=>pitPathAt({samples:[{et:1,d,pit:false,state:0,spatialEntry:flag}]},d,l,g,1).path;return [path(true,p),path(false,p),path(true,{...p,preview:false,validated:true})];});assert.deepEqual(spatialPath,[true,false,false]);
  const sizes=await page.evaluate(()=>{
   const dims=s=>{const e=document.querySelector(s);return [e.offsetWidth,e.offsetHeight]};
   const scroll=document.querySelector('.timing .scroll').getBoundingClientRect();

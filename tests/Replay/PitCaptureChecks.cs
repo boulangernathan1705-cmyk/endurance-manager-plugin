@@ -114,6 +114,16 @@ namespace EnduranceManager.SimHub.Replay
             ok &= Math.Abs((double)preview["slipIn"]-77.80)<.001 && Math.Abs((double)preview["slipOut"]-106.42)<.001;
             ok &= PitPreview.Answer("Other",PitPreview.Length)==null && PitPreview.Answer(PitPreview.Track,4902)==null;
             ok &= PitCatalog.Get(PitPreview.Track,PitPreview.Length)==null;
+            var road=Enumerable.Range(0,13).Select(i=>new PitEntrySpatial.Point(i*10,0,0)).ToArray();
+            var branch=Enumerable.Range(0,12).Select(i=>new PitEntrySpatial.Point(i*10,0,10)).ToArray();
+            var spatial=PitEntrySpatial.Prepare(road,branch,10,10,90,10);
+            ok &= spatial!=null;
+            if(spatial!=null){
+                ok &= spatial.TryProject(50,0,10,4480,out double projected) && Math.Abs(projected-4531.94)<.01;
+                ok &= !spatial.TryProject(50,0,0,4480,out _) && !spatial.TryProject(50,0,5,4480,out _);
+                ok &= !spatial.TryProject(110,0,10,4600,out _) && !spatial.TryProject(50,0,10,220,out _);
+                ok &= spatial.TryProject(10,0,10,4493.04,out double first) && Math.Abs(first-4493.04)<.01;
+            }
             ok &= PitCatalogSyncChecks.Run();
             var valid=new PitCatalog.Geometry { Track="Test LMU",Length=7000,Revision="test-1",Entry=6900,Span=300,SlipIn=230,SlipOut=90,Validated=true };
             try {
