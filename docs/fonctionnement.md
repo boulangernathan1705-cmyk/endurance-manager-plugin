@@ -65,7 +65,7 @@ Envoie les séances Le Mans Ultimate d'un pilote à la fiche mémo de son équip
   (`Race.Player.*`, `GameInfos.isDNF`/`isDQ`), lus sur le classement en direct du jeu (`Standings.cs`, WebSocket
   `localhost:6398`, son propre fil, une réponse toutes les 2 s) ; virage en cours, nombre de virages, temps de
   drive-through, de stop-and-go et d'arrêt (`Track.*`) et régime de passage du rapport engagé (`Redline.PerGear`), pris
-  dans les fiches circuit et voiture de Lovely sur GitHub (`Lovely.cs`, téléchargées une fois, gardées dans
+  dans les fiches circuit et voiture de Lovely sur GitHub (`LovelyData.cs`, via `TrackCarData.cs`, gardées dans
   `Combos\lovely`) ; pression de frein, mélange et régénération du réglage (`Extended.VM_*`, écran de setup lu une
   fois par séance voiture arrêtée) ; ligne stop-and-go du menu (`Pit.StopAndGo`) et les anciens noms (`FuelRatio`,
   `Energy.Fuel.LiterPerLap`, `PitMenu.ReplaceBrakes`). `Pit.StopLength` est désormais, comme chez NeoRed, la durée

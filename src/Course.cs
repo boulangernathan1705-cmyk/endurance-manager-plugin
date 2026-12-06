@@ -700,7 +700,7 @@ namespace EnduranceManager.SimHub
         // Once a second while driving: everything from the same copy of the game's memory, the session recorded so far
         // (its laps and stops), the game's service times and the pit menu.
         public void Update(byte[] b, Sample s, LiveSession session, ServiceTimes service, PitMenu menu, GameApi game, JObject refuel,
-            Standings standings, Lovely lovely)
+            Standings standings, ITrackCarData sheets)
         {
             var view = new CourseView
             {
@@ -836,7 +836,7 @@ namespace EnduranceManager.SimHub
 
             ReadMenu(view, menu, s, service);
             try { ReadApi(view, game, refuel, s); } catch { }
-            try { ReadMore(view, game, refuel, s, standings, lovely, fraction); } catch { }
+            try { ReadMore(view, game, refuel, s, standings, sheets, fraction); } catch { }
             View = view;
         }
 
@@ -980,9 +980,9 @@ namespace EnduranceManager.SimHub
             }
         }
 
-        // The game's live standings (penalties by kind, finish status), the setup screen, Lovely's track and car files,
+        // The game's live standings (penalties by kind, finish status), the setup screen, the track and car sheets,
         // and the stop's length as NeoRed gives it (the game's estimate of the stop as set).
-        static void ReadMore(CourseView view, GameApi game, JObject refuel, Sample s, Standings standings, Lovely lovely, double fraction)
+        static void ReadMore(CourseView view, GameApi game, JObject refuel, Sample s, Standings standings, ITrackCarData sheets, double fraction)
         {
             view.PlayerCar = standings?.Player?.VehicleName ?? s.Car;
             if (standings?.Player is Standings.Line me)
@@ -1007,30 +1007,24 @@ namespace EnduranceManager.SimHub
 
             // The track: the turn or straight the car is in (by the share of the lap), and the times lost to a penalty
             // or a stop for the car's category (« hyper », « lmp2 », « gt3 »…).
-            var track = lovely?.Track;
+            var track = sheets?.Track;
             if (track != null)
             {
-                view.TrackFileName = (string)track["name"];
-                var turns = (track["turn"] as JArray)?.OfType<JObject>().ToList() ?? new List<JObject>();
-                view.Corners = turns.Count;
-                bool In(JObject part) => N(part["start"]) is double from && N(part["end"]) is double to
-                    && (from <= to ? fraction >= from && fraction < to : fraction >= from || fraction < to);
-                var turn = turns.FirstOrDefault(In);
-                var straight = (track["straight"] as JArray)?.OfType<JObject>().FirstOrDefault(In);
-                view.SegmentNumber = turn != null ? (string)turn["number"] : "Unknown";
-                view.SegmentName = (string)turn?["name"] ?? (turn != null ? "Turn " + (string)turn["number"] : (string)straight?["name"] ?? "Unknown");
+                view.TrackFileName = track.Name;
+                view.Corners = track.Corners;
+                var turn = track.Turns.FirstOrDefault(t => t.Contains(fraction));
+                var straight = track.Straights.FirstOrDefault(t => t.Contains(fraction));
+                view.SegmentNumber = turn != null ? turn.Number : "Unknown";
+                view.SegmentName = turn?.Name ?? (turn != null ? "Turn " + turn.Number : straight?.Name ?? "Unknown");
                 string cls = (s.Class ?? "").ToLowerInvariant();
-                var times = (track["time"] as JArray)?.OfType<JObject>().FirstOrDefault()?.Properties()
-                    .FirstOrDefault(p => cls.StartsWith(p.Name) || cls.Contains(p.Name))?.Value as JArray;
-                double? Time(params string[] names) => N(times?.OfType<JObject>().FirstOrDefault(t => names.Contains((string)t["name"]))?["time"]);
-                view.TimeDriveThrough = Time("dt");
-                view.TimeStopGo = Time("sng10", "sg30", "sng");
-                view.TimePitStop = Time("pit");
+                var times = track.Times.FirstOrDefault(p => cls.StartsWith(p.Key) || cls.Contains(p.Key));
+                view.TimeDriveThrough = times.Key != null ? times.Value.DriveThrough : null;
+                view.TimeStopGo = times.Key != null ? times.Value.StopGo : null;
+                view.TimePitStop = times.Key != null ? times.Value.PitStop : null;
             }
             // The car: the shift light's last step for the gear engaged (« R », « N », « 1 »…).
-            var gears = (lovely?.Car?["ledRpm"] as JArray)?.FirstOrDefault() as JObject;
             string gear = s.Gear < 0 ? "R" : s.Gear == 0 ? "N" : s.Gear.ToString();
-            view.Redline = (gears?[gear] as JArray)?.Select(N).LastOrDefault(rpm => rpm > 0);
+            view.Redline = sheets?.Car != null && sheets.Car.Redline.TryGetValue(gear, out double rpm) ? rpm : (double?)null;
         }
 
         // The pit menu as set, and how long the stop it asks would last with the game's service times: the jobs done
