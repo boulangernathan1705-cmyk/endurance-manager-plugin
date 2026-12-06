@@ -5,6 +5,18 @@ compagnon « FMT companion » intégré en novembre 2026) ne reste que là où i
 `tools/identite/exceptions.txt` avec la raison et la condition de retrait. Le contrôle `tools/identite/verifier.py`
 (CI, job « écran ») échoue à toute nouvelle mention.
 
+Ce que le contrôle lit :
+
+- le dépôt : noms et contenus des fichiers suivis, textes d'interface compris (écran, mur, XAML, C#) ;
+- les DLL compilées (`--dll`) : produit et société « Endurance Manager » exigés, aucune métadonnée à l'ancien nom,
+  y compris le moteur de commandes embarqué dans la DLL du plugin ;
+- les archives (`--archive`) : ZIP PUBLIC et DEV, profil Stream Deck généré ; noms des entrées, textes, archives et
+  DLL imbriquées (exceptions `zip:…`).
+
+Une exception nomme le texte exact admis ; le fichier entier n'est admis que pour l'historique, les tiers, le contrôle
+et les dossiers `Legacy/` et `Migration/`. Crédits et licences (`docs/credits.md`, `LICENSE`, lignes « Copyright »,
+« licence », « CC BY ») ne sont jamais des anomalies. `--auto-test` vérifie le contrôle lui-même sur une archive piégée.
+
 ## Avant → après
 
 | Élément | Avant (≤ 0.4.14) | Après |
