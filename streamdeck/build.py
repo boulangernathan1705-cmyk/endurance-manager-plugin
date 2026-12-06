@@ -601,7 +601,14 @@ def build():
     package = {"DeviceModel": "20GBA9901", "OSType": "Windows", "DeviceSettings": None, "OSVersion": "10.0",
                "RequiredPlugins": ["com.wotever.simhubdynamicbutton"], "AppVersion": "7.6.0.22849", "FormatVersion": 1}
     base = f"Profiles/{root_id}.sdProfile/"
-    with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:
+    # Same input, same bytes: fixed dates and order in the archive, so the CI commits the profile only when a key changes.
+    class Zip(zipfile.ZipFile):
+        def writestr(self, name, data, *args, **kwargs):
+            info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            super().writestr(info, data)
+    with Zip(OUT, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("package.json", json.dumps(package, indent=2, ensure_ascii=False))
         z.writestr(base + "manifest.json", json.dumps(root, ensure_ascii=False))
         for page_id, m in manifests.items():
@@ -614,7 +621,7 @@ def build():
                         assert "Image" not in s, (a["Name"], "custom Stream Deck icon")
                     if s.get("Image"):
                         used.add(s["Image"])
-            for img in used:
+            for img in sorted(used):
                 z.writestr(folder_path + img, p.images[img])
     # A preview of each page for the docs and the PR (pages side by side), from the same key images.
     return p, manifests
