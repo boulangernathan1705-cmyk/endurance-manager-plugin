@@ -114,9 +114,15 @@ Une seule opération journalisée, défaite si elle est coupée :
    qu'une fois tout vérifié ; coupé pendant le retour, l'installeur suivant le refait. Rien n'est relancé tant que ce
    n'est pas fini.
 
-Tests (CI Windows PowerShell 5.1, `EM_TEST_COUPURE`) : DLL verrouillée, coupure avant la migration, après la migration,
-pendant le retour, juste après la nouvelle DLL, après la copie (gardée), DLL abîmée après la copie (ancien moteur remis),
-deux installeurs en même temps.
+Journal : chaque écriture s'arrête à la moindre erreur (disque plein, accès refusé) et le journal est relu et comparé
+avant toute migration ; sinon rien n'est lancé. Retour vérifié : même état des noms qu'avant l'installation (noté dans le
+journal) et même fichier Control Mapper à l'octet ; une réponse absente, un état inconnu, Mixed ou différent, ou deux
+sauvegardes possibles gardent le journal. La sauvegarde de migration de l'opération est notée dans le journal.
+
+Tests (CI Windows PowerShell 5.1, `EM_TEST_COUPURE`, `EM_TEST_ETAT`) : DLL verrouillée, coupure avant la migration,
+après la migration, pendant le retour, juste après la nouvelle DLL, après la copie (gardée), DLL abîmée après la copie
+(ancien moteur remis), deux installeurs en même temps, journal impossible à écrire, état absent ou inconnu, vrai état
+Mixed, deux sauvegardes possibles. Mise à jour automatique depuis la 0.4.7 : `essai-maj-auto-0.4.7.md`.
 
 La mise à jour depuis le plugin (`Update.cs`) suit la même règle : DLL écrite à côté et vérifiée, mise en place par
 renommage (jamais de fichier à moitié copié), relue après coup, ancienne DLL remise et relue en cas d'écart.

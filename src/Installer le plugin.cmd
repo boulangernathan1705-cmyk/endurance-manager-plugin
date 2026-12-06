@@ -31,16 +31,23 @@ $elevated = $mode -eq 'copie' -or $mode -eq 'restaurer'
 # only, with EM_NONINTERACTIF) stops the installer dead at one step, as a power cut would.
 $quiet = $env:EM_NONINTERACTIF -eq '1'
 function Cut($step) { if ($quiet -and $env:EM_TEST_COUPURE -eq $step) { Write-Host "[test] coupure : $step"; [Environment]::Exit(9) } }
+# CI only: EM_TEST_ETAT=absent|<état> makes the migration's state answer missing or unknown during an undo.
 
 function Sha($path) { if (Test-Path -LiteralPath $path) { (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash } else { $null } }
 function Done($text) { Write-Host ''; Write-Host $text; if (-not $elevated -and -not $quiet) { Read-Host 'Appuie sur Entrée pour fermer' | Out-Null } }
-function Read-Journal { Get-Content -LiteralPath $journal -Raw -Encoding UTF8 | ConvertFrom-Json }
+function Read-Journal { Get-Content -LiteralPath $journal -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
+# Every step stops on any error (full disk, refused access, PowerShell error), then the journal is read back and must
+# say exactly what was meant: otherwise it throws, and the caller changes nothing more.
 function Write-Journal($data) {
-    New-Item -ItemType Directory -Force $state | Out-Null
+    New-Item -ItemType Directory -Force $state -ErrorAction Stop | Out-Null
     $temp = "$journal.tmp"
-    $data | ConvertTo-Json | Set-Content -LiteralPath $temp -Encoding UTF8
-    Move-Item -LiteralPath $temp $journal -Force
+    $text = $data | ConvertTo-Json -Depth 5 -ErrorAction Stop
+    Set-Content -LiteralPath $temp -Value $text -Encoding UTF8 -ErrorAction Stop
+    Move-Item -LiteralPath $temp $journal -Force -ErrorAction Stop
+    $back = Read-Journal
+    if (($back | ConvertTo-Json -Depth 5) -ne ($text | ConvertFrom-Json | ConvertTo-Json -Depth 5)) { throw 'journal relu différent de celui écrit' }
 }
+function Drop-Journal { Remove-Item -LiteralPath $journal -Force -ErrorAction Stop; if (Test-Path -LiteralPath $journal) { throw 'journal impossible à retirer' } }
 
 # Write a DLL into SimHub's folder in one step: a full copy next to it, checked, then swapped in (File.Replace).
 function Put-Dll($source, $sha) {
@@ -156,7 +163,17 @@ function Migration([string[]]$arguments) {
     $script:migrationLines | ForEach-Object { Write-Host $_ }
     return $code
 }
-function Migration-State { $null = Migration (@('status') + $names); ($script:migrationLines | Where-Object { $_ -like 'ETAT=*' } | Select-Object -First 1) -replace '^ETAT=', '' }
+# The migration's state, or $null when it cannot be known (no answer, tool error, a state this installer does not know).
+$knownStates = @('Fresh', 'Legacy', 'Migrated', 'Mixed', 'Interrupted')
+function Migration-State {
+    $code = Migration (@('status') + $names)
+    $line = $script:migrationLines | Where-Object { $_ -like 'ETAT=*' } | Select-Object -First 1
+    if ($quiet -and $script:testState -and $env:EM_TEST_ETAT) { $line = if ($env:EM_TEST_ETAT -eq 'absent') { $null } else { 'ETAT=' + $env:EM_TEST_ETAT } }
+    $value = if ($line) { $line -replace '^ETAT=', '' } else { $null }
+    if (($code -ne 0 -and $code -ne 1) -or $knownStates -notcontains $value) { return $null }
+    return $value
+}
+$mapperFile = Join-Path $simhub 'PluginsData\Common\ControlMapperPlugin.GeneralSettingsV2.json'
 # The migration's backups only (named by their date), never the tool's folder next to them.
 function Backups { if (Test-Path -LiteralPath $migrationRoot) { @(Get-ChildItem -LiteralPath $migrationRoot -Directory | Where-Object { $_.Name -match '^\d{8}-\d{6}-\d{3}$' } | ForEach-Object { $_.Name }) } else { @() } }
 # Only when every file is checked: Stream Deck was closed by this installer, it comes back. Never after codes 3 and 4 or
@@ -177,25 +194,35 @@ function Repair($what) {
     }
 }
 # The install named by the journal, undone and checked: DLL and standalone engine back, an interrupted migration
-# finished, the migration this install made (a backup that was not there before it) undone. The journal goes only once
-# all of it is checked; cut again here, the next run starts this again. Returns $true when everything is back.
+# finished, then the migration this install made undone (the backup the journal names, or the one and only backup that
+# appeared after the journal). Back means: the same migration state as before the install AND the same Control Mapper
+# file (the buttons' links) to the byte. Anything not provable (no answer, unknown or other state, two candidate backups,
+# a file that differs) keeps the journal: nothing is declared undone, the next run starts again. Returns $true when back.
 function Undo-Install {
     $j = Read-Journal
     if (-not (Previous-Ok)) { In-SimHub { Restore-Dll } 'restaurer' }
     if (-not (Previous-Ok)) { Write-Host "La version d'avant n'a pas pu être remise (dossier de SimHub). Copie : $($j.previous)"; return $false }
     Cut 'pendant-retour'
-    $now = Migration-State
-    if ($now -eq 'Interrupted') {
-        if ((Migration (@('recover') + $names)) -ne 0) { Write-Host 'Migration interrompue : remise des fichiers impossible.'; return $false }
+    $script:testState = $true
+    try {
         $now = Migration-State
-    }
-    $before = @($j.backupsBefore)
-    $mine = Backups | Where-Object { $before -notcontains $_ } | Sort-Object -Descending | Select-Object -First 1
-    if ($mine -and $now -eq 'Migrated') {
-        if ((Migration (@('rollback', "backup=$(Join-Path $migrationRoot $mine)") + $names)) -ne 0) { Write-Host 'Retour aux anciens noms impossible.'; return $false }
-        if ((Migration-State) -eq 'Migrated') { Write-Host 'Retour aux anciens noms non vérifié.'; return $false }
-    }
-    Remove-Item -LiteralPath $journal -Force
+        if ($null -eq $now) { Write-Host 'État des noms impossible à lire : rien n''est déclaré remis.'; return $false }
+        if ($now -eq 'Interrupted') {
+            if ((Migration (@('recover') + $names)) -ne 0) { Write-Host 'Migration interrompue : remise des fichiers impossible.'; return $false }
+            $now = Migration-State
+            if ($null -eq $now -or $now -eq 'Interrupted') { Write-Host 'Migration interrompue : remise non vérifiée.'; return $false }
+        }
+        if ($j.migrationBackup) { $mine = @(Split-Path -Leaf $j.migrationBackup) }
+        else { $before = @($j.backupsBefore); $mine = @(Backups | Where-Object { $before -notcontains $_ }) }
+        if ($mine.Count -gt 1) { Write-Host "Plusieurs sauvegardes possibles pour cette installation ($($mine -join ', ')) : aucune n'est choisie au hasard."; return $false }
+        if ($now -ne $j.stateBefore -and $mine.Count -eq 1) {
+            if ((Migration (@('rollback', "backup=$(Join-Path $migrationRoot $mine[0])") + $names)) -ne 0) { Write-Host 'Retour aux anciens noms impossible.'; return $false }
+            $now = Migration-State
+        }
+        if ($now -ne $j.stateBefore) { Write-Host "Noms non revenus à l'état d'avant (attendu $($j.stateBefore), lu $(if ($now) { $now } else { 'rien' }))."; return $false }
+        if ((Sha $mapperFile) -ne $j.mapperSha) { Write-Host 'Associations des boutons (Control Mapper) différentes de celles d''avant.'; return $false }
+    } finally { $script:testState = $false }
+    try { Drop-Journal } catch { Write-Host "($($_.Exception.Message))"; return $false }
     return $true
 }
 
@@ -204,10 +231,11 @@ try { Migration-Tool } catch { Done "Préparation de la migration impossible ($(
 # An install cut earlier (power cut, window closed, refused rights): kept if every part is in place and checked, otherwise
 # undone before anything else.
 if (Test-Path -LiteralPath $journal) {
-    $j = Read-Journal
-    if ($j.phase -eq 'copie' -and (Installed-Ok) -and (Migration-State) -ne 'Interrupted' -and ($j.migrated -or (Migration-State) -ne 'Legacy')) {
+    try { $j = Read-Journal } catch { Done "Journal d'une installation précédente illisible ($journal). Rien n'a été touché ; ne lance pas SimHub et envoie une capture au support."; return }
+    $nowState = Migration-State
+    if ($j.phase -eq 'copie' -and (Installed-Ok) -and ($nowState -eq 'Migrated' -or ($nowState -eq 'Fresh' -and -not $j.migrated))) {
         Write-Host 'Installation précédente : terminée et vérifiée.'
-        Remove-Item -LiteralPath $journal -Force
+        try { Drop-Journal } catch { Done "Journal impossible à retirer ($($_.Exception.Message)). Rien d'autre n'a été fait."; return }
     } else {
         Write-Host 'Installation précédente interrompue : remise de la version d''avant.'
         if (-not (Undo-Install)) { Done "L'installation coupée n'a pas pu être défaite entièrement. Ne lance ni SimHub ni Stream Deck ; relance cet installeur (il reprend), ou envoie une capture au support."; return }
@@ -238,12 +266,19 @@ try {
         if ((Sha $previous) -ne $previousSha) { throw 'copie de la version actuelle non conforme' }
     }
     if (Test-Path -LiteralPath $alone) { $aloneSha = Sha $alone; $aloneSaved = Join-Path $aside "ancien-moteur-$stamp.dll" }
+    # The state the undo must find again: the migration's state and the buttons' links (Control Mapper), known for sure.
+    $stateBefore = Migration-State
+    if ($null -eq $stateBefore -or $stateBefore -eq 'Interrupted') { throw "état des noms non vérifiable ($(if ($stateBefore) { $stateBefore } else { 'pas de réponse' }))" }
     Write-Journal ([ordered]@{ at = (Get-Date -Format o); phase = 'migration'; expected = $expected; previous = $previous; previousSha = $previousSha
-                               aloneSha = $aloneSha; aloneSaved = $aloneSaved; migrated = $false; backupsBefore = @(Backups) })
+                               aloneSha = $aloneSha; aloneSaved = $aloneSaved; migrated = $false; backupsBefore = @(Backups)
+                               stateBefore = $stateBefore; mapperSha = (Sha $mapperFile); migrationBackup = $null })
 } catch {
-    Remove-Item -LiteralPath $journal -Force -ErrorAction SilentlyContinue
+    # Nothing has changed yet: a half-written journal is taken away (and its removal checked) before saying so.
+    $left = $false
+    foreach ($file in @($journal, "$journal.tmp")) { try { if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force -Recurse -ErrorAction Stop } } catch { $left = $true } }
+    if ($left) { Done "Préparation impossible ($($_.Exception.Message)) et journal partiel impossible à retirer ($journal). Rien n'a été modifié ; retire ce fichier ou envoie une capture au support."; return }
     Restart-Deck
-    Done "Sauvegarde de la version actuelle impossible ($($_.Exception.Message) ; disque plein ?) : rien n'a été modifié."
+    Done "Préparation de l'installation impossible ($($_.Exception.Message) ; disque plein ou accès refusé ?) : aucune migration lancée, rien n'a été modifié."
     return
 }
 Cut 'avant-migration'
@@ -254,7 +289,7 @@ switch ($migration) {
     0 { }
     { $_ -eq 1 -or $_ -eq 2 } {
         # Nothing changed (1) or everything put back and checked (2): the journal goes, Stream Deck comes back.
-        Remove-Item -LiteralPath $journal -Force
+        try { Drop-Journal } catch { Done "Journal impossible à retirer ($($_.Exception.Message)) : relance cet installeur."; return }
         Restart-Deck
         if ($migration -eq 1) { Done "Migration des noms bloquée avant toute modification (voir ci-dessus). Le plugin n'a pas été mis à jour ; ta version actuelle reste en place." }
         else { Done "Migration des noms annulée : tes fichiers ont été remis et vérifiés. Le plugin n'a pas été mis à jour ; ta version actuelle reste en place." }
@@ -264,7 +299,19 @@ switch ($migration) {
     default { Repair 'Migration des noms : état incertain.'; return }
 }
 Cut 'apres-migration'
-$j = Read-Journal; $j.phase = 'copie'; $j.migrated = $migrated; Write-Journal $j
+# The migration's own backup, named in the journal: the undo will use exactly this one.
+$backupLine = $script:migrationLines | Where-Object { $_ -like 'SAUVEGARDE=*' } | Select-Object -First 1
+try {
+    $j = Read-Journal; $j.phase = 'copie'; $j.migrated = $migrated
+    $j.migrationBackup = if ($backupLine) { $backupLine -replace '^SAUVEGARDE=', '' } else { $null }
+    Write-Journal $j
+} catch {
+    Write-Host "Journal impossible à mettre à jour ($($_.Exception.Message)) : retour à la version d'avant."
+    if (-not (Undo-Install)) { Done "Retour à la version d'avant non vérifié. Ne lance ni SimHub ni Stream Deck ; relance cet installeur (il reprend), ou envoie une capture au support."; return }
+    Restart-Deck
+    Done "L'installation n'a pas pu se faire. Ta version d'avant est remise et vérifiée."
+    return
+}
 
 In-SimHub { Copy-Plugin } 'copie'
 Cut 'apres-copie'
@@ -275,7 +322,7 @@ if (-not (Installed-Ok)) {
     Done "L'installation n'a pas pu se faire. Ta version d'avant est remise et vérifiée."
     return
 }
-Remove-Item -LiteralPath $journal -Force
+try { Drop-Journal } catch { Done "Plugin installé et vérifié, mais journal impossible à retirer ($($_.Exception.Message)) : relance cet installeur (il le reconnaîtra) avant de lancer SimHub."; return }
 Restart-Deck
 
 Write-Host 'Plugin installé et vérifié, SimHub redémarre.'

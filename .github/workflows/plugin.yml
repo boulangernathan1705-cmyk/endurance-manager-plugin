@@ -311,15 +311,6 @@ jobs:
           if (-not (Get-ChildItem (Join-Path $env:LOCALAPPDATA 'EnduranceManager\Ancien moteur') -Filter 'ancien-moteur-*.dll')) { throw 'Ancien moteur non mis de côté.' }
           if (Test-Path $journal) { throw 'Journal d''installation resté après succès.' }
 
-          "== 3. Installation coupée en pleine copie, puis relancée"
-          $saved = Join-Path $root 'avant.dll'; [IO.File]::WriteAllBytes($saved, [byte[]](1..200))
-          @{ at = 'coupure'; expected = 'X'; previous = $saved; previousSha = $oldSha; migrated = $true } | ConvertTo-Json | Set-Content $journal -Encoding UTF8
-          [IO.File]::WriteAllBytes($target, [byte[]](0..10))
-          Install
-          if ($out -notmatch 'Installation pr.c.dente interrompue') { throw 'Coupure non détectée.' }
-          if ((Get-FileHash $target).Hash -ne $newSha -or (Test-Path $journal)) { throw 'Reprise : installation non terminée.' }
-          if (-not (Get-Content $mapper -Raw).Contains('EM - Voiture - Phares')) { throw 'Reprise : noms non migrés.' }
-
           # Cuts at each step (EM_TEST_COUPURE stops the installer dead, like a power cut), then the next run.
           function Install-Cut($step) { $env:EM_TEST_COUPURE = $step; try { Install } finally { $env:EM_TEST_COUPURE = '' }; if ($out -notmatch "coupure : $step") { throw "Coupure $step non atteinte." } }
           function Reset-Old {
@@ -376,7 +367,52 @@ jobs:
           try { Install } finally { $guard.Dispose() }
           if ($out -notmatch 'Un autre installeur') { throw 'Second installeur non arrêté.' }
           if ((Get-FileHash $target).Hash -ne $oldSha -or -not (Names $false) -or (Test-Path $journal)) { throw 'Second installeur : quelque chose a changé.' }
-          'Installeur : échec de copie, installation, reprise, coupures à chaque étape et verrou OK'
+
+          "== 10. Journal impossible à écrire (vrai échec d'écriture) : aucune migration, rien de changé"
+          Reset-Old
+          $migrationRoot = Join-Path $env:LOCALAPPDATA 'EnduranceManager\Migration'
+          $backupsBefore = @(Get-ChildItem $migrationRoot -Directory -ErrorAction SilentlyContinue).Count
+          New-Item -ItemType Directory -Force "$journal.tmp" | Out-Null
+          New-Item -ItemType File -Force (Join-Path "$journal.tmp" 'bloque') | Out-Null
+          Install
+          if ($out -notmatch 'Pr.paration de l.installation impossible|journal partiel impossible') { throw 'Journal : échec non signalé.' }
+          if ((Get-FileHash $target).Hash -ne $oldSha -or -not (Names $false) -or (Test-Path $journal)) { throw 'Journal : quelque chose a changé.' }
+          if (@(Get-ChildItem $migrationRoot -Directory -ErrorAction SilentlyContinue).Count -ne $backupsBefore) { throw 'Journal : une migration a été lancée.' }
+          Remove-Item "$journal.tmp" -Recurse -Force -ErrorAction SilentlyContinue
+
+          "== 11. État des noms absent puis inconnu pendant le retour : journal gardé, rien déclaré remis"
+          Reset-Old
+          Install-Cut 'apres-migration'
+          $env:EM_TEST_ETAT = 'absent'; try { Install } finally { $env:EM_TEST_ETAT = '' }
+          if ($out -notmatch 'impossible . lire' -or -not (Test-Path $journal) -or $out -match 'SimHub red.marre') { throw 'État absent pris pour un succès.' }
+          $env:EM_TEST_ETAT = 'Inconnu'; try { Install } finally { $env:EM_TEST_ETAT = '' }
+          if ($out -notmatch 'impossible . lire' -or -not (Test-Path $journal) -or $out -match 'SimHub red.marre') { throw 'État inconnu pris pour un succès.' }
+          Install
+          Final-Ok 'États non vérifiables puis reprise'
+
+          "== 12. Vrai état Mixed (bouton changé après la coupure) : retour refusé, journal gardé"
+          Reset-Old
+          Install-Cut 'apres-migration'
+          $mapperCopy = Join-Path $root 'mapper.json'; Copy-Item $mapper $mapperCopy -Force
+          $mixed = Get-Content $mapper -Raw | ConvertFrom-Json
+          $mixed.ControllerMappings[0].ControllerMapping.Buttons += [pscustomobject]@{ ButtonId = 9; TargetRole = $old }
+          [IO.File]::WriteAllText($mapper, ($mixed | ConvertTo-Json -Depth 8))
+          Install
+          if (-not (Test-Path $journal) -or $out -match 'Version d.avant remise et v.rifi.e' -or $out -match 'SimHub red.marre') { throw 'État Mixed pris pour un succès.' }
+          Copy-Item $mapperCopy $mapper -Force
+          Install
+          Final-Ok 'Mixed puis reprise'
+
+          "== 13. Deux sauvegardes possibles pour l'opération : aucune choisie au hasard"
+          Reset-Old
+          Install-Cut 'apres-migration'
+          $fake = Join-Path $migrationRoot '29991231-235959-999'; New-Item -ItemType Directory -Force $fake | Out-Null
+          Install
+          if ($out -notmatch 'Plusieurs sauvegardes' -or -not (Test-Path $journal) -or -not (Names $true)) { throw 'Sauvegarde ambiguë non refusée.' }
+          Remove-Item $fake -Recurse -Force
+          Install
+          Final-Ok 'Sauvegarde ambiguë puis reprise'
+          'Installeur : échec de copie, installation, reprise, coupures, journal, états non vérifiables et verrou OK'
 
       - name: Préparer le zip
         id: zip
