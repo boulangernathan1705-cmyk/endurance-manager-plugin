@@ -224,102 +224,122 @@ public static class Migrator
 
 	public static MigrationReport Apply(MigrationOptions o)
 	{
-		Directory.CreateDirectory(o.BackupRoot);
-		Recover(o);
-		var report = Prepare(o, out var changes);
-		if (report.Conflicts.Count > 0)
+		using (new OperationLock(o))
 		{
-			report.Result = "bloquée";
-			o.Log("Migration bloquée, rien n'a été modifié :");
-			foreach (string c in report.Conflicts) o.Log(" - " + c);
-			SaveReport(o, report, null);
-			throw new MigrationBlocked(report);
-		}
-		var state = (IdentityKind)Enum.Parse(typeof(IdentityKind), report.State);
-		if (changes.Count == 0)
-		{
-			if (state == IdentityKind.Fresh) IdentityState.MarkFresh(o.Common, o.Version);
-			report.Result = "rien à faire";
-			o.Log(state == IdentityKind.Fresh ? "Installation neuve : rien à migrer." : "Déjà migrée : rien à changer.");
-			return report;
-		}
-		bool deck = changes.Any(c => c.Area == "Stream Deck");
-		o.Guard(deck);
-
-		string backup = Path.Combine(o.BackupRoot, DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
-		if (Directory.Exists(backup)) throw new MigrationException("Dossier de sauvegarde déjà présent : " + backup);
-		Directory.CreateDirectory(backup);
-		report.BackupDir = backup;
-		for (int i = 0; i < changes.Count; i++)
-		{
-			var c = changes[i];
-			if (c.Original == null) continue;
-			c.Backup = i.ToString("D4") + "-" + Safe(System.IO.Path.GetFileName(c.Path));
-			WriteNew(Path.Combine(backup, c.Backup), c.Original);
-			if (Hash(File.ReadAllBytes(Path.Combine(backup, c.Backup))) != c.Before) throw new MigrationException("Sauvegarde non conforme : " + c.Path);
-		}
-		foreach (var c in changes) if (c.After == null) c.After = Hash(c.Result);
-		WriteJournal(backup, changes, "en cours");
-		WriteNew(o.PendingFile, Utf8.GetBytes(new JObject { ["backup"] = backup }.ToString()), replace: true);
-		o.Log("Sauvegarde : " + backup);
-
-		try
-		{
-			foreach (var c in changes)
-			{
-				o.Guard(deck);
-				o.BeforeWrite(c.Path);
-				switch (c.Kind)
-				{
-					case "rewrite":
-						if (Hash(File.ReadAllBytes(c.Path)) != c.Before) throw new MigrationException("Fichier modifié pendant la migration : " + c.Path);
-						AtomicWrite(c.Path, c.Result);
-						break;
-					case "create":
-						if (File.Exists(c.Path)) throw new MigrationException("Fichier apparu pendant la migration : " + c.Path);
-						WriteNew(c.Path, c.Result);
-						break;
-					case "move":
-						if (Hash(File.ReadAllBytes(c.Path)) != c.Before) throw new MigrationException("Fichier modifié pendant la migration : " + c.Path);
-						File.Delete(c.Path);
-						break;
-				}
-			}
-			o.Guard(deck);
-			Check(changes);
-			o.BeforeWrite(Path.Combine(o.Common, Identity.MarkerFile));
-			WriteNew(Path.Combine(o.Common, Identity.MarkerFile), Utf8.GetBytes(new JObject
-			{
-				["schema"] = 1, ["identity"] = "EM", ["state"] = "migrated", ["at"] = DateTime.UtcNow.ToString("O"), ["version"] = o.Version,
-				["backup"] = backup, ["files"] = changes.Count, ["roles"] = report.RolesRenamed,
-			}.ToString()), replace: true);
-			var after = IdentityState.Detect(o.Common);
-			if (after.OldRoles > 0 || after.LegacySettings) throw new MigrationException("Contrôle final : anciens noms encore présents (" + after + ").");
-			WriteJournal(backup, changes, "terminée");
-			File.Delete(o.PendingFile);
-			report.Result = "migrée";
-			SaveReport(o, report, backup);
-			o.Log(changes.Count + " fichier(s) migré(s), " + report.RolesRenamed + " rôle(s) Control Mapper renommé(s).");
-			return report;
-		}
-		catch (Exception e)
-		{
-			o.Log("Erreur : " + e.Message + " — restauration de la sauvegarde.");
+			Recover(o);
+			var report = new MigrationReport();
+			List<FileChange> changes;
+			string backup = null;
+			bool deck;
+			// Before the first write: any failure leaves the pilot's files as they were (blocked, code 1).
 			try
 			{
-				Restore(backup, changes, force: true);
-				string marker = Path.Combine(o.Common, Identity.MarkerFile);
-				if (File.Exists(marker) && Decode(File.ReadAllBytes(marker)).Contains(Path.GetFileName(backup))) File.Delete(marker);
-				WriteJournal(backup, changes, "annulée");
-				File.Delete(o.PendingFile);
+				report = Prepare(o, out changes);
+				if (report.Conflicts.Count > 0)
+				{
+					report.Result = "bloquée";
+					o.Log("Migration bloquée, rien n'a été modifié :");
+					foreach (string c in report.Conflicts) o.Log(" - " + c);
+					SaveReport(o, report, null);
+					throw new MigrationBlocked(report);
+				}
+				var state = (IdentityKind)Enum.Parse(typeof(IdentityKind), report.State);
+				if (changes.Count == 0)
+				{
+					if (state == IdentityKind.Fresh) IdentityState.MarkFresh(o.Common, o.Version);
+					report.Result = "rien à faire";
+					o.Log(state == IdentityKind.Fresh ? "Installation neuve : rien à migrer." : "Déjà migrée : rien à changer.");
+					return report;
+				}
+				deck = changes.Any(c => c.Area == "Stream Deck");
+				o.Guard(deck);
+				backup = NewBackupDir(o);
+				report.BackupDir = backup;
+				for (int i = 0; i < changes.Count; i++)
+				{
+					var c = changes[i];
+					if (c.Original == null) continue;
+					c.Backup = i.ToString("D4") + "-" + Safe(System.IO.Path.GetFileName(c.Path));
+					WriteNew(Path.Combine(backup, c.Backup), c.Original);
+					if (Hash(File.ReadAllBytes(Path.Combine(backup, c.Backup))) != c.Before) throw new MigrationException("Sauvegarde non conforme : " + c.Path);
+				}
+				foreach (var c in changes) if (c.After == null) c.After = Hash(c.Result);
 			}
-			catch (Exception recovery)
+			catch (MigrationBlocked) { throw; }
+			catch (Exception e)
 			{
-				throw new RecoveryFailure("Restauration incomplète : ne relance pas SimHub ni Stream Deck. Sauvegarde : " + backup, recovery);
+				if (backup != null) try { Directory.Delete(backup, true); } catch { }
+				report.Result = "bloquée";
+				report.Conflicts.Add("Avant toute modification : " + e.Message);
+				throw new MigrationBlocked(report);
 			}
-			report.Result = "annulée";
-			SaveReport(o, report, backup);
-			throw new MigrationException("Migration annulée, fichiers d'origine restaurés : " + e.Message, e);
+
+			var journal = new JournalData { State = "en cours", Files = changes, Common = o.Common, Marker = SaveMarker(o, backup) };
+			WriteJournal(backup, journal);
+			WritePending(o, new JObject { ["kind"] = "migration", ["backup"] = backup });
+			o.Log("Sauvegarde : " + backup);
+
+			try
+			{
+				foreach (var c in changes)
+				{
+					Guarded(o, deck);
+					o.BeforeWrite(c.Path);
+					switch (c.Kind)
+					{
+						case "rewrite":
+							if (Hash(File.ReadAllBytes(c.Path)) != c.Before) throw new MigrationException("Fichier modifié pendant la migration : " + c.Path);
+							AtomicWrite(c.Path, c.Result);
+							break;
+						case "create":
+							if (File.Exists(c.Path)) throw new MigrationException("Fichier apparu pendant la migration : " + c.Path);
+							WriteNew(c.Path, c.Result);
+							break;
+						case "move":
+							if (Hash(File.ReadAllBytes(c.Path)) != c.Before) throw new MigrationException("Fichier modifié pendant la migration : " + c.Path);
+							File.Delete(c.Path);
+							break;
+					}
+				}
+				Guarded(o, deck);
+				Check(changes);
+				o.BeforeWrite(Path.Combine(o.Common, Identity.MarkerFile));
+				WriteNew(Path.Combine(o.Common, Identity.MarkerFile), Utf8.GetBytes(new JObject
+				{
+					["schema"] = 1, ["identity"] = "EM", ["state"] = "migrated", ["at"] = DateTime.UtcNow.ToString("O"), ["version"] = o.Version,
+					["backup"] = backup, ["files"] = changes.Count, ["roles"] = report.RolesRenamed,
+				}.ToString()), replace: true);
+				var after = IdentityState.Detect(o.Common);
+				if (after.OldRoles > 0 || after.LegacySettings) throw new MigrationException("Contrôle final : anciens noms encore présents (" + after + ").");
+				journal.State = "terminée";
+				WriteJournal(backup, journal);
+				File.Delete(o.PendingFile);
+				report.Result = "migrée";
+				SaveReport(o, report, backup);
+				o.Log(changes.Count + " fichier(s) migré(s), " + report.RolesRenamed + " rôle(s) Control Mapper renommé(s).");
+				return report;
+			}
+			catch (Exception e)
+			{
+				o.Log("Erreur : " + e.Message + " — restauration de la sauvegarde.");
+				try
+				{
+					Restore(o, backup, journal);
+					VerifyRestored(o, backup, journal);
+					journal.State = "annulée";
+					WriteJournal(backup, journal);
+					File.Delete(o.PendingFile);
+				}
+				catch (Exception recovery)
+				{
+					// The pending journal stays: the engine waits and the next run restores again before anything else.
+					throw new RecoveryFailure("Restauration incomplète : ne relance pas SimHub ni Stream Deck. Sauvegarde : " + backup, recovery);
+				}
+				report.Result = "annulée";
+				SaveReport(o, report, backup);
+				if (e is ConcurrentStart) throw new MigrationUncertain("SimHub ou Stream Deck a démarré pendant la migration : fichiers remis, mais le logiciel a pu lire une configuration à moitié migrée. Ferme-le, puis relance la migration (elle vérifie tout).", e);
+				throw new MigrationCancelled("Migration annulée, fichiers d'origine restaurés et vérifiés : " + e.Message, e);
+			}
 		}
 	}
 
@@ -358,84 +378,228 @@ public static class Migrator
 
 	// ── Restore ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-	// A migration cut in the middle (power cut, SimHub killed): its journal is still pending. Put everything back first.
+	// An operation cut in the middle (power cut, process killed): its pending journal is still there. A migration is undone
+	// (files before it); a rollback is undone too (files as they were just before the rollback). Then the pilot starts again.
 	static void Recover(MigrationOptions o)
 	{
 		if (!File.Exists(o.PendingFile)) return;
-		string backup = (string)JObject.Parse(Decode(File.ReadAllBytes(o.PendingFile)))["backup"];
-		o.Log("Migration précédente interrompue : restauration de " + backup);
-		var changes = ReadJournal(backup);
-		o.Guard(changes.Any(c => c.Area == "Stream Deck"));
-		try { Restore(backup, changes, force: true); }
-		catch (Exception e) { throw new RecoveryFailure("Restauration de la migration interrompue impossible. Sauvegarde : " + backup, e); }
-		string marker = Path.Combine(o.Common, Identity.MarkerFile);
-		if (File.Exists(marker) && Decode(File.ReadAllBytes(marker)).Contains(Path.GetFileName(backup))) File.Delete(marker);
-		WriteJournal(backup, changes, "annulée");
-		File.Delete(o.PendingFile);
+		JObject pending;
+		try { pending = JObject.Parse(Decode(File.ReadAllBytes(o.PendingFile))); }
+		catch (Exception e) { throw new RecoveryFailure("Journal d'opération en cours illisible : " + o.PendingFile, e); }
+		string backup = (string)pending["backup"];
+		string kind = (string)pending["kind"] ?? "migration";
+		try
+		{
+			if (kind == "retour")
+			{
+				string snapshot = (string)pending["snapshot"];
+				o.Log("Retour arrière précédent interrompu : remise des fichiers d'avant ce retour (" + snapshot + ").");
+				o.Guard(true);
+				PutBack(snapshot);
+			}
+			else
+			{
+				o.Log("Migration précédente interrompue : restauration de " + backup);
+				var journal = ReadJournal(backup);
+				o.Guard(journal.Files.Any(c => c.Area == "Stream Deck"));
+				Restore(o, backup, journal);
+				VerifyRestored(o, backup, journal);
+				journal.State = "annulée";
+				WriteJournal(backup, journal);
+			}
+			File.Delete(o.PendingFile);
+		}
+		catch (MigrationException e) when (e is ConcurrentStart) { throw; }
+		catch (Exception e) { throw new RecoveryFailure("Reprise de l'opération interrompue impossible. Sauvegarde : " + backup, e); }
 	}
 
-	// Back to the files before the migration (a return to plugin 0.4.x, or a migration to undo). A file changed since the
-	// migration is not overwritten unless force: its current version is kept in the backup first anyway.
+	// Back to the files before a finished migration (a return to plugin 0.4.x). Refused, unless force, when a file changed
+	// after the migration, was deleted, or an old file came back: the pilot's later changes are never lost silently (they
+	// are copied first anyway). Transactional like the migration: the files just before the rollback are saved, and put
+	// back if anything fails or the rollback is cut (Recover).
 	public static MigrationReport Rollback(MigrationOptions o, string backup, bool force)
 	{
-		var changes = ReadJournal(backup);
-		o.Guard(changes.Any(c => c.Area == "Stream Deck"));
-		var changed = changes.Where(c => c.Kind != "move" && File.Exists(c.Path) && Hash(File.ReadAllBytes(c.Path)) != c.After).Select(c => c.Path).ToList();
-		var report = new MigrationReport { State = "retour", BackupDir = backup };
-		if (changed.Count > 0 && !force)
+		using (new OperationLock(o))
 		{
-			report.Conflicts.AddRange(changed.Select(p => "Modifié depuis la migration : " + p));
-			report.Result = "bloquée";
-			throw new MigrationBlocked(report);
-		}
-		string keep = Path.Combine(backup, "avant-retour-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
-		Directory.CreateDirectory(keep);
-		int n = 0;
-		foreach (var c in changes)
-			if (c.Kind != "move" && File.Exists(c.Path)) File.Copy(c.Path, Path.Combine(keep, (n++).ToString("D4") + "-" + Safe(Path.GetFileName(c.Path))));
-		Restore(backup, changes, force: true);
-		string marker = Path.Combine(o.Common, Identity.MarkerFile);
-		if (File.Exists(marker)) File.Move(marker, Path.Combine(keep, Identity.MarkerFile));
-		WriteJournal(backup, changes, "retour fait");
-		report.Result = "restaurée";
-		o.Log("Fichiers d'avant la migration remis (" + changes.Count + "). Version actuelle gardée dans " + keep);
-		return report;
-	}
-
-	static void Restore(string backup, List<FileChange> changes, bool force)
-	{
-		foreach (var c in changes.AsEnumerable().Reverse())
-		{
-			switch (c.Kind)
+			Recover(o);
+			var report = new MigrationReport { State = "retour", BackupDir = backup };
+			JournalData journal;
+			try { journal = ReadJournal(backup); }
+			catch (Exception e) { report.Conflicts.Add(e.Message); report.Result = "bloquée"; throw new MigrationBlocked(report); }
+			if (journal.State != "terminée") report.Conflicts.Add("Cette sauvegarde n'est pas une migration terminée (état : " + journal.State + ").");
+			string newer = Completed(o.BackupRoot).FirstOrDefault(d => string.CompareOrdinal(Path.GetFileName(d), Path.GetFileName(backup)) > 0);
+			if (newer != null && !force) report.Conflicts.Add("Une migration plus récente existe : " + newer);
+			if (report.Conflicts.Count == 0 && !force)
+				foreach (var c in journal.Files)
+				{
+					bool exists = File.Exists(c.Path);
+					if (c.Kind == "move" && exists) report.Conflicts.Add("Recréé depuis la migration : " + c.Path);
+					if (c.Kind == "rewrite" && !exists) report.Conflicts.Add("Supprimé depuis la migration : " + c.Path);
+					if (c.Kind != "move" && exists && Hash(File.ReadAllBytes(c.Path)) != c.After) report.Conflicts.Add("Modifié depuis la migration : " + c.Path);
+				}
+			if (report.Conflicts.Count > 0 && (!force || journal.State != "terminée"))
 			{
-				case "create":
-					if (File.Exists(c.Path) && (force || Hash(File.ReadAllBytes(c.Path)) == c.After)) File.Delete(c.Path);
-					break;
-				default:
-					byte[] original = File.ReadAllBytes(Path.Combine(backup, c.Backup));
-					if (Hash(original) != c.Before) throw new MigrationException("Sauvegarde abîmée : " + c.Backup);
-					if (File.Exists(c.Path) && Hash(File.ReadAllBytes(c.Path)) == c.Before) break;
-					if (File.Exists(c.Path)) AtomicWrite(c.Path, original);
-					else WriteNew(c.Path, original);
-					if (Hash(File.ReadAllBytes(c.Path)) != c.Before) throw new MigrationException("Restauration non conforme : " + c.Path);
-					break;
+				report.Result = "bloquée";
+				throw new MigrationBlocked(report);
 			}
+			bool deck = journal.Files.Any(c => c.Area == "Stream Deck");
+			try { o.Guard(deck); }
+			catch (Exception e) { report.Conflicts.Add(e.Message); report.Result = "bloquée"; throw new MigrationBlocked(report); }
+
+			string keep = Path.Combine(backup, "avant-retour-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
+			Snapshot(journal.Files.Select(c => c.Path).Concat(new[] { Path.Combine(o.Common, Identity.MarkerFile) }), keep);
+			WritePending(o, new JObject { ["kind"] = "retour", ["backup"] = backup, ["snapshot"] = keep });
+			try
+			{
+				Restore(o, backup, journal, () => Guarded(o, deck), o.BeforeWrite);
+				VerifyRestored(o, backup, journal);
+				journal.State = "retour fait";
+				WriteJournal(backup, journal);
+				File.Delete(o.PendingFile);
+			}
+			catch (Exception e)
+			{
+				try { PutBack(keep); File.Delete(o.PendingFile); }
+				catch (Exception recovery) { throw new RecoveryFailure("Retour arrière interrompu et remise impossible : ne relance pas SimHub ni Stream Deck. Copie : " + keep, recovery); }
+				if (e is ConcurrentStart) throw new MigrationUncertain("SimHub ou Stream Deck a démarré pendant le retour arrière : fichiers remis comme avant le retour, mais le logiciel a pu les lire entre-temps. Ferme-le, puis recommence.", e);
+				throw new MigrationCancelled("Retour arrière annulé, fichiers remis comme avant le retour et vérifiés : " + e.Message, e);
+			}
+			report.Result = "restaurée";
+			o.Log("Fichiers d'avant la migration remis (" + journal.Files.Count + "). Version d'avant le retour gardée dans " + keep);
+			return report;
 		}
 	}
 
-	public static string Latest(string backupRoot) =>
-		Directory.Exists(backupRoot) ? Directory.GetDirectories(backupRoot).Where(d => File.Exists(Path.Combine(d, Journal))).OrderBy(d => d, StringComparer.Ordinal).LastOrDefault() : null;
+	// Every file of a migration back as it was before it, newest change first; the marker as it was.
+	static void Restore(MigrationOptions o, string backup, JournalData journal, Action guard = null, Action<string> beforeWrite = null)
+	{
+		foreach (var c in journal.Files.AsEnumerable().Reverse())
+		{
+			guard?.Invoke();
+			beforeWrite?.Invoke(c.Path);
+			if (c.Kind == "create")
+			{
+				if (File.Exists(c.Path)) File.Delete(c.Path);
+				continue;
+			}
+			byte[] original = File.ReadAllBytes(Path.Combine(backup, c.Backup));
+			if (Hash(original) != c.Before) throw new MigrationException("Sauvegarde abîmée : " + c.Backup);
+			if (File.Exists(c.Path) && Hash(File.ReadAllBytes(c.Path)) == c.Before) continue;
+			if (File.Exists(c.Path)) AtomicWrite(c.Path, original);
+			else WriteNew(c.Path, original);
+		}
+		guard?.Invoke();
+		string marker = Path.Combine(o.Common, Identity.MarkerFile);
+		beforeWrite?.Invoke(marker);
+		if (journal.Marker != null) WriteNew(marker, File.ReadAllBytes(Path.Combine(backup, journal.Marker)), replace: true);
+		else if (File.Exists(marker)) File.Delete(marker);
+	}
+
+	// Read back after a restore: each file exactly as before the migration, created files gone, the marker as before.
+	static void VerifyRestored(MigrationOptions o, string backup, JournalData journal)
+	{
+		foreach (var c in journal.Files)
+		{
+			if (c.Kind == "create") { if (File.Exists(c.Path)) throw new MigrationException("Restauration non conforme, fichier encore présent : " + c.Path); continue; }
+			if (!File.Exists(c.Path) || Hash(File.ReadAllBytes(c.Path)) != c.Before) throw new MigrationException("Restauration non conforme : " + c.Path);
+		}
+		string marker = Path.Combine(o.Common, Identity.MarkerFile);
+		if (journal.Marker == null ? File.Exists(marker) : !File.Exists(marker) || Hash(File.ReadAllBytes(marker)) != Hash(File.ReadAllBytes(Path.Combine(backup, journal.Marker))))
+			throw new MigrationException("Restauration non conforme : repère d'identité.");
+	}
+
+	// The marker before the migration (a « fresh » one written by the engine, rare): kept in the backup.
+	static string SaveMarker(MigrationOptions o, string backup)
+	{
+		string marker = Path.Combine(o.Common, Identity.MarkerFile);
+		if (!File.Exists(marker)) return null;
+		WriteNew(Path.Combine(backup, "repere-avant.json"), File.ReadAllBytes(marker));
+		return "repere-avant.json";
+	}
+
+	// A copy of each path as it is now (or the fact it does not exist), with fingerprints: what PutBack restores.
+	static void Snapshot(IEnumerable<string> paths, string dir)
+	{
+		Directory.CreateDirectory(dir);
+		var list = new JArray();
+		int n = 0;
+		foreach (string path in paths.Distinct(StringComparer.OrdinalIgnoreCase))
+		{
+			var entry = new JObject { ["path"] = path, ["exists"] = File.Exists(path) };
+			if (File.Exists(path))
+			{
+				byte[] bytes = File.ReadAllBytes(path);
+				string copy = (n++).ToString("D4") + "-" + Safe(Path.GetFileName(path));
+				WriteNew(Path.Combine(dir, copy), bytes);
+				if (Hash(File.ReadAllBytes(Path.Combine(dir, copy))) != Hash(bytes)) throw new MigrationException("Copie non conforme : " + path);
+				entry["copy"] = copy;
+				entry["hash"] = Hash(bytes);
+			}
+			list.Add(entry);
+		}
+		AtomicWrite(Path.Combine(dir, "etat.json"), Utf8.GetBytes(list.ToString()), create: true);
+	}
+
+	static void PutBack(string dir)
+	{
+		var list = JArray.Parse(Decode(File.ReadAllBytes(Path.Combine(dir, "etat.json"))));
+		foreach (JObject entry in list)
+		{
+			string path = (string)entry["path"];
+			if (!(bool)entry["exists"]) { if (File.Exists(path)) File.Delete(path); continue; }
+			byte[] bytes = File.ReadAllBytes(Path.Combine(dir, (string)entry["copy"]));
+			if (Hash(bytes) != (string)entry["hash"]) throw new MigrationException("Copie abîmée : " + entry["copy"]);
+			if (File.Exists(path) && Hash(File.ReadAllBytes(path)) == (string)entry["hash"]) continue;
+			if (File.Exists(path)) AtomicWrite(path, bytes); else WriteNew(path, bytes);
+		}
+		foreach (JObject entry in list)
+		{
+			string path = (string)entry["path"];
+			bool ok = (bool)entry["exists"] ? File.Exists(path) && Hash(File.ReadAllBytes(path)) == (string)entry["hash"] : !File.Exists(path);
+			if (!ok) throw new MigrationException("Remise non conforme : " + path);
+		}
+	}
+
+	// The newest finished migration (journal « terminée »): the only kind a rollback takes by default.
+	public static string Latest(string backupRoot) => Completed(backupRoot).FirstOrDefault();
+
+	static IEnumerable<string> Completed(string backupRoot)
+	{
+		if (!Directory.Exists(backupRoot)) return new string[0];
+		return Directory.GetDirectories(backupRoot).OrderByDescending(d => Path.GetFileName(d), StringComparer.Ordinal).Where(d =>
+		{
+			try { return File.Exists(Path.Combine(d, Journal)) && ReadJournal(d).State == "terminée"; } catch { return false; }
+		}).ToList();
+	}
+
+	static string NewBackupDir(MigrationOptions o)
+	{
+		string backup = Path.Combine(o.BackupRoot, DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
+		while (Directory.Exists(backup)) backup += "b";
+		Directory.CreateDirectory(backup);
+		return backup;
+	}
+
+	// SimHub or Stream Deck started during the writes: not a plain failure, the software may have read half-written files.
+	static void Guarded(MigrationOptions o, bool deck)
+	{
+		try { o.Guard(deck); }
+		catch (Exception e) { throw new ConcurrentStart(e.Message); }
+	}
+
+	static void WritePending(MigrationOptions o, JObject pending) => WriteNew(o.PendingFile, Utf8.GetBytes(pending.ToString()), replace: true);
 
 	// ── Files ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
-	static void WriteJournal(string backup, List<FileChange> changes, string state) =>
-		AtomicWrite(Path.Combine(backup, Journal), Utf8.GetBytes(JsonConvert.SerializeObject(new { state, files = changes }, Formatting.Indented)), create: true);
+	static void WriteJournal(string backup, JournalData journal) =>
+		AtomicWrite(Path.Combine(backup, Journal), Utf8.GetBytes(JsonConvert.SerializeObject(new { state = journal.State, common = journal.Common, marker = journal.Marker, files = journal.Files }, Formatting.Indented)), create: true);
 
-	static List<FileChange> ReadJournal(string backup)
+	static JournalData ReadJournal(string backup)
 	{
 		string path = Path.Combine(backup, Journal);
 		if (!File.Exists(path)) throw new MigrationException("Journal de migration absent : " + path);
-		return JObject.Parse(Decode(File.ReadAllBytes(path)))["files"].ToObject<List<FileChange>>();
+		var json = JObject.Parse(Decode(File.ReadAllBytes(path)));
+		return new JournalData { State = (string)json["state"], Common = (string)json["common"], Marker = (string)json["marker"], Files = json["files"].ToObject<List<FileChange>>() };
 	}
 
 	static void SaveReport(MigrationOptions o, MigrationReport report, string backup)
@@ -504,9 +668,12 @@ public static class Migrator
 	}
 
 	// ── Command line (installer, plugin button, support) ───────────────────────────────────────────────────────────
-	// status|apply|rollback simhub=<dir> [deck=<dir>] [backup-root=<dir>] [backup=<dir>] [version=x] [force] [no-guard]
+	// status|apply|rollback|recover simhub=<dir> [deck=<dir>] [backup-root=<dir>] [backup=<dir>] [version=x] [force] [no-guard]
 	// (name=value: no leading dashes, which PowerShell would read as its own parameters).
-	// Exit: 0 done or nothing to do, 1 blocked (nothing changed), 2 failed and restored, 3 restore incomplete.
+	// Exit codes, each a different thing to do (migrer.ps1, the installer):
+	//  0 done, or nothing to do;                         1 blocked before any change (files as they were);
+	//  2 cancelled, every file restored and read back;   3 restore incomplete (pending journal kept: never restart);
+	//  4 state not known for sure (SimHub started during the writes, unexpected error): never restart, recover first.
 	public static int Cli(string[] args)
 	{
 		args = args ?? new string[0];
@@ -523,7 +690,7 @@ public static class Migrator
 		if (!Flag("no-guard")) o.Guard = ProcessGuard;
 		try
 		{
-			if (string.IsNullOrEmpty(o.SimHub)) throw new MigrationException("simhub=<dossier SimHub> manquant");
+			if (string.IsNullOrEmpty(o.SimHub)) throw new MigrationBlocked(new MigrationReport { Result = "bloquée", Conflicts = { "simhub=<dossier SimHub> manquant" } });
 			switch (args.Length > 0 ? args[0] : "")
 			{
 				case "status":
@@ -548,15 +715,23 @@ public static class Migrator
 					if (r.BackupDir != null) Console.WriteLine("SAUVEGARDE=" + r.BackupDir);
 					return 0;
 				}
+				case "recover":
+				{
+					// Only finishes an interrupted operation (restore), nothing else: the repair step after codes 3 and 4.
+					using (new OperationLock(o)) Recover(o);
+					var state = IdentityState.Detect(o.Common, o.PendingFile);
+					Console.WriteLine("ETAT=" + state.Kind);
+					return state.Kind == IdentityKind.Interrupted ? 3 : 0;
+				}
 				case "rollback":
 				{
 					string backup = Arg("backup") ?? Latest(o.BackupRoot);
-					if (backup == null) throw new MigrationException("Aucune sauvegarde de migration dans " + o.BackupRoot);
+					if (backup == null) throw new MigrationBlocked(new MigrationReport { Result = "bloquée", Conflicts = { "Aucune migration terminée à annuler dans " + o.BackupRoot } });
 					Rollback(o, backup, Flag("force"));
 					return 0;
 				}
 				default:
-					throw new MigrationException("status|apply|rollback simhub=<dossier>");
+					throw new MigrationBlocked(new MigrationReport { Result = "bloquée", Conflicts = { "status|apply|rollback simhub=<dossier>" } });
 			}
 		}
 		catch (MigrationBlocked e)
@@ -564,8 +739,9 @@ public static class Migrator
 			foreach (var c in e.Report.Conflicts) Console.WriteLine(" ! " + c);
 			return 1;
 		}
+		catch (MigrationCancelled e) { Console.WriteLine(e.Message); return 2; }
 		catch (RecoveryFailure e) { Console.WriteLine(e.Message + " (" + e.InnerException?.Message + ")"); return 3; }
-		catch (Exception e) { Console.WriteLine(e.Message); return 2; }
+		catch (Exception e) { Console.WriteLine("État incertain : " + e.Message); return 4; }
 	}
 
 	public static string DefaultBackupRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EnduranceManager", "Migration");
@@ -592,4 +768,44 @@ public sealed class MigrationBlocked : Exception
 public sealed class RecoveryFailure : Exception
 {
 	public RecoveryFailure(string message, Exception inner) : base(message, inner) { }
+}
+
+// Cancelled after the first write, every file restored and read back (exit code 2).
+public sealed class MigrationCancelled : MigrationException
+{
+	public MigrationCancelled(string message, Exception inner) : base(message, inner) { }
+}
+
+// Restored, but SimHub or Stream Deck started during the writes and may hold a half-migrated configuration (exit code 4).
+public sealed class MigrationUncertain : MigrationException
+{
+	public MigrationUncertain(string message, Exception inner) : base(message, inner) { }
+}
+
+sealed class ConcurrentStart : MigrationException
+{
+	public ConcurrentStart(string message) : base(message) { }
+}
+
+sealed class JournalData
+{
+	public string State;
+	public string Common;
+	public string Marker;
+	public List<FileChange> Files;
+}
+
+// One migration or rollback at a time on this PC: a lock file held open (no sharing) for the whole operation.
+sealed class OperationLock : IDisposable
+{
+	readonly FileStream stream;
+
+	public OperationLock(MigrationOptions o)
+	{
+		Directory.CreateDirectory(o.BackupRoot);
+		try { stream = new FileStream(Path.Combine(o.BackupRoot, "verrou"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+		catch (IOException) { throw new MigrationBlocked(new MigrationReport { Result = "bloquée", Conflicts = { "Une autre migration ou un retour arrière est déjà en cours sur ce PC." } }); }
+	}
+
+	public void Dispose() => stream.Dispose();
 }

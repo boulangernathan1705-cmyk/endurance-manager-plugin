@@ -249,6 +249,73 @@ jobs:
           if ((Get-FileHash $mapper).Hash -ne $before) { throw 'Retour arrière : Control Mapper différent de l''original.' }
           'Migration, deuxième passage et retour arrière : OK'
 
+      - name: Installeur (Windows PowerShell 5.1) — échec de copie, installation vérifiée, reprise après coupure
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'installeur'; $simhub = Join-Path $root 'SimHub'; $kit = Join-Path $root 'kit'
+          $common = Join-Path $simhub 'PluginsData\Common'
+          New-Item -ItemType Directory -Force $common, $kit | Out-Null
+          Copy-Item "$env:WINDIR\System32\whoami.exe" (Join-Path $simhub 'SimHubWPF.exe')
+          Copy-Item (Get-ChildItem "$env:USERPROFILE\.nuget\packages\newtonsoft.json\13.0.*\lib\net45\Newtonsoft.Json.dll" | Select-Object -First 1).FullName $simhub
+          New-Item -Force 'HKCU:\Software\SimHub' | Out-Null
+          Set-ItemProperty 'HKCU:\Software\SimHub' InstallDirectory $simhub
+          Copy-Item 'src/bin/Release/EnduranceManager.SimHub.dll', 'src/bin/Release/Installer le plugin.cmd' $kit
+          $installer = Join-Path $kit 'Installer le plugin.cmd'
+          $target = Join-Path $simhub 'EnduranceManager.SimHub.dll'
+          $newSha = (Get-FileHash (Join-Path $kit 'EnduranceManager.SimHub.dll')).Hash
+          # The former names, read from the engine carried by the plugin (never written here).
+          $plugin = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $kit 'EnduranceManager.SimHub.dll')))
+          $stream = $plugin.GetManifestResourceStream('commands/EnduranceManager.Commands.dll'); $bytes = New-Object IO.MemoryStream; $stream.CopyTo($bytes)
+          [void][Reflection.Assembly]::LoadFrom((Join-Path $simhub 'Newtonsoft.Json.dll'))
+          $legacy = [Reflection.Assembly]::Load($bytes.ToArray()).GetType('EnduranceManager.Commands.LegacyNames', $true)
+          $old = $legacy.GetField('RolePrefix').GetRawConstantValue() + 'Voiture - Phares'
+          $oldSettings = $legacy.GetField('SettingsFile').GetRawConstantValue(); $oldDll = $legacy.GetField('DllName').GetRawConstantValue()
+          $mapper = Join-Path $common 'ControlMapperPlugin.GeneralSettingsV2.json'
+          function Legacy-Config {
+            $json = @{ OutputMode = 2; ControllerMappings = @(@{ ControllerMapping = @{ Buttons = @(@{ ButtonId = 3; TargetRole = $old }); AxisToButtons = @(); POVDirections = @() } });
+                       OutputMapping = @{ ControllerMapping = @{ Buttons = @(@{ ButtonId = 11; TargetRole = $old }); VirtualButtons = @(@{ TargetRole = $old }) } } } | ConvertTo-Json -Depth 8
+            [IO.File]::WriteAllText($mapper, $json)
+            [IO.File]::WriteAllText((Join-Path $common $oldSettings), '{"Shortcuts":[],"VisibleCommands":[],"Prepared":[],"Reused":{}}')
+            Remove-Item (Join-Path $common 'EnduranceManagerCommandsPlugin.Settings.json'), (Join-Path $common 'EnduranceManager.Identity.json') -ErrorAction SilentlyContinue
+          }
+          function Install {
+            $env:EM_NONINTERACTIF = '1'
+            $p = Start-Process cmd.exe -ArgumentList '/c', "`"$installer`"" -Wait -NoNewWindow -PassThru -RedirectStandardOutput (Join-Path $root 'sortie.txt')
+            $script:out = Get-Content (Join-Path $root 'sortie.txt') -Raw -Encoding UTF8; $script:out
+          }
+          $journal = Join-Path $env:LOCALAPPDATA 'EnduranceManager\Installation\en-cours.json'
+          Remove-Item (Join-Path $env:LOCALAPPDATA 'EnduranceManager') -Recurse -Force -ErrorAction SilentlyContinue
+          [IO.File]::WriteAllBytes($target, [byte[]](1..200)); $oldSha = (Get-FileHash $target).Hash
+          Legacy-Config
+          [IO.File]::WriteAllBytes((Join-Path $simhub $oldDll), [byte[]](7..90))
+
+          "== 1. DLL verrouillée : la copie échoue"
+          $lock = [IO.File]::Open($target, 'Open', 'Read', 'Read')
+          try { Install } finally { $lock.Dispose() }
+          if ((Get-FileHash $target).Hash -ne $oldSha) { throw 'Échec de copie : la version d''avant n''est pas en place.' }
+          if (-not (Get-Content $mapper -Raw).Contains($old)) { throw 'Échec de copie : les anciens noms ne sont pas revenus.' }
+          if (Test-Path $journal) { throw 'Échec de copie : journal d''installation resté.' }
+          if ($out -match 'SimHub redémarre') { throw 'Échec de copie : SimHub relancé.' }
+
+          "== 2. Installation normale"
+          Install
+          if ((Get-FileHash $target).Hash -ne $newSha) { throw 'DLL installée différente de celle du paquet.' }
+          if (-not (Get-Content $mapper -Raw).Contains('EM - Voiture - Phares')) { throw 'Noms non migrés.' }
+          if (Test-Path (Join-Path $simhub $oldDll)) { throw 'Ancien moteur seul encore dans SimHub.' }
+          if (-not (Get-ChildItem (Join-Path $env:LOCALAPPDATA 'EnduranceManager\Ancien moteur') -Filter 'ancien-moteur-*.dll')) { throw 'Ancien moteur non mis de côté.' }
+          if (Test-Path $journal) { throw 'Journal d''installation resté après succès.' }
+
+          "== 3. Installation coupée en pleine copie, puis relancée"
+          $saved = Join-Path $root 'avant.dll'; [IO.File]::WriteAllBytes($saved, [byte[]](1..200))
+          @{ at = 'coupure'; expected = 'X'; previous = $saved; previousSha = $oldSha; migrated = $true } | ConvertTo-Json | Set-Content $journal -Encoding UTF8
+          [IO.File]::WriteAllBytes($target, [byte[]](0..10))
+          Install
+          if ($out -notmatch 'Installation précédente interrompue') { throw 'Coupure non détectée.' }
+          if ((Get-FileHash $target).Hash -ne $newSha -or (Test-Path $journal)) { throw 'Reprise : installation non terminée.' }
+          if (-not (Get-Content $mapper -Raw).Contains('EM - Voiture - Phares')) { throw 'Reprise : noms non migrés.' }
+          'Installeur : échec de copie, installation et reprise OK'
+
       - name: Préparer le zip
         id: zip
         run: |

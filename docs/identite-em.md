@@ -65,6 +65,30 @@ Propriétés : une installation neuve ne migre rien (repère seul). Une configur
 passage : aucune écriture). Une migration interrompue (coupure) est d'abord restaurée puis refaite. Un saut direct
 depuis une vieille version marche (seul l'état des fichiers compte, pas la version d'où l'on vient).
 
+### Codes de sortie et relances
+
+| Code | Sens | SimHub / Stream Deck relancés |
+| --- | --- | --- |
+| 0 | Fait, ou rien à faire | Oui |
+| 1 | Bloquée avant toute modification (conflit, SimHub ouvert, autre opération en cours) | Oui (rien n'a changé) |
+| 2 | Annulée après écriture : tout remis et relu à l'octet | Oui (état d'avant vérifié) |
+| 3 | Restauration incomplète : journal « en cours » gardé, moteur en attente | **Non** : procédure de remise (`recover`) |
+| 4 | État incertain (SimHub démarré pendant les écritures, erreur inattendue) | **Non** : procédure de remise (`recover`) |
+
+Une seule opération à la fois (fichier `verrou` tenu ouvert dans le dossier des sauvegardes). Un retour arrière est
+transactionnel comme la migration : les fichiers juste avant le retour sont copiés (`avant-retour-*`, avec empreintes) et
+remis si le retour échoue ou est coupé. Il ne prend qu'une migration « terminée » (la plus récente par défaut), est
+refusé si un fichier a changé, a été supprimé, ou si un ancien fichier est revenu depuis (sauf `force`), et remet le
+repère d'identité tel qu'il était avant la migration.
+
+### Installeur
+
+Empreinte SHA-256 de la DLL vérifiée (téléchargement, copie, après élévation des droits, DLL en place). Ancienne DLL
+sauvegardée (`%LOCALAPPDATA%\EnduranceManager\Installation\<date>`), nouvelle DLL écrite à côté puis échangée d'un coup
+(`File.Replace`). Journal `en-cours.json` écrit avant de toucher au dossier de SimHub : une installation coupée est
+reprise au lancement suivant (version d'avant et anciens noms remis, puis installation). En cas d'échec : DLL d'avant
+remise et vérifiée, migration annulée ; SimHub n'est relancé qu'après une installation vérifiée.
+
 ### Retour arrière
 
 Bouton « Revenir aux anciens noms » (écran du plugin) ou `lancer.ps1 rollback` : remet les fichiers de la dernière

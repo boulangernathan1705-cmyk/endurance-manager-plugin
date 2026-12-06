@@ -168,6 +168,9 @@ namespace EnduranceManager.SimHub.Replay
             WriteFailure();
             Interruption();
             StreamDeckProfile();
+            RollbackSafety();
+            InterruptedRollback();
+            ConcurrencyAndCodes();
             return ok;
         }
 
@@ -352,6 +355,143 @@ namespace EnduranceManager.SimHub.Replay
                 Is(original.All(p => now.TryGetValue(p.Key, out var h) && h == p.Value), "après reprise et retour arrière : configuration d'origine à l'octet");
             }
             finally { Directory.Delete(s.Root, true); }
+        }
+
+        static bool Same(Dictionary<string, string> a, Dictionary<string, string> b) => a.Count == b.Count && a.All(p => b.TryGetValue(p.Key, out var h) && h == p.Value);
+
+        static Dictionary<string, string> UserFiles(Setup s) => s.Snapshot();
+
+        // Rollback: only a finished migration, never over a later change, the marker as before, and Latest skips the rest.
+        static void RollbackSafety()
+        {
+            var s = Make(mixed: true);
+            try
+            {
+                // A « fresh » marker written by the engine before the DEV names: kept and put back by a rollback.
+                File.WriteAllText(Path.Combine(s.Common, Identity.MarkerFile), "{\"state\":\"fresh\"}");
+                var before = UserFiles(s);
+                var r = Migrator.Apply(s.Options());
+                Is(Migrator.Latest(s.Backup) == r.BackupDir, "dernière sauvegarde = migration terminée");
+
+                File.WriteAllText(s.LegacySettings, "{}");
+                bool blocked = false;
+                try { Migrator.Rollback(s.Options(), r.BackupDir, force: false); } catch (MigrationBlocked) { blocked = true; }
+                Is(blocked && File.Exists(s.Settings), "retour refusé : ancien fichier recréé depuis la migration");
+                File.Delete(s.LegacySettings);
+
+                File.Delete(s.Other);
+                blocked = false;
+                try { Migrator.Rollback(s.Options(), r.BackupDir, force: false); } catch (MigrationBlocked) { blocked = true; }
+                Is(blocked, "retour refusé : fichier migré supprimé depuis");
+                Migrator.Rollback(s.Options(), r.BackupDir, force: true);
+                var now = UserFiles(s);
+                Is(Same(before, now), "retour forcé : tout comme avant la migration, repère d'origine compris");
+                Is(Migrator.Latest(s.Backup) == null, "après retour : plus aucune migration à annuler");
+                blocked = false;
+                try { Migrator.Rollback(s.Options(), r.BackupDir, force: true); } catch (MigrationBlocked) { blocked = true; }
+                Is(blocked, "même forcé : pas de second retour sur une sauvegarde déjà remise");
+                Is(Directory.GetDirectories(r.BackupDir, "avant-retour-*").Any(d => File.Exists(Path.Combine(d, "etat.json"))), "version d'avant le retour gardée avec ses empreintes");
+
+                var r2 = Migrator.Apply(s.Options());
+                File.AppendAllText(s.Other, " ");
+                var r3 = Migrator.Apply(s.Options());
+                blocked = false;
+                try { Migrator.Rollback(s.Options(), r2.BackupDir, force: false); } catch (MigrationBlocked) { blocked = true; }
+                Is(r3.Result == "rien à faire" && blocked, "retour refusé sur une migration plus ancienne qu'une autre");
+            }
+            finally { Directory.Delete(s.Root, true); }
+        }
+
+        // A rollback that fails, or is cut by a power failure: the files just before the rollback come back.
+        static void InterruptedRollback()
+        {
+            var s = Make();
+            try
+            {
+                var r = Migrator.Apply(s.Options());
+                var migrated = UserFiles(s);
+                int writes = 0;
+                bool cancelled = false;
+                try { Migrator.Rollback(s.Options(path => { if (++writes == 3) throw new IOException("Disque plein (simulé)"); }), r.BackupDir, force: false); }
+                catch (MigrationCancelled) { cancelled = true; }
+                Is(cancelled && Same(migrated, UserFiles(s)) && !File.Exists(s.Options().PendingFile), "retour en échec : configuration migrée remise à l'octet");
+
+                // Power cut in the middle of a rollback: the state at that moment, pending journal included, kept as is.
+                writes = 0;
+                Dictionary<string, byte[]> cut = null;
+                string pending = s.Options().PendingFile;
+                try
+                {
+                    Migrator.Rollback(s.Options(path =>
+                    {
+                        if (++writes != 3) return;
+                        cut = new[] { s.SimHub, s.Deck }.SelectMany(d => Directory.GetFiles(d, "*", SearchOption.AllDirectories)).ToDictionary(p => p, File.ReadAllBytes);
+                        cut[pending] = File.ReadAllBytes(pending);
+                        throw new IOException("Coupure (simulée)");
+                    }), r.BackupDir, force: false);
+                }
+                catch (MigrationCancelled) { }
+                foreach (var f in new[] { s.SimHub, s.Deck }.SelectMany(d => Directory.GetFiles(d, "*", SearchOption.AllDirectories))) File.Delete(f);
+                foreach (var p in cut) { Directory.CreateDirectory(Path.GetDirectoryName(p.Key)); File.WriteAllBytes(p.Key, p.Value); }
+                Is(IdentityState.Detect(s.Common, pending).Kind == IdentityKind.Interrupted, "retour coupé : détecté, moteur en attente");
+                var again = Migrator.Apply(s.Options());
+                Is(again.Result == "rien à faire" && Same(migrated, UserFiles(s)) && !File.Exists(pending), "reprise d'un retour coupé : configuration migrée remise, rien d'autre");
+                Migrator.Rollback(s.Options(), r.BackupDir, force: false);
+                Is(IdentityState.Detect(s.Common, pending).Kind == IdentityKind.Legacy, "retour refait ensuite : anciens noms");
+            }
+            finally { Directory.Delete(s.Root, true); }
+        }
+
+        static void ConcurrencyAndCodes()
+        {
+            var s = Make();
+            try
+            {
+                var before = UserFiles(s);
+                bool blocked = false;
+                Directory.CreateDirectory(s.Backup);
+                using (new FileStream(Path.Combine(s.Backup, "verrou"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+                    try { Migrator.Apply(s.Options()); } catch (MigrationBlocked) { blocked = true; }
+                Is(blocked && Same(before, UserFiles(s)), "deux migrations à la fois : la seconde est bloquée, rien modifié");
+
+                var o = s.Options();
+                o.Guard = _ => throw new MigrationException("SimHub est ouvert (simulé)");
+                blocked = false;
+                try { Migrator.Apply(o); } catch (MigrationBlocked) { blocked = true; }
+                Is(blocked && Same(before, UserFiles(s)) && !Directory.EnumerateFiles(s.Backup, "journal.json", SearchOption.AllDirectories).Any(), "SimHub ouvert avant de commencer : bloquée, aucune sauvegarde laissée");
+
+                int calls = 0;
+                o.Guard = _ => { if (++calls == 4) throw new MigrationException("SimHub a démarré (simulé)"); };
+                bool uncertain = false;
+                try { Migrator.Apply(o); } catch (MigrationUncertain) { uncertain = true; }
+                Is(uncertain && Same(before, UserFiles(s)), "SimHub démarré pendant les écritures : fichiers remis, état signalé incertain");
+
+                // Restore impossible (backup damaged during the writes): code 3, the pending journal kept, the engine waits.
+                int writes = 0;
+                bool failure = false;
+                try
+                {
+                    Migrator.Apply(s.Options(path =>
+                    {
+                        if (++writes != 3) return;
+                        var copy = Directory.GetFiles(Directory.GetDirectories(s.Backup).OrderBy(d => d).Last(), "0000-*").First();
+                        File.WriteAllText(copy, "abîmé");
+                        throw new IOException("Disque plein (simulé)");
+                    }));
+                }
+                catch (RecoveryFailure) { failure = true; }
+                Is(failure && File.Exists(s.Options().PendingFile) && IdentityState.Detect(s.Common, s.Options().PendingFile).EngineBlocked, "restauration impossible : journal gardé, moteur en attente, jamais « annulée »");
+            }
+            finally { Directory.Delete(s.Root, true); }
+
+            var t = Make();
+            try
+            {
+                string[] Args(string verb) => new[] { verb, "simhub=" + t.SimHub, "deck=" + t.Deck, "backup-root=" + t.Backup, "no-guard" };
+                var codes = new[] { Migrator.Cli(Args("apply")), Migrator.Cli(Args("apply")), Migrator.Cli(Args("rollback")), Migrator.Cli(Args("rollback")), Migrator.Cli(new[] { "inconnu", "simhub=" + t.SimHub }) };
+                Is(codes.SequenceEqual(new[] { 0, 0, 0, 1, 1 }), "codes de sortie : migrée 0, rien à faire 0, retour 0, rien à annuler 1, commande inconnue 1 (" + string.Join(",", codes) + ")");
+            }
+            finally { Directory.Delete(t.Root, true); }
         }
 
         // The profile Racing of the repository: only Endurance Manager's names, every role one the engine or the plugin has.

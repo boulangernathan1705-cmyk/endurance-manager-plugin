@@ -62,15 +62,44 @@ if ($needsDeck -and (Get-Process StreamDeck -ErrorAction SilentlyContinue)) {
 }
 
 $code = if ($Rollback) { Cli (@('rollback') + $common) } else { Cli (@('apply') + $common) }
-if (-not $Auto) { Start-Process (Join-Path $SimHub 'SimHubWPF.exe') -WorkingDirectory $SimHub }
-if ($deckPath -and -not (Get-Process StreamDeck -ErrorAction SilentlyContinue)) { Start-Process -FilePath $deckPath -ErrorAction SilentlyContinue }
-if ($Auto) {
-    if ($code -eq 0) { Write-Host 'Migration vers les noms Endurance Manager faite et vérifiée.'; Start-Sleep -Seconds 5; exit }
+
+# Codes of Migrator.Cli: only 0 (done), 1 (nothing changed) and 2 (restored and read back) leave a configuration that
+# SimHub and Stream Deck can open. 3 (restore incomplete) and 4 (state uncertain): nothing is started again, repair first.
+function Show-Window {
+    try {
+        Add-Type -Namespace EmWin -Name Native -MemberDefinition '[DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow(); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);'
+        [void][EmWin.Native]::ShowWindow([EmWin.Native]::GetConsoleWindow(), 9)
+    } catch { }
+}
+function Restart-Software {
+    if (-not $Auto) { Start-Process (Join-Path $SimHub 'SimHubWPF.exe') -WorkingDirectory $SimHub }
+    if ($deckPath -and -not (Get-Process StreamDeck -ErrorAction SilentlyContinue)) { Start-Process -FilePath $deckPath -ErrorAction SilentlyContinue }
+}
+# Repair: the engine puts back the files saved before the operation (Migrator recover), SimHub and Stream Deck closed.
+function Repair {
+    while ($true) {
+        Write-Host ''
+        Write-Host 'Ne relance pas SimHub ni Stream Deck pour l''instant.'
+        Write-Host 'R = remettre les fichiers sauvegardés maintenant (SimHub et Stream Deck fermés), Entrée = fermer sans rien faire.'
+        if ((Read-Host 'Ton choix') -notmatch '^[rR]') { Write-Host 'Rien n''a été relancé. Envoie une capture de cette fenêtre au support ; tes sauvegardes sont dans %LOCALAPPDATA%\EnduranceManager\Migration.'; Read-Host 'Appuie sur Entrée pour fermer' | Out-Null; exit }
+        if (Get-Process SimHubWPF, StreamDeck -ErrorAction SilentlyContinue) { Write-Host 'SimHub ou Stream Deck est ouvert : quitte-les d''abord.'; continue }
+        if ((Cli (@('recover') + $common)) -eq 0) { Restart-Software; Finish 'Fichiers remis et vérifiés. SimHub redémarre ; la migration se refera ensuite.' }
+        Write-Host 'La remise n''a pas abouti.'
+    }
+}
+
+if ($code -in 0, 1, 2) { Restart-Software }
+if ($Auto -and $code -ne 0) {
+    Show-Window
     try { Set-Content -LiteralPath $autoStop -Value "$(Get-Date -Format o) code $code" -Encoding UTF8 } catch { }
 }
 switch ($code) {
-    0 { Finish ($(if ($Rollback) { 'Anciens fichiers remis. SimHub redémarre.' } else { 'Migration faite et vérifiée. SimHub redémarre avec les noms Endurance Manager.' })) }
-    1 { Finish 'Migration bloquée, rien n''a été modifié (voir ci-dessus). Envoie cette fenêtre en capture au support.' }
-    3 { Finish 'Restauration incomplète : ne touche pas à tes boutons et envoie cette fenêtre en capture au support.' }
-    default { Finish 'Migration annulée, tes fichiers d''origine ont été remis. Envoie cette fenêtre en capture au support.' }
+    0 {
+        if ($Auto) { Write-Host 'Migration vers les noms Endurance Manager faite et vérifiée.'; Start-Sleep -Seconds 5; exit }
+        Finish ($(if ($Rollback) { 'Anciens fichiers remis et vérifiés. SimHub redémarre.' } else { 'Migration faite et vérifiée. SimHub redémarre avec les noms Endurance Manager.' }))
+    }
+    1 { Finish ($(if ($Rollback) { 'Retour arrière bloqué, rien n''a été modifié (voir ci-dessus).' } else { 'Migration bloquée, rien n''a été modifié (voir ci-dessus). Envoie cette fenêtre en capture au support.' })) }
+    2 { Finish 'Opération annulée : tes fichiers ont été remis et vérifiés à l''identique. Envoie cette fenêtre en capture au support.' }
+    3 { Write-Host 'Restauration incomplète : une partie des fichiers n''a pas pu être remise.'; Repair }
+    default { Write-Host 'État incertain : impossible de garantir l''état de tes fichiers (voir ci-dessus).'; Repair }
 }
