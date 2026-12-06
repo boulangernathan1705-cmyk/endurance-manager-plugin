@@ -222,8 +222,10 @@ jobs:
           Copy-Item (Get-ChildItem "$env:USERPROFILE\.nuget\packages\newtonsoft.json\13.0.*\lib\net45\Newtonsoft.Json.dll" | Select-Object -First 1).FullName $tool
           $engine = Join-Path $tool 'EnduranceManager.Commands.dll'
           [void][Reflection.Assembly]::LoadFrom((Join-Path $tool 'Newtonsoft.Json.dll'))
-          $legacy = [Reflection.Assembly]::LoadFrom($engine).GetType('EnduranceManager.Commands.Legacy.LegacyNames')
-          $old = $legacy::RolePrefix + 'Voiture - Phares'
+          $legacy = [Reflection.Assembly]::LoadFrom($engine).GetType('EnduranceManager.Commands.Legacy.LegacyNames', $true)
+          $oldPrefix = $legacy.GetField('RolePrefix').GetRawConstantValue(); $oldSettings = $legacy.GetField('SettingsFile').GetRawConstantValue()
+          if (-not $oldPrefix -or -not $oldSettings) { throw 'Anciens noms introuvables dans le moteur.' }
+          $old = $oldPrefix + 'Voiture - Phares'
           # A PUBLIC 0.4.7 configuration: one wheel button and one output on the engine's former role name.
           $simhub = Join-Path $env:RUNNER_TEMP 'SimHub'; $common = Join-Path $simhub 'PluginsData\Common'
           New-Item -ItemType Directory -Force $common | Out-Null
@@ -231,7 +233,7 @@ jobs:
           $json = @{ OutputMode = 2; ControllerMappings = @(@{ ControllerMapping = @{ Buttons = @(@{ ButtonId = 3; TargetRole = $old }); AxisToButtons = @(); POVDirections = @() } });
                      OutputMapping = @{ ControllerMapping = @{ Buttons = @(@{ ButtonId = 11; TargetRole = $old }); VirtualButtons = @(@{ TargetRole = $old }) } } } | ConvertTo-Json -Depth 8
           [IO.File]::WriteAllText($mapper, $json)
-          [IO.File]::WriteAllText((Join-Path $common $legacy::SettingsFile), '{"Shortcuts":[],"VisibleCommands":["Key.Headlights"],"Prepared":[],"Reused":{}}')
+          [IO.File]::WriteAllText((Join-Path $common $oldSettings), '{"Shortcuts":[],"VisibleCommands":["Key.Headlights"],"Prepared":[],"Reused":{}}')
           $before = (Get-FileHash $mapper).Hash
           $names = @("simhub=$simhub", "deck=$(Join-Path $env:RUNNER_TEMP 'deck')", "backup-root=$(Join-Path $env:RUNNER_TEMP 'sauvegardes')", 'no-guard')
           foreach ($step in 'status', 'apply', 'apply', 'rollback') {
