@@ -104,6 +104,8 @@ namespace EnduranceManager.SimHub.Replay
             Is(!Feed(guard, Game(14300), LmuGuard.Proof) && guard.State == LmuState.Unavailable, "version inconnue : pas utilisée avant la preuve");
             Is(Feed(guard, Game(14300)) && guard.State == LmuState.Unconfirmed && !guard.VersionKnown, "version inconnue : utilisée sur ce PC, non vérifiée");
             Is(guard.VersionText == "1.4.3.0", "version lisible : " + guard.VersionText);
+            var burnout = Game(14300); burnout.F64(TI + 2 * TZ + 848 + 520 + 204, 2260); burnout.F64(TI + 2 * TZ + 848 + 520 + 120, 717);
+            Is(Feed(guard, burnout) && guard.State == LmuState.Unconfirmed, "patinage sur place (2000 °C réels) : pas une incompatibilité");
             void Moved(string what, Action<Memory> change)
             {
                 var g = new LmuGuard(); var m = Game(14300); change(m);

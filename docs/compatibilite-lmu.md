@@ -27,8 +27,9 @@ Les modules ne travaillent que si la boucle dit « en piste » : la protection t
 5. Les images rapides (30/s) contournaient les contrôles de la boucle.
 6. État du jeu et estimation d'arrêt gardés sans limite quand leur route ne répond plus ; chiffres de course figés si leur
    calcul échoue.
-7. À l'apparition de la voiture, une lecture sort des limites des pneus ou freins (mesuré : 1 sur 500 ; la cause, des
-   pneus pas encore remplis à 0 kelvin, est supposée).
+
+À savoir : LMU donne de vraies valeurs extrêmes (mesuré, roues arrière : 2097 °C de carcasse, 802 kPa, sans doute
+en patinant sur place). Les limites de la garde sont larges pour ne pas les prendre pour une incompatibilité.
 
 ## La garde (`src/LmuGuard.cs`)
 

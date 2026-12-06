@@ -87,7 +87,7 @@ namespace EnduranceManager.SimHub
             if (Bad(s.Fuel) || Bad(s.FuelCapacity) || Out(s.Energy, -101, 201)) return "carburant ou énergie impossible";
             if (Bad(s.Throttle) || Bad(s.BrakePedal) || Bad(s.Steer) || Bad(s.TrackTemp) || Bad(s.AirTemp) || Bad(s.Rain) || Bad(s.Wet) || Bad(s.Water) || Bad(s.Oil)) return "valeur illisible";
             foreach (var w in s.Wheels)
-                // 0 kelvin: the car has just appeared, its tyres are not filled in yet (one reading, seen on 06/12/2026).
+                // 0 kelvin: not filled in by the game, never a temperature.
                 if (!w.Off && (w.Temp < -200 || w.Brake < -200)) return "pneu ou frein pas encore connu";
                 else if (Bad(w.Temp) || Bad(w.Pressure) || Bad(w.Brake) || Bad(w.Surface) || Bad(w.Ride) || Bad(w.Spread) || Out(w.Wear, -0.1, 1.1)) return "pneu ou frein impossible";
             return null;
@@ -117,7 +117,8 @@ namespace EnduranceManager.SimHub
             if (Text(b, LmuMemory.TelemInfo + b[LmuMemory.TelemetryOff + 1] * LmuMemory.TelemSize + 796, 30) == "") return "modèle de voiture illisible";
             if (Out(s.FuelCapacity, 1, 1000) || Out(s.Fuel, -1, s.FuelCapacity + 1) || Out(s.Energy, -1, 101)) return "carburant ou énergie impossible";
             foreach (var w in s.Wheels)
-                if (!w.Off && (Out(w.Temp, -60, 400) || Out(w.Pressure, 0, 500) || Out(w.Brake, -60, 2000))) return "pneu ou frein impossible";
+                // Wide on purpose: wheels spinning on the spot really gave about 2000 °C and 717 kPa (06/12/2026).
+                if (!w.Off && (Out(w.Temp, -60, 10000) || Out(w.Pressure, 0, 5000) || Out(w.Brake, -60, 10000))) return "pneu ou frein impossible";
             return null;
         }
 
