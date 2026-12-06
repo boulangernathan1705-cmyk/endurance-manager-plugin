@@ -48,6 +48,7 @@ en patinant sur place). Les limites de la garde sont larges pour ne pas les pren
   échangés au milieu d'un bloc passeraient, d'où l'absence d'envoi au site.
 - Une séance roulée sur une version non vérifiée **n'est pas gardée** dans la mémo.
 - Le retour à la normale est automatique.
+- Politique de la version non vérifiée validée par Nathan le 06/12/2026.
 
 ## Verrou officiel : étudié, pas utilisé
 
@@ -65,6 +66,20 @@ Mesuré : les deux évènements de nouvelle image sont manuels (les attendre ne 
 Les 14 routes lues ont répondu 200 avec leurs champs (mesuré). Une route absente ou un JSON coupé donne « inconnu » pour
 sa seule fonction ; l'état du jeu et l'estimation d'arrêt s'effacent après 10 s sans réponse. Les routes en erreur sont
 nommées dans le diagnostic DEV, d'après les requêtes déjà faites.
+
+## Essais réels du 06/12/2026
+
+Observés en lecture seule, plugin installé inchangé (`1e8cb14`) ; la garde lancée à part, pas encore dans SimHub.
+
+| Situation | Constat |
+| --- | --- |
+| Garage et piste, essais relancés, essais puis qualifications | Version 14200 stable, même voiture dans les deux blocs |
+| Imola, Toyota GR010 puis Spa, Ferrari 296 LMGT3 | Voiture et circuit suivis |
+| LMU quitté puis relancé, Road Atlanta, Oreca 07 | Version lue 0 au démarrage, puis 14200. `LMU_Data` n'a pas été vue disparaître : un autre programme peut la garder ouverte, la disparition seule ne dit donc pas « jeu fermé » |
+| En quittant la piste | Une lecture à 0 kelvin et 0 de pression, encore « en piste » : refusée par la garde (1 sur 229 à Road Atlanta, aucune lecture valide refusée) |
+
+Coût de la garde : 7 µs par lecture (p50), 21 µs (p99), dix fois par seconde. Avant, à Imola (38 voitures, 60 s) : SimHub
+119 % d'un cœur, 499 Mo. **Reste à faire** : essai du zip dans SimHub, mêmes mesures après.
 
 ## Après une mise à jour de LMU
 
