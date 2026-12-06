@@ -290,13 +290,14 @@ jobs:
           Legacy-Config
           [IO.File]::WriteAllBytes((Join-Path $simhub $oldDll), [byte[]](7..90))
 
+          # Windows PowerShell reads this script as ANSI: patterns on the installer's output stay accent-free.
           "== 1. DLL verrouillée : la copie échoue"
           $lock = [IO.File]::Open($target, 'Open', 'Read', 'Read')
           try { Install } finally { $lock.Dispose() }
           if ((Get-FileHash $target).Hash -ne $oldSha) { throw 'Échec de copie : la version d''avant n''est pas en place.' }
           if (-not (Get-Content $mapper -Raw).Contains($old)) { throw 'Échec de copie : les anciens noms ne sont pas revenus.' }
           if (Test-Path $journal) { throw 'Échec de copie : journal d''installation resté.' }
-          if ($out -match 'SimHub redémarre') { throw 'Échec de copie : SimHub relancé.' }
+          if ($out -match 'SimHub red.marre') { throw 'Échec de copie : SimHub relancé.' }
 
           "== 2. Installation normale"
           Install
@@ -311,7 +312,7 @@ jobs:
           @{ at = 'coupure'; expected = 'X'; previous = $saved; previousSha = $oldSha; migrated = $true } | ConvertTo-Json | Set-Content $journal -Encoding UTF8
           [IO.File]::WriteAllBytes($target, [byte[]](0..10))
           Install
-          if ($out -notmatch 'Installation précédente interrompue') { throw 'Coupure non détectée.' }
+          if ($out -notmatch 'Installation pr.c.dente interrompue') { throw 'Coupure non détectée.' }
           if ((Get-FileHash $target).Hash -ne $newSha -or (Test-Path $journal)) { throw 'Reprise : installation non terminée.' }
           if (-not (Get-Content $mapper -Raw).Contains('EM - Voiture - Phares')) { throw 'Reprise : noms non migrés.' }
           'Installeur : échec de copie, installation et reprise OK'
