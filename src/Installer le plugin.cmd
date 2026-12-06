@@ -157,7 +157,8 @@ function Migration([string[]]$arguments) {
     return $code
 }
 function Migration-State { $null = Migration (@('status') + $names); ($script:migrationLines | Where-Object { $_ -like 'ETAT=*' } | Select-Object -First 1) -replace '^ETAT=', '' }
-function Backups { if (Test-Path -LiteralPath $migrationRoot) { @(Get-ChildItem -LiteralPath $migrationRoot -Directory | ForEach-Object { $_.Name }) } else { @() } }
+# The migration's backups only (named by their date), never the tool's folder next to them.
+function Backups { if (Test-Path -LiteralPath $migrationRoot) { @(Get-ChildItem -LiteralPath $migrationRoot -Directory | Where-Object { $_.Name -match '^\d{8}-\d{6}-\d{3}$' } | ForEach-Object { $_.Name }) } else { @() } }
 # Only when every file is checked: Stream Deck was closed by this installer, it comes back. Never after codes 3 and 4 or
 # an undo that did not finish.
 function Restart-Deck { if ($deckPath -and -not (Get-Process StreamDeck -ErrorAction SilentlyContinue)) { Start-Process -FilePath $deckPath -ErrorAction SilentlyContinue } }

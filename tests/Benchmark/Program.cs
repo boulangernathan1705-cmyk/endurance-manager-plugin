@@ -236,7 +236,7 @@ namespace EnduranceManager.SimHub.Benchmark
                     if (driving) Time("mur : images voiture (LiveShare.Frame)", () => live.Frame(s));
                     if (driving && tick % 10 == 0)
                     {
-                        Time("chiffres de course (Course.Update)", () => course.Update(buffer, s, recorder.Current, api.Service, menu, game, api.Refuel, null, null));
+                        Time("chiffres de course (Course.Update)", () => course.Update(buffer, s, recorder.Current, api.Service, menu, game, api.Refuel, null));
                         LiveShare.Snapshot shared=null;
                         Time("mur équipage : message (LiveShare)", () =>
                         {
