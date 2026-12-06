@@ -29,6 +29,8 @@ namespace EnduranceManager.SimHub.Replay
         // The dash's figures once a minute: property name → value, for reading in out/ (and in the CI's files).
         public List<Dictionary<string, object>> Dash = new List<Dictionary<string, object>>();
         public string DashFile;
+        // Every Course.* property over the whole replay, once a second: one fingerprint per name (CourseValuesChecks).
+        public readonly Dictionary<string, System.Security.Cryptography.IncrementalHash> CourseValues = new Dictionary<string, System.Security.Cryptography.IncrementalHash>(StringComparer.Ordinal);
         // Computed's values seen during the replay (after the first stop, the rejoin figures).
         public double? RejoinLoss, MicroOptimal, Optimal;
         public int? RejoinPlace;
@@ -100,7 +102,14 @@ namespace EnduranceManager.SimHub.Replay
                             if (run.Solo.LastError != null) throw run.Solo.LastError;
                         });
                         Guard("Telemetry", () => { foreach (var (_, get) in Telemetry.Properties) get(s); });
-                        Guard("Course.Properties", () => { foreach (var (_, get) in Course.Properties) get(run.Course.View); });
+                        Guard("Course.Properties", () =>
+                        {
+                            foreach (var (name, get) in Course.Properties)
+                            {
+                                if (!run.CourseValues.TryGetValue(name, out var hash)) run.CourseValues[name] = hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+                                hash.AppendData(System.Text.Encoding.UTF8.GetBytes(Stable(get(run.Course.View)) + "\n"));
+                            }
+                        });
                         if (run.Computed.RejoinLoss.HasValue) { run.RejoinLoss = run.Computed.RejoinLoss; run.RejoinPlace = run.Computed.RejoinPlace; }
                         if (run.Computed.MicroOptimal.HasValue) run.MicroOptimal = run.Computed.MicroOptimal;
                         if (run.Computed.Optimal.HasValue) run.Optimal = run.Computed.Optimal;
@@ -159,6 +168,11 @@ namespace EnduranceManager.SimHub.Replay
             d["Voiture.MicroSecteurs.Optimal"] = computed.MicroOptimal;
             return d;
         }
+
+        // A value written the same way on every framework: doubles to 10 significant digits (net48 and net8 may differ in the
+        // last bit of Math.* results), the rest as JSON.
+        static string Stable(object value) => value is double x ? (double.IsNaN(x) || double.IsInfinity(x) ? "null" : x.ToString("G10", System.Globalization.CultureInfo.InvariantCulture))
+            : value is float f ? ((double)f).ToString("G7", System.Globalization.CultureInfo.InvariantCulture) : JsonConvert.SerializeObject(value);
 
         static object Plain(object value) => value is double x && (double.IsNaN(x) || double.IsInfinity(x)) ? null : value;
     }

@@ -235,12 +235,39 @@ namespace EnduranceManager.SimHub.Replay
                 Session(f, run, report);
                 Computed(f, run, report);
                 Wall(f, run, outDir, report);
+                CourseValues(file, run, report);
                 Console.WriteLine($"{(report.Failures.Count == 0 ? "OK   " : "ÉCHEC")} {f.Name} : {report.Passed} vérifications, {report.Failures.Count} écart(s), {run.Frames} lectures, {watch.Elapsed.TotalSeconds:0.0} s");
                 foreach (var failure in report.Failures.Take(40)) Console.WriteLine("      " + failure);
                 if (report.Failures.Count > 40) Console.WriteLine($"      … et {report.Failures.Count - 40} autres");
                 allOk &= report.Failures.Count == 0;
             }
             return allOk;
+        }
+
+        // The race figures (Course.*) over the whole replay, compared with the fingerprints recorded before the 0.5 clean-up
+        // (NeoRed names removed): same names, same values, once a second. EM_EMPREINTES=1 writes them again (only after
+        // a change of values that is wanted and checked).
+        static void CourseValues(string fixture, Run run, Report report)
+        {
+            string name = Path.GetFileNameWithoutExtension(fixture) + ".course.json";
+            string file = Path.Combine(AppContext.BaseDirectory, "empreintes", name);
+            if (Environment.GetEnvironmentVariable("EM_EMPREINTES") == "1")
+            {
+                // Written into the sources (tests/Replay/empreintes), to be committed.
+                var dir = new DirectoryInfo(AppContext.BaseDirectory);
+                while (dir != null && !File.Exists(Path.Combine(dir.FullName, "Replay.csproj"))) dir = dir.Parent;
+                file = Path.Combine(dir?.FullName ?? AppContext.BaseDirectory, "empreintes", name);
+            }
+            var now = run.CourseValues.ToDictionary(p => p.Key, p => Convert.ToBase64String(p.Value.GetHashAndReset()), StringComparer.Ordinal);
+            if (Environment.GetEnvironmentVariable("EM_EMPREINTES") == "1" || !File.Exists(file))
+            {
+                File.WriteAllText(file, JsonConvert.SerializeObject(new SortedDictionary<string, string>(now, StringComparer.Ordinal), Formatting.Indented) + "\n");
+                report.Is(Environment.GetEnvironmentVariable("EM_EMPREINTES") == "1", "empreintes des chiffres de course absentes : écrites dans " + Path.GetFileName(file));
+                return;
+            }
+            var before = JsonConvert.DeserializeObject<Dictionary<string, string>>(File.ReadAllText(file));
+            report.Is(now.Count == before.Count && before.Keys.All(now.ContainsKey), "chiffres de course : mêmes noms (" + now.Count + " / " + before.Count + ")");
+            foreach (var p in before) report.Is(now.TryGetValue(p.Key, out var h) && h == p.Value, "chiffres de course : mêmes valeurs pour " + p.Key);
         }
 
         sealed class DeckPitTransport : EnduranceManager.Commands.IPitTransport

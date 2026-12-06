@@ -27,5 +27,6 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="empreintes\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
