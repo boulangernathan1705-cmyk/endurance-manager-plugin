@@ -107,8 +107,29 @@ cette version arrive donc avec ses anciens noms :
 - état **Mélangé** ou **Interrompu** : le moteur attend la migration (aucun appui envoyé avec des noms incertains).
 - état **Neuf** : repère écrit, noms EM.
 
-Retrait : quand aucun rapport « identite=Legacy » n’arrive pendant deux versions publiques, supprimer `Legacy/`, le
-réglage `Companion`, `src/Legacy/LegacyFiles.cs` et la ligne de l'installeur, puis les exceptions correspondantes.
+## Fin du mode Legacy
+
+L'absence de rapports pendant un temps ne prouve rien (le site ne reçoit pas l'état d'identité des pilotes, et un pilote
+peut revenir après des mois). Le retrait se fait donc sur des conditions vérifiables, en deux temps.
+
+**Conditions, toutes notées sur l'issue #59 :**
+1. Migration « Validée en conditions réelles » par Nathan (protocole ci-dessous), sur sa configuration réelle.
+2. Chaque pilote connu qui a le plugin a migré : l'écran du plugin affiche « Configuration Endurance Manager » (ou la
+   page Diagnostic `identite=Migrated`). La liste des pilotes et leur état est tenue sur l'issue #59.
+3. Décision de Nathan sur l'issue, avec la version visée.
+
+**Temps 1 (une version publique) :** `IdentityState.LegacyModeShipped = false`. Un pilote resté sur les anciens noms (retour
+après une longue absence, mise à jour automatique depuis 0.4.7) n'est plus servi sous les anciens noms : commandes en
+pause avec la raison à l'écran, migration toute seule à la fermeture de SimHub, ou tout de suite avec le bouton, ou par
+l'installeur. Rien n'est perdu : c'est la même migration, vérifiée et réversible. Couvert par les tests
+(`MigrationChecks`, « sans mode transitoire »).
+
+**Temps 2 (version suivante, si aucun pilote n'a signalé de souci) :** supprimer `src/commands/Legacy/FMTCompanionPlugin.cs`,
+les appels `LegacyOwner`, `Identity.Legacy`, le réglage `Companion` de `Plugin.cs`, puis les exceptions correspondantes.
+
+**Ce qui reste tant que l'installeur accepte une ancienne configuration :** `LegacyNames.cs`, la migration (`Migration/`),
+`src/Legacy/LegacyFiles.cs` et la ligne de l'installeur qui met de côté une ancienne DLL. C'est le chemin des pilotes qui
+reviennent après une longue absence.
 
 ## Ce qui reste de l'ancien nom (exceptions justifiées)
 

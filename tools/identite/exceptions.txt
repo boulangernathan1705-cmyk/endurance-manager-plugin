@@ -3,11 +3,11 @@
 # Toute autre mention de l'ancien nom fait échouer la CI. Ajouter une exception demande une raison et une condition de
 # retrait ; une exception qui ne sert plus fait aussi échouer le contrôle (pour qu'elle soit retirée).
 
-src/commands/Legacy/* | | Compatibilité transitoire : anciens noms lus pour les pilotes pas encore migrés (mode Legacy). | Quand plus aucun pilote n'a de configuration Legacy (aucun rapport « identite=Legacy » pendant 2 versions publiques).
+src/commands/Legacy/* | | Compatibilité transitoire : anciens noms lus pour les pilotes pas encore migrés (mode Legacy). | Fichier FMTCompanionPlugin.cs : temps 2 de « Fin du mode Legacy » (docs/identite-em.md). LegacyNames.cs : tant que la migration est livrée.
 src/commands/Migration/* | | La migration doit reconnaître les anciens noms pour les remplacer. | Jamais tant que la migration est livrée ; avec elle, quand la compatibilité transitoire est retirée.
-src/Legacy/LegacyFiles.cs | | Retire l'ancienne copie extraite du moteur (ancien nom de DLL) et repère une copie installée seule. | Avec la compatibilité transitoire.
-src/Plugin.cs | JsonProperty("Companion") | Ancien nom du réglage d'activation du module, lu une fois pour garder le choix du pilote. | Avec la compatibilité transitoire.
-src/Installer le plugin.cmd | FMTCompanion.dll | L'installeur met de côté une ancienne copie installée seule dans SimHub. | Avec la compatibilité transitoire.
+src/Legacy/LegacyFiles.cs | | Retire l'ancienne copie extraite du moteur (ancien nom de DLL) et repère une copie installée seule. | Quand l'installeur n'accepte plus de configuration 0.4.x.
+src/Plugin.cs | JsonProperty("Companion") | Ancien nom du réglage d'activation du module, lu une fois pour garder le choix du pilote. | Temps 2 de « Fin du mode Legacy » (docs/identite-em.md).
+src/Installer le plugin.cmd | FMTCompanion.dll | L'installeur met de côté une ancienne copie installée seule dans SimHub. | Quand l'installeur n'accepte plus de configuration 0.4.x.
 tools/identite/* | | Le contrôle lui-même et ses exceptions. | Jamais.
 docs/identite-em.md | | Documentation de la migration : carte ancien → nouveau, historique. | Jamais (référence historique).
 docs/decisions.md | | Journal de décisions daté : historique, ne se réécrit pas. | Jamais (historique).

@@ -218,6 +218,19 @@ namespace EnduranceManager.SimHub.Replay
             {
                 var state = IdentityState.Detect(s.Common);
                 Is(state.Kind == IdentityKind.Legacy && state.UseLegacyNames && !state.EngineBlocked, "PUBLIC 0.4.7 : anciens noms, moteur en mode transitoire");
+                // Once the transitional mode is retired: a pilot back after a long absence (still 0.4.7 names) is paused,
+                // told why, and migrated exactly the same way. Checked on a copy, the real run below keeps the mode.
+                IdentityState.LegacyModeShipped = false;
+                try
+                {
+                    var later = IdentityState.Detect(s.Common);
+                    Is(later.Kind == IdentityKind.Legacy && !later.UseLegacyNames && later.EngineBlocked && later.NeedsMigration && IdentityState.Text(IdentityKind.Legacy).Contains("pause"),
+                        "sans mode transitoire : retour après longue absence = commandes en pause, migration proposée");
+                    var copy = Make();
+                    try { Is(Migrator.Apply(copy.Options()).Result == "migrée" && IdentityState.Detect(copy.Common).Kind == IdentityKind.Migrated, "sans mode transitoire : la même migration remet tout en route"); }
+                    finally { Directory.Delete(copy.Root, true); }
+                }
+                finally { IdentityState.LegacyModeShipped = true; }
                 var mapperBefore = Read(s.Mapper);
                 var settingsBefore = File.ReadAllBytes(s.LegacySettings);
                 var broken = File.ReadAllBytes(s.Broken);

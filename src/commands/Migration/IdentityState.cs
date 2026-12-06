@@ -32,11 +32,18 @@ public sealed class IdentityState
 
 	public bool NeedsMigration => Kind == IdentityKind.Legacy || Kind == IdentityKind.Mixed || Kind == IdentityKind.Interrupted;
 
+	// Transitional mode (docs/identite-em.md, « Fin du mode Legacy »): while it ships, a configuration with the former
+	// names only keeps working under them until its migration. Retiring it = false here, then Legacy/ and the
+	// LegacyOwner calls go: such a configuration then pauses the engine, exactly like Mixed, and is migrated (automatically
+	// when SimHub closes, or by the button, or by the installer). Nothing of the pilot's is lost either way: the migration
+	// keeps recognising the former names. Settable for the tests only.
+	public static bool LegacyModeShipped { get; internal set; } = true;
+
 	// The engine runs under the former names only for a configuration that has nothing else.
-	public bool UseLegacyNames => Kind == IdentityKind.Legacy;
+	public bool UseLegacyNames => Kind == IdentityKind.Legacy && LegacyModeShipped;
 
 	// The engine stays off until the migration: it would answer to one half of the pilot's buttons only.
-	public bool EngineBlocked => Kind == IdentityKind.Mixed || Kind == IdentityKind.Interrupted;
+	public bool EngineBlocked => Kind == IdentityKind.Mixed || Kind == IdentityKind.Interrupted || (Kind == IdentityKind.Legacy && !LegacyModeShipped);
 
 	public override string ToString() => Kind + " (rôles anciens " + OldRoles + ", rôles EM " + NewRoles + ", réglages anciens " + (LegacySettings ? "oui" : "non") + ", réglages EM " + (Settings ? "oui" : "non") + ", repère " + (Marker ? "oui" : "non") + ")";
 
@@ -44,7 +51,8 @@ public sealed class IdentityState
 	{
 		IdentityKind.Fresh => "Installation neuve : noms Endurance Manager.",
 		IdentityKind.Migrated => "Configuration Endurance Manager.",
-		IdentityKind.Legacy => "Anciens noms des commandes : migration à faire (les commandes marchent comme avant en attendant).",
+		IdentityKind.Legacy => LegacyModeShipped ? "Anciens noms des commandes : migration à faire (les commandes marchent comme avant en attendant)."
+			: "Anciens noms des commandes : commandes en pause. La migration se fait toute seule quand tu fermes SimHub, ou tout de suite avec le bouton.",
 		IdentityKind.Mixed => "Configuration à moitié migrée : commandes en pause jusqu'à la migration.",
 		_ => "Migration interrompue : commandes en pause, relancer la migration (elle restaure d'abord).",
 	};
