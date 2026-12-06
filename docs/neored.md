@@ -1,6 +1,6 @@
 # Héritage NeoRed : état et choix (consolidation 0.5, étape 4)
 
-Inventaire complet, propriété par propriété : `docs/inventaire-neored.md` (généré par `tools/inventaire/neored.py`).
+Inventaire complet fait avant le retrait, propriété par propriété : `docs/inventaire-neored.md` (archive).
 
 ## Ce qui existe
 
@@ -32,7 +32,9 @@ Inventaire complet, propriété par propriété : `docs/inventaire-neored.md` (g
 
 ## Décision (Nathan, 06/12/2026) : noms NeoRed retirés
 
-Le plugin ne publie plus que les 316 noms `Course.*` ; les noms NeoRed restent dans `Course.cs` comme clés internes
-de la table de correspondance (origine des chiffres). Le convertisseur `Convertir un dash NeoRed.ps1` n'est plus dans le
+Le plugin ne publie plus que les 316 noms `Course.*`. Le catalogue de `Course.cs` est écrit directement avec ces noms :
+plus aucune table ni clé NeoRed, plus de doublons (4 anciens noms NeoRed donnaient la même valeur qu'un autre), plus de
+calcul sans lecteur (texte du ratio carburant du menu, jamais publié). Valeurs prouvées identiques avant/après : empreintes
+des 316 propriétés sur les deux séances rejouées (`tests/Replay/empreintes/`, contrôle `CourseValues`). Le convertisseur `Convertir un dash NeoRed.ps1` n'est plus dans le
 ZIP. Un dash converti avant 0.5 : le rebrancher sur le plugin NeoRed (fichiers `.neored.bak` laissés par le
 convertisseur) ou sur les noms `Course.*` (correspondance dans `docs/inventaire-neored.md`).

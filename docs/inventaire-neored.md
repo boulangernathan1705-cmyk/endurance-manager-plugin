@@ -1,6 +1,7 @@
 # Inventaire des propriétés « façon NeoRed »
 
-Généré par `python tools/inventaire/neored.py <profil Stream Deck décompressé>` : ne pas modifier à la main.
+Archive du 06/12/2026, faite juste avant le retrait des noms NeoRed (consolidation 0.5) ; le script qui la produisait est
+retiré avec eux. Sert de correspondance pour rebrancher à la main un dash converti avant 0.5 sur les noms `Course.*`.
 
 - 311 noms NeoRed, clés internes de 307 propriétés publiées sous leur nom Endurance Manager (`EnduranceManagerPlugin.Course.…`) ; depuis 0.5 les noms NeoRed ne sont plus publiés.
 - 56 d'entre elles portent un nom d'une ancienne version de NeoRed.
