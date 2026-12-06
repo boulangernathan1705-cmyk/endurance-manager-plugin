@@ -667,8 +667,14 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 			{
 				throw new InvalidOperationException("Profil Stream Deck absent de cette version.");
 			}
-			using FileStream destination = File.Create(text2);
-			stream2.CopyTo(destination);
+			byte[] carried;
+			using (var memory = new MemoryStream()) { stream2.CopyTo(memory); carried = memory.ToArray(); }
+			// Never overwrite a different file under this name (a pilot's own copy): kept next to it, dated.
+			if (File.Exists(text2) && !File.ReadAllBytes(text2).SequenceEqual(carried))
+			{
+				File.Copy(text2, Path.Combine(text, Path.GetFileNameWithoutExtension(profileName) + " (avant " + DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss") + ").streamDeckProfile"));
+			}
+			File.WriteAllBytes(text2, carried);
 		}
 		Process.Start(text2);
 		return text2;

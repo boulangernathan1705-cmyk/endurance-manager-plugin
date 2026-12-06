@@ -27,7 +27,7 @@ OUT = os.path.join(HERE, "Endurance Manager Racing.streamDeckProfile")
 
 FAM = {"car": "#EF5965", "stand": "#FFAD55", "tyre": "#ECD16C", "post": "#64C9A5", "cam": "#5FBEFA", "w": "#DFBD82", "auto": "#43C9ED", "danger": "#FF5D6B"}
 ACTIVE = ("#194635", "#102F26")
-# Exact developer Discord emblem supplied on 26/11/2026, resized for the deck.
+# The Endurance Manager logo supplied by Nathan on 26/11/2026, resized for the deck.
 with open(os.path.join(HERE, "em-logo.jpg"), "rb") as logo:
     EM_LOGO = base64.b64encode(logo.read()).decode("ascii")
 
