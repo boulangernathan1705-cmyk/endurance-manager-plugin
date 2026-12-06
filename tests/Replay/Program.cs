@@ -85,6 +85,8 @@ namespace EnduranceManager.SimHub.Replay
                     foreach (var e in run.Errors.Take(20)) Console.WriteLine("  " + e);
                     return run.Errors.Count == 0 ? 0 : 1;
                 }
+                // After an LMU update, game running (docs/compatibilite-lmu.md): reads only, changes nothing.
+                if (args.Length >= 1 && args[0] == "lmu") return LmuLive.Run(args.Length > 1 ? int.Parse(args[1]) : 20, args.Length > 2 ? args[2] : null);
                 if (args.Length >= 1 && args[0] == "controles") return Checks.RunAll(new System.Collections.Generic.List<string>(), out_) ? 0 : 1;
                 var fixtures = Directory.GetFiles(Path.Combine(here, "fixtures"), "*.json").OrderBy(f => f).ToList();
                 return Checks.RunAll(fixtures, out_) ? 0 : 1;

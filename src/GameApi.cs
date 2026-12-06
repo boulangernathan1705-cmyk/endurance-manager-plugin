@@ -13,6 +13,14 @@ namespace EnduranceManager.SimHub
         const string Root = "http://localhost:6397/";
         readonly HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
         int busy;
+        // An answer kept through a failed request, this long at most: older, it is unknown, not « still the same ».
+        internal static readonly TimeSpan Keep = TimeSpan.FromSeconds(10);
+        DateTime stateOk, estimateOk;
+        JObject Fresh(JObject read, JObject before, ref DateTime ok, DateTime now)
+        {
+            if (read != null) { ok = now; return read; }
+            return now - ok <= Keep ? before : null;
+        }
         DateTime stateAt, conditionAt, infoAt, staticAt;
         string sessionKey;
 
@@ -114,8 +122,8 @@ namespace EnduranceManager.SimHub
                 if (now - stateAt >= TimeSpan.FromSeconds(2))
                 {
                     stateAt = now;
-                    State = Get("rest/sessions/GetGameState") ?? State;
-                    Estimate = Get("rest/strategy/pitstop-estimate") ?? Estimate;
+                    State = Fresh(Get("rest/sessions/GetGameState"), State, ref stateOk, now);
+                    Estimate = Fresh(Get("rest/strategy/pitstop-estimate"), Estimate, ref estimateOk, now);
                 }
                 if (now - conditionAt >= TimeSpan.FromSeconds(5))
                 {

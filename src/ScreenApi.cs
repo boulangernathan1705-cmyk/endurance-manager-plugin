@@ -79,7 +79,9 @@ namespace EnduranceManager.SimHub
             (string state, string title, string detail) game;
             switch (plugin.GameState)
             {
+                case "track" when plugin.Lmu.State == LmuState.Unconfirmed: game = ("wait", "En piste", "LMU " + plugin.Lmu.VersionText + " pas encore vérifiée : partage et mémo suspendus"); break;
                 case "track": game = ("ok", "En piste", plugin.Profiles?.Car ?? ""); break;
+                case "unreadable": game = ("bad", "Télémétrie indisponible", "Les commandes restent utilisables"); break;
                 case "menu": game = ("idle", "Ouvert", "Au menu ou au garage"); break;
                 case "paused": game = ("idle", "Pas lu", "Tous les modules sont coupés"); break;
                 default: game = ("idle", "Fermé", "Lance le jeu et roule"); break;
@@ -487,7 +489,7 @@ namespace EnduranceManager.SimHub
                 "Endurance Manager " + Updater.Build + (Updater.Commit is string c && c != "" ? " (" + c + ")" : ""),
                 "Windows " + Environment.OSVersion.Version + " · " + Environment.ProcessorCount + " cœurs · SimHub " + (System.Diagnostics.FileVersionInfo.GetVersionInfo(Process.GetCurrentProcess().MainModule.FileName).ProductVersion ?? "?"),
                 "Modules : " + string.Join(", ", new[] { ("relais", s.Overlays), ("profils", s.Profiles), ("commandes", s.CommandsOn), ("mur", s.Wall), ("mémo", s.Enabled), ("partage", s.Share), ("dév", s.Report) }.Where(x => x.Item2).Select(x => x.Item1)),
-                "LMU : " + plugin.GameState,
+                "LMU : " + plugin.GameState + " · " + (BuildEdition.Developer ? plugin.Lmu.Detail + " · API locale : " + Tape.ApiState : plugin.Lmu.Summary),
                 "Site : " + (code == null ? (LinkCode.Foreign(s.Code) ? "code d'un autre site (refusé)" : s.CodeUnreadable ? "code illisible (autre compte Windows)" : "pas relié") : check.State + " · " + new Uri(code.Origin).Host + (check.CheckedAt is DateTime at ? " · vérifié à " + at.ToString("HH:mm") : "") + (check.Message != null ? " · " + check.Message : "")),
                 "Séances : " + (plugin.Uploader?.Waiting(code) ?? 0) + " en attente, " + (plugin.Uploader?.Held(code) ?? 0) + " gardées · " + (plugin.Uploader?.Status ?? ""),
                 "Rapports : " + Report.WaitingCount + " en attente, " + Report.HeldCount + " gardés, " + Report.RefusedCount + " refusés",

@@ -215,7 +215,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & BlackBoxReferenceChecks.Run() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitCaptureChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run() & MigrationChecks.Run() & IndependenceChecks.Run();
+            bool allOk = CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & BlackBoxReferenceChecks.Run() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitCaptureChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run() & MigrationChecks.Run() & IndependenceChecks.Run() & LmuGuardChecks.Run();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);
@@ -226,6 +226,7 @@ namespace EnduranceManager.SimHub.Replay
                 var service = f.Service?.ToObject<ServiceTimes>();
                 var run = Replayer.Run(tape, service, outDir, f.File);
                 foreach (var e in run.Errors) report.Is(false, "Erreur dans le plugin : " + e);
+                report.Is(run.Lmu.Rejected == 0, "lectures refusées par la garde LMU : " + run.Lmu.Rejected + " " + run.Lmu.Reason);
                 Session(f, run, report);
                 Computed(f, run, report);
                 Wall(f, run, outDir, report);

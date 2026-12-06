@@ -15,6 +15,7 @@ namespace EnduranceManager.SimHub.Replay
     public class Run
     {
         public int Frames;
+        public LmuGuard Lmu = new LmuGuard();
         public List<LiveSession> Sessions = new List<LiveSession>();
         public List<string> Errors = new List<string>();
         public Computed Computed = new Computed();
@@ -80,6 +81,7 @@ namespace EnduranceManager.SimHub.Replay
                     Tape.Apply(buffer, record.Payload);
                     run.Frames++;
                     bool ok = LmuMemory.Read(buffer, out var s);
+                    if (!run.Lmu.Check(buffer, ok, s)) ok = false;
                     frozen = ok && s.Realtime && s.ET == lastEt ? frozen + 1 : 0;
                     lastEt = s.ET;
                     bool driving = ok && s.Realtime && frozen < 50;

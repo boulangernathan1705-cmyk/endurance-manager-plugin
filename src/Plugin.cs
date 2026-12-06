@@ -172,8 +172,10 @@ namespace EnduranceManager.SimHub
         readonly LiveShare.TrafficFieldCache trafficField = new LiveShare.TrafficFieldCache();
         readonly PenaltyTracker penalties = new PenaltyTracker();
         string home;
-        // What the game is doing, for the settings screen: closed, in the menus, or on track.
+        // What the game is doing, for the settings screen: closed, in the menus, on track, or « unreadable » (running, its memory not usable).
         public volatile string GameState = "closed";
+        // Whether what LMU gives can be used (LmuGuard.cs), read by the screen and the diagnostic.
+        public LmuGuard Lmu { get; } = new LmuGuard();
         // The last session recorded, for the settings screen.
         public volatile string LastSession;
         // The last reading while driving (boxed: the dashboards read it on SimHub's thread), null otherwise.
@@ -272,7 +274,7 @@ namespace EnduranceManager.SimHub
             Perf.Watch("rapports en attente d'envoi", () => EnduranceManager.SimHub.Report.WaitingCount);
             Perf.Watch("écran et mur : connexions ouvertes", () => wallServer?.Serving ?? 0);
             // The time spent in each state, read every second while it runs.
-            Perf.Track("jeu", () => GameState == "track" ? "en piste" : GameState == "menu" ? "menus ou garage" : GameState == "paused" ? "lecture coupée (aucun module)" : "LMU fermé");
+            Perf.Track("jeu", () => GameState == "track" ? "en piste" : GameState == "menu" ? "menus ou garage" : GameState == "paused" ? "lecture coupée (aucun module)" : GameState == "unreadable" ? "LMU illisible" : "LMU fermé");
             Perf.Track("fenêtre SimHub", () => { WatchWindow(); return windowState; });
             Perf.Track("écran du plugin", () => screenState);
             Perf.Track("partage", () => !Settings.Share ? "coupé" : live?.Connected != true ? "pas connecté" : live.Watching ? "connecté, regardé" : "connecté, personne ne regarde");
@@ -845,10 +847,13 @@ namespace EnduranceManager.SimHub
                 session.Service = api.Service;
                 session.Game = api.Game;
                 // Télémétrie Mémo off: the session is not kept (the other modules still read the game).
-                if (Settings.Enabled) try { uploader.Save(session, sessionDestination); }
+                // A game version not verified: nothing of it reaches the site (LmuGuard.cs).
+                if (Settings.Enabled && Lmu.VersionKnown) try { uploader.Save(session, sessionDestination); }
                 catch (Exception e) { EnduranceManager.SimHub.Report.Error("Synchronisation mémo", e); }
             }, () => api.Setup, api.CurrentLight);
             var buffer = new byte[LmuMemory.Size];
+            // Three failures in a row (3 s): the race figures are emptied rather than left as they were.
+            int courseErrors = 0;
             while (running)
             {
                 if (!Reading)
@@ -857,6 +862,7 @@ namespace EnduranceManager.SimHub
                     Game.ClearDeckRegen();
                     regenSchedule.Reset();
                     GameState = "paused";
+                    latest = null;
                     penalties.Reset();
                     Practice.Hide();
                     recorder.Flush();
@@ -864,14 +870,18 @@ namespace EnduranceManager.SimHub
                     continue;
                 }
                 MemoryMappedFile memory = null;
-                try { memory = MemoryMappedFile.OpenExisting(LmuMemory.Name, MemoryMappedFileRights.Read); } catch { }
+                bool refused = false;
+                try { memory = MemoryMappedFile.OpenExisting(LmuMemory.Name, MemoryMappedFileRights.Read); }
+                catch (FileNotFoundException) { Lmu.Closed(); }
+                catch (Exception e) { refused = true; Lmu.Inaccessible(e.GetType().Name); EnduranceManager.SimHub.Report.Error("Mémoire LMU", e); }
                 if (memory == null)
                 {
                     // The game is closed: the session is over, send it now.
                     deckPitScoring = -1;
                     Game.ClearDeckRegen();
                     regenSchedule.Reset();
-                    GameState = "closed";
+                    latest = null;
+                    GameState = refused ? "unreadable" : "closed";
 #if EM_DEV
                     PitCapture.EndSession();
 #endif
@@ -884,8 +894,17 @@ namespace EnduranceManager.SimHub
                 try
                 {
                     using (memory)
-                    using (var view = memory.CreateViewAccessor(0, LmuMemory.Size, MemoryMappedFileAccess.Read))
+                    using (var view = memory.CreateViewAccessor(0, 0, MemoryMappedFileAccess.Read))
                     {
+                        // Shorter than what we read: another layout. Never read, looked at again 5 s later.
+                        if (view.Capacity < LmuMemory.Size)
+                        {
+                            Lmu.TooShort(view.Capacity);
+                            deckPitScoring = -1; latest = null; GameState = "unreadable";
+                            Practice.Hide(); recorder.Flush();
+                            Thread.Sleep(5000);
+                            continue;
+                        }
                         hybridTelemetry.Reset(); simHubBattery = null;
                         double lastEt = -1;
                         bool linked = false;
@@ -899,14 +918,18 @@ namespace EnduranceManager.SimHub
                             bool course = (CourseOn && courseSeen.Now) || blackBox || murLocal;
                             courseWanted = course;
                             if (tick % 10 == 0) linked = Settings.Share && Link != null;
-                            bool share = Settings.Share && linked;
+                            bool share = Settings.Share && linked && Lmu.VersionKnown;
                             long perfTick = Perf.Begin(), perfPart = perfTick;
                             if (perfTick != 0) Perf.NameThread("lecture du jeu");
                             Copy(view, buffer);
                             // The session recorder for the tests (Tape.cs), while its switch is on.
                             Tape.Frame(buffer);
                             bool ok = LmuMemory.Read(buffer, out var sample);
+                            bool usable = Lmu.Check(buffer, ok, sample);
                             Perf.End("1 mémoire LMU", perfPart);
+                            // A bad reading or two: nothing is fed, nothing is cleared, the next one decides.
+                            if (Lmu.Passing) { Thread.Sleep(100); continue; }
+                            if (!usable) ok = false;
                             // The game's clock stopped (paused, crashed or closed while on track): not driving. After a
                             // minute the memory is let go and the session written, so nothing is lost on a crash.
                             frozen = ok && sample.Realtime && sample.ET == lastEt ? frozen + 1 : 0;
@@ -914,7 +937,7 @@ namespace EnduranceManager.SimHub
                             bool driving = ok && sample.Realtime && frozen < 50;
                             long pitPerf = Perf.Begin();
 #if EM_DEV
-                            PitCapture.Offer(running && Settings.PitCollect, driving, buffer, sample);
+                            PitCapture.Offer(running && Settings.PitCollect && Lmu.VersionKnown, driving, buffer, sample);
 #endif
                             Perf.End("Collecte locale des stands", pitPerf);
                             if (driving) hybridTelemetry.Apply(ref sample, simHubBattery, DateTime.UtcNow);
@@ -924,7 +947,7 @@ namespace EnduranceManager.SimHub
                             if (!ReferenceEquals(previousSession, recorder.Current)) sessionDestination = Link;
                             review.Update(driving ? (Sample?)sample : null, recorder.Current);
                             latest = driving ? (object)sample : null;
-                            deckPitScoring = LmuMemory.DeckPitScoring(buffer);
+                            deckPitScoring = usable ? LmuMemory.DeckPitScoring(buffer) : -1;
                             if (ok && Settings.Profiles) Profiles.Seen(sample);
                             // Each car's pit lane and our optimal and predicted lap (Computed.cs), ten times a second, while
                             // the race figures' modules are on or the car is shared with the team (they keep a history:
@@ -936,7 +959,7 @@ namespace EnduranceManager.SimHub
                             perfPart = Perf.Begin();
                             if (driving && (blackBox || murLocal)) try { BlackBoxPages.Update(buffer, sample, Course.View, api.Game, murLocal); } catch (Exception e) { EnduranceManager.SimHub.Report.Error("BlackBox", e); }
                             if (driving && (blackBox || murLocal)) Perf.End("3 black box", perfPart);
-                            GameState = driving ? "track" : "menu";
+                            GameState = driving ? "track" : Lmu.Failing ? "unreadable" : "menu";
                             // Hybrid regen for the Stream Deck: read in the pits and just after the pit exit only (LMU does not
                             // update it on track), then kept as the last known value for this car and session.
                             if (driving && Settings.CommandsOn && regenSchedule.Due(sample.MotorState > 0, sample.InPits, sample.ET, out bool atPitExit) && !Game.RegenBusy)
@@ -958,7 +981,7 @@ namespace EnduranceManager.SimHub
                             if (driving && share && tick % 10 == 0) sharedFrame=live.OfferShared(buffer, sample, recorder, api, Computed);
                             // Between two, nine quick messages a second: our car's frames and the cars on the map.
                             else if (driving && share) live.Fast(buffer);
-                            else if (driving && Settings.Share && tick % 10 == 0) live.Unlinked();
+                            else if (driving && Settings.Share && !linked && tick % 10 == 0) live.Unlinked();
                             if (driving && share) Perf.End(tick % 10 == 0 ? "4 partage équipe (complet)" : "4 partage équipe (rapide)", perfPart);
                             perfPart = Perf.Begin();
                             // Once a second, the race figures for the dashboards; the pit menu every 2 s, read aside.
@@ -975,7 +998,7 @@ namespace EnduranceManager.SimHub
                             if (driving && murLocal) Perf.End(tick % 10 == 0 ? "5 mur local (complet)" : "5 mur local (entrées)", perfPart);
                             perfPart = Perf.Begin();
                             // The race figures while a dash reads them (with their module on) or the black box shows.
-                            if (driving && course && tick % 10 == 0) try { Course.Update(buffer, sample, recorder.Current, api.Service, Menu, Game, api.Refuel, standings); } catch (Exception e) { EnduranceManager.SimHub.Report.Error("Course", e); }
+                            if (driving && course && tick % 10 == 0) try { Course.Update(buffer, sample, recorder.Current, api.Service, Menu, Game, api.Refuel, standings); courseErrors = 0; } catch (Exception e) { EnduranceManager.SimHub.Report.Error("Course", e); if (++courseErrors == 3) Course.View = new CourseView(); }
                             if (driving && course && tick % 10 == 0) Perf.End("6 chiffres de course", perfPart);
                             // Every half second while the wheel's screen shows « Arrêt aux stands », every 2 s for the
                             // figures. A change from the wheel is read back at once anyway (BlackBox, BlackBoxDash.cs).
@@ -1024,9 +1047,9 @@ namespace EnduranceManager.SimHub
                             for (int extra = 0; extra < 2; extra++)
                             {
                                 Thread.Sleep(33);
-                                if (!driving || !Settings.Share || !live.Watching) continue;
+                                if (!driving || !share || !live.Watching) continue;
                                 Copy(view, buffer);
-                                if (LmuMemory.Read(buffer, out var between) && between.Realtime) live.Frame(between);
+                                if (LmuMemory.Read(buffer, out var between) && between.Realtime && LmuGuard.Structure(buffer) == null && LmuGuard.Values(buffer, between) == null) live.Frame(between);
                                 Perf.Extra();
                             }
                             Thread.Sleep(34);
@@ -1034,7 +1057,7 @@ namespace EnduranceManager.SimHub
                     }
                 }
                 // An error here must never close SimHub: the reading starts again a few seconds later.
-                catch (Exception e) { deckPitScoring = -1; EnduranceManager.SimHub.Report.Error("Lecture du jeu", e); Practice.Hide(); Thread.Sleep(5000); }
+                catch (Exception e) { deckPitScoring = -1; latest = null; GameState = "unreadable"; EnduranceManager.SimHub.Report.Error("Lecture du jeu", e); Practice.Hide(); Thread.Sleep(5000); }
                 // A minute without driving: the session is over, and the memory is let go so the game can close cleanly.
                 deckPitScoring = -1;
 #if EM_DEV
@@ -1049,6 +1072,7 @@ namespace EnduranceManager.SimHub
         void Watch(bool driving, int tick)
         {
             EnduranceManager.SimHub.Report.State("jeu", GameState);
+            EnduranceManager.SimHub.Report.State("lecture LMU", Lmu.Summary);
             EnduranceManager.SimHub.Report.State("profils", Settings.Profiles ? $"{Profiles.Car} · actif {Profiles.Active ?? "aucun"} · {Profiles.Message}" : "coupé");
             if (Settings.Share) EnduranceManager.SimHub.Report.State("partage", live.Status);
             if (Settings.Wall) EnduranceManager.SimHub.Report.State("mur", wall.Status);
@@ -1092,14 +1116,26 @@ namespace EnduranceManager.SimHub
         }
 
         // One copy of the game's memory: a single block copy (ReadArray copies byte by byte on .NET Framework).
-        static void Copy(MemoryMappedViewAccessor view, byte[] buffer)
+        // LMU's own lock is not taken: a thread stopped while holding it would hold up the game (docs/compatibilite-lmu.md).
+        // Instead, the game's two clocks are read before and after: one that moved means it wrote meanwhile, copied again.
+        void Copy(MemoryMappedViewAccessor view, byte[] buffer)
         {
             var handle = view.SafeMemoryMappedViewHandle;
             bool added = false;
             try
             {
                 handle.DangerousAddRef(ref added);
-                Marshal.Copy(IntPtr.Add(handle.DangerousGetHandle(), (int)view.PointerOffset), buffer, 0, buffer.Length);
+                var at = IntPtr.Add(handle.DangerousGetHandle(), (int)view.PointerOffset);
+                for (int pass = 0; ; pass++)
+                {
+                    int slot = Marshal.ReadByte(at, LmuMemory.TelemetryOff + 1);
+                    int player = LmuMemory.TelemInfo + (slot < LmuMemory.MaxVehicles ? slot : 0) * LmuMemory.TelemSize + 12;
+                    long scoring = Marshal.ReadInt64(at, LmuMemory.ScoringInfo + 68), telemetry = Marshal.ReadInt64(at, player);
+                    Marshal.Copy(at, buffer, 0, buffer.Length);
+                    if (Marshal.ReadInt64(at, LmuMemory.ScoringInfo + 68) == scoring && Marshal.ReadInt64(at, player) == telemetry) break;
+                    if (pass == 2) { Lmu.Torn++; break; }
+                    Lmu.Retried++;
+                }
             }
             finally { if (added) handle.DangerousRelease(); }
         }

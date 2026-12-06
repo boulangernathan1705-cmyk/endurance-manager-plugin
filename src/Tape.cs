@@ -49,6 +49,12 @@ namespace EnduranceManager.SimHub
 
         // A GET to the game's local API (or any address): the answer is kept while recording, and given back from the
         // recording in the tests (null there when the recording has none: the caller's catch handles it as offline).
+        // The game's API routes failing now (route → failures in a row), for the diagnostic: noted on the requests made
+        // anyway, never one more.
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> failing = new System.Collections.Concurrent.ConcurrentDictionary<string, int>();
+        public static string ApiState => failing.IsEmpty ? "aucune erreur en cours" : string.Join(", ", System.Linq.Enumerable.Select(failing, x => x.Key + " ×" + x.Value));
+        static string Route(string url) { int at = url.IndexOf(":6397/", StringComparison.Ordinal); return at < 0 ? null : url.Substring(at + 6); }
+
         public static string Get(HttpClient client, string url)
         {
             if (Answer != null) return Answer(url) ?? throw new HttpRequestException("Pas de réponse enregistrée pour " + url);
@@ -58,9 +64,11 @@ namespace EnduranceManager.SimHub
             try { body = client.GetStringAsync(url).GetAwaiter().GetResult(); }
             catch (Exception e)
             {
+                if (Route(url) is string failed) failing.AddOrUpdate(failed, 1, (_, n) => n + 1);
                 if (begin != 0) Perf.Lmu(url, (Stopwatch.GetTimestamp() - begin) * 1000.0 / Stopwatch.Frequency, 0, false, e is TaskCanceledException || e is OperationCanceledException);
                 throw;
             }
+            if (Route(url) is string answered) failing.TryRemove(answered, out _);
             if (begin != 0) Perf.Lmu(url, (Stopwatch.GetTimestamp() - begin) * 1000.0 / Stopwatch.Frequency, Encoding.UTF8.GetByteCount(body), true, false);
             if (Recording) Write(Http, Encoding.UTF8.GetBytes(url + "\n" + body));
             return body;

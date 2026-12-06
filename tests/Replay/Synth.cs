@@ -93,6 +93,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public void Session(string track, int session, double et, double length, int cars, double rain, double air, double trackTemp, double wet)
         {
+            I32(64, 14200);
             Text(SI, 64, track); I32(SI + 64, session); F64(SI + 68, et); F64(SI + 76, 3600 * 4); I32(SI + 84, 0); F64(SI + 88, length);
             I32(SI + 104, cars); B[SI + 115] = 1; F64(SI + 220, rain); F64(SI + 228, air); F64(SI + 236, trackTemp);
             F64(SI + 268, wet); F64(SI + 276, wet); F64(SI + 332, wet); F32(SI + 344, 14 * 3600 + et); B[SI + 352] = 0;

@@ -61,9 +61,9 @@ Tout le code de lecture, les conversions (unités, pourcentages) et les calculs 
 
 - **Verrou officiel non utilisé.** L'en-tête décrit un verrou (`LMU_SharedMemoryLockData`, `LMU_SharedMemoryLockEvent`)
   et deux évènements de nouvelle image (`LMU_Data_HoldEvent`, `LMU_Data_DataEvent`). Le plugin copie la mémoire sans
-  eux : une copie peut rarement mélanger deux images. Le passage au verrou est un chantier à part (lecture, tests, essai réel).
+  eux : une copie peut rarement mélanger deux images. Étudié le 06/12/2026 et écarté, remplacé par un contrôle des horloges : [compatibilite-lmu.md](compatibilite-lmu.md).
 - **Version du jeu disponible.** `generic.gameVersion` (position 64) permettrait le « Contrôle de compatibilité LMU »
-  prévu dans la phase 1 de #59 : refuser de lire si la version change sans nouvelle vérification.
+  prévu dans la phase 1 de #59 : fait, voir [compatibilite-lmu.md](compatibilite-lmu.md).
 
 ## Risques
 

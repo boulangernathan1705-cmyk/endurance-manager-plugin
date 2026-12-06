@@ -287,6 +287,7 @@ namespace EnduranceManager.SimHub
             switch (plugin.GameState)
             {
                 case "track": Show(gameDot, Green, gameTitle, plugin.Settings.Enabled ? "En piste · séance enregistrée" : "En piste", gameDetail, service); break;
+                case "unreadable": Show(gameDot, Grey, gameTitle, "Télémétrie indisponible", gameDetail, "Les commandes restent utilisables."); break;
                 case "menu": Show(gameDot, Grey, gameTitle, "Ouvert, au menu ou au garage", gameDetail, service); break;
                 default: Show(gameDot, Grey, gameTitle, "Fermé", gameDetail, "Lance le jeu et roule : le plugin enregistre tout seul."); break;
             }
