@@ -70,7 +70,9 @@ namespace EnduranceManager.SimHub
             foreach (int port in ports)
             {
                 foreach (var address in network ? new[] { IPAddress.Any, IPAddress.Loopback } : new[] { IPAddress.Loopback })
-                    try { var l = new TcpListener(address, port); l.Start(); listener = l; Port = port; Network = address.Equals(IPAddress.Any); break; }
+                    // Exclusive: Windows otherwise lets 127.0.0.1 take a port another program (SimHub's own plugin, during the
+                    // tests) holds on every address; the tablet would then reach that program. Taken: the next port.
+                    try { var l = new TcpListener(address, port); if (Environment.OSVersion.Platform == PlatformID.Win32NT) l.ExclusiveAddressUse = true; l.Start(); listener = l; Port = port; Network = address.Equals(IPAddress.Any); break; }
                     catch (Exception e) { Error = e.Message; }
                 if (listener != null) break;
             }

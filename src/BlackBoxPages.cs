@@ -68,6 +68,18 @@ namespace EnduranceManager.SimHub
         public BlackBoxPages(BlackBox stands, Func<string, string> command = null) { this.stands = stands; this.command = command; }
 
         public int Page => page;
+
+        // LMU gave nothing for a while (Plugin.Stale): the pages built from the last reading empty themselves rather than
+        // show it as current. The laps, chronos and energy history stay; the next reading rebuilds the pages.
+        public void Stale()
+        {
+            lock (gate)
+            {
+                if (sample == null) return;
+                sample = null; cars = new List<Car>(); carsStale = true; wallRelativeFast = null;
+            }
+            Rebuild();
+        }
         public string Message => DateTime.UtcNow < messageUntil ? message : stands.Message;
 
         static BlackBoxRow[] Blank() => Enumerable.Range(0, BlackBox.Rows).Select(_ => new BlackBoxRow()).ToArray();

@@ -88,6 +88,8 @@ namespace EnduranceManager.SimHub
     // What the dashboards read, built once a second on the reading thread and published whole.
     public class CourseView
     {
+        // Nothing computed in it: the figures are unknown (LMU gave nothing for a while, Plugin.Stale), never zero.
+        public bool Empty { get; internal set; } = true;
         public double? VeCurrent, VeLastLap, VeAvg5, VeLapsLeft, VeNeeded, VeToRefill, VeToRefillSafe;
         public double? FuelCurrent, FuelMax, FuelLastLap, FuelAvg5, FuelLapsLeft, FuelNeeded, FuelToRefill, FuelToRefillSafe;
         public double? RatioLastLap, RatioAvg5;
@@ -635,6 +637,7 @@ namespace EnduranceManager.SimHub
             ReadMenu(view, menu, s, service);
             try { ReadApi(view, game, refuel, s); } catch (Exception failure) { Report.Error("Course.ReadApi", failure); }
             try { ReadMore(view, game, refuel, s, standings); } catch (Exception failure) { Report.Error("Course.ReadMore", failure); }
+            view.Empty = false;
             View = view;
         }
 

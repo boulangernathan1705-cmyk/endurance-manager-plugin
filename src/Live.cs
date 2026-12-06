@@ -414,6 +414,9 @@ namespace EnduranceManager.SimHub
         [JsonProperty("game", NullValueHandling = NullValueHandling.Ignore)] public GameForecast Game;
         [JsonProperty("trace", NullValueHandling = NullValueHandling.Ignore)] public LapTrace Trace;
         [JsonProperty("expert", NullValueHandling = NullValueHandling.Ignore)] public Expert Expert;
+        // Took at least one reading of a game version not verified (LmuGuard.cs): never sent, never in the mémo, whatever
+        // the version is when it ends. Kept on this PC only, not in the file.
+        [JsonIgnore] public bool Unverified;
     }
 
     // Turns the samples (ten a second) into laps and stops; Done is called with each finished session.
@@ -462,8 +465,9 @@ namespace EnduranceManager.SimHub
 
         static double Round(double value, int digits) => Math.Round(value, digits, MidpointRounding.AwayFromZero);
 
-        // One sample (ok=false when the game is closed or nobody drives).
-        public void Feed(Sample s, bool ok)
+        // One sample (ok=false when the game is closed or nobody drives). verified=false: the reading is of a game version
+        // not verified, the session it goes to is marked for good.
+        public void Feed(Sample s, bool ok, bool verified = true)
         {
             if (!ok || !s.Realtime)
             {
@@ -479,6 +483,7 @@ namespace EnduranceManager.SimHub
                 lap = new LapState { Start = s };
                 expert = new ExpertState();
             }
+            if (!verified) session.Unverified = true;
             session.FuelCapacity = s.FuelCapacity;
             if (s.Speed > lap.Top && !s.InPits) lap.Top = s.Speed;
             if (s.InPits) lap.Pit = true;

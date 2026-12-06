@@ -4,11 +4,33 @@
 // PC, rien ne part au site. Voir docs/compatibilite-lmu.md. Aucune écriture, aucun verrou, aucune requête.
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace EnduranceManager.SimHub
 {
     public enum LmuState { Closed, Inaccessible, Unavailable, Incompatible, Unconfirmed, Compatible }
+
+    // Whether the car is driven now, and when the last image must stop showing as current (Plugin.Stale): the game's clock
+    // stopped 5 s (paused, crashed, closed while another program keeps its memory open) is not driving; 3 s more without
+    // driving, once, the image goes. A shorter gap keeps it, without blinking. Ten readings a second.
+    public sealed class LmuClock
+    {
+        public const int Frozen = 50, Away = 30;
+        double lastEt = -1;
+        int frozen, away;
+
+        // ok: a reading the guard let through.
+        public bool Driving(bool ok, Sample s, out bool stale)
+        {
+            frozen = ok && s.Realtime && s.ET == lastEt ? frozen + 1 : 0;
+            lastEt = s.ET;
+            bool driving = ok && s.Realtime && frozen < Frozen;
+            away = driving ? 0 : away + 1;
+            stale = away == Away;
+            return driving;
+        }
+    }
 
     public sealed class LmuGuard
     {
@@ -28,22 +50,36 @@ namespace EnduranceManager.SimHub
         public long Retried, Torn;
         public DateTime? LastValid { get; private set; }
         public bool VersionKnown => Verified.Contains(Version);
+        // The last reading used was driving data of a verified version: what may go to the site (share, mémo, collection).
+        public bool Trusted => State == LmuState.Compatible;
         // A few bad readings in a row: nothing is fed nor cleared. More: the data is unavailable.
         public bool Passing => bad > 0 && bad <= Brief;
         public bool Failing => bad > Brief;
 
-        public void Closed() { State = LmuState.Closed; good = bad = 0; }
-        public void Inaccessible(string why) { State = LmuState.Inaccessible; Reason = why; good = bad = 0; }
-        public void TooShort(long size) { State = LmuState.Incompatible; Reason = "mémoire de " + size + " octets, " + LmuMemory.Size + " attendus"; good = bad = 0; }
+        // A new connection proves nothing from the last one: the version is read again from the game.
+        public void Closed() { State = LmuState.Closed; good = bad = 0; Version = 0; }
+        public void Inaccessible(string why) { State = LmuState.Inaccessible; Reason = why; good = bad = 0; Version = 0; }
+        public void TooShort(long size) { State = LmuState.Incompatible; Reason = "mémoire de " + size + " octets, " + LmuMemory.Size + " attendus"; good = bad = 0; Version = 0; }
+        public void Connected() { good = bad = 0; Version = 0; }
+
+        // A copy the game kept writing into (Copy, three passes): this reading is not used, like a refused one. Nothing is
+        // cleared for it; only many in a row make the data unavailable.
+        public void Unstable()
+        {
+            Torn++; good = 0; bad++;
+            Reason = "copie instable";
+            if (State != LmuState.Incompatible) State = bad > Brief ? LmuState.Unavailable : State;
+        }
 
         // One reading: ok and s come from LmuMemory.Read. False: this reading must not be used.
         public bool Check(byte[] b, bool ok, Sample s)
         {
             int version = b.Length >= VersionAt + 4 ? BitConverter.ToInt32(b, VersionAt) : 0;
-            // 0 while the game loads: the version seen before stays.
-            if (version != 0 && version != Version) { Version = version; good = bad = 0; }
+            // Always the version of this reading. 0 while the game starts (06/12/2026): unknown, never the one seen before
+            // (LMU restarted, its memory kept open by another program, would otherwise inherit it).
+            if (version != Version) { Version = version; good = bad = 0; }
             bool driving = ok && s.Realtime;
-            string wrong = Structure(b) ?? (driving ? Values(b, s) ?? (VersionKnown ? null : Layout(b, s)) : null);
+            string wrong = Structure(b) ?? (driving ? (version == 0 ? "version du jeu pas encore écrite" : null) ?? Values(b, s) ?? (VersionKnown ? null : Layout(b, s)) : null);
             if (wrong != null)
             {
                 good = 0; bad++; Rejected++;
@@ -58,6 +94,30 @@ namespace EnduranceManager.SimHub
             LastValid = DateTime.Now;
             return true;
         }
+
+        // One copy of the game's memory without its lock (docs/compatibilite-lmu.md): the game's two clocks (session and
+        // player) read before and after; one that moved means the game wrote meanwhile, copied again, three passes at most,
+        // without waiting. False: still moving, this copy must not be used (Unstable), the next reading comes as usual.
+        internal static Action<IntPtr, int> AfterCopy; // the tests write into their « game » there; null in the plugin
+        public bool CopyFrom(IntPtr at, byte[] buffer)
+        {
+            for (int pass = 0; ; pass++)
+            {
+                int slot = Marshal.ReadByte(at, LmuMemory.TelemetryOff + 1);
+                int player = LmuMemory.TelemInfo + (slot < LmuMemory.MaxVehicles ? slot : 0) * LmuMemory.TelemSize + 12;
+                long scoring = Marshal.ReadInt64(at, LmuMemory.ScoringInfo + 68), telemetry = Marshal.ReadInt64(at, player);
+                Marshal.Copy(at, buffer, 0, buffer.Length);
+                AfterCopy?.Invoke(at, pass);
+                if (Marshal.ReadInt64(at, LmuMemory.ScoringInfo + 68) == scoring && Marshal.ReadInt64(at, player) == telemetry) return true;
+                if (pass == 2) return false;
+                Retried++;
+            }
+        }
+
+        // One of the quick readings between two (30 a second for the team's curves): never counted, never a state; used
+        // only when it is of the same verified version as the reading it follows and passes the same technical checks.
+        public bool Quick(byte[] b, Sample s)
+            => Trusted && s.Realtime && b.Length >= VersionAt + 4 && BitConverter.ToInt32(b, VersionAt) == Version && Structure(b) == null && Values(b, s) == null;
 
         static double F64(byte[] b, int at) => BitConverter.ToDouble(b, at);
         static int I32(byte[] b, int at) => BitConverter.ToInt32(b, at);
@@ -75,21 +135,25 @@ namespace EnduranceManager.SimHub
             return null;
         }
 
-        // The player's values, whatever the version. Wide limits: only what no car can do is refused.
+        // The player's values, whatever the version. LMU is the reference: no physical limit (2000 °C tyres were real, an
+        // overheat on purpose, 06/12/2026). Refused only: a number that is not one (NaN, infinite), the two blocks naming
+        // two cars, and what the game has not filled in yet (track length 0, 0 kelvin).
         internal static string Values(byte[] b, Sample s)
         {
             int t = LmuMemory.TelemInfo + b[LmuMemory.TelemetryOff + 1] * LmuMemory.TelemSize;
             // LmuMemory.Read takes the scoring line marked « player » or of the same id: both must be the same car.
             if (I32(b, t) != s.Id) return "voiture du joueur différente entre classement et télémétrie";
-            if (Out(s.ET, -60, 1e6)) return "horloge impossible";
-            if (Out(F64(b, LmuMemory.ScoringInfo + 88), 1, 100000)) return "longueur du circuit impossible";
-            if (Out(s.Speed, 0, 700) || Bad(s.LapDist) || Bad(s.X) || Bad(s.Z)) return "position ou vitesse impossible";
-            if (Bad(s.Fuel) || Bad(s.FuelCapacity) || Out(s.Energy, -101, 201)) return "carburant ou énergie impossible";
+            if (Bad(s.ET)) return "horloge illisible";
+            // Every distance into the lap is divided by it.
+            double length = F64(b, LmuMemory.ScoringInfo + 88);
+            if (Bad(length) || length <= 0) return "longueur du circuit pas encore connue";
+            if (Bad(s.Speed) || Bad(s.LapDist) || Bad(s.X) || Bad(s.Z)) return "position ou vitesse illisible";
+            if (Bad(s.Fuel) || Bad(s.FuelCapacity) || Bad(s.Energy)) return "carburant ou énergie illisible";
             if (Bad(s.Throttle) || Bad(s.BrakePedal) || Bad(s.Steer) || Bad(s.TrackTemp) || Bad(s.AirTemp) || Bad(s.Rain) || Bad(s.Wet) || Bad(s.Water) || Bad(s.Oil)) return "valeur illisible";
             foreach (var w in s.Wheels)
-                // 0 kelvin: not filled in by the game, never a temperature.
+                // 0 kelvin (-273 °C): not filled in by the game, seen for one reading when leaving the track (06/12/2026).
                 if (!w.Off && (w.Temp < -200 || w.Brake < -200)) return "pneu ou frein pas encore connu";
-                else if (Bad(w.Temp) || Bad(w.Pressure) || Bad(w.Brake) || Bad(w.Surface) || Bad(w.Ride) || Bad(w.Spread) || Out(w.Wear, -0.1, 1.1)) return "pneu ou frein impossible";
+                else if (Bad(w.Temp) || Bad(w.Pressure) || Bad(w.Brake) || Bad(w.Surface) || Bad(w.Ride) || Bad(w.Spread) || Bad(w.Wear)) return "pneu ou frein illisible";
             return null;
         }
 
@@ -115,10 +179,9 @@ namespace EnduranceManager.SimHub
             // The scoring block is up to 0.2 s older than the telemetry.
             if (me < 0 || Out(F64(b, me + 264) - s.X, -100, 100) || Out(F64(b, me + 280) - s.Z, -100, 100)) return "positions différentes entre classement et télémétrie";
             if (Text(b, LmuMemory.TelemInfo + b[LmuMemory.TelemetryOff + 1] * LmuMemory.TelemSize + 796, 30) == "") return "modèle de voiture illisible";
-            if (Out(s.FuelCapacity, 1, 1000) || Out(s.Fuel, -1, s.FuelCapacity + 1) || Out(s.Energy, -1, 101)) return "carburant ou énergie impossible";
-            foreach (var w in s.Wheels)
-                // Wide on purpose: wheels spinning on the spot really gave about 2000 °C and 717 kPa (06/12/2026).
-                if (!w.Off && (Out(w.Temp, -60, 10000) || Out(w.Pressure, 0, 5000) || Out(w.Brake, -60, 10000))) return "pneu ou frein impossible";
+            // What the fields mean, not what a car can do: a tank holds something, the fuel fits in it, the energy is a percentage.
+            // A field moved to another place breaks these; tyres and brakes are never judged (2000 °C real, 06/12/2026).
+            if (Bad(s.FuelCapacity) || s.FuelCapacity <= 0 || Out(s.Fuel, -1, s.FuelCapacity + 1) || Out(s.Energy, -1, 101)) return "carburant ou énergie hors de leur sens";
             return null;
         }
 

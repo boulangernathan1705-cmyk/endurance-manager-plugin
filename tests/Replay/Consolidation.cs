@@ -234,6 +234,9 @@ namespace EnduranceManager.SimHub.Replay
             Is(server.Running, "serveur démarré");
             if (!server.Running) return;
             int port = server.Port;
+            // SimHub open with the plugin: its own server holds 8686 on every address. The test's must take another port,
+            // never share that one on 127.0.0.1 only (the tablet tests would then reach SimHub's: failure of 06/12/2026).
+            Is(server.Network, "serveur de test sur le réseau (port " + port + ", sinon un autre programme garde ce port)");
             try
             {
                 string Get(string path, string headers = "") => Raw(port, $"GET /{path} HTTP/1.1\r\nHost: localhost:{port}\r\n{headers}\r\n");

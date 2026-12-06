@@ -15,7 +15,7 @@ namespace EnduranceManager.SimHub
         int busy;
         // An answer kept through a failed request, this long at most: older, it is unknown, not « still the same ».
         internal static readonly TimeSpan Keep = TimeSpan.FromSeconds(10);
-        DateTime stateOk, estimateOk;
+        DateTime stateOk, estimateOk, conditionOk, infoOk;
         JObject Fresh(JObject read, JObject before, ref DateTime ok, DateTime now)
         {
             if (read != null) { ok = now; return read; }
@@ -105,6 +105,15 @@ namespace EnduranceManager.SimHub
 
         public bool Busy => busy != 0;
 
+        // Another session, or LMU silent for a while (Plugin.Stale): the answers kept are not about what is driven now.
+        // Read again at the next calls (2 to 5 s); the session's static answers follow sessionKey as before.
+        public void Forget()
+        {
+            State = Estimate = Condition = Info = null;
+            freshCondition = null;
+            stateOk = estimateOk = conditionOk = infoOk = DateTime.MinValue;
+        }
+
         JObject Get(string path)
         {
             try { return JObject.Parse(Tape.Get(client, Root + path)); }
@@ -129,13 +138,13 @@ namespace EnduranceManager.SimHub
                 {
                     conditionAt = now;
                     var condition = Get("rest/garage/getVehicleCondition");
-                    if (condition != null) { Condition = condition; freshCondition = new ConditionReading { Data = condition, At = DateTime.UtcNow }; }
+                    if (condition != null) freshCondition = new ConditionReading { Data = condition, At = DateTime.UtcNow };
+                    Condition = Fresh(condition, Condition, ref conditionOk, now);
                 }
                 if (now - infoAt >= TimeSpan.FromSeconds(5))
                 {
                     infoAt = now;
-                    var info = Get("rest/watch/sessionInfo");
-                    if (info != null) Info = info;
+                    Info = Fresh(Get("rest/watch/sessionInfo"), Info, ref infoOk, now);
                 }
                 // A new session, or what failed, again 30 s later: the answers that do not change during it.
                 string key = Info != null ? (string)Info["session"] + "|" + (string)Info["trackName"] : null;
