@@ -89,6 +89,9 @@ sauvegardée (`%LOCALAPPDATA%\EnduranceManager\Installation\<date>`), nouvelle D
 reprise au lancement suivant (version d'avant et anciens noms remis, puis installation). En cas d'échec : DLL d'avant
 remise et vérifiée, migration annulée ; SimHub n'est relancé qu'après une installation vérifiée.
 
+La mise à jour depuis le plugin (`Update.cs`) suit la même règle : DLL écrite à côté et vérifiée, mise en place par
+renommage (jamais de fichier à moitié copié), relue après coup, ancienne DLL remise et relue en cas d'écart.
+
 ### Retour arrière
 
 Bouton « Revenir aux anciens noms » (écran du plugin) ou `lancer.ps1 rollback` : remet les fichiers de la dernière

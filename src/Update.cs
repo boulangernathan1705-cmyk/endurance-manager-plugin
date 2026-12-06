@@ -276,17 +276,21 @@ namespace EnduranceManager.SimHub
             return manifest.Version;
         }
 
-        // The fresh DLL in place of the target, by a rename (allowed on a loaded DLL), else with Windows' administrator
-        // prompt; then the target read again: not the expected fingerprint, the previous one goes back.
+        // The fresh DLL in place of the target: written next to it and checked first, then swapped by two renames (allowed
+        // on a loaded DLL), else with Windows' administrator prompt; then the target read again. Not the expected
+        // fingerprint: the previous one goes back, and that is checked too.
         void Put(string fresh, string target, string sha)
         {
+            string before = File.Exists(target) ? UpdateTrust.Sha256File(target) : "";
             if (!Swap(fresh, target)) SwapAsAdmin(fresh, target);
             string now = File.Exists(target) ? UpdateTrust.Sha256File(target) : "";
             if (now == sha) return;
             string old = target + ".old";
             try { if (File.Exists(old)) { if (File.Exists(target)) File.Delete(target); File.Move(old, target); } } catch { }
             try { File.Delete(Path.Combine(folder, "attendu.json")); } catch { }
-            throw new IOException(now == "" ? "la copie dans le dossier de SimHub n'a pas pu se faire" : "la DLL copiée ne correspond pas, l'ancienne est remise");
+            bool back = (File.Exists(target) ? UpdateTrust.Sha256File(target) : "") == before;
+            if (!back) Report.Log("mise à jour", "Ancienne DLL non remise à l'identique : réinstalle avec l'installeur du site.");
+            throw new IOException(now == "" ? "la copie dans le dossier de SimHub n'a pas pu se faire" : back ? "la DLL copiée ne correspond pas, l'ancienne est remise" : "la DLL copiée ne correspond pas et l'ancienne n'a pas pu être remise : réinstalle avec l'installeur du site");
         }
 
         // « Revenir à la version précédente »: the DLL kept by the last update goes back, checked the same way.
@@ -391,33 +395,41 @@ namespace EnduranceManager.SimHub
             catch (Exception e) { RestartLog(log, "Redémarrage impossible : " + Plain(e)); throw; }
         }
 
-        // The DLL SimHub runs is renamed (allowed while loaded) and the new one put in its place. false: no rights.
+        // The new DLL is first written next to the one SimHub runs (same folder: a rename, never a copy, puts it in place),
+        // then the running one is renamed (allowed while loaded) and the new one renamed into its place. A cut in the
+        // middle leaves either the old DLL or the complete new one, never half a file. false: no rights.
         static bool Swap(string fresh, string target)
         {
-            string old = target + ".old";
+            string old = target + ".old", next = target + ".em-new";
+            try { File.Copy(fresh, next, true); }
+            catch (UnauthorizedAccessException) { return false; }
+            catch (IOException) { return false; }
             try
             {
                 if (File.Exists(old)) File.Delete(old);
-                File.Move(target, old);
+                if (File.Exists(target)) File.Move(target, old);
             }
-            catch (UnauthorizedAccessException) { return false; }
-            catch (IOException) { return false; }
-            try { File.Copy(fresh, target, true); return true; }
+            catch (Exception e) when (e is UnauthorizedAccessException || e is IOException) { TryDelete(next); return false; }
+            try { File.Move(next, target); return true; }
             catch
             {
-                try { File.Move(old, target); } catch { }
+                try { if (!File.Exists(target) && File.Exists(old)) File.Move(old, target); } catch { }
+                TryDelete(next);
                 return false;
             }
         }
+        static void TryDelete(string path) { try { if (File.Exists(path)) File.Delete(path); } catch { } }
 
         // The same, by Windows' administrator prompt (SimHub's folder under Program Files). Waits for it.
         static void SwapAsAdmin(string fresh, string target)
         {
-            string old = target + ".old";
+            string old = target + ".old", next = target + ".em-new";
             var process = Hidden(Script(
+                $"Copy-Item -LiteralPath {Quote(fresh)} -Destination {Quote(next)} -Force",
                 $"Remove-Item -LiteralPath {Quote(old)} -Force -ErrorAction SilentlyContinue",
                 $"Move-Item -LiteralPath {Quote(target)} -Destination {Quote(old)} -Force",
-                $"try {{ Copy-Item -LiteralPath {Quote(fresh)} -Destination {Quote(target)} -Force }} catch {{ Move-Item -LiteralPath {Quote(old)} -Destination {Quote(target)} -Force }}"), admin: true);
+                $"try {{ Move-Item -LiteralPath {Quote(next)} -Destination {Quote(target)} -Force }} catch {{ Move-Item -LiteralPath {Quote(old)} -Destination {Quote(target)} -Force }}",
+                $"Remove-Item -LiteralPath {Quote(next)} -Force -ErrorAction SilentlyContinue"), admin: true);
             if (process == null || !process.WaitForExit(60000)) throw new IOException("Windows n'a pas donné les droits");
         }
 

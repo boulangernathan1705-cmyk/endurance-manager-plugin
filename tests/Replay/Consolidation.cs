@@ -646,6 +646,7 @@ namespace EnduranceManager.SimHub.Replay
                 var installed = updater.Prepare(evil, target);
                 Is(installed.ToString(3) == "9.1.0" && File.ReadAllBytes(target).SequenceEqual(dll), "DLL installée");
                 Is(File.Exists(updater.Backup) && File.ReadAllBytes(updater.Backup).SequenceEqual(before), "ancienne version gardée");
+                Is(!File.Exists(target + ".em-new") && File.ReadAllBytes(target + ".old").SequenceEqual(before), "DLL mise en place par renommage, rien de partiel laissé");
                 // The link code never chooses the source, and no token ever goes to the update site.
                 Is(web.Seen.All(r => r.Url.StartsWith(site) && r.Auth == null), "seul le site public est contacté, sans jeton");
 
