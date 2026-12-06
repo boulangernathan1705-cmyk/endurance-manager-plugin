@@ -171,11 +171,11 @@ namespace EnduranceManager.SimHub
             body.Children.Add(Heading("Relier au site"));
             var state = new TextBlock { FontSize = 14, Margin = new Thickness(0, 6, 0, 12), TextWrapping = TextWrapping.Wrap };
             body.Children.Add(state);
-            body.Children.Add(Steps("Ouvre la page Fiches combo du site de ton équipe.", "Clique « Créer mon code ». Le code est copié.", "Reviens ici : le plugin le trouve tout seul."));
+            body.Children.Add(Steps("Ouvre l'Espace pilote du site de ton équipe.", "Clique « Crée ton code ». Le code est copié.", "Reviens ici : le plugin le trouve tout seul."));
             var open = Theme.Secondary("Ouvrir le site");
             open.Margin = new Thickness(0, 4, 0, 12);
             open.HorizontalAlignment = HorizontalAlignment.Left;
-            open.Click += (sender, args) => { try { Process.Start(new ProcessStartInfo((plugin.Link?.Origin ?? Updater.PublicSite) + "/fiches-combo.html") { UseShellExecute = true }); } catch { } };
+            open.Click += (sender, args) => { try { Process.Start(new ProcessStartInfo((plugin.Link?.Origin ?? Updater.PublicSite) + "/simhub.html#installer") { UseShellExecute = true }); } catch { } };
             body.Children.Add(open);
             var dot = new System.Windows.Shapes.Ellipse { Width = 12, Height = 12, Margin = new Thickness(0, 3, 12, 0), VerticalAlignment = VerticalAlignment.Top };
             var title = new TextBlock { FontWeight = FontWeights.SemiBold };

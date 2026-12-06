@@ -68,7 +68,7 @@ namespace EnduranceManager.SimHub
             if (!plugin.TeamOn) site = ("off", "Pas utilisé", "Aucun module d'équipe allumé." + kept);
             else if (code == null && LinkCode.Foreign(s.Code)) site = ("bad", "Code refusé", "Ce code vient d'un autre site que endurance-manager.app : il n'est jamais utilisé. Crée ton code sur le site de l'équipe.");
             else if (code == null && s.CodeUnreadable) site = ("bad", "Code à recoller", "Ton code est chiffré pour un autre compte Windows ou un autre PC : recopie-le depuis le site.");
-            else if (code == null) site = ("wait", "Pas encore relié", "Copie ton code sur le site (Fiches combo, Relier SimHub) : le plugin le trouve tout seul.");
+            else if (code == null) site = ("wait", "Pas encore relié", "Crée ton code sur le site (Espace pilote) : le plugin le trouve tout seul.");
             else if (check.State == LinkCheck.Refused) site = ("bad", "Code refusé ou retiré", (check.Message ?? "Crée un nouveau code sur le site.") + kept);
             else if (check.State == LinkCheck.Forbidden) site = ("bad", "Accès refusé", (check.Message ?? "Vérifie ton accès au Plugin SimHub sur le site.") + kept);
             else if (uploader?.Refused is string refused) site = ("bad", "Liaison refusée", refused + kept);
@@ -587,7 +587,7 @@ namespace EnduranceManager.SimHub
             try { text = Clipboard.GetText(); } catch { }
             var code = LinkCode.Parse(text);
             if (code == null && LinkCode.Foreign(text)) return automatic ? "" : "Ce code vient d'un autre site que endurance-manager.app : refusé, ta clé n'est envoyée nulle part.";
-            if (code == null) return automatic ? "" : "Aucun code dans le presse-papiers. Sur le site : Fiches combo, « Relier SimHub », « Créer mon code », puis reclique ici.";
+            if (code == null) return automatic ? "" : "Aucun code dans le presse-papiers. Sur le site : Espace pilote, « Crée ton code », puis reclique ici.";
             plugin.SaveCode(code.ToString());
             return null;
         }

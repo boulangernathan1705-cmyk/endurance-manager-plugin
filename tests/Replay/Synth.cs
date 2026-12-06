@@ -1,4 +1,4 @@
-// Une séance des fiches combo (fixtures/*.json) refaite en mémoire de LMU, dix fois par seconde, au format de
+// Une séance de la fiche mémo (fixtures/*.json) refaite en mémoire de LMU, dix fois par seconde, au format de
 // l'enregistreur du plugin (Tape.cs). Les offsets sont ceux que le plugin lit (LmuMemory.Read) : écrire ici, c'est
 // relire là-bas. Ce qui n'est pas dans la séance est tenu constant (trois voitures de la même catégorie autour, à
 // rythme fixe, pour les calculs de place et de sortie des stands).

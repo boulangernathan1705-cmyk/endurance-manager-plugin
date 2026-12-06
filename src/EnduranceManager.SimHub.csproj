@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Plugin SimHub des fiches combo d'Endurance Manager. Se compile sur un PC Windows où SimHub est installé :
+  <!-- Plugin SimHub d'Endurance Manager. Se compile sur un PC Windows où SimHub est installé :
        dotnet build -c Release   (ou -p:SimHubDir="D:\SimHub" si SimHub est ailleurs).
        La DLL produite se copie dans le dossier de SimHub (voir README.md à la racine du dépôt). -->
   <PropertyGroup>

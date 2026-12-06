@@ -1,6 +1,6 @@
 // Overlay des essais et de la course : le dernier tour du pilote (temps, énergie ou carburant, usure moyenne des quatre
 // pneus) face à ce qu'il vise, et sous chaque chiffre « Moi · Équipe · Meilleur » (moyennes de tous les tours comptés).
-// Les chiffres de l'équipe viennent de la fiche combo du site (GET /api/combos/plugin/sheet, server/combos.mjs), relue
+// Les chiffres de l'équipe viennent de la fiche mémo du site (GET /api/combos/plugin/sheet, server/combos.mjs), relue
 // au début de chaque séance puis toutes les 3 minutes (le site la garde en cache) ; ceux de la séance en cours sont
 // comptés ici, tour par tour, avec les règles de la fiche (shared/combos.mjs). Des chiffres bruts, aucun conseil.
 // Le plugin ne dessine rien : il publie ces chiffres en propriétés SimHub (Plugin.cs), que les overlays de Dash Studio

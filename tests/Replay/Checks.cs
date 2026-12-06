@@ -658,7 +658,7 @@ namespace EnduranceManager.SimHub.Replay
             return true;
         }
 
-        // What the plugin sends to the fiches combo: the same laps and stops as the day the session was driven.
+        // What the plugin sends to the fiche mémo: the same laps and stops as the day the session was driven.
         static void Session(Fixture f, Run run, Report r)
         {
             r.Is(run.Sessions.Count == 1, $"Une séance attendue, {run.Sessions.Count} obtenue(s)");

@@ -1,6 +1,6 @@
-# Plugin SimHub · Fiches combo
+# Plugin SimHub · Télémétrie Mémo (envoi des séances)
 
-Envoie les séances Le Mans Ultimate d'un pilote aux fiches combo de son équipe (module privé « combos »,
+Envoie les séances Le Mans Ultimate d'un pilote à la fiche mémo de son équipe (module privé « combos »,
 `server/combos.mjs`). La collecte reprend l'ancien plugin retiré en v1.51 :
 
 - lit la mémoire partagée de LMU (`LMU_Data`) pendant que le pilote roule : usure, températures et pressions des
@@ -23,7 +23,7 @@ Envoie les séances Le Mans Ultimate d'un pilote aux fiches combo de son équipe
 
 - publie les chiffres des overlays d'essais et de course (`Practice.cs`, depuis la 1.4.0, en propriétés depuis la
   1.5.0) : le dernier tour (temps, énergie ou carburant, usure moyenne des 4 pneus) face à la valeur visée, et sous
-  chacun « Moi · Équipe · Meilleur » (moyennes de tous les tours comptés, le meilleur en violet), lus sur la fiche combo
+  chacun « Moi · Équipe · Meilleur » (moyennes de tous les tours comptés, le meilleur en violet), lus sur la fiche mémo
   (`/api/combos/plugin/sheet`, au début de chaque séance puis toutes les 3 minutes) et complétés par les tours de la
   séance en cours, comptés avec les règles de la fiche. Énergie visée : 100 % / tours par relais (carburant : réservoir
   / tours par relais). Temps et usure visés : w × ma moyenne + (1 − w) × moyenne de l'équipe, avec w = mes tours comptés
@@ -202,7 +202,7 @@ La CI « Plugin SimHub » (`.github/workflows/simhub-plugin.yml`, Windows) compi
 lance ApiCheck, rejoue les séances de test et joint la DLL (Artifacts de l'exécution).
 
 `tests/Replay` rejoue des séances dans le code du plugin, sans le jeu : `dotnet run --project tests/Replay -c Release`.
-Pour chaque séance de `tests/Replay/fixtures` (séances réelles des fiches combo), la mémoire de LMU est refaite dix
+Pour chaque séance de `tests/Replay/fixtures` (séances réelles de la fiche mémo), la mémoire de LMU est refaite dix
 fois par seconde, passe par l'enregistreur des tours, les calculs, les chiffres de course et le message du mur, puis
 par le salon du site (`tests/room-bridge.mjs`, le code de `shared/live.mjs`) jusqu'au mur dans SimHub. Le résultat est
 comparé à ce que le plugin avait vraiment envoyé. Les chiffres du dash et du mur sont écrits dans `out/`
@@ -215,13 +215,12 @@ Tout ce que le plugin lit (mémoire de LMU, réponses de son API locale, message
 
 ## Installer et tester
 
-1. Double-cliquer sur `Installer le plugin.cmd`, posé à côté de la DLL dans `bin\Release` : il ferme SimHub, copie
-   la DLL dans le dossier de SimHub (lu dans le registre), la débloque et relance SimHub. Il demande les droits
-   administrateur seulement si le dossier de SimHub l'exige. Dans SimHub, accepter le nouveau plugin.
-2. Sur le site de l'équipe, page « Fiches combo » (`fiches-combo.html`), bloc « Relier SimHub » : « Créer mon code »
+1. Double-cliquer sur `Installer le plugin.cmd` (vérifie la DLL, ferme SimHub, migre les anciens noms, installe,
+   relance SimHub ; détail dans `docs/identite-em.md`, « Installeur »). Dans SimHub, accepter le nouveau plugin.
+2. Sur le site de l'équipe, Espace pilote (`simhub.html`, pastille d'installation) : « Crée ton code »
    le crée et le copie (`POST /api/combos/link`). Le code ressemble à `EMCOMBO1 https://… <clé> EMCOMBO1` et
    contient l'adresse du site : un code créé sur le site de test envoie les séances au site de test.
-3. Copier le code, puis ouvrir le menu « Fiches combo » de SimHub : tant qu'il n'est pas relié, il trouve tout seul
+3. Copier le code, puis ouvrir Endurance Manager dans SimHub : tant qu'il n'est pas relié, il trouve tout seul
    le code dans le presse-papiers. Le bouton « Coller mon code » reste là pour changer de code.
 4. Rouler quelques tours dans LMU avec un arrêt aux stands, revenir au menu : la séance part dans la minute.
 
@@ -231,7 +230,7 @@ plus rien, les séances en attente restent sur le PC. Décochée en roulant, les
 
 Les séances en attente sont dans `%LOCALAPPDATA%\EnduranceManager\Combos\sessions` ; celles que le site refuse sont
 gardées dans `sessions\refused`, avec la raison dans un fichier .txt à côté, et l'écran du plugin l'affiche. Si la
-clé est retirée ou si le pilote n'a plus l'autorisation « Fiches combo », plus rien ne part et les séances attendent
+clé est retirée ou si le pilote n'a plus l'autorisation « Plugin SimHub », plus rien ne part et les séances attendent
 un nouveau code.
 
 Propriétés exposées aux tableaux de bord SimHub : `EnduranceManagerPlugin.Status` et
@@ -240,7 +239,7 @@ Propriétés exposées aux tableaux de bord SimHub : `EnduranceManagerPlugin.Sta
 ## Donner le plugin aux pilotes et le mettre à jour
 
 Le site sert la version rangée dans `release/` (`scripts/build.mjs` la copie dans `public/downloads/simhub/` avec
-`plugin.json` : version, taille et empreinte SHA-256). Sur la page « Fiches combo », « Télécharger l'installeur » donne
+`plugin.json` : version, taille et empreinte SHA-256). Sur l'Espace pilote, « Télécharger l'installeur » donne
 `Installer le plugin.cmd` avec l'adresse du site écrite dedans : au double-clic, il télécharge la DLL de ce site, la
 vérifie, ferme SimHub, l'installe et relance SimHub. Le plugin regarde `plugin.json` une fois par heure sur le site de
 son code ; quand une version plus récente y est, son écran propose « Mettre à jour », qui lance le même installeur

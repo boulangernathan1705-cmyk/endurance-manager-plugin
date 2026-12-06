@@ -1,6 +1,6 @@
 # Séances de test
 
-Séances réelles reprises des fiches combo (base du site de dev), sans nom ni identifiant : par tour, ce que le
+Séances réelles reprises de la fiche mémo (base du site de dev), sans nom ni identifiant : par tour, ce que le
 plugin a envoyé (temps, secteurs, carburant, énergie, usure, températures, pressions, arrêts) et la trace du meilleur
 tour, un point par seconde (temps, distance, x, z, km/h, accélérateur, frein, rapport).
 

@@ -151,7 +151,7 @@ namespace EnduranceManager.SimHub
         }
 
         // The code copied on the site, taken from the clipboard: nothing to type. Not linked yet, the screen looks
-        // by itself every two seconds (automatic): the pilot only clicks « Créer mon code » on the site.
+        // by itself every two seconds (automatic): the pilot only clicks « Crée ton code » on the site.
         Button copyWall;
         readonly TextBlock sessionText = Detail(), wallText = Detail(), wallAddress = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Foreground = Theme.Accent, FontSize = 14 }, shareText = Detail(), recordText = Detail(), commandsText = Detail(), reportText = Detail();
         // A message after « Signaler » stays a few seconds before the state comes back.
@@ -194,7 +194,7 @@ namespace EnduranceManager.SimHub
             var code = LinkCode.Parse(text);
             if (code == null)
             {
-                if (!automatic) Say("Aucun code dans le presse-papiers. Sur le site : Fiches combo → « Relier SimHub » → « Créer mon code », puis reclique ici.", Orange);
+                if (!automatic) Say("Aucun code dans le presse-papiers. Sur le site : Espace pilote → « Crée ton code », puis reclique ici.", Orange);
                 return;
             }
             plugin.SaveCode(code.ToString());
@@ -232,7 +232,7 @@ namespace EnduranceManager.SimHub
             var check = plugin.LinkCheck?.For(code) ?? new LinkCheck.Result();
             if (!siteOn) Show(linkDot, Grey, linkTitle, "Aucun module d'équipe activé", linkDetail, "Le plugin marche seul : rien n'est envoyé ni lu sur le site." + kept);
             else if (code == null && LinkCode.Foreign(plugin.Settings.Code)) Show(linkDot, Red, linkTitle, "Code refusé", linkDetail, "Ce code vient d'un autre site que endurance-manager.app : il n'est jamais utilisé.");
-            else if (code == null) Show(linkDot, Orange, linkTitle, "Pas encore relié", linkDetail, "Sur le site : Fiches combo → « Relier SimHub » → « Créer mon code ». Le plugin le trouve tout seul ici.");
+            else if (code == null) Show(linkDot, Orange, linkTitle, "Pas encore relié", linkDetail, "Sur le site : Espace pilote → « Crée ton code ». Le plugin le trouve tout seul ici.");
             else if (check.State == LinkCheck.Refused || check.State == LinkCheck.Forbidden) Show(linkDot, Red, linkTitle, check.State == LinkCheck.Refused ? "Code refusé ou retiré" : "Accès refusé", linkDetail, (check.Message ?? "") + kept);
             else if (uploader?.Refused is string refused) Show(linkDot, Red, linkTitle, "Liaison refusée", linkDetail, refused + kept);
             else if (check.State == LinkCheck.Ok) Show(linkDot, Green, linkTitle, "Connecté à " + host, linkDetail,

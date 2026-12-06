@@ -104,7 +104,7 @@ namespace EnduranceManager.SimHub
             var metadata = new JObject
             {
                 ["Category"] = "Endurance Manager", ["Title"] = title, ["Author"] = "Endurance Manager",
-                ["Description"] = "Temps, énergie et usure du dernier tour en grands chiffres, écart signé coloré et cible « vs ». Plugin « Fiches combo » requis.",
+                ["Description"] = "Temps, énergie et usure du dernier tour en grands chiffres, écart signé coloré et cible « vs ». Plugin « Endurance Manager » requis.",
                 ["ScreenCount"] = 1.0, ["InGameScreensIndexs"] = new JArray(0), ["IdleScreensIndexs"] = new JArray(), ["MainPreviewIndex"] = 0, ["IsOverlay"] = true,
                 ["Width"] = (double)width, ["Height"] = (double)height, ["OverlaySizeWarning"] = false, ["MetadataVersion"] = 2.0, ["EnableOnDashboardMessaging"] = true,
                 ["PitScreensIndexs"] = new JArray()

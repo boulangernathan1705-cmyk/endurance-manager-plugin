@@ -21,7 +21,7 @@ tant que l'un de ces deux modules ou le partage avec l'équipe est actif.
 
 | Module | Ce qu'il fait | Fichiers | Réglage |
 | --- | --- | --- | --- |
-| **Télémétrie Mémo** | Envoie les tours au site (fiches combo : une fiche par voiture + circuit, énergie, pneus, rythme, simulateur d'arrêt). | `Sync.cs`, `Live.cs`, `LmuApi.cs` | code de liaison |
+| **Télémétrie Mémo** | Envoie les tours au site (fiche mémo : une fiche par voiture + circuit, énergie, pneus, rythme, simulateur d'arrêt). | `Sync.cs`, `Live.cs`, `LmuApi.cs` | code de liaison |
 | **Mur des stands équipages** | Envoie sa voiture et le classement au site une fois par seconde : les coéquipiers suivent sur la page « Mur des stands ». | `LiveShare.cs` | `Share` (activé) |
 | **Aide au développement** | Journal léger (erreurs, appuis, états) et bouton « Signaler un problème », envoyés au site. Optionnel. | `Report.cs` | `Report` (coupé) |
 

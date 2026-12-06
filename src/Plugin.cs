@@ -1,9 +1,9 @@
-// Endurance Manager · plugin SimHub des fiches combo.
+// Endurance Manager · plugin SimHub.
 //
 // Pendant que le pilote roule dans Le Mans Ultimate, il lit ce que le jeu publie dans sa mémoire partagée (pneus,
 // énergie, carburant, vitesse, pluie, secteurs, arrêts aux stands) et l'API locale du jeu (temps de service de la
 // voiture, nom du réglage chargé),
-// puis envoie chaque séance aux fiches combo de son équipe avec sa clé de pilote. Il se met à jour depuis le même site.
+// puis envoie chaque séance à la fiche mémo de son équipe (Télémétrie Mémo) avec sa clé de pilote. Il se met à jour depuis le même site.
 // Organisé en modules que chaque pilote active ou non, un onglet chacun sur l'écran du plugin. Seul le module Profils
 // change quelque chose dans le jeu, quand le pilote appuie sur un de ses boutons.
 using System;
