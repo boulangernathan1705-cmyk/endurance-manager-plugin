@@ -58,6 +58,8 @@ jobs:
       DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
     steps:
       - uses: actions/checkout@v4
+      - name: Contrôle d'identité (Endurance Manager / EM seulement, exceptions justifiées)
+        run: python3 tools/identite/verifier.py
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -147,18 +149,21 @@ jobs:
       - name: Vérifier le profil Racing embarqué dans le ZIP de test
         run: |
           $plugin = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Resolve-Path 'src/bin/Release/EnduranceManager.SimHub.dll').Path))
-          $fmtResource = $plugin.GetManifestResourceStream('fmt/FMTCompanion.dll')
-          if ($null -eq $fmtResource) { throw 'FMT companion absent de la DLL du plugin.' }
-          $fmtBytes = [IO.MemoryStream]::new()
-          $fmtResource.CopyTo($fmtBytes)
-          $fmtResource.Dispose()
-          $fmt = [Reflection.Assembly]::Load($fmtBytes.ToArray())
-          $fmtBytes.Dispose()
-          $profile = $fmt.GetManifestResourceStream('Endurance Manager Racing.streamDeckProfile')
+          $engineResource = $plugin.GetManifestResourceStream('commands/EnduranceManager.Commands.dll')
+          if ($null -eq $engineResource) { throw 'Moteur de commandes absent de la DLL du plugin.' }
+          $engineBytes = [IO.MemoryStream]::new()
+          $engineResource.CopyTo($engineBytes)
+          $engineResource.Dispose()
+          $engine = [Reflection.Assembly]::Load($engineBytes.ToArray())
+          $engineBytes.Dispose()
+          foreach ($script in 'migration/migrer.ps1', 'migration/lancer.ps1') {
+            if ($null -eq $plugin.GetManifestResourceStream($script)) { throw "Script de migration absent de la DLL du plugin : $script" }
+          }
+          $profile = $engine.GetManifestResourceStream('Endurance Manager Racing.streamDeckProfile')
           if ($null -eq $profile) { throw 'Profil Racing absent de la DLL du plugin.' }
           try {
             $actual = (Get-FileHash -InputStream $profile -Algorithm SHA256).Hash
-            $expected = (Get-FileHash -LiteralPath 'streamdeck/Endurance Manager FMT.streamDeckProfile' -Algorithm SHA256).Hash
+            $expected = (Get-FileHash -LiteralPath 'streamdeck/Endurance Manager Racing.streamDeckProfile' -Algorithm SHA256).Hash
             if ($actual -ne $expected) { throw 'Le profil Racing embarqué diffère du profil Stream Deck du dépôt.' }
           } finally {
             $profile.Dispose()
@@ -194,6 +199,53 @@ jobs:
             foreach ($e in $errors) { "::error file=$($f.Name)::ligne $($e.Extent.StartLineNumber) : $($e.Message)"; $bad++ }
           }
           if ($bad) { exit 1 }
+
+      - name: Migration des noms hors ligne (Windows PowerShell 5.1, comme chez les pilotes)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bad = 0
+          foreach ($f in @(Get-ChildItem src/migration/*.ps1)) {
+            $errors = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errors)
+            foreach ($e in $errors) { "::error file=$($f.Name)::ligne $($e.Extent.StartLineNumber) : $($e.Message)"; $bad++ }
+          }
+          $installer = ((Get-Content -LiteralPath 'src/Installer le plugin.cmd' -Raw -Encoding UTF8) -split '#\s*POWERSHELL\s*#')[1]
+          $errors = $null; [void][System.Management.Automation.Language.Parser]::ParseInput($installer, [ref]$null, [ref]$errors)
+          foreach ($e in $errors) { "::error file=Installer le plugin.cmd::ligne $($e.Extent.StartLineNumber) : $($e.Message)"; $bad++ }
+          if ($bad) { exit 1 }
+          # The engine and lancer.ps1 come out of the plugin's DLL, as the installer takes them.
+          $tool = Join-Path $env:RUNNER_TEMP 'outil'; New-Item -ItemType Directory -Force $tool | Out-Null
+          $plugin = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Resolve-Path 'src/bin/Release/EnduranceManager.SimHub.dll').Path))
+          foreach ($item in @(@('commands/EnduranceManager.Commands.dll', 'EnduranceManager.Commands.dll'), @('migration/lancer.ps1', 'lancer.ps1'))) {
+            $stream = $plugin.GetManifestResourceStream($item[0]); $file = [IO.File]::Create((Join-Path $tool $item[1])); $stream.CopyTo($file); $file.Dispose(); $stream.Dispose()
+          }
+          Copy-Item (Get-ChildItem "$env:USERPROFILE\.nuget\packages\newtonsoft.json\13.0.*\lib\net45\Newtonsoft.Json.dll" | Select-Object -First 1).FullName $tool
+          $engine = Join-Path $tool 'EnduranceManager.Commands.dll'
+          [void][Reflection.Assembly]::LoadFrom((Join-Path $tool 'Newtonsoft.Json.dll'))
+          $legacy = [Reflection.Assembly]::LoadFrom($engine).GetType('EnduranceManager.Commands.Legacy.LegacyNames')
+          $old = $legacy::RolePrefix + 'Voiture - Phares'
+          # A PUBLIC 0.4.7 configuration: one wheel button and one output on the engine's former role name.
+          $simhub = Join-Path $env:RUNNER_TEMP 'SimHub'; $common = Join-Path $simhub 'PluginsData\Common'
+          New-Item -ItemType Directory -Force $common | Out-Null
+          $mapper = Join-Path $common 'ControlMapperPlugin.GeneralSettingsV2.json'
+          $json = @{ OutputMode = 2; ControllerMappings = @(@{ ControllerMapping = @{ Buttons = @(@{ ButtonId = 3; TargetRole = $old }); AxisToButtons = @(); POVDirections = @() } });
+                     OutputMapping = @{ ControllerMapping = @{ Buttons = @(@{ ButtonId = 11; TargetRole = $old }); VirtualButtons = @(@{ TargetRole = $old }) } } } | ConvertTo-Json -Depth 8
+          [IO.File]::WriteAllText($mapper, $json)
+          [IO.File]::WriteAllText((Join-Path $common $legacy::SettingsFile), '{"Shortcuts":[],"VisibleCommands":["Key.Headlights"],"Prepared":[],"Reused":{}}')
+          $before = (Get-FileHash $mapper).Hash
+          $names = @("simhub=$simhub", "deck=$(Join-Path $env:RUNNER_TEMP 'deck')", "backup-root=$(Join-Path $env:RUNNER_TEMP 'sauvegardes')", 'no-guard')
+          foreach ($step in 'status', 'apply', 'apply', 'rollback') {
+            "== $step"
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $tool 'lancer.ps1') -Engine $engine $step @names
+            if ($LASTEXITCODE -ne 0) { throw "$step : code $LASTEXITCODE" }
+            if ($step -eq 'apply') {
+              $roles = (Get-Content $mapper -Raw | ConvertFrom-Json).OutputMapping.ControllerMapping.Buttons
+              if ($roles[0].TargetRole -ne 'EM - Voiture - Phares' -or $roles[0].ButtonId -ne 11) { throw 'Rôle de sortie mal migré.' }
+              if (-not (Test-Path (Join-Path $common 'EnduranceManagerCommandsPlugin.Settings.json'))) { throw 'Réglages du moteur non migrés.' }
+            }
+          }
+          if ((Get-FileHash $mapper).Hash -ne $before) { throw 'Retour arrière : Control Mapper différent de l''original.' }
+          'Migration, deuxième passage et retour arrière : OK'
 
       - name: Préparer le zip
         id: zip
@@ -410,7 +462,7 @@ jobs:
           import base64, json, zipfile
           from pathlib import Path
           expected = {'TC','CoupureTC','GlisseTC','ABS','Carto','Migration','AntiroulisAV','AntiroulisAR','Repartition'}
-          with zipfile.ZipFile('streamdeck/Endurance Manager FMT.streamDeckProfile') as z:
+          with zipfile.ZipFile('streamdeck/Endurance Manager Racing.streamDeckProfile') as z:
               assert z.testzip() is None
               root_path, = (name for name in z.namelist()
                             if name.startswith('Profiles/') and name.count('/') == 2 and name.endswith('/manifest.json'))
@@ -432,7 +484,7 @@ jobs:
                           if action.get('Name') == 'demande-stand':
                               assert len(states) == 3
                               assert all(not s.get('RichLabel') for s in states)
-                              assert states[0]['OnPress']['ControlMapperRoleName'] == "FMT - Voiture - Demande d'arrêt"
+                              assert states[0]['OnPress']['ControlMapperRoleName'] == "EM - Voiture - Demande d'arrêt"
                               for s, label in zip(states, ['—', 'ON', 'OFF']):
                                   svg = base64.b64decode(s['ButtonRenderer']['IconStyle']['Image']).decode()
                                   assert '>' + label + '</text>' in svg
@@ -441,7 +493,7 @@ jobs:
                               pit_key_checked = True
                           if action.get('Name') == 'wipers':
                               assert len(states) == 5
-                              assert states[0]['OnPress']['ControlMapperRoleName'] == 'FMT - Voiture - Essuie-glace'
+                              assert states[0]['OnPress']['ControlMapperRoleName'] == 'EM - Voiture - Essuie-glace'
                               assert all(not s.get('RichLabel') for s in states)
                               for s, label in zip(states, ['—', 'AUTO', 'OFF', 'LENT', 'RAPIDE']):
                                   svg = base64.b64decode(s['ButtonRenderer']['IconStyle']['Image']).decode()
@@ -470,7 +522,7 @@ jobs:
         with:
           name: streamdeck-profile-${{ github.sha }}
           path: |
-            streamdeck/Endurance Manager FMT.streamDeckProfile
+            streamdeck/Endurance Manager Racing.streamDeckProfile
             streamdeck/apercu.png
       - name: Ranger le profil généré sur la branche
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
@@ -479,7 +531,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add 'streamdeck/Endurance Manager FMT.streamDeckProfile' streamdeck/apercu.png
+          git add 'streamdeck/Endurance Manager Racing.streamDeckProfile' streamdeck/apercu.png
           git diff --cached --quiet && exit 0
           git commit -m 'Régénérer le profil Stream Deck [skip ci]'
           git push origin "HEAD:refs/heads/$HEAD_REF"
