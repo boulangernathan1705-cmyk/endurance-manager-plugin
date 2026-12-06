@@ -89,7 +89,7 @@ namespace EnduranceManager.SimHub.Replay
                     if (driving) Guard("LiveShare.Frame", () => live.Frame(s));
                     if (driving && tick % 10 == 0)
                     {
-                        Guard("Course.Update", () => run.Course.Update(buffer, s, recorder.Current, service ?? api.Service, menu, game, api.Refuel, null, null));
+                        Guard("Course.Update", () => run.Course.Update(buffer, s, recorder.Current, service ?? api.Service, menu, game, api.Refuel, null));
                         Guard("LiveShare", () =>
                         {
                             string message = live.Message(buffer, s, recorder, api, run.Computed);

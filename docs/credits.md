@@ -3,24 +3,23 @@
 Ce que le plugin utilise sans l'avoir créé, d'où ça vient et sous quelles conditions. Un crédit ou une licence n'est
 jamais une anomalie du contrôle d'identité.
 
-| Source | Ce qui est utilisé | Où dans le code | Licence / conditions | Crédit visible |
-| --- | --- | --- | --- | --- |
-| Lovely Sim Racing, `lovely-car-data` | Régime de passage par rapport (fiches voiture), téléchargé à l'usage, gardé en cache | `src/LovelyData.cs` seulement (types neutres `src/TrackCarData.cs`) | CC BY-NC-SA 4.0 (indiquée dans le README du dépôt) : citer, pas d'usage commercial, partage dans les mêmes conditions | Écran Assistance › Diagnostic |
-| Lovely Sim Racing, `lovely-track-data` | Virages, lignes droites, temps de pénalité et d'arrêt par catégorie | idem | À confirmer sur le dépôt (aucune licence trouvée dans la copie consultée le 06/12/2026) ; mêmes précautions que pour les voitures | idem |
-| Le Mans Ultimate (Studio 397) | Mémoire partagée `LMU_Data` et API locale du jeu | `Live.cs`, `LmuApi.cs`, `GameApi.cs`… | Données du jeu lues sur le PC du pilote | — |
-| LMU Drive (application tierce) | **Idées seulement** : quelles valeurs afficher (chrono des arrêts, tours depuis la sortie, tour optimal et prévu, micro-secteurs, sortie des stands) et quelles valeurs de la mémoire du jeu lire | `Computed.cs` (notre code, écrit à la 2.5.0), `Telemetry.cs`, `Live.cs` | Aucun code repris d'après les commentaires d'origine (« notre propre code »). Les décalages des structures du jeu ont été « vérifiés contre LMU.Data.Base » (`Live.cs`) : origine de cette référence à confirmer par Nathan (voir ci-dessous) | Mentions gardées dans le code |
-| Ancien plugin compagnon de Nathan (0.5) | Moteur de commandes (Black box sur boutons) | `src/commands/` | Code de Nathan, retrouvé en décompilant sa propre DLL (23/11/2026, ILSpy) faute de sources | — |
-| SimHub | SDK des plugins | façade `reference/` (jamais livrée) | SDK de SimHub | — |
+| Source | Ce qui est utilisé | Où dans le code | Licence / conditions |
+| --- | --- | --- | --- |
+| Le Mans Ultimate (Studio 397) | Mémoire partagée `LMU_Data`, API locale et classement en direct du jeu | `Live.cs`, `LmuApi.cs`, `GameApi.cs`, `Standings.cs`… | Données du jeu lues sur le PC du pilote. Positions en mémoire : voir `telemetrie-lmu.md` |
+| pyLMUSharedMemory, « LMU.Data.Base » | Positions de données en mémoire seulement (aucun code) | `Live.cs` | Origine et licence non confirmées : `telemetrie-lmu.md` |
+| LMU Drive (application tierce) | **Idées seulement** : quelles valeurs afficher (chrono des arrêts, tours depuis la sortie, tour optimal et prévu, micro-secteurs, sortie des stands) | `Computed.cs`, `Telemetry.cs`, `Live.cs` (notre code) | Aucun code repris ; mentions d'inspiration gardées dans le code |
+| NeoRed | Origine des chiffres de course (`Course.*`) : mêmes calculs, noms EM depuis la 0.5 (`neored.md`) | `Course.cs` | Aucun code ni nom repris |
+| Ancien plugin compagnon de Nathan (0.5) | Moteur de commandes (Black box sur boutons) | `src/commands/` | Code de Nathan, retrouvé en décompilant sa propre DLL (23/11/2026) |
+| SimHub | SDK des plugins, WebView2 de SimHub | façade `reference/` (jamais livrée) | SDK de SimHub |
+| Newtonsoft.Json | Lecture et écriture JSON | partout | MIT, fourni par SimHub |
 
-Changer de source de fiches circuit et voiture : écrire une autre classe `ITrackCarData` ; `Course.cs` ne change pas.
-Fiche absente (hors ligne, circuit ou voiture inconnus) : valeurs vides, rien d'autre. Fiche ancienne : la liste est
-relue chaque jour, une fiche chaque semaine ; sans connexion la copie gardée sert (état dans le journal).
+## Lovely Sim Racing (retiré le 06/12/2026)
 
-## Origine des références LMU Drive (étape 6)
-
-- `Computed.cs`, `Telemetry.cs`, `Live.cs` citent LMU Drive comme **inspiration** (les mêmes chiffres), avec notre code.
-  Ces mentions restent : elles disent d'où vient l'idée, ce n'est ni une dépendance ni du code repris.
-- Point ouvert : « LMU.Data.Base » (`Live.cs`, disposition `LMUWheel`, `LMUCarTelemetry`, pack 4) est la référence qui a servi
-  à vérifier les décalages en mémoire. Si c'est une bibliothèque de LMU Drive (lue ou décompilée), seules des positions de
-  données en ont été tirées, pas de code ; si c'est la définition officielle de la mémoire partagée de LMU, rien à créditer
-  au-delà du jeu. À trancher par Nathan, puis noter ici.
+De la 0.4.x au 06/12/2026, le plugin téléchargeait les fiches `lovely-track-data` et `lovely-car-data`
+(Lovely Sim Racing, licence CC BY-NC-SA 4.0 indiquée dans leurs README) pour 8 chiffres de course : nom de fichier
+du circuit, nombre de virages, virage en cours (nom et numéro), temps de référence drive-through, stop-and-go et
+arrêt, régime de passage par rapport. Décision de Nathan : plus de dépendance à Lovely. Aucun consommateur trouvé
+(écrans, mur, black box, Stream Deck, site) ; aucune donnée native LMU ou SimHub équivalente ; les 8 noms sont
+retirés, sans valeur de remplacement. Aucune donnée Lovely n'a été copiée dans le plugin. L'ancien cache
+(`%LOCALAPPDATA%\EnduranceManager\Combos\lovely`) est effacé au démarrage (`LovelyCacheCleanup.cs`, seulement les
+fichiers que le plugin y écrivait). Ce qui manque pour la stratégie des stands : `donnees-stands.md`.

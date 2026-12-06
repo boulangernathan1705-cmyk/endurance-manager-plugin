@@ -117,9 +117,6 @@ namespace EnduranceManager.SimHub
         public string FinishStatus, PlayerCar, MenuStopGo;
         public int? PenaltiesDT, PenaltiesSG, PenaltiesTime, MenuStopGoIndex;
         public bool? DNF, DQ;
-        public string TrackFileName, SegmentName, SegmentNumber;
-        public int? Corners;
-        public double? TimeDriveThrough, TimeStopGo, TimePitStop, Redline;
         public int? BrakePressure, Mixture, RegenLevel;
         // Weather.* (forecast nodes of the session, the current one, time until each) and Session.* (its settings).
         public Dictionary<string, object> Weather = new Dictionary<string, object>(), Session = new Dictionary<string, object>();
@@ -271,14 +268,6 @@ namespace EnduranceManager.SimHub
                 ("Course.Seance.Disqualification", v => v.DQ),
                 ("Course.Stands.Menu.StopAndGo.Texte", v => v.MenuStopGo),
                 ("Course.Stands.Menu.StopAndGo.Index", v => v.MenuStopGoIndex),
-                ("Course.Piste.NomFichier", v => v.TrackFileName),
-                ("Course.Piste.NombreVirages", v => v.Corners),
-                ("Course.Piste.Segment.Nom", v => v.SegmentName),
-                ("Course.Piste.Segment.NumeroTexte", v => v.SegmentNumber),
-                ("Course.Stands.TempsReference.DriveThrough", v => v.TimeDriveThrough),
-                ("Course.Stands.TempsReference.StopAndGo", v => v.TimeStopGo),
-                ("Course.Stands.TempsReference.Arret", v => v.TimePitStop),
-                ("Course.Moteur.RegimeLimiteRapport_tr_min", v => v.Redline),
                 ("Course.Electronique.PressionFrein.Niveau", v => v.BrakePressure),
                 ("Course.Electronique.MelangeMoteur.Niveau", v => v.Mixture),
                 ("Course.Electronique.Hybride.RechargeNiveau", v => v.RegenLevel),
@@ -509,7 +498,7 @@ namespace EnduranceManager.SimHub
         // Once a second while driving: everything from the same copy of the game's memory, the session recorded so far
         // (its laps and stops), the game's service times and the pit menu.
         public void Update(byte[] b, Sample s, LiveSession session, ServiceTimes service, PitMenu menu, GameApi game, JObject refuel,
-            Standings standings, ITrackCarData sheets)
+            Standings standings)
         {
             var view = new CourseView
             {
@@ -645,7 +634,7 @@ namespace EnduranceManager.SimHub
 
             ReadMenu(view, menu, s, service);
             try { ReadApi(view, game, refuel, s); } catch (Exception failure) { Report.Error("Course.ReadApi", failure); }
-            try { ReadMore(view, game, refuel, s, standings, sheets, fraction); } catch (Exception failure) { Report.Error("Course.ReadMore", failure); }
+            try { ReadMore(view, game, refuel, s, standings); } catch (Exception failure) { Report.Error("Course.ReadMore", failure); }
             View = view;
         }
 
@@ -789,9 +778,9 @@ namespace EnduranceManager.SimHub
             }
         }
 
-        // The game's live standings (penalties by kind, finish status), the setup screen, the track and car sheets,
+        // The game's live standings (penalties by kind, finish status), the setup screen
         // and the stop's length as NeoRed gives it (the game's estimate of the stop as set).
-        static void ReadMore(CourseView view, GameApi game, JObject refuel, Sample s, Standings standings, ITrackCarData sheets, double fraction)
+        static void ReadMore(CourseView view, GameApi game, JObject refuel, Sample s, Standings standings)
         {
             view.PlayerCar = standings?.Player?.VehicleName ?? s.Car;
             if (standings?.Player is Standings.Line me)
@@ -814,26 +803,6 @@ namespace EnduranceManager.SimHub
             view.Mixture = Value("VM_ENGINE_MIXTURE");
             view.RegenLevel = Value("VM_REGEN_LEVEL");
 
-            // The track: the turn or straight the car is in (by the share of the lap), and the times lost to a penalty
-            // or a stop for the car's category (« hyper », « lmp2 », « gt3 »…).
-            var track = sheets?.Track;
-            if (track != null)
-            {
-                view.TrackFileName = track.Name;
-                view.Corners = track.Corners;
-                var turn = track.Turns.FirstOrDefault(t => t.Contains(fraction));
-                var straight = track.Straights.FirstOrDefault(t => t.Contains(fraction));
-                view.SegmentNumber = turn != null ? turn.Number : "Unknown";
-                view.SegmentName = turn?.Name ?? (turn != null ? "Turn " + turn.Number : straight?.Name ?? "Unknown");
-                string cls = (s.Class ?? "").ToLowerInvariant();
-                var times = track.Times.FirstOrDefault(p => cls.StartsWith(p.Key) || cls.Contains(p.Key));
-                view.TimeDriveThrough = times.Key != null ? times.Value.DriveThrough : null;
-                view.TimeStopGo = times.Key != null ? times.Value.StopGo : null;
-                view.TimePitStop = times.Key != null ? times.Value.PitStop : null;
-            }
-            // The car: the shift light's last step for the gear engaged (« R », « N », « 1 »…).
-            string gear = s.Gear < 0 ? "R" : s.Gear == 0 ? "N" : s.Gear.ToString();
-            view.Redline = sheets?.Car != null && sheets.Car.Redline.TryGetValue(gear, out double rpm) ? rpm : (double?)null;
         }
 
         // The pit menu as set, and how long the stop it asks would last with the game's service times: the jobs done

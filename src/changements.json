@@ -17,6 +17,11 @@
       "page": "relais"
     },
     {
+      "type": "mieux",
+      "text": "Plus aucun téléchargement chez Lovely Sim Racing : les 8 chiffres de course tirés de ses fiches (virages, temps de référence des stands, régime par rapport) sont retirés, l'ancien cache est effacé.",
+      "page": "relais"
+    },
+    {
       "type": "corrige",
       "text": "Redémarrage SimHub : confirmation de l'assistant externe, arrêt complet vérifié et journal de chaque étape.",
       "page": "maj"

@@ -1,5 +1,6 @@
 // Données en direct : pendant que le pilote roule, LMU publie son état dans la mémoire partagée « LMU_Data »
-// (offsets de pyLMUSharedMemory, repris de l'ancien plugin retiré en v1.51) : par tour, l'usure, les températures
+// (offsets de pyLMUSharedMemory, repris de l'ancien synchroniseur retiré en v1.51 ; référence officielle :
+// Support\SharedMemoryInterface\SharedMemoryInterface.hpp du jeu ; sources et statut : docs/telemetrie-lmu.md) : par tour, l'usure, les températures
 // et les pressions des pneus, la gomme, les freins, la vitesse max, le carburant en litres, l'énergie virtuelle,
 // la pluie et l'humidité de la piste, les temps des trois secteurs ; chaque arrêt aux stands décomposé ; et la trace du
 // meilleur tour propre de la séance (position, vitesse, pédales, pneus, hauteur, dix points par seconde) pour l'analyse du
@@ -22,7 +23,7 @@ namespace EnduranceManager.SimHub
         public double Spread, Ride;
         // The tread's three temperatures as the game's tyre screen shows them (°C): inner, middle, outer side.
         public double TreadIn, TreadMid, TreadOut;
-        // Plugin 2.5, what LMU Drive reads of each wheel (LMU's own wheel layout, LMU.Data.Base LMUWheel): the rubber's inner
+        // Plugin 2.5, what LMU Drive reads of each wheel (LMU's own wheel layout, « LMUWheel » in the reference named LMU.Data.Base, origin unconfirmed: docs/telemetrie-lmu.md): the rubber's inner
         // layer under the tread (inner, middle, outer side, °C), the temperature the compound works best at (°C, 0 unknown),
         // the compound on this wheel (the game's index and type: a mixed set shows), a puncture, a lost wheel, the
         // camber (degrees), the load on the tyre (N), its grip used (0 to 1), the brake line pressure (0 to 1) and how
@@ -191,7 +192,7 @@ namespace EnduranceManager.SimHub
             s.ABS = b[t + 756]; s.ABSMax = b[t + 757]; s.MotorMap = b[t + 758]; s.MotorMapMax = b[t + 759]; s.Migration = b[t + 760]; s.MigrationMax = b[t + 761];
             s.AntiSwayFront = b[t + 762]; s.AntiSwayFrontMax = b[t + 763]; s.AntiSwayRear = b[t + 764]; s.AntiSwayRearMax = b[t + 765];
             s.TrackLimitsSteps = b[t + 767]; s.Regen = F32(b, t + 768); s.GapAhead = F32(b, t + 780); s.GapBehind = F32(b, t + 784);
-            // LMUCarTelemetry after the gaps and the settings (offsets checked against LMU.Data.Base, pack 4).
+            // LMUCarTelemetry after the gaps and the settings (offsets checked against the reference named LMU.Data.Base, pack 4; origin unconfirmed, docs/telemetrie-lmu.md).
             s.ImpactET = F64(b, t + 552); s.ImpactForce = F64(b, t + 560); s.EngineTorque = F64(b, t + 592);
             s.PitLimiter = b[t + 604] != 0; s.LimiterAvailable = b[t + 656] != 0; s.AntiStall = b[t + 657] != 0; s.Boost = F64(b, t + 672);
             s.MotorTorque = F64(b, t + 712); s.MotorRpm = F64(b, t + 720); s.MotorTemp = F64(b, t + 728); s.MotorWater = F64(b, t + 736); s.MotorState = b[t + 744];

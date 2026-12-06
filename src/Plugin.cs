@@ -166,12 +166,11 @@ namespace EnduranceManager.SimHub
         // Our own calculations after LMU Drive's ideas (Computed.cs): pit timing and out-laps per car, optimal and predicted lap.
         public Computed Computed { get; } = new Computed();
         readonly SessionReview review = new SessionReview();
-        // The game's live standings (penalties by kind, finish status) and the track and car sheets (LovelyData.cs).
+        // The game's live standings (penalties by kind, finish status).
         Standings standings;
         volatile object wallTraffic;
         readonly LiveShare.TrafficFieldCache trafficField = new LiveShare.TrafficFieldCache();
         readonly PenaltyTracker penalties = new PenaltyTracker();
-        ITrackCarData sheets;
         string home;
         // What the game is doing, for the settings screen: closed, in the menus, or on track.
         public volatile string GameState = "closed";
@@ -307,7 +306,8 @@ namespace EnduranceManager.SimHub
                 if (retiredRaceDash) this.SaveCommonSettings("GeneralSettings", Settings);
                 if (displayDispatcher != null) Displays = new DisplayManager(this, displayDispatcher);
             } catch (Exception e) { Settings.Displays = new DisplayAssignment[0]; EnduranceManager.SimHub.Report.Error("Configuration écrans", e); }
-            sheets = new LovelyData(home);
+            // The copies of Lovely Sim Racing's sheets kept by 0.4.x (no longer used): removed, nothing else touched.
+            ThreadPool.QueueUserWorkItem(_ => LovelyCacheCleanup.Remove(home));
             // The game's live standings are for the race figures only: listened to while they are wanted.
             standings = new Standings(() => Reading && (courseWanted || Settings.CommandsOn || (Settings.Wall && wallSeen.Now)) && GameState == "track", Path.Combine(home, "api", "ws-LiveStandings.json"));
             standings.Start();
@@ -975,7 +975,7 @@ namespace EnduranceManager.SimHub
                             if (driving && murLocal) Perf.End(tick % 10 == 0 ? "5 mur local (complet)" : "5 mur local (entrées)", perfPart);
                             perfPart = Perf.Begin();
                             // The race figures while a dash reads them (with their module on) or the black box shows.
-                            if (driving && course && tick % 10 == 0) try { Course.Update(buffer, sample, recorder.Current, api.Service, Menu, Game, api.Refuel, standings, sheets); } catch (Exception e) { EnduranceManager.SimHub.Report.Error("Course", e); }
+                            if (driving && course && tick % 10 == 0) try { Course.Update(buffer, sample, recorder.Current, api.Service, Menu, Game, api.Refuel, standings); } catch (Exception e) { EnduranceManager.SimHub.Report.Error("Course", e); }
                             if (driving && course && tick % 10 == 0) Perf.End("6 chiffres de course", perfPart);
                             // Every half second while the wheel's screen shows « Arrêt aux stands », every 2 s for the
                             // figures. A change from the wheel is read back at once anyway (BlackBox, BlackBoxDash.cs).
@@ -987,12 +987,6 @@ namespace EnduranceManager.SimHub
                             {
                                 bool standing = sample.InPits && sample.Speed < 1;
                                 ThreadPool.QueueUserWorkItem(_ => Game.Read(standing));
-                            }
-                            // The track and car sheets for the ones being driven, looked at every 30 s (TrackCarData.cs).
-                            if (driving && course && tick % 300 == 150 && !sheets.Busy)
-                            {
-                                string trackId = Text("DataCorePlugin.GameData.TrackId"), carId = Text("DataCorePlugin.GameData.CarId"), track = sample.Track;
-                                ThreadPool.QueueUserWorkItem(_ => sheets.Load(trackId, track, carId));
                             }
                             // The game's answers not used yet, kept once per SimHub run on track and stopped in the pits.
                             if (driving && tick % 600 == 300) ThreadPool.QueueUserWorkItem(_ => ApiSamples.Take(home, "piste"));

@@ -1,4 +1,4 @@
-// Les tests : pour chaque séance de fixtures/, la mémoire de LMU refaite (Synth), rejouée dans le plugin (Replayer),
+﻿// Les tests : pour chaque séance de fixtures/, la mémoire de LMU refaite (Synth), rejouée dans le plugin (Replayer),
 // puis comparée à ce que le plugin avait vraiment envoyé ce jour-là : mêmes tours, mêmes arrêts, mêmes chiffres.
 // Ensuite le mur : les messages du plugin passent par le salon (room-bridge.mjs, le code du site) et arrivent au mur
 // dans SimHub (Wall), dont on vérifie les cases.
@@ -161,7 +161,7 @@ namespace EnduranceManager.SimHub.Replay
             var all = props.ToDictionary(p => p.Name, p => p.Get, StringComparer.OrdinalIgnoreCase);
             var view = new CourseView { AeroDamage = 273.4, AeroDamageRaw = 2.734, FuelAvg5 = 0, VeAvg5 = 4.2 };
             bool ok = all.Count == props.Length
-                && props.Length == 316 && props.All(p => p.Name.StartsWith("Course.", StringComparison.Ordinal))
+                && props.Length == 308 && props.All(p => p.Name.StartsWith("Course.", StringComparison.Ordinal))
                 && Equals(all["Course.Degats.Aerodynamique.ValeurAPI"](view), 2.734)
                 && Equals(all["Course.Degats.Aerodynamique.ValeurHistoriqueX100"](view), 273.4)
                 && all["Course.Degats.Aerodynamique.ValeurAPI"](new CourseView()) == null
@@ -215,7 +215,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & BlackBoxReferenceChecks.Run() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitCaptureChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run() & MigrationChecks.Run() & TrackCarDataChecks.Run();
+            bool allOk = CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & BlackBoxReferenceChecks.Run() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitCaptureChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run() & MigrationChecks.Run() & IndependenceChecks.Run();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);
@@ -241,6 +241,8 @@ namespace EnduranceManager.SimHub.Replay
         // The race figures (Course.*) over the whole replay, compared with the fingerprints recorded before the 0.5 clean-up
         // (NeoRed names removed): same names, same values, once a second. EM_EMPREINTES=1 writes them again (only after
         // a change of values that is wanted and checked).
+        // Removed on purpose since (lines taken out of the files by hand, nothing else rewritten): the 8 names fed by Lovely's
+        // sheets (IndependenceChecks.RetiredCourseNames, docs/credits.md), 316 → 308.
         static void CourseValues(string fixture, Run run, Report report)
         {
             string name = Path.GetFileNameWithoutExtension(fixture) + ".course.json";

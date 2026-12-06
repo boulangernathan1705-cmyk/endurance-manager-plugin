@@ -65,10 +65,7 @@ Envoie les séances Le Mans Ultimate d'un pilote à la fiche mémo de son équip
   (chiffres, textes, type de pneu, pressions en kPa, bar et psi). `GameInfos.PitState` est le texte du jeu (`EXITING`…).
 - reprend, depuis la 2.2.0, tous les noms de NeoRed qu'un dash lit : pénalités par type et statut d'arrivée
   (`Race.Player.*`, `GameInfos.isDNF`/`isDQ`), lus sur le classement en direct du jeu (`Standings.cs`, WebSocket
-  `localhost:6398`, son propre fil, une réponse toutes les 2 s) ; virage en cours, nombre de virages, temps de
-  drive-through, de stop-and-go et d'arrêt (`Track.*`) et régime de passage du rapport engagé (`Redline.PerGear`), pris
-  dans les fiches circuit et voiture de Lovely sur GitHub (`LovelyData.cs`, via `TrackCarData.cs`, gardées dans
-  `Combos\lovely`) ; pression de frein, mélange et régénération du réglage (`Extended.VM_*`, écran de setup lu une
+  `localhost:6398`, son propre fil, une réponse toutes les 2 s) ; pression de frein, mélange et régénération du réglage (`Extended.VM_*`, écran de setup lu une
   fois par séance voiture arrêtée) ; ligne stop-and-go du menu (`Pit.StopAndGo`) et les anciens noms (`FuelRatio`,
   `Energy.Fuel.LiterPerLap`, `PitMenu.ReplaceBrakes`). `Pit.StopLength` est désormais, comme chez NeoRed, la durée
   de l'arrêt réglé selon le jeu.
@@ -145,8 +142,7 @@ les fichiers de résultats XML.
 - Rien dans la boucle de SimHub (`DataUpdate` est vide) : la lecture tourne sur son propre fil, en priorité basse,
   dix fois par seconde, et dort le reste du temps. Chaque lecture est une seule copie de la mémoire du jeu (325 Ko).
 - Ce qu'aucun écran ne montre n'est pas calculé (`Watched.cs`, 23/11/2026) : un écran compte comme ouvert 3 s après
-  sa dernière lecture d'une propriété du plugin. Chiffres de course (`Course.cs`, classement en direct, `GameApi.cs`,
-  Lovely) : seulement si un dash les lit (avec Overlay relais ou Mur des stands actif) ou si la black box est affichée.
+  sa dernière lecture d'une propriété du plugin. Chiffres de course (`Course.cs`, classement en direct, `GameApi.cs`) : seulement si un dash les lit (avec Overlay relais ou Mur des stands actif) ou si la black box est affichée.
   Black box : pages calculées seulement dash affiché ; Relatif recalculé seulement quand le jeu publie de nouveaux écarts
   (horloge du scoring, environ 5 fois par seconde) ; menu des stands lu 2 fois par seconde seulement sur la page
   « Arrêt aux stands », toutes les 2 s sinon. Mur local : préparé seulement s'il est affiché. Partage équipe : rien

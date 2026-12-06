@@ -31,7 +31,7 @@ tant que l'un de ces deux modules ou le partage avec l'équipe est actif.
   `http://localhost:6397`, lecture seule), `Standings.cs` (WebSocket `ws://localhost:6398`). Fiables, validés en piste.
 - Écran : `SettingsControl.cs` (onglets Général / Pour moi / Avec mon équipe), `Guide.cs` (parcours guidé au premier
   lancement), `Theme.cs` (couleurs du site).
-- `Update.cs` (mise à jour), `Tape.cs` (enregistreur de séance), `TrackCarData.cs` + `LovelyData.cs` (fiches circuit/voiture, source Lovely Sim Racing, voir `credits.md`).
+- `Update.cs` (mise à jour), `Tape.cs` (enregistreur de séance), `LovelyCacheCleanup.cs` (efface l'ancien cache Lovely des 0.4.x, voir `credits.md`).
 
 ## État au 22/11/2026 (version 0.1.0)
 
