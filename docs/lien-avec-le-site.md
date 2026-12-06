@@ -10,7 +10,7 @@ garde tout le côté serveur. Ce dépôt ne contient que le plugin.
   `EMCOMBO1 <adresse du site> <clé de 64 caractères> EMCOMBO1` (`Sync.cs`, `LinkCode`). Le plugin le détecte aussi dans
   le presse-papiers.
 - Chaque appel envoie `Authorization: Bearer <clé>`. Le 401 suspend la file de cette liaison. Le 403 et les échecs temporaires la conservent pour un nouvel essai.
-- Module du site : `combos` (privé, équipe FMT). Côté site : `server/combos.mjs`.
+- Module du site : `combos` (privé, équipe de Nathan). Côté site : `server/combos.mjs`.
 
 ## Routes utilisées
 

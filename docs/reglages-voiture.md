@@ -1,28 +1,27 @@
 # Réglages voiture en course et Black box sur boutons
 
-## Black box sur boutons (FMT companion)
+## Black box sur boutons (moteur de commandes)
 
-- FMT companion = plugin SimHub de Nathan (`FMTCompanionPlugin`). Son code a été retrouvé le 23/11/2026 en décompilant
-  la DLL 0.5 (ILSpy) : il est dans `src/fmt/` (projet `FmtCompanion.csproj`, version 0.6.0), compilé par la CI. Depuis 0.6.0 :
-  plus de lecture du menu en boucle (il prend celle du plugin, `Companion.Offer`), plus de recherche de LMU toutes les 10 s.
-- Elle est **dans la DLL du plugin** (ressource `fmt/FMTCompanion.dll`) : la mise à jour du plugin la donne à chaque
-  pilote, rien à installer à part. Au lancement, module activé, `Companion.Unpack` l'écrit dans
+- Le moteur de commandes est l'ancien plugin compagnon de Nathan, intégré : code retrouvé le 23/11/2026 en décompilant
+  sa DLL 0.5 (ILSpy), aujourd'hui dans `src/commands/` (projet `EnduranceManager.Commands.csproj`, version 0.7.0,
+  classe `EnduranceManagerCommandsPlugin`), compilé par la CI. Noms, migration et compatibilité : `docs/identite-em.md`.
+- Il est **dans la DLL du plugin** (ressource `commands/EnduranceManager.Commands.dll`) : la mise à jour du plugin le
+  donne à chaque pilote, rien à installer à part. Au lancement, module activé, `CommandEngine.Unpack` l'écrit dans
   `SimHub\EnduranceManager\` (ou `%LOCALAPPDATA%\EnduranceManager\` si le dossier de SimHub demande les droits admin).
-- `Companion.cs` la charge telle quelle (`Assembly.LoadFrom` depuis ce fichier), lui
-  passe `Init` / `DataUpdate` / `End`, et affiche son écran WPF dans l'onglet du module. L'installeur déplace un
-  `FMTCompanion.dll` installé seul dans ce dossier (jamais deux fois dans SimHub).
-- Comment FMT companion agit : le menu des stands est **écrit par l'API LMU** (`GET rest/garage/PitMenu/receivePitMenu`,
+- `CommandEngine.cs` le charge (`Assembly.LoadFrom` depuis ce fichier), lui passe `Init` / `DataUpdate` / `End`.
+  L'installeur met de côté une ancienne copie installée seule dans SimHub (jamais deux fois).
+- Comment le moteur agit : le menu des stands est **écrit par l'API LMU** (`GET rest/garage/PitMenu/receivePitMenu`,
   puis `POST` du menu complet à `rest/garage/PitMenu/loadPitMenu`, puis relecture). Les réglages voiture (TC, ABS, map
   moteur, répartition, migration, barres, régén…) = commandes LMU reliées (« Préparer LMU », colonne secondaire de LMU)
   à des boutons de sortie vJoy ou d'une clé bridge SimHub, déclenchés par des rôles du Control Mapper
-  « FMT - <famille> - <commande> ».
+  « EM - <famille> - <commande> ».
 - Nathan n'utilise plus vJoy mais une clé USB bridge SimHub ; beaucoup de pilotes en ont une. Le plugin doit marcher
   avec les deux : passer par les rôles du Control Mapper le permet.
-- **Sa page dans l'écran du plugin** (maquette validée le 23/11/2026, `maquettes/black-box-boutons/`) : `CompanionPage.cs`
+- **Sa page dans l'écran du plugin** (maquette validée le 23/11/2026, `maquettes/black-box-boutons/`) : `CommandsPage.cs`
   refait son écran dans la page web (état LMU / Control Mapper / sortie, 3 étapes, commandes à cocher par Stand /
   Voiture / Caméra / Poste avec Tester, Préparer LMU, Annuler, Control Mapper, profil Stream Deck, sauvegarde, lecture
-  seule après une mise à jour de LMU). Comme son code source est perdu, la page lui parle **par réflexion**, avec les
-  mêmes appels que son propre écran (`CompanionControl`, relu dans sa DLL) : `SetCommandVisible`, `Mapper.Test`,
+  seule après une mise à jour de LMU). La page lui parle **par réflexion** (assemblage à part), avec les
+  mêmes appels que son propre écran (`CommandsControl`) : `SetCommandVisible`, `Mapper.Test`,
   `Preparer.Prepare` (commandes LMU cochées), `Preparer.Undo`, `Mapper.OpenMapper`, `ExportStreamDeckProfile`,
   `BackupMapping`, `AcknowledgeLmuVersion`, `Service.EnableWrites`, `SelfCheck`, `Preparer.State`. Les lignes ne sont
   demandées que quand la page est ouverte (`/etat?bb=1`). Son ancien écran reste dans « Plus » en secours.
@@ -46,14 +45,14 @@
   `loadPitMenu` puis relu, comme les profils). Comme dans la black box du jeu (essai de Nathan) : les choix font le
   tour dans les deux sens, « Pneus » règle les 4 roues, la valeur s'affiche dès l'appui (envoi à part, le dernier
   menu voulu seulement). Une ligne changée ailleurs
-  (bouton FMT companion, black box du jeu) amène le curseur sur elle. **Retirer + et − des commandes MFD de LMU** sur
+  (bouton du moteur de commandes, black box du jeu) amène le curseur sur elle. **Retirer + et − des commandes MFD de LMU** sur
   les mêmes boutons, sinon un appui change la valeur deux fois.
 - Les mêmes six en **rôles du Control Mapper** (`BlackBoxRoles.cs`, demande de Nathan : « Contrôles et événements »
   marche mal) : « EM - Black box - Monter / Descendre / Page suivante / Page precedente / Plus / Moins », créés au
-  lancement quand Black box sur boutons est activé, comme ceux de FMT companion (bouton virtuel `VirtualButtonMap` de
+  lancement quand Black box sur boutons est activé, comme ceux du moteur de commandes (bouton virtuel `VirtualButtonMap` de
   la sortie du Control Mapper, `SaveSettings`, lu dans sa DLL). Un appui arrive par `InputPressed`
-  (« ControlMapperPlugin.<rôle> »). Tout par réflexion ; jamais « FMT » au début (FMT companion retire les rôles FMT
-  qu'il ne connaît pas). Leur état : propriété `BlackBox.Roles`. À vérifier dans le vrai SimHub.
+  (« ControlMapperPlugin.<rôle> »). Tout par réflexion ; ces rôles ne sont jamais dans la carte du moteur (`RoleMap`), qui ne retire que les
+  siens. Leur état : propriété `BlackBox.Roles`. À vérifier dans le vrai SimHub.
 - Toucher : boutons transparents de Dash Studio (`ButtonItem`, `TriggerAction` = « EnduranceManagerPlugin.<action> »,
   format lu dans Lovely Dashboard sur le PC de Nathan). Dash Studio ne connaît que le toucher, pas le glissé, et des
   boutons superposés partent tous ensemble : aucune zone ne se chevauche. Une autre ligne touchée est choisie (actions
@@ -70,9 +69,9 @@
 - Étape 2 (faite, PR #14, accord de Nathan sur les pages le 23/11) : les 7 pages du jeu dans son ordre (Relatif, Séance,
   Chrono, Pneus, Carburant, Électronique, Arrêt aux stands), icônes dans la barre de titre, ◂ ▸ font le tour
   (`BlackBoxPages.cs`). Boutons par page, comme la black box du jeu (Nathan) :
-  - Électronique : ▲ ▼ changent de ligne, − + envoient les commandes de FMT companion (`TC.Next`, `Bias.Forward`…,
+  - Électronique : ▲ ▼ changent de ligne, − + envoient les commandes du moteur (`TC.Next`, `Bias.Forward`…,
     comme son bouton « Tester » ; ses ids sont `Key.TC.Next`…, trouvés avec ou sans `Key.`) : il faut avoir fait
-    « Préparer LMU » dans FMT companion. Pas de passage par l'API du jeu : aucune adresse connue pour ces réglages. Seuls les réglages que la
+    « Préparer LMU » dans Black box sur boutons. Pas de passage par l'API du jeu : aucune adresse connue pour ces réglages. Seuls les réglages que la
     voiture a sont listés.
   - Chrono : − + passent de Delta à Secteur à Split ; ▲ ▼ de Timing à Relatif. Comme les captures de Nathan :
     Secteur = temps à la fin de chaque secteur, Split = temps de chaque secteur, toujours « 0:33.396 ». Timing :
@@ -95,9 +94,9 @@
   crevée ou perdue sur la page Pneus.
 
 - « Préparer LMU » (23/11, PC de Nathan) : LMU ne voit que 128 boutons sur la sortie Bridge SimHub (id LMU = bouton + 32) ;
-  Nathan en avait 126 pris, dont ~20 en double (ses rôles « TC + »… en Principal et ceux de FMT en Secondaire). Désormais
+  Nathan en avait 126 pris, dont ~20 en double (ses rôles « TC + »… en Principal et ceux du moteur en Secondaire). Désormais
   une commande déjà reliée dans LMU à un bouton du pilote (rôle à lui, n'importe quelle colonne) n'a plus besoin de
-  bouton : FMT appuie sur ce rôle (`Settings.Reused`). Les profils lisent aussi les rôles des boutons de sortie (le
+  bouton : le moteur appuie sur ce rôle (`Settings.Reused`). Les profils lisent aussi les rôles des boutons de sortie (le
   Control Mapper ne donnait aucun rôle chez Nathan : « Boutons introuvables »).
 
 ## Réglages voiture en course (profils)
@@ -118,18 +117,19 @@
 - Le popup (`src/ProfilePopup.cs`) : petite fenêtre toujours au premier plan, que le clic traverse et qui ne prend pas le
   focus du jeu (visible au-dessus de LMU en fenêtré sans bordure). « Placer le popup » sur l'onglet la fait glisser, la
   place est gardée. Mêmes textes pour les dashs : `Profils.Popup`, `.Titre`, `.Lignes`, `.Aide`, `.Confirmer`.
-- Appliquer (choix A de Nathan, 24/11/2026) : **une seule méthode**, la commande de FMT companion (`CompanionPage.Send`,
-  ids `TC.Next`… comme la page Électronique). FMT sait sur quel bouton LMU écoute (le sien, ou celui du pilote réutilisé
-  par « Préparer LMU ») et le tient 200 ms. Avant, le plugin appuyait sur les rôles du Control Mapper (60 ms) : un rôle FMT
+- Appliquer (choix A de Nathan, 24/11/2026) : **une seule méthode**, la commande du moteur (`CommandsPage.Send`,
+  ids `TC.Next`… comme la page Électronique). Le moteur sait sur quel bouton LMU écoute (le sien, ou celui du pilote réutilisé
+  par « Préparer LMU ») et le tient 200 ms. Avant, le plugin appuyait sur les rôles du Control Mapper (60 ms) : un rôle du moteur
   sans bouton à lui (bouton du pilote réutilisé) ne faisait rien, d'où TC, carto et migration « rien ne bouge » sur la 9X8.
-  Lecture, clics un par un (6 → 4 = deux « − »), relecture ; deux clics sans effet = arrêt avec les valeurs. FMT companion
+  Lecture, clics un par un (6 → 4 = deux « − »), relecture ; deux clics sans effet = arrêt avec les valeurs. Le moteur
   est lancé dès que ce module est actif, même sans « Black box sur boutons ».
 - Boutons du volant : `Profil1`… (Contrôles et événements) ou rôles « EM - Profil 1/2/3 » du Control Mapper (créés par
   `BlackBoxRoles`, avec le relâchement pour l'appui de 2 s).
-- « Retirer les touches FMT » (`Nettoyage.cs`) : sauvegarde, « Annuler » de FMT (touches LMU ajoutées par FMT), délie ce
-  qui vise « FMT - » dans le Control Mapper, oublie les boutons réutilisés. Les « EM - … » et les touches du pilote restent.
+- « Retirer les touches ajoutées » (`Nettoyage.cs`) : sauvegarde, « Annuler » du moteur (touches LMU qu'il a ajoutées),
+  délie ce qui vise un rôle du moteur dans le Control Mapper (`RoleMap.IsEngineRole`), oublie les boutons réutilisés.
+  Les rôles des profils, de la black box et les touches du pilote restent.
 - Menu « Mes boutons » (page Black box sur boutons depuis le 24/11/2026, maquette `maquettes/mes-boutons/`) : « Repartir de zéro » (`Repartir.cs`) sauvegarde
-  (fichiers de touches de LMU, liaisons du Control Mapper, ce que FMT avait préparé, dans
+  (fichiers de touches de LMU, liaisons du Control Mapper, ce que le moteur avait préparé, dans
   `%LOCALAPPDATA%\EnduranceManager\Sauvegardes boutons\<date>`), efface dans LMU toutes les touches manette sauf
   direction, accélérateur, frein, embrayage, palettes et axes, efface les liaisons du Control Mapper (sauf celles qui mènent
   à une touche gardée), puis lance « Préparer LMU ». Le pilote relie ensuite lui-même ses boutons, son rotary et son Fn
@@ -146,12 +146,12 @@ rôle : c'est un nom tapé sur un bouton virtuel de sortie dans le Control Mappe
 (`reference/`) sont devinés : `ApiCheck` les signale tant qu'ils n'ont pas été confirmés sur une DLL compilée avec le
 vrai SimHub (`dotnet run --project reference/ApiCheck -- --ecrire <dll>`).
 
-À vérifier sur le PC de Nathan : les noms des rôles FMT trouvés correspondent vraiment ; le niveau de régén n'est pas
+À vérifier sur le PC de Nathan : les noms des rôles du moteur trouvés correspondent vraiment ; le niveau de régén n'est pas
 lisible dans la mémoire en roulant (seulement en kW).
 
-02/12/2026 — audit et consolidation : identifiants FMT, rôles, API directe, impulsions et profils conservés. L'écran distingue sélection, association physique et liaison LMU, y compris réutilisation à enregistrer et secondaire occupée. Vérification réelle au volant nécessaire. La maintenance destructive reste une opération exceptionnelle, à vérifier séparément avant utilisation.
+02/12/2026 — audit et consolidation : identifiants du moteur, rôles, API directe, impulsions et profils conservés. L'écran distingue sélection, association physique et liaison LMU, y compris réutilisation à enregistrer et secondaire occupée. Vérification réelle au volant nécessaire. La maintenance destructive reste une opération exceptionnelle, à vérifier séparément avant utilisation.
 
-Maintenance explicite : sauvegarde commune avant retrait/reset, vérification après Undo avant déliaison, prévalidation du dossier et de la structure du mapping avant restauration, refus des opérations en piste. Pas de modification des endpoints ou de l'algorithme d'écriture FMT. Les sauvegardes historiques restent identifiées par leur structure et noms, non par GUID matériel ; test Windows indispensable.
+Maintenance explicite : sauvegarde commune avant retrait/reset, vérification après Undo avant déliaison, prévalidation du dossier et de la structure du mapping avant restauration, refus des opérations en piste. Pas de modification des endpoints ou de l'algorithme d'écriture du moteur. Les sauvegardes historiques restent identifiées par leur structure et noms, non par GUID matériel ; test Windows indispensable.
 
 03/12/2026 — 0.4.5 : rétros. Les 24 IDs et rôles sont conservés. Une commande combinée dépend d'une des quatre commandes de siège, préparée même si elle n'est pas affichée séparément ; réutilisation via Settings.Reused si la sortie existe. File bornée, relâchement par rôle, répétition limitée et arrêt si LMU perd le focus, aucune impulsion si Windows refuse un modificateur. Le résultat confirme l'envoi, jamais le mouvement du miroir. Tester en cockpit à l'arrêt, gauche/droit/central puis autres variantes, appuis rapides/maintenus, boutons de siège propres et réutilisés ; les combinaisons historiques et le sens des axes restent à confirmer par voiture. Aucun changement de l'API stands, des profils ou des associations existantes.
 Les actions directes SimHub/Stream Deck (sans événement de relâchement) utilisent une impulsion unique immédiate uniquement lorsque LMU est au premier plan ; seul Tester attend le retour dans LMU. Les appuis physiques Control Mapper restent maintenables.

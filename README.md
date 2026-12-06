@@ -1,6 +1,6 @@
 # Endurance Manager · plugin SimHub
 
-Le plugin SimHub de l'équipe FMT pour préparer et courir les endurances sur **Le Mans Ultimate** (LMU seulement).
+Le plugin SimHub Endurance Manager pour préparer et courir les endurances sur **Le Mans Ultimate** (LMU seulement).
 Il marche **seul dans SimHub** ; le lien avec le site [Endurance Manager](https://endurance-manager.app) est un module
 qu'on active si on veut partager avec son équipe.
 

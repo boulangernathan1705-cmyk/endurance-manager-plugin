@@ -118,7 +118,7 @@ Envoie les séances Le Mans Ultimate d'un pilote aux fiches combo de son équipe
 
 - est organisé, depuis la 2.6.0, en modules que chaque pilote active ou non, un onglet chacun sur l'écran du plugin
   (noms choisis par Nathan le 19/11/2026). Pour moi, SimHub seul : Overlay relais (`Overlays`), Réglages voiture en course
-  (`Profiles`, coupé par défaut), Black box sur boutons (FMT companion, `Companion`), Mur des stands (`Wall`). Avec mon
+  (`Profiles`, coupé par défaut), Black box sur boutons (moteur de commandes, réglage `Commands`), Mur des stands (`Wall`). Avec mon
   équipe, par le site : Relier au site (le code), Télémétrie Mémo (`Enabled`), Mur des stands équipages (`Share`), Aide au
   développement (`Report`). Le site n'est utilisé que si un module d'équipe est coché (`TeamOn`). Les chiffres de course
   (`Course.cs`) n'ont plus d'interrupteur : ils tournent avec l'Overlay relais ou le Mur des stands. Au premier lancement,
@@ -129,7 +129,7 @@ Envoie les séances Le Mans Ultimate d'un pilote aux fiches combo de son équipe
   12-100 %), renommables. Une action par profil (`Profil1` … `Profil6`, Contrôles et
   événements) : appui court = appliquer, appui de 2 s = mémoriser l'état actuel. En roulant (TC, coupure, slip, ABS,
   répartition, migration, carto, barres) le plugin appuie sur les rôles du Control Mapper trouvés tout seuls
-  (ceux de FMT companion « FMT - … » d'abord, sinon « TC + »… du pilote ; `Profiles.Find`, `StartStopRole`, sortie vJoy ou bridge USB) et relit la mémoire du jeu après chaque appui ;
+  (ceux du moteur « EM - … » d'abord, sinon « TC + »… du pilote ; `Profiles.Find`, `StartStopRole`, sortie vJoy ou bridge USB) et relit la mémoire du jeu après chaque appui ;
   le menu des stands est écrit par l'API du jeu (`garage/PitMenu/loadPitMenu`, menu entier renvoyé puis relu), lignes
   dégâts et pilote non appliquées par défaut. Rien d'automatique : propriétés `Profils.Actif`, `Applique`, `NonActif`,
   `Meteo`, `AChanger`, `Humidite`, `Message`, `Profils.1.Nom` … `6.Nom` pour les dashs. La régén ne se lit pas en

@@ -1,0 +1,109 @@
+# Identité Endurance Manager (chantier 0.5) : noms, migration, compatibilité
+
+Le plugin et tout ce qu'il crée s'appellent **Endurance Manager** / **EM**. L'ancien nom du moteur de commandes (le
+compagnon « FMT companion » intégré en novembre 2026) ne reste que là où il faut le lire pour migrer, listé dans
+`tools/identite/exceptions.txt` avec la raison et la condition de retrait. Le contrôle `tools/identite/verifier.py`
+(CI, job « écran ») échoue à toute nouvelle mention.
+
+## Avant → après
+
+| Élément | Avant (≤ 0.4.14) | Après |
+| --- | --- | --- |
+| Code du moteur | `src/fmt/FmtCompanion/`, projet `FmtCompanion.csproj`, namespace `FmtCompanion` | `src/commands/`, `EnduranceManager.Commands.csproj`, namespace `EnduranceManager.Commands` |
+| DLL du moteur | `FMTCompanion.dll`, ressource `fmt/FMTCompanion.dll` | `EnduranceManager.Commands.dll`, ressource `commands/EnduranceManager.Commands.dll` |
+| Classe SimHub du moteur | `FMTCompanionPlugin` | `EnduranceManagerCommandsPlugin` |
+| Propriétés, actions, NCalc | `[FMTCompanionPlugin.Pit.VE.Percent]` | `[EnduranceManagerCommandsPlugin.Pit.VE.Percent]` |
+| Réglages du moteur | `PluginsData\Common\FMTCompanionPlugin.Settings.json` | `PluginsData\Common\EnduranceManagerCommandsPlugin.Settings.json` |
+| Rôles Control Mapper | `FMT - Voiture - Phares`, `FMT - Stand - …`, `FMT - Commandes - Suspendre/Activer` | `EM - Voiture - Phares`, `EM - Stand - …`, `EM - Commandes - Suspendre/Activer` |
+| Hôte | `Companion.cs`, `CompanionPage.cs`, réglage `Companion` | `CommandEngine.cs`, `CommandsPage.cs`, réglage `Commands` (l'ancien est lu une fois) |
+| Classes du moteur | `FmtFunction`, `CompanionControl`, `Commands` | `CommandFunction`, `CommandsControl`, `PitCommands` |
+| Profil Stream Deck | `Endurance Manager FMT.streamDeckProfile` | `Endurance Manager Racing.streamDeckProfile` (même identifiant de profil : le réimporter remplace l'ancien) |
+| Dossiers | `Documents\FMT companion` | `Documents\Endurance Manager` (sauvegardes : `Sauvegardes commandes`) |
+| Mur pilote | marque « FMT » | « EM » |
+| Version du moteur | 0.6.0 | 0.7.0 |
+
+Inchangés (déjà EM) : `EnduranceManagerPlugin.*`, rôles « EM - Profil 1/2/3 », « EM - Black box - … »,
+« EM - Mur pilote - … ». Les noms tiers (SimHub, `ControlMapperPlugin`, `DataCorePlugin`, LMU, Elgato,
+`com.wotever.simhubdynamicbutton`) ne sont jamais renommés.
+
+## Nomenclature des rôles
+
+`EM - <Famille> - <Libellé>`, familles : Voiture, Stand, Caméra, Poste, Commandes. La carte (`src/commands/Migration/RoleMap.cs`)
+est **exacte** : chaque rôle du catalogue (et les anciens rôles du stand) a un seul ancien nom et un seul nouveau, seul le
+préfixe change. On ne renomme jamais « tout ce qui commence par FMT » : un rôle du pilote qui commence pareil reste tel quel
+(il est signalé dans le rapport). 274 rôles, un pour un, vérifiés par `tests/Replay/MigrationChecks.cs`.
+
+## La migration (une seule, `src/commands/Migration/`)
+
+Code C# du moteur, lancé hors de SimHub (SimHub garde le Control Mapper en mémoire et le réécrirait) par :
+- l'installeur (`Installer le plugin.cmd`), SimHub fermé, avant de copier la nouvelle DLL ;
+- le bouton « Migrer vers EM » de l'écran du plugin (`migrer.ps1` : attend la fermeture de SimHub, migre, relance).
+
+Étapes (`Migrator.Apply`) :
+1. **Détecter** l'état (`IdentityState`) : Neuf, Migré, Ancien (PUBLIC 0.4.7), Mélangé (DEV 0.4.9/0.4.10), Interrompu.
+2. **Inventorier** : Control Mapper, réglages du moteur, autres JSON de `PluginsData`, dashs (`DashTemplates/*.djson`),
+   pages Stream Deck (`%APPDATA%\Elgato\StreamDeck\ProfilesV2/V3`). Dossiers de sauvegarde et journaux ignorés.
+3. **Sauvegarder** chaque fichier touché, à l'octet, avec son empreinte, dans `%LOCALAPPDATA%\EnduranceManager\Migration\<date>`.
+4. **Conflits** : deux boutons de sortie qui deviendraient le même rôle, ou les deux fichiers de réglages présents → bloqué
+   avant toute écriture (code 1).
+5. **Plan** : pour chaque fichier, le contenu final calculé en mémoire (JSON strict, indentation et BOM gardés).
+6. **Appliquer** : journal « en cours » d'abord, puis écritures atomiques (fichier temporaire + remplacement) avec
+   contrôle que le fichier n'a pas changé depuis la lecture.
+7. **Vérifier** : empreintes, mêmes boutons et mêmes numéros dans le Control Mapper (seul le nom du rôle change), même
+   liste de rôles, plus aucun ancien rôle, réglages du moteur complets (préparations, réutilisations, raccourcis).
+8. **Valider les associations** : le numéro de bouton de sortie (celui que LMU écoute) ne change jamais.
+9. **Succès enregistré en dernier** : le repère `EnduranceManager.Identity.json` n'est écrit qu'après la vérification.
+10. **Restaurer en cas d'échec** : tout fichier remis à l'octet, repère retiré, journal « annulée » (code 2 ; code 3 si
+    la restauration elle-même échoue).
+
+Propriétés : une installation neuve ne migre rien (repère seul). Une configuration migrée ne remigre pas (deuxième
+passage : aucune écriture). Une migration interrompue (coupure) est d'abord restaurée puis refaite. Un saut direct
+depuis une vieille version marche (seul l'état des fichiers compte, pas la version d'où l'on vient).
+
+### Retour arrière
+
+Bouton « Revenir aux anciens noms » (écran du plugin) ou `lancer.ps1 rollback` : remet les fichiers de la dernière
+migration (les fichiers actuels sont d'abord copiés dans `avant-retour-<date>`). Refusé si un fichier a changé depuis la
+migration (sauf `force`), pour ne jamais perdre un réglage fait après. Permet de revenir à une 0.4.x.
+
+## Compatibilité transitoire (`src/commands/Legacy/`)
+
+La mise à jour automatique remplace la DLL dans SimHub sans passer par l'installeur. Un pilote PUBLIC 0.4.7 qui reçoit
+cette version arrive donc avec ses anciens noms :
+- état **Ancien** : le moteur tourne avec les anciens noms (classe d'attente `Legacy/FMTCompanionPlugin`), tout marche
+  comme avant ; l'écran affiche « Migrer vers EM ». L'export du profil Stream Deck est refusé tant que ce n'est pas migré.
+- état **Mélangé** ou **Interrompu** : le moteur attend la migration (aucun appui envoyé avec des noms incertains).
+- état **Neuf** : repère écrit, noms EM.
+
+Retrait : quand aucun rapport « identite=Legacy » n’arrive pendant deux versions publiques, supprimer `Legacy/`, le
+réglage `Companion`, `src/Legacy/LegacyFiles.cs` et la ligne de l'installeur, puis les exceptions correspondantes.
+
+## Ce qui reste de l'ancien nom (exceptions justifiées)
+
+Voir `tools/identite/exceptions.txt` : compatibilité transitoire, migration, ancienne DLL mise de côté par l'installeur,
+ancienne clé de réglage, docs datées et maquettes (historique, non réécrit), copies de composants tiers. Nom de l'équipe
+de Nathan : n'apparaît plus dans le code ni les écrans. Site : seule dépendance, la copie de l'installeur servie par le
+site (`connectors/simhub-plugin/v0/installer.cmd`), mise à jour par la PR « plugin-x.y.z » que la Release ouvre.
+
+## Limites connues
+
+- Les noms SimHub supposés (préfixe des propriétés = nom de la classe, fichier `PluginsData\Common\<Classe>.Settings.json`)
+  sont ceux observés pour l'ancien moteur ; à confirmer dans le vrai SimHub (protocole ci-dessous).
+- Dashs et overlays d'autres auteurs : seules les références exactes au moteur sont réécrites ; un JSON illisible est laissé.
+- Stream Deck doit être fermé si une de ses pages change (l'outil le ferme, ou demande de le quitter).
+
+## Essais manuels dans SimHub (avant toute validation)
+
+1. **PC en PUBLIC 0.4.7** (anciens noms) : installer le ZIP de test avec l'installeur. Attendu : « Vérification des noms »,
+   migration faite, SimHub relancé ; Control Mapper : rôles « EM - … », mêmes boutons du volant ; LMU : une commande
+   (phares, TC +) marche du premier coup ; Stream Deck : touches de stand et valeurs en direct (VE, pneus) OK.
+2. **Mise à jour par le plugin** (sans installeur) sur un PC en 0.4.7 : la page Black box sur boutons dit « Anciens
+   noms » et tout marche ; « Migrer vers EM » → quitter SimHub → migration → SimHub revient en noms EM.
+3. **PC DEV 0.4.9/0.4.10** (mélange) : moteur « en attente de migration », puis « Migrer vers EM » ; vérifier les rôles
+   en double disparus et les boutons gardés.
+4. **Deuxième lancement** : rien ne remigre (écran, ligne « Noms des commandes » : « Configuration Endurance Manager. »).
+5. **Retour arrière** : « Revenir aux anciens noms », réinstaller la 0.4.7 : tout remarche comme avant.
+6. **Installation neuve** (sans configuration) : aucun message de migration, rôles « EM - … » créés directement.
+7. Noter dans le rapport : `PluginsData\Common\EnduranceManagerCommandsPlugin.Settings.json` existe, les propriétés
+   `EnduranceManagerCommandsPlugin.*` apparaissent dans SimHub (Propriétés disponibles), le journal
+   `%LOCALAPPDATA%\EnduranceManager\Migration\<date>\journal.json` dit « terminée ».
