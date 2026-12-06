@@ -9,7 +9,7 @@ Inventaire complet, propriété par propriété : `docs/inventaire-neored.md` (g
   (réglages, estimation d'arrêt, entrée des stands). Il reste quoi qu'on décide ci-dessous.
 - Cette vue est **publiée en propriétés SimHub sous deux noms** : le nom NeoRed (`EnduranceManagerPlugin.Energy.VE.Current_%`,
   311 noms dont 56 d'anciennes versions de NeoRed) et le nom Endurance Manager (`EnduranceManagerPlugin.Course.Energie.VE.Restante_Pct`).
-  Interrupteur : « chiffres de course » (`CourseOn`).
+  Publiées et calculées quand Overlay relais ou Mur des stands est actif (`CourseOn`).
 - `Convertir un dash NeoRed.ps1` (dans le ZIP) remplace `LMU_NeoRedPlugin.` par `EnduranceManagerPlugin.` dans un dash
   NeoRed, y compris les noms construits dans une formule (`'LMU_NeoRedPlugin.Tyre.' + roue + '_…'`).
 
