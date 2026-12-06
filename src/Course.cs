@@ -161,7 +161,7 @@ namespace EnduranceManager.SimHub
         static readonly string[] Nodes = { "START", "NODE_25", "NODE_50", "NODE_75", "FINISH" };
         static readonly string[] Measures = { "WNV_TEMPERATURE", "WNV_RAIN_CHANCE", "WNV_SKY", "WNV_HUMIDITY", "WNV_WINDSPEED", "WNV_WINDDIRECTION" };
         static readonly string[] PitStates = { "NONE", "REQUEST", "ENTERING", "STOPPED", "EXITING" };
-        // NeoRed's names for the session settings (rest/sessions): the game's setting, and its number rather than its text.
+        // The session settings (rest/sessions): our key, the game's setting, and its number rather than its text.
         static readonly (string Name, string Setting, bool Number)[] SessionSettings =
         {
             ("TrackSurface.Practice", "SESSSET_pract1_realroad_init", false), ("TrackSurface.Quali", "SESSSET_qual1_realroad_init", false),
