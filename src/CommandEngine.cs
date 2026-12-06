@@ -153,11 +153,23 @@ namespace EnduranceManager.SimHub
             catch { return false; }
         }
 
+        // Automatic migration stopped after a failed attempt (blocked, cancelled): only the button starts it again.
+        static string AutoStop => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EnduranceManager", "migration", "auto-arret.txt");
+
+        // Nathan's choice (06/12/2026): the migration starts by itself when the pilot closes SimHub (Plugin.End), once
+        // SimHub is gone; SimHub is not started again. A failure stops the automatic tries until the button is used.
+        public void MigrateOnClose(string version)
+        {
+            try { if (NeedsMigration && !File.Exists(AutoStop)) Migrate(version, auto: true); }
+            catch (Exception e) { EnduranceManager.SimHub.Report.Error("Migration automatique", e); }
+        }
+
         // « Migrer vers EM »: a PowerShell window waits for SimHub (and Stream Deck if its pages change) to be closed by the
         // pilot, migrates with the engine's own code, then starts them again. Nothing is changed while SimHub runs.
-        public string Migrate(string version, bool rollback = false)
+        public string Migrate(string version, bool rollback = false, bool auto = false)
         {
             if (!rollback && !NeedsMigration) return "Rien à migrer : la configuration utilise déjà les noms Endurance Manager.";
+            if (!auto) try { File.Delete(AutoStop); } catch { }
             if (enginePath == null || !File.Exists(enginePath) || commonDir == null) return "Moteur de commandes introuvable : relance SimHub.";
             string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EnduranceManager", "migration");
             Directory.CreateDirectory(folder);
@@ -170,8 +182,9 @@ namespace EnduranceManager.SimHub
                 }
             string simhub = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\', '/');
             string Quote(string s) => "'" + s.Replace("'", "''") + "'";
-            string command = "& " + Quote(script) + " -SimHub " + Quote(simhub) + " -Engine " + Quote(enginePath) + " -Version " + Quote(version ?? "") + " -SimHubPid " + Process.GetCurrentProcess().Id + (rollback ? " -Rollback" : "");
+            string command = "& " + Quote(script) + " -SimHub " + Quote(simhub) + " -Engine " + Quote(enginePath) + " -Version " + Quote(version ?? "") + " -SimHubPid " + Process.GetCurrentProcess().Id + (rollback ? " -Rollback" : "") + (auto ? " -Auto" : "");
             var start = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -Command \"" + command.Replace("\"", "\\\"") + "\"") { UseShellExecute = true };
+            if (auto) start.WindowStyle = ProcessWindowStyle.Minimized;
             Process.Start(start);
             return "Fenêtre ouverte. Quitte SimHub (icône près de l'horloge › Quitter), et Stream Deck si elle le demande : " + (rollback ? "les anciens fichiers sont remis" : "la migration se fait") + " puis SimHub redémarre.";
         }

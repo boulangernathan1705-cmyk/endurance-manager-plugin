@@ -38,6 +38,11 @@ préfixe change. On ne renomme jamais « tout ce qui commence par FMT » : un r�
 Code C# du moteur, lancé hors de SimHub (SimHub garde le Control Mapper en mémoire et le réécrirait) par :
 - l'installeur (`Installer le plugin.cmd`), SimHub fermé, avant de copier la nouvelle DLL ;
 - le bouton « Migrer vers EM » de l'écran du plugin (`migrer.ps1` : attend la fermeture de SimHub, migre, relance).
+- **automatiquement à la fermeture de SimHub** (choix de Nathan du 06/12/2026, `CommandEngine.MigrateOnClose` appelé par
+  `Plugin.End`) tant que la configuration n'est pas migrée : fenêtre réduite, SimHub n'est pas relancé, rien n'est demandé.
+  Si SimHub revient (redémarrage d'une mise à jour) ou si Stream Deck ne se ferme pas, rien n'est fait : nouvel essai à la
+  prochaine fermeture. Un échec écrit `%LOCALAPPDATA%\EnduranceManager\migration\auto-arret.txt` et arrête les essais
+  automatiques jusqu'au bouton.
 
 Étapes (`Migrator.Apply`) :
 1. **Détecter** l'état (`IdentityState`) : Neuf, Migré, Ancien (PUBLIC 0.4.7), Mélangé (DEV 0.4.9/0.4.10), Interrompu.
@@ -71,7 +76,7 @@ migration (sauf `force`), pour ne jamais perdre un réglage fait après. Permet 
 La mise à jour automatique remplace la DLL dans SimHub sans passer par l'installeur. Un pilote PUBLIC 0.4.7 qui reçoit
 cette version arrive donc avec ses anciens noms :
 - état **Ancien** : le moteur tourne avec les anciens noms (classe d'attente `Legacy/FMTCompanionPlugin`), tout marche
-  comme avant ; l'écran affiche « Migrer vers EM ». L'export du profil Stream Deck est refusé tant que ce n'est pas migré.
+  comme avant ; l'écran affiche « Migrer vers EM », et la migration se fait toute seule à la prochaine fermeture de SimHub. L'export du profil Stream Deck est refusé tant que ce n'est pas migré.
 - état **Mélangé** ou **Interrompu** : le moteur attend la migration (aucun appui envoyé avec des noms incertains).
 - état **Neuf** : repère écrit, noms EM.
 
@@ -97,8 +102,9 @@ site (`connectors/simhub-plugin/v0/installer.cmd`), mise à jour par la PR « pl
 1. **PC en PUBLIC 0.4.7** (anciens noms) : installer le ZIP de test avec l'installeur. Attendu : « Vérification des noms »,
    migration faite, SimHub relancé ; Control Mapper : rôles « EM - … », mêmes boutons du volant ; LMU : une commande
    (phares, TC +) marche du premier coup ; Stream Deck : touches de stand et valeurs en direct (VE, pneus) OK.
-2. **Mise à jour par le plugin** (sans installeur) sur un PC en 0.4.7 : la page Black box sur boutons dit « Anciens
-   noms » et tout marche ; « Migrer vers EM » → quitter SimHub → migration → SimHub revient en noms EM.
+2. **Mise à jour par le plugin** (sans installeur) sur un PC en 0.4.7 : après le redémarrage de la mise à jour, la page
+   Black box sur boutons dit « Anciens noms » et tout marche (la migration ne doit PAS se lancer pendant ce redémarrage).
+   Quitter SimHub : une fenêtre réduite migre, Stream Deck se ferme et revient si besoin. Relancer SimHub : noms EM.
 3. **PC DEV 0.4.9/0.4.10** (mélange) : moteur « en attente de migration », puis « Migrer vers EM » ; vérifier les rôles
    en double disparus et les boutons gardés.
 4. **Deuxième lancement** : rien ne remigre (écran, ligne « Noms des commandes » : « Configuration Endurance Manager. »).

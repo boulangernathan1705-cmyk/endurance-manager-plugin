@@ -8,7 +8,7 @@
     },
     {
       "type": "nouveau",
-      "text": "Migration unique et vérifiée des anciens noms (boutons, réglages, Stream Deck), avec sauvegarde et retour arrière.",
+      "text": "Migration unique et vérifiée des anciens noms (boutons, réglages, Stream Deck), toute seule à la fermeture de SimHub, avec sauvegarde et retour arrière.",
       "page": "bb"
     }
   ]

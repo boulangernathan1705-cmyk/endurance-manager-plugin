@@ -609,6 +609,7 @@ namespace EnduranceManager.SimHub
             blackBoxRoles?.Stop();
             profileRoles?.Stop();
             Commands.End(pluginManager);
+            Commands.MigrateOnClose(GetType().Assembly.GetName().Version.ToString(3));
             EnduranceManager.SimHub.Report.Close("SimHub fermé", Modules());
             this.SaveCommonSettings("GeneralSettings", Settings);
             Tape.Stop();
