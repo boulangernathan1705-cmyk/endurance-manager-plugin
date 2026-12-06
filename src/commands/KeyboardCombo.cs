@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 
-namespace FmtCompanion;
+namespace EnduranceManager.Commands;
 
 internal sealed class KeyboardCombo
 {
@@ -101,10 +101,10 @@ internal sealed class KeyboardCombo
 			})).ToArray();
 	}
 
-	public static string Help(FmtFunction f)
+	public static string Help(CommandFunction f)
 	{
-		FmtFunction fmtFunction = Catalog.Find(f.SeatId);
-		return "Secours : tenir " + f.Modifiers.Replace("+", " + ") + " au clavier et appuyer « " + ((fmtFunction == null) ? f.SeatId : fmtFunction.Label) + " »";
+		CommandFunction seatFunction = Catalog.Find(f.SeatId);
+		return "Secours : tenir " + f.Modifiers.Replace("+", " + ") + " au clavier et appuyer « " + ((seatFunction == null) ? f.SeatId : seatFunction.Label) + " »";
 	}
 
 	private static bool LmuInFront()
@@ -139,7 +139,7 @@ internal sealed class KeyboardCombo
         // Never block the SimHub dispatcher while the worker may be waiting for it.
     }
 
-    public bool Run(FmtFunction f,int waitSeconds=0,bool momentary=false)
+    public bool Run(CommandFunction f,int waitSeconds=0,bool momentary=false)
     {
         if(disposed||Catalog.Find(f.SeatId)==null)return false;
         if(waitSeconds==0&&!LmuInFront()){Status=f.Label+" : LMU doit être au premier plan. Rien envoyé.";return false;}
@@ -174,8 +174,8 @@ internal sealed class KeyboardCombo
         return CanSend;
     }
 
-    string Resolve(FmtFunction seat)=>output.Usable?ComboRules.SeatRole(seat,output.ButtonFor,settings.Reused):null;
-    bool Pulse(FmtFunction seat,int ms)
+    string Resolve(CommandFunction seat)=>output.Usable?ComboRules.SeatRole(seat,output.ButtonFor,settings.Reused):null;
+    bool Pulse(CommandFunction seat,int ms)
     {
         if(!CanSend)return false;
         return Application.Current.Dispatcher.Invoke(()=>{

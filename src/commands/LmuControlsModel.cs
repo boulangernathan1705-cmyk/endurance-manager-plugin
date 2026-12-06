@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json.Linq;
 
-namespace FmtCompanion;
+namespace EnduranceManager.Commands;
 
 public static class LmuControlsModel
 {

@@ -1,6 +1,6 @@
-namespace FmtCompanion;
+namespace EnduranceManager.Commands;
 
-public sealed class FmtFunction
+public sealed class CommandFunction
 {
 	public string Id;
 
@@ -24,5 +24,8 @@ public sealed class FmtFunction
 
 	public bool DefaultVisible;
 
-	public string Role => "FMT - " + Family + " - " + Label;
+	// « Voiture - TC suivant »: the role's name without its prefix (Identity.cs).
+	public string RoleSuffix => Family + " - " + Label;
+
+	public string Role => Identity.Role(RoleSuffix);
 }

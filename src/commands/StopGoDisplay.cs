@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace FmtCompanion
+namespace EnduranceManager.Commands
 {
     // The selected STOP/GO menu choice contains the game's countdown, not the duration of the stop.
     public static class StopGoDisplay

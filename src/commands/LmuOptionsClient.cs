@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-namespace FmtCompanion;
+namespace EnduranceManager.Commands;
 
 public sealed class LmuOptionsClient : IDisposable
 {

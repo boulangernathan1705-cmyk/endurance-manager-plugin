@@ -7,7 +7,7 @@ using System.Windows;
 using Newtonsoft.Json.Linq;
 using SimHub.Plugins.OutputPlugins.ControlRemapper.Models;
 
-namespace FmtCompanion;
+namespace EnduranceManager.Commands;
 
 internal sealed class Preparer
 {
@@ -51,8 +51,8 @@ internal sealed class Preparer
 	}
 
 	// The pilot's own role already bound in LMU to this function's command, on the Control Mapper output (any column):
-	// FMT can press it and needs no new button. Null when there is none.
-	public static string ReuseRole(JObject di, FmtFunction f, Func<int, string> outputRole, bool bridge)
+	// the engine can press it and needs no new button. Null when there is none.
+	public static string ReuseRole(JObject di, CommandFunction f, Func<int, string> outputRole, bool bridge)
 	{
 		foreach (string column in new string[2] { "Input", "Alternative Input" })
 		{
@@ -71,7 +71,7 @@ internal sealed class Preparer
 		return null;
 	}
 
-	public static string State(JObject di, FmtFunction f, Func<int, string> outputRole, bool bridge, out bool ready)
+	public static string State(JObject di, CommandFunction f, Func<int, string> outputRole, bool bridge, out bool ready)
 	{
 		ready = false;
 		string text = null;
@@ -92,7 +92,7 @@ internal sealed class Preparer
 				{
 					string[] array2 = LmuControlsModel.InputNames(di, lmuBinding.Device);
 					string text4 = ((lmuBinding.Id >= 0 && lmuBinding.Id < array2.Length) ? array2[lmuBinding.Id] : ("#" + lmuBinding.Id));
-					text = "LMU : " + text3 + ShortDevice(lmuBinding.Device) + " " + text4 + " — sans rôle FMT";
+					text = "LMU : " + text3 + ShortDevice(lmuBinding.Device) + " " + text4 + " — sans rôle EM";
 				}
 			}
 		}
@@ -115,11 +115,11 @@ internal sealed class Preparer
 		return device.Substring(0, num);
 	}
 
-	public Task Prepare(IList<FmtFunction> functions, Action<string> log, CancellationToken ct) => PrepareCore(functions,log,ct,false);
+	public Task Prepare(IList<CommandFunction> functions, Action<string> log, CancellationToken ct) => PrepareCore(functions,log,ct,false);
 
-	public Task PrepareKeeping(IList<FmtFunction> functions,Action<string> log,CancellationToken ct) => PrepareCore(functions,log,ct,true);
+	public Task PrepareKeeping(IList<CommandFunction> functions,Action<string> log,CancellationToken ct) => PrepareCore(functions,log,ct,true);
 
-	private async Task PrepareCore(IList<FmtFunction> functions,Action<string> log,CancellationToken ct,bool preserve)
+	private async Task PrepareCore(IList<CommandFunction> functions,Action<string> log,CancellationToken ct,bool preserve)
 	{
 		if (Interlocked.Exchange(ref running, 1) == 1)
 		{
@@ -141,11 +141,11 @@ internal sealed class Preparer
 				return;
 			}
 			JObject di = LmuControlsModel.DirectInput(await lmu.Controls(ct).ConfigureAwait(continueOnCapturedContext: false));
-			// FMT's own button made twice: the command also on one of the pilot's buttons in LMU (Principal). Nathan (23/11)
-			// had 26 such out of the 128 buttons LMU sees on the bridge. FMT's is given back (its Secondaire in LMU unset, the
-			// output button freed) and FMT presses the pilot's role instead.
+			// The engine's own button made twice: the command also on one of the pilot's buttons in LMU (Principal). Nathan (23/11)
+			// had 26 such out of the 128 buttons LMU sees on the bridge. The engine's is given back (its Secondaire in LMU unset, the
+			// output button freed) and the engine presses the pilot's role instead.
 			int freed = 0;
-			foreach (FmtFunction fn in functions.Where(x => !preserve && x.Kind == FunctionKind.LmuKey))
+			foreach (CommandFunction fn in functions.Where(x => !preserve && x.Kind == FunctionKind.LmuKey))
 			{
 				ct.ThrowIfCancellationRequested();
 				int mine = Ui(() => output.ButtonFor(fn.Role));
@@ -194,16 +194,16 @@ internal sealed class Preparer
 					output.Save();
 				});
 				save();
-				log(freed + " bouton(s) FMT rendu(s) : la même commande était déjà sur un de tes boutons.");
+				log(freed + " bouton(s) EM rendu(s) : la même commande était déjà sur un de tes boutons.");
 				di = LmuControlsModel.DirectInput(await lmu.Controls(ct).ConfigureAwait(continueOnCapturedContext: false));
 			}
-			// The commands LMU already has on one of the pilot's own buttons: FMT presses those (no new button).
+			// The commands LMU already has on one of the pilot's own buttons: the engine presses those (no new button).
 			int reusedCount = 0;
-			foreach (FmtFunction fn in functions.Where((FmtFunction x) => x.Kind == FunctionKind.LmuKey))
+			foreach (CommandFunction fn in functions.Where((CommandFunction x) => x.Kind == FunctionKind.LmuKey))
 			{
 				string role = ReuseRole(di, fn, (int n) => Ui(() => output.OutputRole(n)), bridge);
-				bool fmtButton = Ui(() => output.ButtonFor(fn.Role)) > 0;
-				if (role != null && !fmtButton)
+				bool engineButton = Ui(() => output.ButtonFor(fn.Role)) > 0;
+				if (role != null && !engineButton)
 				{
 					settings.Reused[fn.Role] = role;
 					reusedCount++;
@@ -223,7 +223,7 @@ internal sealed class Preparer
 			Queue<int> free = new Queue<int>(from n in Enumerable.Range(1, limit)
 				where !used.Contains(n) && Ui(() => output.Output(n) != null && string.IsNullOrEmpty(output.OutputRole(n)))
 				select n);
-			int todo = functions.Where((FmtFunction x) => x.Kind == FunctionKind.LmuKey).Where(delegate(FmtFunction x)
+			int todo = functions.Where((CommandFunction x) => x.Kind == FunctionKind.LmuKey).Where(delegate(CommandFunction x)
 			{
 				State(di, x, (int n) => Ui(() => output.OutputRole(n)), bridge, out var ready2);
 				return !ready2 && (!preserve||Ui(()=>output.ButtonFor(x.Role))==0) && LmuControlsModel.Binding(di, "Alternative Input", x.LmuControl) == null;
@@ -242,7 +242,7 @@ internal sealed class Preparer
 			int done = 0;
 			int skipped = 0;
 			bool backedUp = false;
-			foreach (FmtFunction f in functions.Where((FmtFunction x) => x.Kind == FunctionKind.LmuKey))
+			foreach (CommandFunction f in functions.Where((CommandFunction x) => x.Kind == FunctionKind.LmuKey))
 			{
 				ct.ThrowIfCancellationRequested();
 				State(di, f, (int n) => Ui(() => output.OutputRole(n)), bridge, out var ready);
@@ -342,7 +342,7 @@ internal sealed class Preparer
 		}
 	}
 
-	private async Task<string> AssignOne(FmtFunction f, int button, bool bridge, JObject before, CancellationToken ct)
+	private async Task<string> AssignOne(CommandFunction f, int button, bool bridge, JObject before, CancellationToken ct)
 	{
 		LmuBinding primaryBefore = LmuControlsModel.Binding(before, "Input", f.LmuControl);
 		await lmu.Listen(f.LmuControl, ct).ConfigureAwait(continueOnCapturedContext: false);
@@ -461,7 +461,7 @@ internal sealed class Preparer
 				output.Save();
 			});
 			save();
-			log("Annulé : " + removed + " affectation(s) FMT retirée(s)" + ((kept > 0) ? (" ; " + kept + " Secondaire(s) modifiée(s) depuis, laissée(s) dans LMU") : "") + ".");
+			log("Annulé : " + removed + " affectation(s) EM retirée(s)" + ((kept > 0) ? (" ; " + kept + " Secondaire(s) modifiée(s) depuis, laissée(s) dans LMU") : "") + ".");
 		}
 		catch (Exception ex)
 		{

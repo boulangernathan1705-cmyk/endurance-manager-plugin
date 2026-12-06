@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace FmtCompanion;
+namespace EnduranceManager.Commands;
 
 public static class Catalog
 {
@@ -18,28 +18,28 @@ public static class Catalog
 
 	private static readonly string[] WheelNames = new string[4] { "avant gauche", "avant droit", "arrière gauche", "arrière droit" };
 
-	private static IList<FmtFunction> all;
+	private static IList<CommandFunction> all;
 
 	public static readonly HashSet<string> LegacyCommands = new HashSet<string>(new string[27]
 	{
 		"Refuel.Minus10", "Refuel.Minus5", "Refuel.Minus1", "Refuel.Plus1", "Refuel.Plus5", "Refuel.Plus10", "Refuel.Minimum", "Refuel.Maximum", "Ratio.Plus", "Ratio.Minus",
 		"Driver.Next", "Driver.Previous", "StopGo.Serve", "StopGo.Defer", "Tyres.All.Same", "Tyres.All.Next", "Tyres.All.Previous", "Tyres.All.None", "Repairs.Next", "Repairs.Previous",
 		"Repairs.None", "Repairs.Bodywork", "Repairs.All", "Brakes.Next", "Brakes.Previous", "Brakes.Replace", "Brakes.Keep"
-	}.Concat(Commands.Wheels.SelectMany((string w) => new string[8] { "Next", "Previous", "None", "Same", "Soft", "Medium", "Hard", "Wet" }.Select((string s) => "Tyres." + w + "." + s))).Concat(new string[4] { "Soft", "Medium", "Hard", "Wet" }.Select((string s) => "Tyres.All." + s)), StringComparer.Ordinal);
+	}.Concat(PitCommands.Wheels.SelectMany((string w) => new string[8] { "Next", "Previous", "None", "Same", "Soft", "Medium", "Hard", "Wet" }.Select((string s) => "Tyres." + w + "." + s))).Concat(new string[4] { "Soft", "Medium", "Hard", "Wet" }.Select((string s) => "Tyres.All." + s)), StringComparer.Ordinal);
 
-	public static IList<FmtFunction> All => all ?? (all = Build().AsReadOnly());
+	public static IList<CommandFunction> All => all ?? (all = Build().AsReadOnly());
 
-	public static FmtFunction Find(string id)
+	public static CommandFunction Find(string id)
 	{
-		return All.FirstOrDefault((FmtFunction f) => f.Id == id);
+		return All.FirstOrDefault((CommandFunction f) => f.Id == id);
 	}
 
-	private static List<FmtFunction> Build()
+	private static List<CommandFunction> Build()
 	{
-		List<FmtFunction> list = new List<FmtFunction>();
+		List<CommandFunction> list = new List<CommandFunction>();
 		Action<string, string, string, string, string> key = delegate(string family, string group, string id, string label, string control)
 		{
-			list.Add(new FmtFunction
+			list.Add(new CommandFunction
 			{
 				Id = "Key." + id,
 				Family = family,
@@ -52,7 +52,7 @@ public static class Catalog
 		};
 		Action<string, string, string, bool> action = delegate(string group, string command, string label, bool visible)
 		{
-			list.Add(new FmtFunction
+			list.Add(new CommandFunction
 			{
 				Id = command,
 				Family = "Stand",
@@ -120,7 +120,7 @@ public static class Catalog
 		action("Pneus", "Tyres.All.Cycle", "Pneus 4 roues gomme suivante en boucle", arg4: true);
 		for (int k = 0; k < 4; k++)
 		{
-			string text = "Tyres." + Commands.Wheels[k] + ".";
+			string text = "Tyres." + PitCommands.Wheels[k] + ".";
 			string text2 = "Pneu " + WheelNames[k];
 			action("Pneus par roue", text + "Previous", text2 + " précédent", arg4: false);
 			action("Pneus par roue", text + "Next", text2 + " suivant", arg4: false);
@@ -143,8 +143,8 @@ public static class Catalog
 		action("Pressions", "Pressure.All.Next", "Pressions 4 roues suivantes", arg4: true);
 		for (int m = 0; m < 4; m++)
 		{
-			action("Pressions", "Pressure." + Commands.Wheels[m] + ".Previous", "Pression " + WheelNames[m] + " précédente", arg4: false);
-			action("Pressions", "Pressure." + Commands.Wheels[m] + ".Next", "Pression " + WheelNames[m] + " suivante", arg4: false);
+			action("Pressions", "Pressure." + PitCommands.Wheels[m] + ".Previous", "Pression " + WheelNames[m] + " précédente", arg4: false);
+			action("Pressions", "Pressure." + PitCommands.Wheels[m] + ".Next", "Pression " + WheelNames[m] + " suivante", arg4: false);
 		}
 		action("Aéro et refroidissement", "Wing.Previous", "Aileron précédent", arg4: true);
 		action("Aéro et refroidissement", "Wing.Next", "Aileron suivant", arg4: true);
@@ -211,7 +211,7 @@ public static class Catalog
 		{
 			action2("Swingman", "Swingman." + array8[0].Replace(" ", ""), "Swingman " + array8[1], "Swingman " + array8[0]);
 		}
-		list.Add(new FmtFunction
+		list.Add(new CommandFunction
 		{
 			Id = "Watch.Next",
 			Family = "Caméra",
@@ -221,7 +221,7 @@ public static class Catalog
 			ApiPath = "rest/watch/focusForward",
 			DefaultVisible = true
 		});
-		list.Add(new FmtFunction
+		list.Add(new CommandFunction
 		{
 			Id = "Watch.Previous",
 			Family = "Caméra",
@@ -315,7 +315,7 @@ public static class Catalog
 			};
 			foreach (string[] array13 in array3)
 			{
-				list.Add(new FmtFunction
+				list.Add(new CommandFunction
 				{
 					Id = "Mirror." + array12[0] + "." + array13[0],
 					Family = "Poste",
@@ -333,9 +333,16 @@ public static class Catalog
 		return list;
 	}
 
+	// The pit commands' roles of the engine's catalogue before version 5 (« Ravitaillement - +1 cran »…): still answered,
+	// never created, for the pilots' old mappings.
 	public static string LegacyRole(string command)
 	{
-		return "FMT - " + LegacyLabel(command).Replace(".", " - ");
+		return Identity.Role(LegacyRoleSuffix(command));
+	}
+
+	public static string LegacyRoleSuffix(string command)
+	{
+		return LegacyLabel(command).Replace(".", " - ");
 	}
 
 	public static string LegacyLabel(string name)

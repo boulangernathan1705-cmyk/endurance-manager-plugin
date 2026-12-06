@@ -6,7 +6,7 @@ using SimHub.Plugins;
 using SimHub.Plugins.OutputPlugins.ControlRemapper;
 using SimHub.Plugins.OutputPlugins.ControlRemapper.Models;
 
-namespace FmtCompanion;
+namespace EnduranceManager.Commands;
 
 internal sealed class MapperOutput
 {
@@ -223,7 +223,7 @@ internal sealed class MapperOutput
 		string commonStoragePath = manager.GetCommonStoragePath("ControlMapperPlugin.GeneralSettingsV2.json");
 		if (File.Exists(commonStoragePath))
 		{
-			File.Copy(commonStoragePath, commonStoragePath + ".FMT-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff") + ".bak", overwrite: false);
+			File.Copy(commonStoragePath, commonStoragePath + ".EM-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff") + ".bak", overwrite: false);
 		}
 	}
 }

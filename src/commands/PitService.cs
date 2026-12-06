@@ -5,7 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace FmtCompanion;
+namespace EnduranceManager.Commands;
 
 public sealed class PitService : IDisposable
 {
@@ -59,7 +59,7 @@ public sealed class PitService : IDisposable
 	// read it themselves before and after writing, as before.
 	public Func<bool> Wanted = () => true;
 
-	// Each menu read before a command (FMTCompanionPlugin.CheckMenu: unknown lines make the menu read only).
+	// Each menu read before a command (EnduranceManagerCommandsPlugin.CheckMenu: unknown lines make the menu read only).
 	public Action<PitMenu> Seen;
 
 	private long offeredTicks;
@@ -118,7 +118,7 @@ public sealed class PitService : IDisposable
 		{
 			if (!WritesEnabled)
 			{
-				state = new ServiceState(state.Menu, "Commandes désactivées : activer dans FMT companion", state.Connected);
+				state = new ServiceState(state.Menu, "Commandes désactivées : les réactiver dans Commandes EM", state.Connected);
 			}
 			else if (!queue.TryAdd(new Pending
 			{

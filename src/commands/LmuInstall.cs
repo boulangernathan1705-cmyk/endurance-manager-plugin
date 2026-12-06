@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 
-namespace FmtCompanion;
+namespace EnduranceManager.Commands;
 
 public static class LmuInstall
 {

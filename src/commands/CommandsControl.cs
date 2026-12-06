@@ -17,13 +17,13 @@ using System.Windows.Threading;
 using Newtonsoft.Json.Linq;
 using SimHub.Plugins;
 
-namespace FmtCompanion;
+namespace EnduranceManager.Commands;
 
-public sealed class CompanionControl : UserControl
+public sealed class CommandsControl : UserControl
 {
 	private sealed class Row
 	{
-		public FmtFunction Function;
+		public CommandFunction Function;
 
 		public Border Element;
 
@@ -80,13 +80,13 @@ public sealed class CompanionControl : UserControl
 	{
 		public string Title;
 
-		public Func<FmtFunction, bool> Match;
+		public Func<CommandFunction, bool> Match;
 
 		public bool Collapsible;
 
-		public Func<FmtFunction, string> SubGroup;
+		public Func<CommandFunction, string> SubGroup;
 
-		public Func<FmtFunction, bool> InFold;
+		public Func<CommandFunction, bool> InFold;
 
 		public string FoldTitle;
 	}
@@ -137,7 +137,7 @@ public sealed class CompanionControl : UserControl
 
 	private static readonly CornerRadius Radius = new CornerRadius(10.0);
 
-	private readonly FMTCompanionPlugin plugin;
+	private readonly EnduranceManagerCommandsPlugin plugin;
 
 	private readonly DispatcherTimer timer = new DispatcherTimer
 	{
@@ -198,7 +198,7 @@ public sealed class CompanionControl : UserControl
 
 	private readonly Button prepare = Flat("Préparer LMU", primary: true);
 
-	private readonly Button undo = Flat("Annuler ce que FMT a ajouté", primary: false);
+	private readonly Button undo = Flat("Annuler ce que le plugin a ajouté", primary: false);
 
 	private readonly Button detail = Flat("Voir le détail", primary: false);
 
@@ -285,9 +285,9 @@ public sealed class CompanionControl : UserControl
 			select c.ToString());
 	}
 
-	public CompanionControl(FMTCompanionPlugin plugin)
+	public CommandsControl(EnduranceManagerCommandsPlugin plugin)
 	{
-		CompanionControl companionControl = this;
+		CommandsControl control = this;
 		this.plugin = plugin;
 		base.FontFamily = Font;
 		base.Foreground = Text;
@@ -299,8 +299,8 @@ public sealed class CompanionControl : UserControl
 		CheckBox checkBox = writes;
 		RoutedEventHandler value = delegate
 		{
-			plugin.Service.EnableWrites(companionControl.writes.IsChecked == true);
-			companionControl.Refresh();
+			plugin.Service.EnableWrites(control.writes.IsChecked == true);
+			control.Refresh();
 		};
 		checkBox.Click += value;
 		DockPanel.SetDock(writes, Dock.Right);
@@ -311,7 +311,7 @@ public sealed class CompanionControl : UserControl
 		};
 		wrapPanel.Children.Add(new TextBlock
 		{
-			Text = "FMT Companion",
+			Text = "Commandes EM",
 			FontSize = 26.0,
 			FontWeight = FontWeights.Bold,
 			Foreground = Text,
@@ -331,10 +331,10 @@ public sealed class CompanionControl : UserControl
 		Button button = Flat("Tester au garage", primary: true);
 		button.Click += delegate
 		{
-			if (MessageBox.Show("Ouvre le menu des stands au garage et vérifie qu'il est normal.\n\nTout est correct ? FMT réactive alors les commandes du stand pour cette version de LMU.", "FMT Companion", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+			if (MessageBox.Show("Ouvre le menu des stands au garage et vérifie qu'il est normal.\n\nTout est correct ? le plugin réactive alors les commandes du stand pour cette version de LMU.", "Commandes EM", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
 			{
 				plugin.AcknowledgeLmuVersion();
-				companionControl.Refresh();
+				control.Refresh();
 			}
 		};
 		Button button2 = Flat("Détails", primary: false);
@@ -388,11 +388,11 @@ public sealed class CompanionControl : UserControl
 		{
 			try
 			{
-				companionControl.testText.Text = "Profil Stream Deck exporté : " + plugin.ExportStreamDeckProfile();
+				control.testText.Text = "Profil Stream Deck exporté : " + plugin.ExportStreamDeckProfile();
 			}
 			catch (Exception ex2)
 			{
-				companionControl.testText.Text = "Export Stream Deck impossible : " + ex2.Message;
+				control.testText.Text = "Export Stream Deck impossible : " + ex2.Message;
 			}
 		};
 		stackPanel4.Children.Add(choose);
@@ -413,8 +413,8 @@ public sealed class CompanionControl : UserControl
 		grid.Children.Add(hint);
 		search.TextChanged += delegate
 		{
-			hint.Visibility = ((companionControl.search.Text.Length != 0) ? Visibility.Collapsed : Visibility.Visible);
-			companionControl.ApplyMode();
+			hint.Visibility = ((control.search.Text.Length != 0) ? Visibility.Collapsed : Visibility.Visible);
+			control.ApplyMode();
 		};
 		StackPanel stackPanel5 = new StackPanel
 		{
@@ -458,12 +458,12 @@ public sealed class CompanionControl : UserControl
 			try
 			{
 				plugin.BackupMapping();
-				companionControl.testText.Text = "Mapping sauvegardé dans " + FMTCompanionPlugin.BackupRoot + ".";
-				companionControl.Refresh();
+				control.testText.Text = "Mapping sauvegardé dans " + EnduranceManagerCommandsPlugin.BackupRoot + ".";
+				control.Refresh();
 			}
 			catch (Exception ex)
 			{
-				companionControl.testText.Text = "Sauvegarde impossible : " + ex.Message;
+				control.testText.Text = "Sauvegarde impossible : " + ex.Message;
 			}
 		};
 		DockPanel.SetDock(button5, Dock.Right);
@@ -764,17 +764,17 @@ public sealed class CompanionControl : UserControl
 
 	private static IEnumerable<CardSpec> Specs()
 	{
-		Func<string, Func<FmtFunction, bool>> pit = (string g) => (FmtFunction f) => f.Family == "Stand" && f.Group == g;
-		Func<string, Func<FmtFunction, bool>> cam = (string g) => (FmtFunction f) => f.Family == "Caméra" && f.Group == g;
+		Func<string, Func<CommandFunction, bool>> pit = (string g) => (CommandFunction f) => f.Family == "Stand" && f.Group == g;
+		Func<string, Func<CommandFunction, bool>> cam = (string g) => (CommandFunction f) => f.Family == "Caméra" && f.Group == g;
 		yield return new CardSpec
 		{
 			Title = "Ravitaillement",
-			Match = (FmtFunction f) => pit("Énergie")(f) || pit("Ratio carburant")(f)
+			Match = (CommandFunction f) => pit("Énergie")(f) || pit("Ratio carburant")(f)
 		};
 		yield return new CardSpec
 		{
 			Title = "Pneus",
-			Match = (FmtFunction f) => pit("Pneus")(f) || pit("Pneus par roue")(f),
+			Match = (CommandFunction f) => pit("Pneus")(f) || pit("Pneus par roue")(f),
 			InFold = pit("Pneus par roue"),
 			FoldTitle = "Par roue"
 		};
@@ -782,7 +782,7 @@ public sealed class CompanionControl : UserControl
 		{
 			Title = "Pressions",
 			Match = pit("Pressions"),
-			InFold = (FmtFunction f) => !f.Id.Contains(".All."),
+			InFold = (CommandFunction f) => !f.Id.Contains(".All."),
 			FoldTitle = "Par roue"
 		};
 		yield return new CardSpec
@@ -793,24 +793,24 @@ public sealed class CompanionControl : UserControl
 		yield return new CardSpec
 		{
 			Title = "Réparations et freins",
-			Match = (FmtFunction f) => pit("Réparations")(f) || pit("Freins")(f)
+			Match = (CommandFunction f) => pit("Réparations")(f) || pit("Freins")(f)
 		};
 		yield return new CardSpec
 		{
 			Title = "Pilote et Stop & Go",
-			Match = (FmtFunction f) => pit("Pilote")(f) || pit("Stop & Go")(f)
+			Match = (CommandFunction f) => pit("Pilote")(f) || pit("Stop & Go")(f)
 		};
 		yield return new CardSpec
 		{
 			Title = "Voiture",
-			Match = (FmtFunction f) => f.Family == "Voiture",
-			SubGroup = (FmtFunction f) => f.Group
+			Match = (CommandFunction f) => f.Family == "Voiture",
+			SubGroup = (CommandFunction f) => f.Group
 		};
 		yield return new CardSpec
 		{
 			Title = "Caméra — vues",
-			Match = (FmtFunction f) => cam("Vues")(f) || cam("Swingman")(f),
-			SubGroup = (FmtFunction f) => f.Group
+			Match = (CommandFunction f) => cam("Vues")(f) || cam("Swingman")(f),
+			SubGroup = (CommandFunction f) => f.Group
 		};
 		yield return new CardSpec
 		{
@@ -838,13 +838,13 @@ public sealed class CompanionControl : UserControl
 		yield return new CardSpec
 		{
 			Title = "Poste",
-			Match = (FmtFunction f) => f.Family == "Poste" && f.Group != "Rétroviseurs",
-			SubGroup = (FmtFunction f) => f.Group
+			Match = (CommandFunction f) => f.Family == "Poste" && f.Group != "Rétroviseurs",
+			SubGroup = (CommandFunction f) => f.Group
 		};
 		yield return new CardSpec
 		{
 			Title = "Rétroviseurs",
-			Match = (FmtFunction f) => f.Family == "Poste" && f.Group == "Rétroviseurs",
+			Match = (CommandFunction f) => f.Family == "Poste" && f.Group == "Rétroviseurs",
 			Collapsible = true
 		};
 	}
@@ -853,7 +853,7 @@ public sealed class CompanionControl : UserControl
 	{
 		foreach (CardSpec item in Specs())
 		{
-			List<FmtFunction> list = Catalog.All.Where(item.Match).ToList();
+			List<CommandFunction> list = Catalog.All.Where(item.Match).ToList();
 			if (list.Count == 0)
 			{
 				continue;
@@ -888,7 +888,7 @@ public sealed class CompanionControl : UserControl
 			card.Content = new StackPanel();
 			string text = null;
 			Fold fold = null;
-			foreach (FmtFunction item2 in list)
+			foreach (CommandFunction item2 in list)
 			{
 				Row row = MakeRow(item2, card);
 				if (item.SubGroup != null && item.SubGroup(item2) != text)
@@ -968,7 +968,7 @@ public sealed class CompanionControl : UserControl
 		}
 	}
 
-	private Row MakeRow(FmtFunction f, Card card)
+	private Row MakeRow(CommandFunction f, Card card)
 	{
 		Grid grid = new Grid();
 		grid.ColumnDefinitions.Add(new ColumnDefinition
@@ -1212,7 +1212,7 @@ public sealed class CompanionControl : UserControl
 			row.Button.Visibility = Visibility.Collapsed;
 			return;
 		}
-		FmtFunction function = row.Function;
+		CommandFunction function = row.Function;
 		List<KeyValuePair<string, int>> list = plugin.Output.AssignedButtons(function.Role);
 		bool flag = plugin.StreamDeckRoles().Contains(function.Role);
 		row.Assigned = list.Count > 0 || flag;
@@ -1221,10 +1221,10 @@ public sealed class CompanionControl : UserControl
 		{
 			bool flag2 = false;
 			string text = Partner(function.Id);
-			FmtFunction fmtFunction = ((text == null) ? null : Catalog.Find(text));
-			if (fmtFunction != null)
+			CommandFunction other0 = ((text == null) ? null : Catalog.Find(text));
+			if (other0 != null)
 			{
-				List<KeyValuePair<string, int>> other = plugin.Output.AssignedButtons(fmtFunction.Role);
+				List<KeyValuePair<string, int>> other = plugin.Output.AssignedButtons(other0.Role);
 				flag2 = list.Any((KeyValuePair<string, int> a) => a.Value >= 0 && other.Any((KeyValuePair<string, int> b) => b.Key == a.Key && Math.Abs(b.Value - a.Value) == 1));
 			}
 			KeyValuePair<string, int> keyValuePair = list[0];
@@ -1289,7 +1289,7 @@ public sealed class CompanionControl : UserControl
 		row.Dot.Fill = (row.Ready ? Accent : Amber);
 	}
 
-	private void Test(FmtFunction f)
+	private void Test(CommandFunction f)
 	{
 		if (plugin.Mapper == null)
 		{
@@ -1361,7 +1361,7 @@ public sealed class CompanionControl : UserControl
 			{
 				plugin.Mapper.RefreshRoles();
 			}
-			List<FmtFunction> wanted = ComboRules.WithSeats(Catalog.All.Where(f=>plugin.Settings.VisibleCommands.Contains(f.Id))).Where(f=>f.Kind==FunctionKind.LmuKey).ToList();
+			List<CommandFunction> wanted = ComboRules.WithSeats(Catalog.All.Where(f=>plugin.Settings.VisibleCommands.Contains(f.Id))).Where(f=>f.Kind==FunctionKind.LmuKey).ToList();
 			await Task.Run(() => plugin.Preparer.Prepare(wanted, log, CancellationToken.None));
 		}
 		finally
@@ -1479,8 +1479,8 @@ public sealed class CompanionControl : UserControl
 			checkSummary.Text = "  ·  Auto-contrôle : " + ((num3 == 0) ? "OK" : (num3 + " alerte" + ((num3 > 1) ? "s" : "")));
 			checkSummary.Foreground = ((num3 == 0) ? Accent : Red);
 			checkSummary.ToolTip = string.Join(Environment.NewLine, list.Select((CheckLine l) => (l.Ok ? "✓ " : "✗ ") + l.Text));
-			DateTime? dateTime = FMTCompanionPlugin.LastBackup();
-			footer.Text = "SimHub " + SimHubVersion() + "  ·  LMU " + (plugin.LmuVersion ?? "?") + "  ·  FMT " + FMTCompanionPlugin.Version + "  ·  Mapping sauvegardé : " + (dateTime.HasValue ? dateTime.Value.ToString("dd/MM/yyyy HH:mm") : "jamais");
+			DateTime? dateTime = EnduranceManagerCommandsPlugin.LastBackup();
+			footer.Text = "SimHub " + SimHubVersion() + "  ·  LMU " + (plugin.LmuVersion ?? "?") + "  ·  Moteur " + EnduranceManagerCommandsPlugin.Version + "  ·  Mapping sauvegardé : " + (dateTime.HasValue ? dateTime.Value.ToString("dd/MM/yyyy HH:mm") : "jamais");
 		}
 		if (plugin.LastLabel != lastPressed)
 		{

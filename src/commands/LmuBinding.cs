@@ -1,6 +1,6 @@
 using Newtonsoft.Json.Linq;
 
-namespace FmtCompanion;
+namespace EnduranceManager.Commands;
 
 public sealed class LmuBinding
 {

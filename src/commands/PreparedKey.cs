@@ -1,6 +1,6 @@
 using System;
 
-namespace FmtCompanion;
+namespace EnduranceManager.Commands;
 
 public sealed class PreparedKey
 {

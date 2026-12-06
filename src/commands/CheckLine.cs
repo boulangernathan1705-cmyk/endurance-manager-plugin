@@ -1,4 +1,4 @@
-namespace FmtCompanion;
+namespace EnduranceManager.Commands;
 
 public sealed class CheckLine
 {

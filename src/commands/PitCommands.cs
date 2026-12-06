@@ -5,9 +5,9 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json.Linq;
 
-namespace FmtCompanion;
+namespace EnduranceManager.Commands;
 
-public static class Commands
+public static class PitCommands
 {
 	public static readonly string[] Wheels = new string[4] { "FL", "FR", "RL", "RR" };
 

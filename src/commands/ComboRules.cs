@@ -2,30 +2,30 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace FmtCompanion;
+namespace EnduranceManager.Commands;
 
 // Pure command rules, shared with the replay tests. No keyboard, SimHub or LMU calls here.
 public static class ComboRules
 {
-    public static string SeatRole(FmtFunction seat, Func<string,int> buttonFor, IDictionary<string,string> reused)
+    public static string SeatRole(CommandFunction seat, Func<string,int> buttonFor, IDictionary<string,string> reused)
     {
         if(seat==null)return null;
         if(buttonFor(seat.Role)>0)return seat.Role;
         if(reused!=null&&reused.TryGetValue(seat.Role,out string own)&&!string.IsNullOrEmpty(own)&&buttonFor(own)>0)return own;
         return null;
     }
-    public static IEnumerable<FmtFunction> WithSeats(IEnumerable<FmtFunction> selected)
+    public static IEnumerable<CommandFunction> WithSeats(IEnumerable<CommandFunction> selected)
     {
         var list=selected.ToList();
         return list.Concat(list.Where(f=>f.Kind==FunctionKind.Combo).Select(f=>Catalog.Find(f.SeatId)).Where(f=>f!=null)).GroupBy(f=>f.Id,StringComparer.Ordinal).Select(g=>g.First());
     }
     public sealed class Press
     {
-        public readonly FmtFunction Function;
+        public readonly CommandFunction Function;
         public readonly int Wait;
         public readonly long At;
         public volatile bool Held;
-        public Press(FmtFunction f,int wait,long at,bool momentary=false){Function=f;Wait=wait;At=at;Held=wait==0&&!momentary;}
+        public Press(CommandFunction f,int wait,long at,bool momentary=false){Function=f;Wait=wait;At=at;Held=wait==0&&!momentary;}
     }
     // Access only under the worker's gate. Release is associated with its own role, not the current shortcut.
     public sealed class Queue
@@ -34,7 +34,7 @@ public static class ComboRules
         readonly HashSet<string> down=new HashSet<string>(StringComparer.Ordinal);
         public Press Active {get;private set;}
         public bool Pending=>pending.Count!=0;
-        public string Add(FmtFunction f,int wait,long at,bool momentary=false)
+        public string Add(CommandFunction f,int wait,long at,bool momentary=false)
         {
             if(wait>0&&(Active!=null||Pending))return "Un raccourci est déjà en cours.";
             if(wait==0&&!momentary&&down.Contains(f.Role))return "déjà appuyé";

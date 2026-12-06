@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 
-namespace FmtCompanion;
+namespace EnduranceManager.Commands;
 
 public sealed class MountedTyreState
 {
@@ -28,7 +28,7 @@ public sealed class MountedTyreState
 			{
 				throw new InvalidOperationException("Indice du composé monté indisponible.");
 			}
-			JArray jArray3 = (JArray)pitMenu.Find(Commands.Wheels[i] + " TIRE:")["settings"];
+			JArray jArray3 = (JArray)pitMenu.Find(PitCommands.Wheels[i] + " TIRE:")["settings"];
 			JObject[] array2 = (from o in ((JArray)jArray2[i]).OfType<JObject>()
 				where JToken.DeepEquals(o["compoundIndex"], mounted) && o["isUsed"] != null && o["isUsed"].Type == JTokenType.Boolean && !(bool)o["isUsed"]
 				select o).ToArray();

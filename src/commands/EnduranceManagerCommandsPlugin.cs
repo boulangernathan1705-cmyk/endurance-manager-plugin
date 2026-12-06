@@ -14,14 +14,17 @@ using Newtonsoft.Json.Linq;
 using SimHub.Plugins;
 using SimHub.Plugins.OutputPlugins.ControlRemapper.Models;
 
-namespace FmtCompanion;
+namespace EnduranceManager.Commands;
 
-[PluginName("FMT companion")]
+// The command engine of Endurance Manager (black box on buttons, pit commands, Stream Deck); its origin is told in
+// docs/identite-em.md. Not loaded by SimHub itself: CommandEngine.cs runs it inside the plugin. Its class
+// name is the owner of its SimHub properties and actions (Identity.PropertyPrefix): a contract, not a label.
+[PluginName("Endurance Manager · Commandes")]
 [PluginDescription("Stand, voiture, caméra et poste LMU depuis Control Mapper et Stream Deck.")]
-[PluginAuthor("FMT")]
-public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
+[PluginAuthor("Endurance Manager")]
+public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 {
-	public const string Version = "0.6.0";
+	public const string Version = "0.7.0";
 
 	internal PitService Service;
 
@@ -35,7 +38,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 
 	internal KeyboardCombo Combo;
 
-	private CompanionControl view;
+	private CommandsControl view;
 
 	private Timer guard;
 
@@ -71,18 +74,35 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 
 	public PluginManager PluginManager { get; set; }
 
-	public string LeftMenuTitle => "FMT companion";
+	public string LeftMenuTitle => "Commandes EM";
 
 	public ImageSource PictureIcon => null;
 
 	internal string LastLabel => lastLabel;
 
-	internal static string BackupRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Personal), "FMT companion", "Sauvegardes");
+	internal static string Documents => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Personal), "Endurance Manager");
+
+	internal static string BackupRoot => Path.Combine(Documents, "Sauvegardes commandes");
+
+	// Transitional (Identity.Legacy): the properties, actions and settings keep their former owner's name (Legacy/).
+
+	private void Act(string name, Action<PluginManager, string> start)
+	{
+		if (Identity.Legacy) Legacy.LegacyOwner.AddAction(name, start);
+		else this.AddAction(name, start);
+	}
+
+	private void Attach<T>(string name, Func<T> get)
+	{
+		if (Identity.Legacy) Legacy.LegacyOwner.Attach(name, get);
+		else this.AttachDelegate(name, get);
+	}
 
 	public void Init(PluginManager pluginManager)
 	{
 		PluginManager = pluginManager;
-		Settings = this.ReadCommonSettings("Settings", () => new Settings());
+		if (Identity.Legacy) Legacy.LegacyOwner.Init(pluginManager);
+		Settings = Identity.Legacy ? Legacy.LegacyOwner.Read("Settings", () => new Settings()) : this.ReadCommonSettings("Settings", () => new Settings());
 		if (Settings == null)
 		{
 			Settings = new Settings();
@@ -119,7 +139,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 				select f.Id);
 		}
 		Settings.CatalogVersion = 5;
-		foreach (FmtFunction item in Catalog.All)
+		foreach (CommandFunction item in Catalog.All)
 		{
 			if (item.Kind != 0)
 			{
@@ -130,25 +150,25 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 		Output = new MapperOutput(pluginManager);
 		Preparer = new Preparer(Output, Settings, Save);
 		Combo = new KeyboardCombo(Output, Settings);
-		foreach (PitCommand item2 in Commands.Create())
+		foreach (PitCommand item2 in PitCommands.Create())
 		{
 			PitCommand command = item2;
-			this.AddAction(command.Name, delegate
+			Act(command.Name, delegate
 			{
 				Service.Enqueue(command);
 			});
 			if (Catalog.LegacyCommands.Contains(command.Name))
 			{
-				this.AddAction(Catalog.LegacyLabel(command.Name), delegate
+				Act(Catalog.LegacyLabel(command.Name), delegate
 				{
 					Service.Enqueue(command);
 				});
 			}
 		}
-		foreach (FmtFunction item3 in Catalog.All.Where((FmtFunction f) => f.Kind != FunctionKind.Pit))
+		foreach (CommandFunction item3 in Catalog.All.Where((CommandFunction f) => f.Kind != FunctionKind.Pit))
 		{
-			FmtFunction f2 = item3;
-			this.AddAction(f2.Id, delegate
+			CommandFunction f2 = item3;
+			Act(f2.Id, delegate
 			{
 				if (Mapper != null)
 				{
@@ -156,33 +176,33 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 				}
 			});
 		}
-		this.AddAction("Commands.Disable", delegate
+		Act("Commands.Disable", delegate
 		{
 			Service.EnableWrites(value: false);
 		});
-		this.AddAction("Commandes.Suspendre", delegate
+		Act("Commandes.Suspendre", delegate
 		{
 			Service.EnableWrites(value: false);
 		});
-		this.AddAction("Commandes.Activer", delegate
+		Act("Commandes.Activer", delegate
 		{
 			Service.EnableWrites(value: true);
 		});
 		for (int j = 0; j < 16; j++)
 		{
 			int slot = j;
-			this.AddAction("Custom." + (slot + 1).ToString("00"), delegate
+			Act("Custom." + (slot + 1).ToString("00"), delegate
 			{
 				RunShortcut(slot);
 			});
-			this.AttachDelegate("Custom." + (slot + 1).ToString("00") + ".Label", () => Settings.Shortcuts[slot].Label);
+			Attach("Custom." + (slot + 1).ToString("00") + ".Label", () => Settings.Shortcuts[slot].Label);
 		}
 		Show("Connected", () => Service.State.Connected);
-		this.AttachDelegate("CommandsEnabled", () => Service.WritesEnabled);
+		Attach("CommandsEnabled", () => Service.WritesEnabled);
 		Show("Status", () => Service.State.Status);
 		Show("LastReadUtc", () => Service.State.UpdatedUtc.ToString("O"));
-		this.AttachDelegate("ReadOnly", () => Service.ReadOnlyReason != null);
-		this.AttachDelegate("LmuVersion", () => LmuVersion ?? "");
+		Attach("ReadOnly", () => Service.ReadOnlyReason != null);
+		Attach("LmuVersion", () => LmuVersion ?? "");
 		string[] array = new string[20]
 		{
 			"FL TIRE:", "FR TIRE:", "RL TIRE:", "RR TIRE:", "FUEL:", "VIRTUAL ENERGY:", "FUEL RATIO:", "DRIVER:", "STOP/GO:", "DAMAGE:",
@@ -197,7 +217,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 		Show("Pit.VE.Percent", () => (int)Number("VIRTUAL ENERGY:"));
 		Show("Pit.Fuel.Litres", () => Number("FUEL:"));
 		Show("Pit.Ratio", () => Number("FUEL RATIO:"));
-		string[] wheels = Commands.Wheels;
+		string[] wheels = PitCommands.Wheels;
 		foreach (string text3 in wheels)
 		{
 			string row = text3 + " TIRE:";
@@ -228,10 +248,10 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 			string status = Regex.IsMatch(value.Trim(), @"^(OUI|YES)\b", RegexOptions.IgnoreCase) ? "OUI" : "NON";
 			return "SG\n" + (laps == 0 ? "URGENT" : laps == 1 ? "CE TOUR" : laps.ToString(CultureInfo.InvariantCulture) + " T") + "\n" + status;
 		});
-		this.AttachDelegate("Last.Command", () => lastLabel);
-		this.AttachDelegate("Last.Ok", () => (!lastIsPit) ? ((lastCount > 0) ? 1 : (-1)) : Volatile.Read(ref Service.LastOk));
-		this.AttachDelegate("Last.Count", () => lastCount);
-		this.AttachDelegate("Last.Result", () => (lastIsPit ? Volatile.Read(ref Service.LastOk) : ((lastCount > 0) ? 1 : (-1))) switch
+		Attach("Last.Command", () => lastLabel);
+		Attach("Last.Ok", () => (!lastIsPit) ? ((lastCount > 0) ? 1 : (-1)) : Volatile.Read(ref Service.LastOk));
+		Attach("Last.Count", () => lastCount);
+		Attach("Last.Result", () => (lastIsPit ? Volatile.Read(ref Service.LastOk) : ((lastCount > 0) ? 1 : (-1))) switch
 		{
 			0 => "REFUS", 
 			1 => "OK", 
@@ -302,8 +322,8 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 		});
 		Service.EnableWrites(value: true);
 		Service.Start();
-		Mapper = new ControlMapperBridge(pluginManager, Service, Settings, Output, CallApi, (FmtFunction f) => Combo.Run(f));
-		Mapper.testCombo = (FmtFunction f) => Combo.Run(f, 10);
+		Mapper = new ControlMapperBridge(pluginManager, Service, Settings, Output, CallApi, (CommandFunction f) => Combo.Run(f));
+		Mapper.testCombo = (CommandFunction f) => Combo.Run(f, 10);
 		Mapper.actionCombo = f => Combo.Run(f, 0, true);
 		Mapper.comboReleased = role => Combo.Release(role);
 		Mapper.Pressed = delegate(string label)
@@ -339,7 +359,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 
 	private void Show<T>(string name, Func<T> get)
 	{
-		this.AttachDelegate(name, delegate
+		Attach(name, delegate
 		{
 			Touch();
 			return get();
@@ -387,7 +407,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 		}
 	}
 
-	// A menu read (by the 10 s check, or before a command): lines LMU added that FMT companion does not know make the menu
+	// A menu read (by the 10 s check, or before a command): lines LMU added that the engine does not know make the menu
 	// read only until this LMU version is validated.
 	private void CheckMenu(PitMenu menu)
 	{
@@ -422,7 +442,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 		}
 	}
 
-	private void CallApi(FmtFunction f)
+	private void CallApi(CommandFunction f)
 	{
 		Task.Run(async delegate
 		{
@@ -499,7 +519,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 		list.Add(new CheckLine
 		{
 			Ok = (Mapper != null && Mapper.Ready && num > 0),
-			Text = num + " rôles FMT dans Control Mapper"
+			Text = num + " rôles EM dans Control Mapper"
 		});
 		ServiceState state = Service.State;
 		list.Add(new CheckLine
@@ -527,7 +547,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 		string directoryName = Path.GetDirectoryName(PluginManager.GetCommonStoragePath("x.json"));
 		if (directoryName != null && Directory.Exists(directoryName))
 		{
-			string[] files = Directory.GetFiles(directoryName, "FMTCompanion*.json");
+			string[] files = Directory.GetFiles(directoryName, Identity.PluginType + "*.json").Concat(Directory.GetFiles(directoryName, LegacyNames.PluginType + "*.json")).ToArray();
 			foreach (string text3 in files)
 			{
 				File.Copy(text3, Path.Combine(text, Path.GetFileName(text3)));
@@ -612,7 +632,7 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 	internal string ExportStreamDeckProfile()
 	{
 		const string profileName = "Endurance Manager Racing.streamDeckProfile";
-		Assembly assembly = typeof(FMTCompanionPlugin).Assembly;
+		Assembly assembly = typeof(EnduranceManagerCommandsPlugin).Assembly;
 		using (Stream stream = assembly.GetManifestResourceStream("fonctions-du-profil.txt"))
 		{
 			if (stream != null)
@@ -633,7 +653,12 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 				}
 			}
 		}
-		string text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Personal), "FMT companion");
+		// The profile carries Endurance Manager's names: a configuration still under the former ones must migrate first.
+		if (Identity.Legacy)
+		{
+			throw new InvalidOperationException("Migre d'abord tes commandes vers Endurance Manager (bouton « Migrer vers EM ») : le profil utilise les noms EM.");
+		}
+		string text = Documents;
 		Directory.CreateDirectory(text);
 		string text2 = Path.Combine(text, profileName);
 		using (Stream stream2 = assembly.GetManifestResourceStream(profileName))
@@ -808,19 +833,20 @@ public sealed class FMTCompanionPlugin : IPlugin, IWPFSettingsV2, IWPFSettings
 			string type = shortcut.Type;
 			Service.Enqueue(new PitCommand("Custom." + (slot + 1), delegate(PitMenu m)
 			{
-				Commands.SetExact(m, row, text, type);
+				PitCommands.SetExact(m, row, text, type);
 			}));
 		}
 	}
 
 	internal void Save()
 	{
-		this.SaveCommonSettings("Settings", Settings);
+		if (Identity.Legacy) Legacy.LegacyOwner.Save("Settings", Settings);
+		else this.SaveCommonSettings("Settings", Settings);
 	}
 
 	public Control GetWPFSettingsControl(PluginManager manager)
 	{
-		return view ?? (view = new CompanionControl(this));
+		return view ?? (view = new CommandsControl(this));
 	}
 
 	public void End(PluginManager manager)

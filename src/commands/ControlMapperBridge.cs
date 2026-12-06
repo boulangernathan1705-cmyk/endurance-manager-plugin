@@ -9,13 +9,13 @@ using SimHub.Plugins;
 using SimHub.Plugins.OutputPlugins.ControlRemapper;
 using SimHub.Plugins.OutputPlugins.ControlRemapper.Models;
 
-namespace FmtCompanion;
+namespace EnduranceManager.Commands;
 
 internal sealed class ControlMapperBridge : IDisposable
 {
-	public const string Suspend = "FMT - Commandes - Suspendre";
+	public static string Suspend => Identity.Suspend;
 
-	public const string Resume = "FMT - Commandes - Activer";
+	public static string Resume => Identity.Resume;
 
 	private readonly PluginManager manager;
 
@@ -25,10 +25,10 @@ internal sealed class ControlMapperBridge : IDisposable
 	private readonly PitService service;
 	private readonly Dictionary<string, Action> refuelHolds = new Dictionary<string, Action>(StringComparer.Ordinal);
 
-	private readonly Func<FmtFunction, bool> combo;
+	private readonly Func<CommandFunction, bool> combo;
 
-	public Func<FmtFunction, bool> testCombo;
-	public Func<FmtFunction, bool> actionCombo;
+	public Func<CommandFunction, bool> testCombo;
+	public Func<CommandFunction, bool> actionCombo;
 
 	public Action<string> comboReleased;
 
@@ -54,7 +54,7 @@ internal sealed class ControlMapperBridge : IDisposable
 
 	public int RoleCount => output.Settings?.OutputMapping.ControllerMapping.VirtualButtons.Count((VirtualButtonMap r) => owned.Contains(r.TargetRole)) ?? 0;
 
-	public ControlMapperBridge(PluginManager manager, PitService service, Settings settings, MapperOutput output, Action<FmtFunction> api, Func<FmtFunction, bool> combo)
+	public ControlMapperBridge(PluginManager manager, PitService service, Settings settings, MapperOutput output, Action<CommandFunction> api, Func<CommandFunction, bool> combo)
 	{
 		this.manager = manager;
 		this.settings = settings;
@@ -65,10 +65,10 @@ internal sealed class ControlMapperBridge : IDisposable
 		{
 			Interval = TimeSpan.FromSeconds(1.0)
 		};
-		Dictionary<string, PitCommand> dictionary = Commands.Create().ToDictionary((PitCommand c) => c.Name);
-		foreach (FmtFunction item in Catalog.All)
+		Dictionary<string, PitCommand> dictionary = PitCommands.Create().ToDictionary((PitCommand c) => c.Name);
+		foreach (CommandFunction item in Catalog.All)
 		{
-			FmtFunction f = item;
+			CommandFunction f = item;
 			owned.Add(f.Role);
 			labels[f.Role] = f.Family + " - " + f.Label;
 			if (f.Kind == FunctionKind.Pit)
@@ -118,16 +118,16 @@ internal sealed class ControlMapperBridge : IDisposable
 				service.Enqueue(c2);
 			};
 		}
-		handlers["FMT - Commandes - Suspendre"] = delegate
+		handlers[Suspend] = delegate
 		{
 			service.EnableWrites(value: false);
 		};
-		handlers["FMT - Commandes - Activer"] = delegate
+		handlers[Resume] = delegate
 		{
 			service.EnableWrites(value: true);
 		};
-		owned.Add("FMT - Commandes - Suspendre");
-		owned.Add("FMT - Commandes - Activer");
+		owned.Add(Suspend);
+		owned.Add(Resume);
 		Status = "Préparation des rôles Control Mapper…";
 		timer.Tick += Initialize;
 		timer.Start();
@@ -187,7 +187,7 @@ internal sealed class ControlMapperBridge : IDisposable
 			if (controlMapperPluginSettings != null)
 			{
 				ObservableCollection<VirtualButtonMap> roles = controlMapperPluginSettings.OutputMapping.ControllerMapping.VirtualButtons;
-				string[] desired = ComboRules.WithSeats(Catalog.All.Where(f=>settings.VisibleCommands.Contains(f.Id))).Select(f=>f.Role).Concat(new string[2] { "FMT - Commandes - Suspendre", "FMT - Commandes - Activer" }).ToArray();
+				string[] desired = ComboRules.WithSeats(Catalog.All.Where(f=>settings.VisibleCommands.Contains(f.Id))).Select(f=>f.Role).Concat(new string[2] { Suspend, Resume }).ToArray();
 				HashSet<string> assigned = AssignedRoles(controlMapperPluginSettings);
 				if (desired.Any((string n) => !roles.Any((VirtualButtonMap r) => r.TargetRole == n)) || roles.Any((VirtualButtonMap r) => owned.Contains(r.TargetRole) && !desired.Contains(r.TargetRole) && !assigned.Contains(r.TargetRole)))
 				{
@@ -195,7 +195,7 @@ internal sealed class ControlMapperBridge : IDisposable
 					SynchronizeRoles(roles, desired, owned, assigned);
 					output.Save();
 				}
-				Status = roles.Count((VirtualButtonMap r) => owned.Contains(r.TargetRole)) + " rôles FMT dans Control Mapper.";
+				Status = roles.Count((VirtualButtonMap r) => owned.Contains(r.TargetRole)) + " rôles EM dans Control Mapper.";
 			}
 		}
 		catch (Exception ex)
@@ -264,10 +264,10 @@ internal sealed class ControlMapperBridge : IDisposable
 		return false;
 	}
 
-	public bool Test(FmtFunction f) => TestCore(f, 200);
+	public bool Test(CommandFunction f) => TestCore(f, 200);
 
 	// A SimHub action has no release event. Unlike the UI tester, never wait for the game to regain focus.
-	public bool FireAction(FmtFunction f)
+	public bool FireAction(CommandFunction f)
 	{
 		if(f.Kind!=FunctionKind.Combo)return Test(f);
 		Pressed?.Invoke(f.Family + " - " + f.Label);
@@ -275,13 +275,13 @@ internal sealed class ControlMapperBridge : IDisposable
 	}
 
 	// The automatic profiles only issue LMU key commands and read back each change.
-	public bool TestProfile(FmtFunction f) => f.Kind == FunctionKind.LmuKey && TestCore(f, 60);
+	public bool TestProfile(CommandFunction f) => f.Kind == FunctionKind.LmuKey && TestCore(f, 60);
 
-	private bool TestCore(FmtFunction f, int milliseconds)
+	private bool TestCore(CommandFunction f, int milliseconds)
 	{
 		if (f.Kind == FunctionKind.LmuKey)
 		{
-			// No FMT button but the pilot's own one already bound in LMU (Préparer LMU): press that.
+			// No engine button but the pilot's own one already bound in LMU (Préparer LMU): press that.
 			if (output.ButtonFor(f.Role) == 0 && settings.Reused != null && settings.Reused.TryGetValue(f.Role, out var own))
 			{
 				return output.Trigger(own, milliseconds);
