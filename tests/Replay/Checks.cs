@@ -221,7 +221,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & BlackBoxReferenceChecks.Run() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitCaptureChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run();
+            bool allOk = CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & BlackBoxReferenceChecks.Run() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitCaptureChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run() & MigrationChecks.Run();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);
@@ -243,12 +243,12 @@ namespace EnduranceManager.SimHub.Replay
             return allOk;
         }
 
-        sealed class DeckPitTransport : FmtCompanion.IPitTransport
+        sealed class DeckPitTransport : EnduranceManager.Commands.IPitTransport
         {
-            public FmtCompanion.PitMenu Menu;
+            public EnduranceManager.Commands.PitMenu Menu;
             public int Writes;
-            public Task<FmtCompanion.PitMenu> Read(CancellationToken ct) => Task.FromResult(Menu.Copy());
-            public Task Write(FmtCompanion.PitMenu menu, CancellationToken ct)
+            public Task<EnduranceManager.Commands.PitMenu> Read(CancellationToken ct) => Task.FromResult(Menu.Copy());
+            public Task Write(EnduranceManager.Commands.PitMenu menu, CancellationToken ct)
             {
                 Menu = menu.Copy();
                 Interlocked.Increment(ref Writes);
@@ -263,15 +263,15 @@ namespace EnduranceManager.SimHub.Replay
                 new JObject { ["name"] = "DRIVER:", ["currentSetting"] = 0, ["settings"] = new JArray("Pilote solo") },
                 new JObject { ["name"] = "VIRTUAL ENERGY:", ["currentSetting"] = 100,
                     ["settings"] = new JArray(Enumerable.Range(0, 101).Select(n => n + "%")) });
-            var menu = new FmtCompanion.PitMenu(rows.ToString());
-            var commands = FmtCompanion.Commands.Create().ToDictionary(c => c.Name);
+            var menu = new EnduranceManager.Commands.PitMenu(rows.ToString());
+            var commands = EnduranceManager.Commands.PitCommands.Create().ToDictionary(c => c.Name);
             var before = menu.Copy();
             commands["Driver.Cycle"].Apply(menu);
             bool ok = menu.SameSettings(before);
-            ok &= FmtCompanion.PitService.RefuelRepeatSteps(TimeSpan.FromMilliseconds(299)) == 1
-                && FmtCompanion.PitService.RefuelRepeatSteps(TimeSpan.FromMilliseconds(300)) == 5
-                && FmtCompanion.PitService.RefuelRepeatSteps(TimeSpan.FromSeconds(1)) == 10
-                && FmtCompanion.PitService.RefuelRepeatSteps(TimeSpan.FromSeconds(2)) == 25;
+            ok &= EnduranceManager.Commands.PitService.RefuelRepeatSteps(TimeSpan.FromMilliseconds(299)) == 1
+                && EnduranceManager.Commands.PitService.RefuelRepeatSteps(TimeSpan.FromMilliseconds(300)) == 5
+                && EnduranceManager.Commands.PitService.RefuelRepeatSteps(TimeSpan.FromSeconds(1)) == 10
+                && EnduranceManager.Commands.PitService.RefuelRepeatSteps(TimeSpan.FromSeconds(2)) == 25;
             var full = before.Copy();
             full.Step("VIRTUAL ENERGY:", -25);
             ok &= full.Value("VIRTUAL ENERGY:") == "75%";
@@ -284,7 +284,7 @@ namespace EnduranceManager.SimHub.Replay
             menu.Step("VIRTUAL ENERGY:", -200);
             ok &= menu.Value("VIRTUAL ENERGY:") == "0%";
             var transport = new DeckPitTransport { Menu = before.Copy() };
-            using (var service = new FmtCompanion.PitService(transport))
+            using (var service = new EnduranceManager.Commands.PitService(transport))
             {
                 service.EnableWrites(true);
                 service.Execute(commands["Driver.Cycle"], CancellationToken.None, 1).GetAwaiter().GetResult();
@@ -415,10 +415,10 @@ namespace EnduranceManager.SimHub.Replay
                 && Telemetry.Cartography(new Sample { MotorMap = 5, MotorMapMax = 5, MotorState = 3 }) == "50 kW"
                 && Telemetry.Cartography(new Sample { MotorMap = 0, MotorMapMax = 1 }) == "SAFETY CAR"
                 && Telemetry.Cartography(new Sample { MotorMap = 1, MotorMapMax = 1 }) == "COURSE";
-            ok &= FmtCompanion.StopGoDisplay.Laps("YES (3)") == 3
-                && FmtCompanion.StopGoDisplay.Laps("NON (1 tour)") == 1
-                && FmtCompanion.StopGoDisplay.Laps("YES (10 seconds)") == -1
-                && FmtCompanion.StopGoDisplay.Laps("NO") == -1;
+            ok &= EnduranceManager.Commands.StopGoDisplay.Laps("YES (3)") == 3
+                && EnduranceManager.Commands.StopGoDisplay.Laps("NON (1 tour)") == 1
+                && EnduranceManager.Commands.StopGoDisplay.Laps("YES (10 seconds)") == -1
+                && EnduranceManager.Commands.StopGoDisplay.Laps("NO") == -1;
             Console.WriteLine((ok ? "OK    " : "ÉCHEC ") + "Stream Deck : délai natif, estimation prudente, cartographies");
             return ok;
         }
@@ -479,7 +479,7 @@ namespace EnduranceManager.SimHub.Replay
             return ok;
         }
 
-        // The profiles' FMT adapter must preserve null as success, not treat it as a missing companion.
+        // The profiles' engine adapter must preserve null as success, not treat it as a missing engine.
         static bool ProfileCommands()
         {
             int tc = 6, calls = 0;
@@ -493,9 +493,9 @@ namespace EnduranceManager.SimHub.Replay
             while (tc > 2 && calls < 4)
                 if (ProfileCommand.Send(send, "TC.Previous") != null) break;
             bool ok = tc == 2 && calls == 4
-                && ProfileCommand.Send(null, "TC.Previous") == "FMT companion absent"
+                && ProfileCommand.Send(null, "TC.Previous") == "moteur de commandes absent"
                 && ProfileCommand.Send(_ => "Control Mapper pas prêt", "TC.Previous") == "Control Mapper pas prêt";
-            Console.WriteLine((ok ? "OK    " : "ÉCHEC ") + "Profils : succès FMT, quatre commandes successives, erreurs conservées");
+            Console.WriteLine((ok ? "OK    " : "ÉCHEC ") + "Profils : succès du moteur, quatre commandes successives, erreurs conservées");
             return ok;
         }
 
@@ -594,7 +594,7 @@ namespace EnduranceManager.SimHub.Replay
             Is((string)PV("BlackBox.3.Nom") == "Niveau de recharge" && (string)PV("BlackBox.4.Nom") == "", "Électronique : seulement les réglages de la voiture");
             pages.Move(1); pages.Change(1); pages.Change(-1);
             System.Threading.Thread.Sleep(300);
-            Is(sent.SequenceEqual(new[] { "Bias.Forward", "Bias.Rearward" }), "Électronique : − + passent par les commandes de FMT companion");
+            Is(sent.SequenceEqual(new[] { "Bias.Forward", "Bias.Rearward" }), "Électronique : − + passent par le moteur de commandes");
             pages.Turn(-1);
             Is((string)PV("BlackBox.1.Nom") == "◂ ▸  Virtual Energy" && (string)PV("BlackBox.1.Valeur") == "80%", "Carburant : Virtual Energy d'abord");
             Is((string)PV("BlackBox.4.Nom") == "Pousser" && (string)PV("BlackBox.4.C1") == "16.0" && (string)PV("BlackBox.4.C2") == "32 mins" && (string)PV("BlackBox.4.C3") == "5.00%", "Carburant : pousser");

@@ -91,10 +91,10 @@ namespace EnduranceManager.SimHub.Replay
                 web.Add(status, HttpStatusCode.Forbidden, "{\"error\":\"Tu n’as plus accès.\"}");
                 check.Verify(code);
                 Is(check.For(code).State == LinkCheck.Forbidden, "droits insuffisants");
-                web.Add(status, HttpStatusCode.OK, "{\"pilot\":\"Max\",\"community\":\"FMT\"}");
+                web.Add(status, HttpStatusCode.OK, "{\"pilot\":\"Max\",\"community\":\"Équipe EM\"}");
                 check.Verify(code);
                 var ok = check.For(code);
-                Is(ok.State == LinkCheck.Ok && ok.Pilot == "Max" && ok.Community == "FMT" && ok.OkAt == now, "code valide confirmé");
+                Is(ok.State == LinkCheck.Ok && ok.Pilot == "Max" && ok.Community == "Équipe EM" && ok.OkAt == now, "code valide confirmé");
                 // Another code: nothing reused from the previous one.
                 Is(check.For(other).State == LinkCheck.Checking, "autre code : vérification à refaire");
                 // The site down or slow: « offline », not refused; the last confirmation is kept; checked again later.
@@ -395,7 +395,7 @@ namespace EnduranceManager.SimHub.Replay
             {
                 DeckCheck.Documents = dir; DeckCheck.ProgramFiles = dir; DeckCheck.AppData = dir; DeckCheck.Running = () => false;
                 Is(DeckCheck.ProfileFingerprint() == null, "pas exporté : pas d'empreinte");
-                Directory.CreateDirectory(Path.Combine(dir, "FMT companion"));
+                Directory.CreateDirectory(Path.Combine(dir, "Endurance Manager"));
                 File.WriteAllText(DeckCheck.ExportedFile, "profil 1");
                 string first = DeckCheck.ProfileFingerprint();
                 File.WriteAllText(DeckCheck.ExportedFile, "profil 2");
