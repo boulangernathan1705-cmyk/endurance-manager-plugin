@@ -1,5 +1,5 @@
-// Façade du Control Mapper de SimHub, pour FMT companion (src/fmt/). Formes relevées le 23/11/2026 dans la vraie
-// SimHub.Plugins.dll du PC de Nathan (réflexion) et dans la DLL de FMT companion 0.5 compilée avec le vrai SimHub : mêmes
+// Façade du Control Mapper de SimHub, pour le moteur de commandes (src/commands/). Formes relevées le 23/11/2026 dans la vraie
+// SimHub.Plugins.dll du PC de Nathan (réflexion) et dans la DLL de l'ancien compagnon 0.5 compilée avec le vrai SimHub : mêmes
 // noms, mêmes types, champ ou propriété comme dans SimHub. Les corps lèvent une exception : rien ici ne s'exécute jamais.
 using System;
 using System.Collections.ObjectModel;

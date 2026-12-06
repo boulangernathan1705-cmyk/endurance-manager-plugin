@@ -1,11 +1,11 @@
 // Les six boutons de la black box du VoCore en rôles du Control Mapper de SimHub (« EM - Black box - Monter »…), comme
-// les rôles « FMT - … » de FMT companion : le pilote y relie ses boutons du volant, plus besoin de « Contrôles et
-// événements » (demande de Nathan, 23/11/2026). Même méthode que FMT companion 0.5, lue dans sa DLL : un rôle est un
+// les rôles du moteur de commandes : le pilote y relie ses boutons du volant, plus besoin de « Contrôles et
+// événements » (demande de Nathan, 23/11/2026). Même méthode que le moteur de commandes : un rôle est un
 // bouton virtuel (VirtualButtonMap, TargetRole) de la sortie du Control Mapper, enregistré par SaveSettings ; un appui
 // sur un bouton relié arrive par l'événement InputPressed de SimHub sous le nom « ControlMapperPlugin.<rôle> ».
 // Tout passe par réflexion : rien de nouveau dans la façade (reference/), et un SimHub sans Control Mapper n'empêche
-// pas le plugin de tourner. Les rôles ne commencent pas par « FMT » : FMT companion range les siens et retirerait les
-// autres.
+// pas le plugin de tourner. Le moteur de commandes ne range que sa propre liste exacte de rôles (RoleMap) : il ne
+// touche jamais à ceux-ci, même s'ils commencent aussi par « EM - ».
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -44,7 +44,7 @@ namespace EnduranceManager.SimHub
         }
 
         // Listens to the presses at once; creates the roles when the Control Mapper is ready (it loads after the plugins:
-        // tried again every 5 s for two minutes, as FMT companion does).
+        // tried again every 5 s for two minutes, as the command engine does).
         public void Start()
         {
             Listen();

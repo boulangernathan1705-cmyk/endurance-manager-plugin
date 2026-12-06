@@ -1,5 +1,5 @@
 // Onglet « Réglages voiture en course » : la voiture en cours et ses profils (Sec, Inter, Pluie), chacun avec ses réglages
-// mémorisés. Les boutons qui appuient dans LMU sont trouvés tout seuls (ceux de FMT companion) : rien à choisir ici.
+// mémorisés. Les boutons qui appuient dans LMU sont trouvés tout seuls (ceux du moteur de commandes) : rien à choisir ici.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -67,7 +67,7 @@ namespace EnduranceManager.SimHub
             var lines = new List<string>();
             if (Profiles.Car != null) lines.Add("Profil actif : " + (Profiles.Active ?? "aucun") + (Profiles.Wetness is double wet ? $" · piste humide à {wet:0} %" : ""));
             if (Profiles.ToChange) lines.Add("La piste correspond au profil « " + Profiles.ForWeather + " ».");
-            if (!Profiles.AnyRole) lines.Add("Moteur des touches (FMT) pas lancé : redémarre SimHub.");
+            if (!Profiles.AnyRole) lines.Add("Moteur de commandes pas lancé : redémarre SimHub.");
             if (!string.IsNullOrEmpty(Profiles.Message)) lines.Add(Profiles.Message);
             state.Text = string.Join("\n", lines);
         }

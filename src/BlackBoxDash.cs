@@ -7,7 +7,7 @@
 // dash, rien n'est envoyé au jeu), − + changent la valeur de la ligne : le menu est lu, la ligne passe au choix d'avant
 // ou d'après, le menu entier est renvoyé au jeu puis relu (comme les profils, Profiles.WriteMenu). Les choix font le
 // tour dans les deux sens et « Pneus » règle les 4 roues, comme la black box du jeu ; la valeur s'affiche dès l'appui.
-// Une ligne changée ailleurs (bouton FMT companion, black box du jeu) amène le curseur sur elle.
+// Une ligne changée ailleurs (bouton du moteur de commandes, black box du jeu) amène le curseur sur elle.
 // Propriétés EnduranceManagerPlugin.BlackBox.* et dash « Endurance Manager · Black box » (800 × 480).
 using System;
 using System.Net.Http;

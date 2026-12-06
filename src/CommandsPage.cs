@@ -1,10 +1,10 @@
 // La page « Black box sur boutons » de l'écran du plugin (maquette validée par Nathan le 23/11/2026,
-// maquettes/black-box-boutons/) : tout l'écran de FMT companion 0.5, refait dans la page web. FMT companion tourne tel
-// quel (sa DLL, compilée depuis src/fmt/, Companion.cs) ; elle reste un assemblage à part, donc cette page lui parle par réflexion, avec exactement les
-// appels que fait son propre écran (CompanionControl, src/fmt/) : cocher une commande (SetCommandVisible),
+// maquettes/black-box-boutons/) : tout l'écran du moteur de commandes, refait dans la page web. Le moteur tourne tel
+// quel (sa DLL, compilée depuis src/commands/, CommandEngine.cs) ; il reste un assemblage à part, donc cette page lui parle par réflexion, avec exactement les
+// appels que fait son propre écran (CommandsControl, src/commands/) : cocher une commande (SetCommandVisible),
 // Tester (Mapper.Test), Préparer LMU (Preparer.Prepare des commandes LMU cochées), Annuler (Preparer.Undo), ouvrir le
 // Control Mapper, exporter le profil Stream Deck, sauvegarder le mapping, valider une nouvelle version de LMU. Rien de ce
-// que fait FMT companion n'est réécrit. Si une version de FMT companion n'a plus ces noms, la page le dit et propose son
+// que fait le moteur n'est réécrit. Si une version du moteur n'a plus ces noms, la page le dit et propose son
 // ancien écran.
 using System;
 using System.Collections;
@@ -18,14 +18,14 @@ using System.Windows;
 
 namespace EnduranceManager.SimHub
 {
-    public class CompanionPage
+    public class CommandsPage
     {
         const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
-        // FMT companion's kinds of command (its FunctionKind): the pit menu and LMU's API act at once; an LMU control
+        // The engine's kinds of command (its FunctionKind): the pit menu and LMU's API act at once; an LMU control
         // needs « Préparer LMU »; a keyboard combo is sent to LMU when it is in front.
         const int Pit = 0, LmuKey = 1, Api = 2, Combo = 3;
 
-        readonly Companion companion;
+        readonly CommandEngine engine;
         readonly object gate = new object();
         // LMU's controls (Preparer.Controls → LmuControlsModel.DirectInput), read again every few seconds, as its screen does.
         object directInput;
@@ -43,15 +43,15 @@ namespace EnduranceManager.SimHub
         readonly Func<Sample?> sample;
         int testGeneration;
 
-        public CompanionPage(Companion companion, Func<Sample?> sample = null) { this.companion = companion; this.sample = sample; }
+        public CommandsPage(CommandEngine engine, Func<Sample?> sample = null) { this.engine = engine; this.sample = sample; }
 
         // « Préparer LMU » seen from elsewhere (Repartir.cs, menu « Mes boutons ») : running, and its last line.
         public bool Preparing { get { lock (gate) return busy; } }
         public string PrepareSummary { get { lock (gate) return summary; } }
 
-        object P => companion.Instance;
+        object P => engine.Instance;
 
-        // ── Reflection, kept to the names FMT companion 0.5 uses ────────────────────────────────────────────────────
+        // ── Reflection, kept to the names the engine uses ────────────────────────────────────────────────────────────
         static readonly ConcurrentDictionary<(Type,string),MemberInfo> members=new ConcurrentDictionary<(Type,string),MemberInfo>();
         static readonly ConcurrentDictionary<(Type,string,int),MethodInfo> methods=new ConcurrentDictionary<(Type,string,int),MethodInfo>();
         static object Get(object o, string name)
@@ -72,7 +72,7 @@ namespace EnduranceManager.SimHub
             return method.Invoke(o is Type ? null : o, args);
         }
 
-        Type Kind(string name) => P.GetType().Assembly.GetType("FmtCompanion." + name, true);
+        Type Kind(string name) => P.GetType().Assembly.GetType("EnduranceManager.Commands." + name, true);
 
         static string Text(object o) => o?.ToString() ?? "";
 
@@ -84,41 +84,41 @@ namespace EnduranceManager.SimHub
 
         // ── What the page shows ─────────────────────────────────────────────────────────────────────────────────────
         // rows = false: the list of commands is taken from the last full reading (the Diagnostic and Stream Deck pages
-        // do not show it). Building it reads every command of FMT companion on SimHub's thread: measured at ~50 ms on
+        // do not show it). Building it reads every command of the engine on SimHub's thread: measured at ~50 ms on
         // Nathan's PC (Mesure avancée, 29/11/2026), every 1.5 s while one of these pages was open.
         public object State(bool rows = true)
         {
             if (P == null) return null;
-            // The page shows the pit menu FMT companion read: kept fresh while it is open.
-            companion.Touch();
+            // The page shows the pit menu the engine read: kept fresh while it is open.
+            engine.Touch();
             try
             {
                 Read();
                 object state = null;
                 bool full = rows || Volatile.Read(ref lastRows) == null;
-                // StreamDeckRoles only reads profile manifests on disk (FMT's 15 s cache).
+                // StreamDeckRoles only reads profile manifests on disk (the engine's 15 s cache).
                 // This request runs on the HTTP worker, not SimHub's dispatcher.
                 HashSet<string> deck = null;
                 if (full)
                 {
                     long scan = Perf.Begin();
                     try { deck = new HashSet<string>(((IEnumerable)SafeCall(P, "StreamDeckRoles") ?? new string[0]).Cast<object>().Select(Text)); }
-                    finally { Perf.End("9f commandes FMT · profils Stream Deck (hors fil SimHub)", scan); }
+                    finally { Perf.End("9f commandes EM · profils Stream Deck (hors fil SimHub)", scan); }
                 }
-                // Mesure avancée: the wait for SimHub's thread, then the reading of FMT companion on it.
+                // Mesure avancée: the wait for SimHub's thread, then the reading of the engine on it.
                 long queued = Perf.Begin();
                 OnScreen(() =>
                 {
-                    Perf.End("9a commandes FMT · attente du fil de SimHub", queued);
+                    Perf.End("9a commandes EM · attente du fil de SimHub", queued);
                     long run = Perf.Begin();
                     state = Build(full, deck);
-                    Perf.End(full ? "9b commandes FMT · lecture avec la liste (fil de SimHub)" : "9c commandes FMT · lecture sans la liste (fil de SimHub)", run);
+                    Perf.End(full ? "9b commandes EM · lecture avec la liste (fil de SimHub)" : "9c commandes EM · lecture sans la liste (fil de SimHub)", run);
                 });
                 return state;
             }
             catch (Exception e)
             {
-                return new { error = "La page ne sait pas lire cette version de FMT companion : " + ((e as TargetInvocationException)?.InnerException ?? e).Message };
+                return new { error = "La page ne sait pas lire cette version du moteur de commandes : " + ((e as TargetInvocationException)?.InnerException ?? e).Message };
             }
         }
 
@@ -220,7 +220,7 @@ namespace EnduranceManager.SimHub
                 });
             }
 
-            if (full) { Volatile.Write(ref lastRows, rows); Perf.End("9d commandes FMT · liste : commandes et boutons du Control Mapper", perfRows); }
+            if (full) { Volatile.Write(ref lastRows, rows); Perf.End("9d commandes EM · liste : commandes et boutons du Control Mapper", perfRows); }
             long perfRest = Perf.Begin();
             var serviceState = Get(service, "State");
             bool connected = serviceState != null && (bool)Get(serviceState, "Connected");
@@ -253,7 +253,7 @@ namespace EnduranceManager.SimHub
                 pitStatus = Text(Get(serviceState,"Status")),
                 version = Text(Get(p, "Version")),
             };
-            Perf.End("9e commandes FMT · état LMU, Control Mapper et vérifications", perfRest);
+            Perf.End("9e commandes EM · état LMU, Control Mapper et vérifications", perfRest);
             return built;
         }
 
@@ -288,7 +288,7 @@ namespace EnduranceManager.SimHub
         // The answer { ok, message } as the rest of the screen.
         public object Act(string what, string id, bool on)
         {
-            if (P == null) return new { ok = false, message = companion.Status };
+            if (P == null) return new { ok = false, message = engine.Status };
             Volatile.Write(ref lastRows, null);
             object answer = null;
             switch (what)
@@ -350,7 +350,7 @@ namespace EnduranceManager.SimHub
             return result;
         }
 
-        // One of FMT companion's commands by its id (« TC.Next »…), as its Tester does, for the wheel's black box
+        // One of the engine's commands by its id (« TC.Next »…), as its Tester does, for the wheel's black box
         // (BlackBoxPages.cs, page Électronique): null when sent, otherwise a short reason for the dash's title bar.
         public string Send(string id) => SendCore(id, "Test");
 
@@ -359,7 +359,7 @@ namespace EnduranceManager.SimHub
 
         string SendCore(string id, string method)
         {
-            if (P == null) return "FMT companion absent";
+            if (P == null) return "moteur de commandes absent";
             string why = null;
             try
             {
@@ -367,7 +367,7 @@ namespace EnduranceManager.SimHub
                 {
                     var mapper = Get(P, "Mapper");
                     if (mapper == null) { why = "Control Mapper pas prêt"; return; }
-                    if (!(bool)Call(mapper, method, Function(id))) why = "Préparer LMU dans FMT";
+                    if (!(bool)Call(mapper, method, Function(id))) why = "Préparer LMU dans Black box sur boutons";
                 });
             }
             catch (Exception e) { why = Message(e); }
@@ -376,14 +376,14 @@ namespace EnduranceManager.SimHub
 
         object Said(string text, bool ok) { lastTest = text; return new { ok, message = text }; }
 
-        // « Préparer LMU »: the LMU controls ticked (as its screen picks them); « Annuler »: what FMT added, only that.
+        // « Préparer LMU »: the LMU controls ticked (as its screen picks them); « Annuler »: what the engine added, only that.
         // Reset already fetched and verified a fresh directInput after the explicit destructive operation.
         // Never use the page's pre-reset cache for this path.
         internal object PrepareAfterReset(object controls) => Prepare(false,false,controls);
         internal object PrepareKeeping(bool associatedOnly,Action backup)=>Prepare(false,associatedOnly,null,backup);
 
         // Called only by the explicit maintenance action on the HTTP worker. Do not unlink Control Mapper until
-        // the existing FMT undo has finished and its formerly owned bindings have actually disappeared from LMU.
+        // the existing engine undo has finished and its formerly owned bindings have actually disappeared from LMU.
         internal bool UndoForCleanup(out string message)
         {
             var dispatcher=Application.Current?.Dispatcher;
@@ -434,7 +434,7 @@ namespace EnduranceManager.SimHub
                         var reused=Get(settings,"Reused") as IDictionary;
                         var state=Kind("Preparer").GetMethod("State",Any);
                         bool bridge=(bool)Get(output,"Bridge");Func<int,string> roleOf=i=>Text(Call(output,"OutputRole",i));
-                        var list=(IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(Kind("FmtFunction")));
+                        var list=(IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(Kind("CommandFunction")));
                         var functions=Functions().ToList();
                         var dependencies=new HashSet<string>(functions.Where(f=>Convert.ToInt32(Get(f,"Kind"))==Combo&&visible.Contains(Text(Get(f,"Id")))&&(!associatedOnly||Text(Call(output,"AssignedInputs",Text(Get(f,"Role"))))!=""||deckRoles.Contains(Text(Get(f,"Role"))))).Select(f=>Text(Get(f,"SeatId"))),StringComparer.Ordinal);
                         foreach(var f in functions.Where(f=>Convert.ToInt32(Get(f,"Kind"))==LmuKey&&(visible.Contains(Text(Get(f,"Id")))||dependencies.Contains(Text(Get(f,"Id"))))))

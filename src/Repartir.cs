@@ -1,16 +1,16 @@
 // « Repartir de zéro » (menu « Mes boutons », maquette validée par Nathan le 24/11/2026) : les mêmes commandes chez tous
 // les pilotes, recréées proprement.
-// 1. Sauvegarder : les fichiers de touches de LMU (UserData\player), les liaisons du Control Mapper et ce que FMT companion
+// 1. Sauvegarder : les fichiers de touches de LMU (UserData\player), les liaisons du Control Mapper et ce que le moteur de commandes
 //    avait préparé, dans %LOCALAPPDATA%\EnduranceManager\Sauvegardes boutons\<date>.
 // 2. Effacer : dans LMU (manettes, colonnes Principal et Secondaire), toutes les touches sauf la direction, l'accélérateur,
 //    le frein, l'embrayage, les palettes et tout ce qui est sur un axe ; dans le Control Mapper, toutes les liaisons, sauf
 //    celles qui mènent à une touche gardée dans LMU (palettes passées par le Control Mapper, par exemple).
-// 3. Recréer : « Préparer LMU » de FMT companion, avec les commandes cochées dans Black box sur boutons.
+// 3. Recréer : « Préparer LMU » du moteur de commandes, avec les commandes cochées dans Black box sur boutons.
 // 4. Le pilote relie ensuite lui-même ses boutons, son rotary et son Fn dans le Control Mapper (Nathan : le module n'y
 //    touche pas). Le clavier de LMU n'est pas touché.
 // « Restaurer » remet la dernière sauvegarde : LMU doit être fermé (il réécrit ses fichiers en quittant).
 // LMU efface une touche par POST rest/options/unsetConfigControl { Category 2, Control, Slot } : Slot 1 = Secondaire
-// (celui de FMT companion), Slot 0 = Principal (supposé : vérifié après coup, ce qui reste est signalé).
+// (celui du moteur de commandes), Slot 0 = Principal (supposé : vérifié après coup, ce qui reste est signalé).
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -43,7 +43,7 @@ namespace EnduranceManager.SimHub
         {
             string text; bool running;
             lock (gate) { text = status; running = busy; }
-            var page = plugin.CompanionPage;
+            var page = plugin.CommandsPage;
             if (waitPrepare && page != null)
             {
                 var line = page.PrepareSummary;
@@ -63,7 +63,7 @@ namespace EnduranceManager.SimHub
         // ── Repartir de zéro ────────────────────────────────────────────────────────────────────────────────────────
         public static object Zero(EnduranceManagerPlugin plugin)
         {
-            if(Nettoyage.Busy||plugin.CompanionPage.Preparing)return new {ok=false,message="Une autre maintenance est en cours."};
+            if(Nettoyage.Busy||plugin.CommandsPage.Preparing)return new {ok=false,message="Une autre maintenance est en cours."};
             lock (gate) { if (busy||waitPrepare) return new { ok = false, message = "Déjà en cours." }; busy = true; status = "Sauvegarder…"; }
             waitPrepare = false;
             Task.Run(async () =>
@@ -77,7 +77,7 @@ namespace EnduranceManager.SimHub
 
         static async Task Run(EnduranceManagerPlugin plugin)
         {
-            if (!plugin.Companion.Running) { Say("Le moteur des touches (FMT) n'est pas lancé : redémarre SimHub, puis recommence."); return; }
+            if (!plugin.Commands.Running) { Say("Le moteur de commandes n'est pas lancé : redémarre SimHub, puis recommence."); return; }
             if(plugin.GameState!="menu"){Say("Ouvre LMU au menu principal. Rien n’a été changé.");return;}
             OnScreen(()=>{var settings=MapperSettings(plugin);string mode=Nettoyage.Member(settings,"OutputMode")?.ToString();if(mode!="Bridge"&&mode!="VJoy")throw new InvalidOperationException("Active une sortie manette Control Mapper avant la remise à zéro.");});
             string player = LmuPlayer();
@@ -120,7 +120,7 @@ namespace EnduranceManager.SimHub
 
                 if(left.Count>0){Say("LMU a conservé "+left.Count+" touche(s) : Control Mapper intact, aucune recréation. Restaure la sauvegarde si nécessaire.");return;}
                 if(plugin.GameState!="menu"){Say("LMU a quitté le menu : Control Mapper intact, sauvegarde disponible.");return;}
-                // 2. Effacer dans le Control Mapper (sauf ce qui mène à une touche gardée) ; FMT companion oublie ce qu'il avait.
+                // 2. Effacer dans le Control Mapper (sauf ce qui mène à une touche gardée) ; le moteur oublie ce qu'il avait.
                 Say("Effacer les liaisons du Control Mapper…");
                 int unlinked = 0;
                 OnScreen(() =>
@@ -143,17 +143,17 @@ namespace EnduranceManager.SimHub
                                 if (Nettoyage.Member(item, "TargetRole") is string role && role != "" && !keptRoles.Contains(role)) { Nettoyage.Set(item, "TargetRole", null); unlinked++; }
                     }
                     Mapper(plugin)?.GetType().GetMethod("SaveSettings", Type.EmptyTypes)?.Invoke(Mapper(plugin), null);
-                    var fmt = Nettoyage.Member(plugin.Companion.Instance, "Settings");
-                    (Nettoyage.Member(fmt, "Prepared") as IList)?.Clear();
-                    (Nettoyage.Member(fmt, "Reused") as IDictionary)?.Clear();
-                    SaveFmt(plugin);
+                    var engine = Nettoyage.Member(plugin.Commands.Instance, "Settings");
+                    (Nettoyage.Member(engine, "Prepared") as IList)?.Clear();
+                    (Nettoyage.Member(engine, "Reused") as IDictionary)?.Clear();
+                    SaveEngine(plugin);
                 });
                 Report.Log("repartir", wipe.Count + " touches LMU effacées (" + left.Count + " restées), " + unlinked + " liaisons Control Mapper retirées, " + keptButtons.Count + " sorties gardées");
 
 
-                // 3. Recréer : « Préparer LMU » de FMT companion.
+                // 3. Recréer : « Préparer LMU » du moteur de commandes.
                 Say("Recréer les commandes… ne touche pas au volant.");
-                var answer=JObject.FromObject(plugin.CompanionPage.PrepareAfterReset(di));
+                var answer=JObject.FromObject(plugin.CommandsPage.PrepareAfterReset(di));
                 if((bool?)answer["ok"]!=true){Say("Recréation non lancée : "+(string)answer["message"]+" — la sauvegarde reste disponible.");return;}
                 waitPrepare = true;
                 await Task.Delay(500);
@@ -175,8 +175,8 @@ namespace EnduranceManager.SimHub
                 OnScreen(()=>{
                     var settings=MapperSettings(plugin)??throw new InvalidOperationException("Control Mapper absent.");
                     bridge=Nettoyage.Member(settings,"OutputMode")?.ToString()=="Bridge";
-                    var fmt=Nettoyage.Member(plugin.Companion.Instance,"Settings")??throw new InvalidOperationException("Réglages FMT absents.");
-                    var snapshot=new JObject {["lmu"]=player,["links"]=Links(settings),["outputs"]=Outputs(settings),["prepared"]=JToken.FromObject(Nettoyage.Member(fmt,"Prepared")??new object[0]),["reused"]=JToken.FromObject(Nettoyage.Member(fmt,"Reused")??new object()),["mode"]=Nettoyage.Member(settings,"OutputMode")?.ToString()};
+                    var engine=Nettoyage.Member(plugin.Commands.Instance,"Settings")??throw new InvalidOperationException("Réglages du moteur absents.");
+                    var snapshot=new JObject {["lmu"]=player,["links"]=Links(settings),["outputs"]=Outputs(settings),["prepared"]=JToken.FromObject(Nettoyage.Member(engine,"Prepared")??new object[0]),["reused"]=JToken.FromObject(Nettoyage.Member(engine,"Reused")??new object()),["mode"]=Nettoyage.Member(settings,"OutputMode")?.ToString()};
                     File.WriteAllText(Path.Combine(temp,"control-mapper.json"),snapshot.ToString(Formatting.Indented));
                 });
                 Directory.Move(temp,Path.Combine(Root,name));return bridge;
@@ -186,7 +186,7 @@ namespace EnduranceManager.SimHub
         // ── Restaurer ───────────────────────────────────────────────────────────────────────────────────────────────
         public static object Restore(EnduranceManagerPlugin plugin)
         {
-            if(Nettoyage.Busy||plugin.CompanionPage.Preparing)return new {ok=false,message="Une maintenance est en cours."};
+            if(Nettoyage.Busy||plugin.CommandsPage.Preparing)return new {ok=false,message="Une maintenance est en cours."};
             lock (gate) { if (busy||waitPrepare) return new { ok = false, message = "Attends la fin de l'opération en cours." }; }
             var last = Last();
             if (last == null) return new { ok = false, message = "Aucune sauvegarde." };
@@ -230,15 +230,15 @@ namespace EnduranceManager.SimHub
                         if (map != null) Nettoyage.Set(map, "TargetRole", (string)o["role"]);
                     }
                     Mapper(plugin)?.GetType().GetMethod("SaveSettings", Type.EmptyTypes)?.Invoke(Mapper(plugin), null);
-                    var fmt = Nettoyage.Member(plugin.Companion.Instance, "Settings");
-                    if (fmt != null)
+                    var engine = Nettoyage.Member(plugin.Commands.Instance, "Settings");
+                    if (engine != null)
                     {
                         foreach (var name in new[] { "Prepared", "Reused" })
                         {
-                            var field = fmt.GetType().GetField(name);
-                            if (field != null && snapshot[name.ToLowerInvariant()] is JToken saved) field.SetValue(fmt, saved.ToObject(field.FieldType));
+                            var field = engine.GetType().GetField(name);
+                            if (field != null && snapshot[name.ToLowerInvariant()] is JToken saved) field.SetValue(engine, saved.ToObject(field.FieldType));
                         }
-                        SaveFmt(plugin);
+                        SaveEngine(plugin);
                     }
                 });
                 if (error != null) return new { ok = false, message = error };
@@ -332,10 +332,10 @@ namespace EnduranceManager.SimHub
             return outputs;
         }
 
-        static void SaveFmt(EnduranceManagerPlugin plugin)
+        static void SaveEngine(EnduranceManagerPlugin plugin)
         {
-            var fmt = plugin.Companion.Instance;
-            fmt?.GetType().GetMethod("Save", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic, null, Type.EmptyTypes, null)?.Invoke(fmt, null);
+            var engine = plugin.Commands.Instance;
+            engine?.GetType().GetMethod("Save", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic, null, Type.EmptyTypes, null)?.Invoke(engine, null);
         }
 
         static void OnScreen(Action action)

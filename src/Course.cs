@@ -37,7 +37,7 @@ namespace EnduranceManager.SimHub
         // The menu as the game sent it, for a change made from the wheel's screen (BlackBox, BlackBoxDash.cs).
         public volatile JArray Raw;
         public bool Busy => busy != 0;
-        // The game's answer as it came, handed on (to FMT companion, Companion.Offer): one read of the menu for both.
+        // The game's answer as it came, handed on (to the command engine, CommandEngine.Offer): one read of the menu for both.
         public Action<string> Shared;
 
         // Never throws: it runs on a pool thread, where an error would close SimHub.

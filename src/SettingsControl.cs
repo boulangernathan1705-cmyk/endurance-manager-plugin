@@ -53,12 +53,12 @@ namespace EnduranceManager.SimHub
             var overlays = Page("Overlay relais", "Après chaque tour : ton temps, ton énergie et l'usure des pneus face à ta cible.");
             overlays.Children.Add(Switch("Activer ce module", plugin.Settings.Overlays, on => plugin.SetModule(x => x.Overlays = on)));
             overlays.Children.Add(BannerBox());
-            // Black box sur boutons = FMT companion, whole: its own screen below the switch when it runs.
-            var companion = Page("Black box sur boutons", "Modifie la black box et le menu des stands avec des boutons, sur ton volant ou ton Stream Deck. Activé ou coupé, il change au prochain lancement de SimHub.");
-            companion.Children.Add(Switch("Activer ce module", plugin.Settings.CompanionOn, on => plugin.SetModule(x => x.Companion = on)));
-            companion.Children.Add(companionText);
-            var screen = plugin.Companion.Running ? plugin.Companion.Screen(plugin.PluginManager) : null;
-            if (screen != null) companion.Children.Add(screen);
+            // Black box sur boutons = the command engine, whole: its own screen below the switch when it runs.
+            var commandsPage = Page("Black box sur boutons", "Modifie la black box et le menu des stands avec des boutons, sur ton volant ou ton Stream Deck. Activé ou coupé, il change au prochain lancement de SimHub.");
+            commandsPage.Children.Add(Switch("Activer ce module", plugin.Settings.CommandsOn, on => plugin.SetModule(x => x.Commands = on)));
+            commandsPage.Children.Add(commandsText);
+            var screen = plugin.Commands.Running ? plugin.Commands.Screen(plugin.PluginManager) : null;
+            if (screen != null) commandsPage.Children.Add(screen);
             var wall = Page("Mur des stands", "Le mur des stands de ta voiture, sans le site : une fenêtre à placer où tu veux, ou une tablette.");
             wall.Children.Add(Switch("Activer ce module", plugin.Settings.Wall, on => plugin.SetWall(on)));
             var wallButtons = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
@@ -121,8 +121,8 @@ namespace EnduranceManager.SimHub
             mine.Items.Add(Tab("Overlay relais", overlays));
             mine.Items.Add(new TabItem { Header = "Réglages voiture en course", Content = new ProfilesControl(plugin) });
             // Its own screen is wide: no fixed-width page around it.
-            companion.Width = double.NaN;
-            mine.Items.Add(Tab("Black box sur boutons", companion));
+            commandsPage.Width = double.NaN;
+            mine.Items.Add(Tab("Black box sur boutons", commandsPage));
             mine.Items.Add(Tab("Mur des stands", wall));
             var crew = new TabControl { Margin = new Thickness(0, 8, 0, 0) };
             crew.Items.Add(Tab("Relier au site", site));
@@ -153,7 +153,7 @@ namespace EnduranceManager.SimHub
         // The code copied on the site, taken from the clipboard: nothing to type. Not linked yet, the screen looks
         // by itself every two seconds (automatic): the pilot only clicks « Créer mon code » on the site.
         Button copyWall;
-        readonly TextBlock sessionText = Detail(), wallText = Detail(), wallAddress = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Foreground = Theme.Accent, FontSize = 14 }, shareText = Detail(), recordText = Detail(), companionText = Detail(), reportText = Detail();
+        readonly TextBlock sessionText = Detail(), wallText = Detail(), wallAddress = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Foreground = Theme.Accent, FontSize = 14 }, shareText = Detail(), recordText = Detail(), commandsText = Detail(), reportText = Detail();
         // A message after « Signaler » stays a few seconds before the state comes back.
         DateTime reportSaid;
 
@@ -268,9 +268,9 @@ namespace EnduranceManager.SimHub
                     + (Report.LastSent is string at ? $" Dernier envoi à {at}." : "")
                     + (plugin.Link == null ? " Pas encore relié au site : les fichiers restent dans Documents\\Endurance Manager\\Retours." : "");
             }
-            companionText.Text = plugin.Settings.CompanionOn == plugin.Companion.Running
-                ? (plugin.Companion.Running ? "Moteur de commandes démarré." : "Module désactivé.")
-                : plugin.Settings.CompanionOn ? "Redémarre SimHub pour activer les commandes. Si le problème persiste, consulte le diagnostic."
+            commandsText.Text = plugin.Settings.CommandsOn == plugin.Commands.Running
+                ? (plugin.Commands.Running ? "Moteur de commandes démarré." : "Module désactivé.")
+                : plugin.Settings.CommandsOn ? "Redémarre SimHub pour activer les commandes. Si le problème persiste, consulte le diagnostic."
                 : "Coupé : le moteur de commandes s’arrête au prochain lancement de SimHub.";
             wallText.Text = !plugin.Settings.Wall ? "Module coupé." : "Mur des stands : " + plugin.Wall.Status
                 + (plugin.WallServer?.Error is string error && !plugin.WallServer.Running ? "\nPage du mur impossible à lancer : " + error : "");

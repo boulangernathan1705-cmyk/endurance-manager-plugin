@@ -98,7 +98,7 @@ namespace EnduranceManager.SimHub
             var perf=BuildEdition.Developer && query.Contains("perf=1")?Timed("8j · mesure avancée",()=>Perf.State()):guidedPage?Perf.LightState():Perf.On?new {on=true}:null;
             var dashboards = query.Contains("dash=1") ? Timed("8k · dashs (dash=1)", () => Dashes.Catalog()) : null;
             var deckDiagnostic = query.Contains("deckdiag=1") ? Timed("8l · valeurs Stream Deck (deckdiag=1)", () => plugin.DeckDiagnostic()) : null;
-            var bbPage = plugin.Companion.Running && query.Contains("bb=1") ? Timed("8m · commandes FMT (bb=1)", () => plugin.CompanionPage.State(query.Contains("rows=1"))) : null;
+            var bbPage = plugin.Commands.Running && query.Contains("bb=1") ? Timed("8m · commandes EM (bb=1)", () => plugin.CommandsPage.State(query.Contains("rows=1"))) : null;
             var buttons = (query.Contains("bb=1") || Repartir.Busy) ? Timed("8n · disque : sauvegardes des commandes", () => Repartir.Busy?Repartir.State(plugin):backupState.Read(()=>Repartir.State(plugin))) : null;
             var profiles = !query.Contains("lite=1") || query.Contains("profiles=1") ? Timed("8o · profils", () => Profiles()) : null;
             // The wall's address on the network: asked of Windows (every network card) once per reading.
@@ -135,14 +135,14 @@ namespace EnduranceManager.SimHub
 #endif
                 site = new { site.state, site.title, site.detail, linked = saved != null, verified = check.State == LinkCheck.Ok, status = plugin.TeamOn && code != null ? check.State : code == null ? "none" : "off", checkedAt = check.CheckedAt?.ToString("HH:mm"), origin = code?.Origin },
                 game = new { game.state, game.title, game.detail },
-                modules = new { relais = s.Overlays, profils = s.Profiles, bb = s.CompanionOn, mur = s.Wall, memo = s.Enabled, equipe = s.Share, dev = s.Report },
+                modules = new { relais = s.Overlays, profils = s.Profiles, bb = s.CommandsOn, mur = s.Wall, memo = s.Enabled, equipe = s.Share, dev = s.Report },
                 laps = s.StintLaps,
                 dashboards,
                 brightness = new { adaptive = s.AdaptiveBrightness, fixedLevel = s.FixedBrightness, minimum = s.MinimumBrightness, current = plugin.Brightness },
                 displays = query.Contains("displays=1") ? plugin.Displays?.State() : null,
                 rotary = (query ?? "").Contains("rotary=1") ? new { config = s.Rotaries ?? new RotaryConfig[0], captureAvailable = plugin.RotaryCaptureAvailable, capture = plugin.RotaryCapture.View(DateTimeOffset.UtcNow), states = Enumerable.Range(1, RotaryDefinition.MaxRotaries).Select(i => plugin.Rotary.View(i, DateTimeOffset.UtcNow)).ToArray() } : null,
                 deckDiagnostic,
-                bb = new { running = plugin.Companion.Running, pending = s.CompanionOn != plugin.Companion.StartAttempted, status = plugin.Companion.Status, page = bbPage, buttons },
+                bb = new { running = plugin.Commands.Running, pending = s.CommandsOn != plugin.Commands.StartAttempted, status = plugin.Commands.Status, page = bbPage, buttons, migration = plugin.Commands.NeedsMigration, identity = plugin.Commands.Identity, identityText = plugin.Commands.IdentityText, canRollback = plugin.Commands.CanRollback },
                 mur = new
                 {
                     running = server?.Running == true && s.Wall,
@@ -202,7 +202,7 @@ namespace EnduranceManager.SimHub
             if (plugin.Settings.Profiles)
             {
                 if (p.ToChange) lines.Add("La piste correspond au profil « " + p.ForWeather + " ».");
-                if (!p.AnyRole) lines.Add("Moteur des touches (FMT) pas lancé : redémarre SimHub.");
+                if (!p.AnyRole) lines.Add("Moteur de commandes pas lancé : redémarre SimHub.");
                 if (!string.IsNullOrEmpty(p.Message)) lines.Add(p.Message);
             }
             if (!string.IsNullOrEmpty(track) && from != null && !other)
@@ -400,9 +400,12 @@ namespace EnduranceManager.SimHub
                     case "perfCopy": { string text = Perf.SummaryText(); OnScreen(() => Clipboard.SetText(text)); return Ok("Résumé copié."); }
                     case "perfFolder": System.IO.Directory.CreateDirectory(Perf.Folder); Process.Start(new ProcessStartInfo(Perf.Folder) { UseShellExecute = true }); return Ok();
                     case "reportsDelete": Report.DeleteAll(); return Ok("Rapports en attente supprimés.");
-                    case "companion": return Companion();
+                    case "engineScreen": return EngineScreen();
+                    case "migrate": return new { ok = plugin.Commands.NeedsMigration, message = plugin.Commands.Migrate(plugin.GetType().Assembly.GetName().Version.ToString(3)) };
+                    case "migrationRollback": return new { ok = plugin.Commands.CanRollback, message = plugin.Commands.CanRollback ? plugin.Commands.Migrate(plugin.GetType().Assembly.GetName().Version.ToString(3), rollback: true) : "Aucune migration à annuler." };
+                    case "migrationFolder": System.IO.Directory.CreateDirectory(CommandEngine.MigrationRoot); Process.Start(new ProcessStartInfo(CommandEngine.MigrationRoot) { UseShellExecute = true }); return Ok();
                     case "bbDeckFolder":
-                        string deckFolder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Personal), "FMT companion");
+                        string deckFolder = System.IO.Path.GetDirectoryName(DeckCheck.ExportedFile);
                         System.IO.Directory.CreateDirectory(deckFolder);
                         Process.Start(new ProcessStartInfo(deckFolder) { UseShellExecute = true });
                         return Ok("Dossier des profils ouvert.");
@@ -410,10 +413,10 @@ namespace EnduranceManager.SimHub
                         if (what == "bbDeck") deckFingerprint = null;
                         if(what=="bbPrepare") {
                             if(plugin.GameState!="menu")return new {ok=false,message="Ouvre LMU au menu ou au garage avant la préparation."};
-                            var result=plugin.CompanionPage.PrepareKeeping((string)a["id"]=="associated",()=>{if(plugin.GameState!="menu")throw new InvalidOperationException("LMU n’est plus au menu ou au garage.");Repartir.BackupForMaintenance(plugin);});
+                            var result=plugin.CommandsPage.PrepareKeeping((string)a["id"]=="associated",()=>{if(plugin.GameState!="menu")throw new InvalidOperationException("LMU n’est plus au menu ou au garage.");Repartir.BackupForMaintenance(plugin);});
                             if((bool?)JObject.FromObject(result)["ok"]==true)Forget("bb");return result;
                         }
-                        return plugin.CompanionPage.Act(what, (string)a["id"], on);
+                        return plugin.CommandsPage.Act(what, (string)a["id"], on);
                     case "oldScreen": OnScreen(() => plugin.Shell?.ShowModules()); return Ok();
                     default: return new { ok = false, message = "Inconnu : " + what };
                 }
@@ -456,7 +459,7 @@ namespace EnduranceManager.SimHub
         object Mark(string key, bool on)
         {
             if (!SetupMarks.Keys.Contains(key)) return new { ok = false, message = "Étape inconnue." };
-            if(key=="bb"&&on&&(Repartir.Busy||Nettoyage.Busy||plugin.CompanionPage.Preparing||SetupMarks.CommandMethod(plugin.Settings.Setup)=="reset"))return new {ok=false,message="Termine la préparation avant de confirmer l’essai des boutons."};
+            if(key=="bb"&&on&&(Repartir.Busy||Nettoyage.Busy||plugin.CommandsPage.Preparing||SetupMarks.CommandMethod(plugin.Settings.Setup)=="reset"))return new {ok=false,message="Termine la préparation avant de confirmer l’essai des boutons."};
             string context = null;
             if (key == "deckImported" || key == "deckTested") context = deckFingerprint = DeckCheck.ProfileFingerprint();
             plugin.SetModule(x =>
@@ -483,14 +486,15 @@ namespace EnduranceManager.SimHub
             {
                 "Endurance Manager " + Updater.Build + (Updater.Commit is string c && c != "" ? " (" + c + ")" : ""),
                 "Windows " + Environment.OSVersion.Version + " · " + Environment.ProcessorCount + " cœurs · SimHub " + (System.Diagnostics.FileVersionInfo.GetVersionInfo(Process.GetCurrentProcess().MainModule.FileName).ProductVersion ?? "?"),
-                "Modules : " + string.Join(", ", new[] { ("relais", s.Overlays), ("profils", s.Profiles), ("commandes", s.CompanionOn), ("mur", s.Wall), ("mémo", s.Enabled), ("partage", s.Share), ("dév", s.Report) }.Where(x => x.Item2).Select(x => x.Item1)),
+                "Modules : " + string.Join(", ", new[] { ("relais", s.Overlays), ("profils", s.Profiles), ("commandes", s.CommandsOn), ("mur", s.Wall), ("mémo", s.Enabled), ("partage", s.Share), ("dév", s.Report) }.Where(x => x.Item2).Select(x => x.Item1)),
                 "LMU : " + plugin.GameState,
                 "Site : " + (code == null ? (LinkCode.Foreign(s.Code) ? "code d'un autre site (refusé)" : s.CodeUnreadable ? "code illisible (autre compte Windows)" : "pas relié") : check.State + " · " + new Uri(code.Origin).Host + (check.CheckedAt is DateTime at ? " · vérifié à " + at.ToString("HH:mm") : "") + (check.Message != null ? " · " + check.Message : "")),
                 "Séances : " + (plugin.Uploader?.Waiting(code) ?? 0) + " en attente, " + (plugin.Uploader?.Held(code) ?? 0) + " gardées · " + (plugin.Uploader?.Status ?? ""),
                 "Rapports : " + Report.WaitingCount + " en attente, " + Report.HeldCount + " gardés, " + Report.RefusedCount + " refusés",
                 "Partage direct : " + (s.Share ? plugin.Live?.Status : "coupé"),
                 "Mur local : " + (plugin.WallServer?.Running == true ? "démarré, " + plugin.WallServer.Serving + " connexion(s)" : "arrêté" + (plugin.WallServer?.Error is string e ? " · " + e : "")),
-                "Commandes (FMT) : " + (plugin.Companion.Running ? "démarré" : "arrêté") + " · " + plugin.Companion.Status,
+                "Commandes : " + (plugin.Commands.Running ? "démarré" : "arrêté") + " · " + plugin.Commands.Status,
+                "Noms : " + (plugin.Commands.Identity ?? "?") + " · " + plugin.Commands.IdentityText,
                 "Profils : " + (p == null ? "—" : (p.LastResult ?? "aucune application") + (p.SaveError != null ? " · sauvegarde : " + p.SaveError : "") + (p.LoadNote != null ? " · " + p.LoadNote : "")),
                 "Recharge : " + (plugin.Game.DeckRegen is GameApi.RegenReading r ? "niveau " + r.Level + (r.AtPitExit ? " lu en sortie des stands à " : " lu au stand à ") + r.At.ToString("HH:mm:ss") : "pas encore lue"),
                 "Mise à jour : " + (plugin.Updater.Available?.ToString(3) ?? "aucune") + (plugin.Updater.CheckError != null ? " · " + plugin.Updater.CheckError : "") + (plugin.Updater.ManualOnly ? " · installation manuelle" : ""),
@@ -507,7 +511,7 @@ namespace EnduranceManager.SimHub
             {
                 case "relais": plugin.SetModule(x => x.Overlays = on); break;
                 case "profils": plugin.SetModule(x => x.Profiles = on); break;
-                case "bb": plugin.SetModule(x => x.Companion = on); return Ok("Pris en compte au prochain lancement de SimHub.");
+                case "bb": plugin.SetModule(x => x.Commands = on); return Ok("Pris en compte au prochain lancement de SimHub.");
                 case "mur": plugin.SetWall(on); break;
                 case "memo": plugin.SetEnabled(on); break;
                 case "equipe": plugin.SetShare(on); break;
@@ -561,15 +565,15 @@ namespace EnduranceManager.SimHub
             return Ok();
         }
 
-        // FMT companion's own screen, in a window of its own (« Ancien écran » on its page, if ever needed).
-        object Companion()
+        // The engine's own screen, in a window of its own (« Ancien écran » on its page, if ever needed).
+        object EngineScreen()
         {
-            if (!plugin.Companion.Running) return new { ok = false, message = plugin.Companion.Status };
+            if (!plugin.Commands.Running) return new { ok = false, message = plugin.Commands.Status };
             OnScreen(() =>
             {
-                var screen = plugin.Companion.Screen(plugin.PluginManager);
+                var screen = plugin.Commands.Screen(plugin.PluginManager);
                 if (screen == null) return;
-                var window = new Window { Title = "Black box sur boutons · FMT companion", Width = 1100, Height = 760, Content = new System.Windows.Controls.ScrollViewer { Content = screen }, Owner = Application.Current?.MainWindow };
+                var window = new Window { Title = "Black box sur boutons · Commandes EM", Width = 1100, Height = 760, Content = new System.Windows.Controls.ScrollViewer { Content = screen }, Owner = Application.Current?.MainWindow };
                 Theme.Apply(window);
                 window.Show();
             });

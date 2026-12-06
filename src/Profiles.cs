@@ -61,7 +61,7 @@ namespace EnduranceManager.SimHub
         public Func<Sample, double?> Read;
         // How close counts as reached (brake bias moves in fractions of a percent).
         public double Tolerance = 0.5;
-        // Words of the pilot's own Control Mapper roles (used before 24/11; the profiles now press through FMT companion).
+        // Words of the pilot's own Control Mapper roles (used before 24/11; the profiles now press through the command engine).
         public string[] Words;
 
         public static readonly Setting[] All =
@@ -448,34 +448,34 @@ namespace EnduranceManager.SimHub
             });
         }
 
-        // One way only (Nathan 24/11, choice A): FMT companion's own command, as the black box's Électronique page sends
+        // One way only (Nathan 24/11, choice A): the command engine's own command, as the black box's Électronique page sends
         // it. It knows which button LMU listens to, its own or the pilot's one that « Préparer LMU » reused, and holds it
         // 60 ms for profiles; nothing to link in the Control Mapper. The game is read, the clicks needed are sent one
         // by one (6 → 4 = two « − »), each read back; a click that moves nothing twice stops, said with the values.
         string Reach(Setting setting, double target, Func<bool> same)
         {
-            if (SendFmt == null) return setting.Label + " (moteur FMT absent)";
+            if (SendCommand == null) return setting.Label + " (moteur de commandes absent)";
             string sentId = null;
             string problem = ProfileReach.Run(setting.Label, target, setting.Tolerance,
                 () => latest() is Sample s ? setting.Read(s) : null,
                 up =>
                 {
-                    sentId = FmtId(setting.Key + (up ? "+" : "-"));
-                    return sentId == null ? "pas de commande" : SendFmt(sentId);
+                    sentId = CommandId(setting.Key + (up ? "+" : "-"));
+                    return sentId == null ? "pas de commande" : SendCommand(sentId);
                 },
                 same, value => value is double v ? Format(setting, v) : "—");
             if (problem != null) Report.Log("profils", problem + (sentId != null ? " · dernière commande « " + sentId + " »" : ""));
             return problem;
         }
 
-        // FMT companion's command by its id (« TC.Next »…): null when sent, else why not. Set by the plugin.
-        public Func<string, string> SendFmt;
-        // FMT companion runs (started with the plugin while this module is on).
-        public Func<bool> FmtRunning;
-        public bool AnyRole => FmtRunning?.Invoke() == true;
+        // The command engine's command by its id (« TC.Next »…): null when sent, else why not. Set by the plugin.
+        public Func<string, string> SendCommand;
+        // The command engine runs (started with the plugin while this module is on).
+        public Func<bool> CommandsRunning;
+        public bool AnyRole => CommandsRunning?.Invoke() == true;
 
-        // FMT companion's command for a setting and a sign (its Catalog.cs ids), null when it has none.
-        static string FmtId(string command)
+        // The engine's command for a setting and a sign (its Catalog.cs ids), null when it has none.
+        static string CommandId(string command)
         {
             bool up = command.EndsWith("+");
             switch (command.Substring(0, command.Length - 1))

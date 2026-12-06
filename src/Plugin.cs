@@ -69,9 +69,11 @@ namespace EnduranceManager.SimHub
         public bool PitCollect { get; set; } = true;
         // Presentation aliases only; raw evidence/validated geometry keys remain intact.
         public System.Collections.Generic.Dictionary<string,string> PitAliases { get; set; } = new System.Collections.Generic.Dictionary<string,string>();
-        // FMT companion, whole, run by this plugin (Companion.cs). Not chosen yet: on when its DLL is already in our folder
-        // (an older installer moved it there, or the module ran before); off for a new pilot, who turns it on. Takes effect at SimHub's next start.
-        public bool? Companion { get; set; }
+        // Black box sur boutons: the command engine run by this plugin (CommandEngine.cs). Not chosen yet: on when its DLL
+        // is already in our folder (the module ran before); off for a new pilot, who turns it on. Takes effect at SimHub's next start.
+        public bool? Commands { get; set; }
+        // The same choice as saved by plugins up to 0.4.x, read once into Commands (never written again).
+        [Newtonsoft.Json.JsonProperty("Companion")] bool? FormerCommandsKey { set { if (Commands == null) Commands = value; } }
         // « Aide au développement » (Report.cs): a journal of what the plugin does, for the development. Off by default.
         public bool Report { get; set; } = false;
         // The guided path (Guide.cs) was gone through or skipped: the plugin's screen opens on its modules.
@@ -83,7 +85,7 @@ namespace EnduranceManager.SimHub
         public string WallKey { get; set; }
         // The pilot's confirmations of what the plugin cannot check by itself (Setup.cs): key → "date|context".
         public Dictionary<string, string> Setup { get; set; } = new Dictionary<string, string>();
-        [Newtonsoft.Json.JsonIgnore] public bool CompanionOn => Companion ?? (System.IO.File.Exists(EnduranceManager.SimHub.Companion.Kept) || System.IO.File.Exists(EnduranceManager.SimHub.Companion.Spare));
+        [Newtonsoft.Json.JsonIgnore] public bool CommandsOn => Commands ?? (System.IO.File.Exists(CommandEngine.Kept) || System.IO.File.Exists(CommandEngine.Spare) || LegacyFiles.Present);
     }
 
     [PluginDescription("Overlay relais, réglages voiture en course, black box sur boutons et mur des stands pour Le Mans Ultimate. Le partage avec l'équipe passe par le site, en option.")]
@@ -156,11 +158,11 @@ namespace EnduranceManager.SimHub
         public GameApi Game { get; } = new GameApi();
         // The pilot's setting profiles, car by car, and the wheel buttons that apply or memorise them (Profiles.cs).
         public Profiles Profiles { get; private set; }
-        // FMT companion 0.5 as it is, its DLL run from here when its module is on (Companion.cs).
-        public Companion Companion { get; } = new Companion();
-        // Its page in the plugin's screen (CompanionPage.cs), talking to the FMT companion that runs.
-        CompanionPage companionPage;
-        public CompanionPage CompanionPage => companionPage ?? (companionPage = new CompanionPage(Companion, () => latest is Sample s ? (Sample?)s : null));
+        // The command engine, its DLL run from here when its module is on (CommandEngine.cs).
+        public CommandEngine Commands { get; } = new CommandEngine();
+        // Its page in the plugin's screen (CommandsPage.cs), talking to the engine that runs.
+        CommandsPage commandsPage;
+        public CommandsPage CommandsPage => commandsPage ?? (commandsPage = new CommandsPage(Commands, () => latest is Sample s ? (Sample?)s : null));
         // Our own calculations after LMU Drive's ideas (Computed.cs): pit timing and out-laps per car, optimal and predicted lap.
         public Computed Computed { get; } = new Computed();
         readonly SessionReview review = new SessionReview();
@@ -196,7 +198,7 @@ namespace EnduranceManager.SimHub
         volatile int deckPitScoring = -1;
         public string Status => !Settings.Enabled ? "En pause" : uploader?.Status ?? "";
         // The game is read while one module at least needs it.
-        bool Reading => (BuildEdition.Developer && Settings.PitCollect) || Settings.Enabled || Settings.Share || Settings.Overlays || Settings.Wall || Settings.Profiles || Settings.CompanionOn || Settings.Displays?.Any(a => a.AutoTrack && !string.IsNullOrEmpty(a.Monitor)) == true;
+        bool Reading => (BuildEdition.Developer && Settings.PitCollect) || Settings.Enabled || Settings.Share || Settings.Overlays || Settings.Wall || Settings.Profiles || Settings.CommandsOn || Settings.Displays?.Any(a => a.AutoTrack && !string.IsNullOrEmpty(a.Monitor)) == true;
         public bool CockpitOnTrack => GameState == "track" && latest is Sample s && !s.Garage;
         // The race figures for the dashs (Course.cs): no switch of their own, they run for the overlay and the mur des stands.
         public bool CourseOn => Settings.Overlays || Settings.Wall;
@@ -308,7 +310,7 @@ namespace EnduranceManager.SimHub
             foreach (var (name, get) in WallProperties.All) this.AttachDelegate(name, () => { wallSeen.Seen(); return get(wall.View); });
             lovely = new Lovely(home);
             // The game's live standings are for the race figures only: listened to while they are wanted.
-            standings = new Standings(() => Reading && (courseWanted || Settings.CompanionOn || (Settings.Wall && wallSeen.Now)) && GameState == "track", Path.Combine(home, "api", "ws-LiveStandings.json"));
+            standings = new Standings(() => Reading && (courseWanted || Settings.CommandsOn || (Settings.Wall && wallSeen.Now)) && GameState == "track", Path.Combine(home, "api", "ws-LiveStandings.json"));
             standings.Start();
             Profiles = new Profiles(Path.GetDirectoryName(home), () => latest is Sample s ? s : (Sample?)null, () => PluginManager ?? pluginManager, () => Settings.Profiles);
             // One action per profile place, to map to a wheel button in SimHub (Contrôles et événements): a short press
@@ -336,16 +338,16 @@ namespace EnduranceManager.SimHub
             }
             // The wheel's black box (BlackBoxDash.cs, BlackBoxPages.cs): six actions, the six MFD commands of LMU (page,
             // line, value), each doing what the game's black box does on the page shown. A change of the pit menu is read
-            // back at once from the game; on Électronique − + are FMT companion's commands.
+            // back at once from the game; on Électronique − + are the command engine's commands.
             BlackBox = new BlackBox(() => Menu.Raw, () => { Menu.Read(); BlackBox.Update(Menu.Items); },
                 () => latest is Sample s ? (Sample?)s : null,
                 () => { var values = Game.FreshSuspension(); return values == null ? (bool?)null : values.Any(x => (double?)x > 0); });
-            BlackBoxPages = new BlackBoxPages(BlackBox, id => CompanionPage.Send(id));
+            BlackBoxPages = new BlackBoxPages(BlackBox, id => CommandsPage.Send(id));
             // The profiles too, when a Control Mapper role moves nothing (Profiles.Reach).
-            Profiles.SendFmt = id => ProfileCommand.Send(CompanionPage == null ? null : new Func<string, string>(CompanionPage.SendProfile), id);
-            Profiles.FmtRunning = () => Companion.Running;
-            // Black box sur boutons changes at SimHub's next launch (FMT companion starts with SimHub): so do its actions.
-            bool blackBoxAtStart = Settings.CompanionOn;
+            Profiles.SendCommand = id => ProfileCommand.Send(CommandsPage == null ? null : new Func<string, string>(CommandsPage.SendProfile), id);
+            Profiles.CommandsRunning = () => Commands.Running;
+            // Black box sur boutons changes at SimHub's next launch (the engine starts with SimHub): so do its actions.
+            bool blackBoxAtStart = Settings.CommandsOn;
             Func<bool> blackBoxOn = () => blackBoxAtStart;
             actions.Add("BlackBoxPageSuivante", blackBoxOn, (manager, button) => BlackBoxPages.Turn(1));
             actions.Add("BlackBoxPagePrecedente", blackBoxOn, (manager, button) => BlackBoxPages.Turn(-1));
@@ -372,7 +374,7 @@ namespace EnduranceManager.SimHub
                 ["EM - Black box - Plus"] = () => BlackBoxPages.Change(1),
                 ["EM - Black box - Moins"] = () => BlackBoxPages.Change(-1)
             });
-            if (Settings.CompanionOn) blackBoxRoles.Start();
+            if (Settings.CommandsOn) blackBoxRoles.Start();
             // The profile buttons as Control Mapper roles too (« EM - Profil 1 »…, Nathan 23/11: his wheel goes through the
             // Control Mapper), created while Réglages voiture en course is on. Without SimHub's release event, a press is a
             // short press (never the 2 s hold that memorises).
@@ -461,10 +463,10 @@ namespace EnduranceManager.SimHub
             // Where the regen value comes from: LMU gives it in the pits and at the pit exit only, never live on track.
             AttachNamedProperty("StreamDeck.RegenSource", () => latest is Sample s && s.MotorState > 0 && Game.DeckRegen is GameApi.RegenReading r && r.Key == GameApi.RegenKey(s)
                 ? (r.AtPitExit ? "sortie des stands " : "stand ") + r.At.ToString("HH:mm") : "");
-            AttachNamedProperty("StreamDeck.Penalty.Type", () => Settings.CompanionOn && GameState == "track" ? penalties.View.Type : "—");
-            AttachNamedProperty("StreamDeck.Penalty.Text", () => Settings.CompanionOn && GameState == "track" ? penalties.View.Text : "—");
-            AttachNamedProperty("StreamDeck.Penalty.Pending", () => Settings.CompanionOn && GameState == "track" && penalties.View.Pending);
-            AttachNamedProperty("StreamDeck.Penalty.EstimatedLaps", () => Settings.CompanionOn && GameState == "track" ? penalties.View.EstimatedLaps ?? -1 : -1);
+            AttachNamedProperty("StreamDeck.Penalty.Type", () => Settings.CommandsOn && GameState == "track" ? penalties.View.Type : "—");
+            AttachNamedProperty("StreamDeck.Penalty.Text", () => Settings.CommandsOn && GameState == "track" ? penalties.View.Text : "—");
+            AttachNamedProperty("StreamDeck.Penalty.Pending", () => Settings.CommandsOn && GameState == "track" && penalties.View.Pending);
+            AttachNamedProperty("StreamDeck.Penalty.EstimatedLaps", () => Settings.CommandsOn && GameState == "track" ? penalties.View.EstimatedLaps ?? -1 : -1);
             AttachNamedProperty("Voiture.TourOptimal", () => Computed.Optimal);
             AttachNamedProperty("Voiture.TourPrevu", () => Computed.Predicted);
             AttachNamedProperty("Voiture.ChocsRelais", () => Computed.Impacts);
@@ -486,11 +488,11 @@ namespace EnduranceManager.SimHub
             sender.Start();
             // The overlays « Endurance Manager · Bandeau » and « · Colonne » in Dash Studio's templates.
             ThreadPool.QueueUserWorkItem(_ => Dashes.Install(home));
-            // FMT companion knows from us whether LMU runs (our reading of its memory) and gets each pit menu we read.
-            // Also for Réglages voiture en course alone: its clicks go through FMT companion (Profiles.Reach).
-            if (Settings.CompanionOn || Settings.Profiles) Companion.Start(pluginManager, () => GameState != "closed");
-            Menu.Shared = Companion.Offer;
-            EnduranceManager.SimHub.Report.State("fmt companion", Companion.Status);
+            // The engine knows from us whether LMU runs (our reading of its memory) and gets each pit menu we read.
+            // Also for Réglages voiture en course alone: its clicks go through the engine (Profiles.Reach).
+            if (Settings.CommandsOn || Settings.Profiles) Commands.Start(pluginManager, GetType().Assembly.GetName().Version.ToString(3), () => GameState != "closed");
+            Menu.Shared = Commands.Offer;
+            EnduranceManager.SimHub.Report.State("commandes", Commands.Status);
             // Updates: checked in the background; announced only inside the plugin screen.
             Updater.Tidy(home);
             updateTimer = new Timer(_ => UpdateTick(), null, 8000, 30000);
@@ -606,7 +608,7 @@ namespace EnduranceManager.SimHub
             pluginManager.InputToActionTriggered -= DashButton;
             blackBoxRoles?.Stop();
             profileRoles?.Stop();
-            Companion.End(pluginManager);
+            Commands.End(pluginManager);
             EnduranceManager.SimHub.Report.Close("SimHub fermé", Modules());
             this.SaveCommonSettings("GeneralSettings", Settings);
             Tape.Stop();
@@ -621,9 +623,9 @@ namespace EnduranceManager.SimHub
         // thirty times while a teammate watches the wall).
         public void DataUpdate(PluginManager pluginManager, ref GameData data)
         {
-            long fmtPerf=Perf.Begin();
-            Companion.DataUpdate(pluginManager, ref data);
-            Perf.End("SimHub · DataUpdate FMT",fmtPerf);
+            long commandsPerf=Perf.Begin();
+            Commands.DataUpdate(pluginManager, ref data);
+            Perf.End("SimHub · DataUpdate commandes",commandsPerf);
             // Sample SimHub only during a live LMU hybrid session; at most four times a second.
             if (data == null || !data.GameRunning || data.GameInMenu || data.GamePaused ||
                 !string.Equals(data.GameName, "LMU", StringComparison.OrdinalIgnoreCase) ||
@@ -771,7 +773,7 @@ namespace EnduranceManager.SimHub
         public object Modules() => new
         {
             equipe = TeamOn, lie = Link != null, fiches = Settings.Enabled, partage = Settings.Share, mur = Settings.Wall, overlays = Settings.Overlays,
-            course = CourseOn, profils = Settings.Profiles, fmt = Settings.CompanionOn, retours = Settings.Report,
+            course = CourseOn, profils = Settings.Profiles, commandes = Settings.CommandsOn, retours = Settings.Report,
         };
 
         // « Signaler un problème » on the Aide au développement tab.
@@ -883,7 +885,7 @@ namespace EnduranceManager.SimHub
                         {
                             // What is wanted now: the modules on, and among them the screens open (Watched.cs). A module
                             // off or a screen closed costs nothing. The team's code is looked at once a second.
-                            bool blackBox = Settings.CompanionOn && blackBoxSeen.Now;
+                            bool blackBox = Settings.CommandsOn && blackBoxSeen.Now;
                             bool standsShown = blackBox && BlackBoxPages.Page == BlackBoxPages.Stands;
                             bool murLocal = Settings.Wall && wallSeen.Now;
                             bool course = (CourseOn && courseSeen.Now) || blackBox || murLocal;
@@ -929,12 +931,12 @@ namespace EnduranceManager.SimHub
                             GameState = driving ? "track" : "menu";
                             // Hybrid regen for the Stream Deck: read in the pits and just after the pit exit only (LMU does not
                             // update it on track), then kept as the last known value for this car and session.
-                            if (driving && Settings.CompanionOn && regenSchedule.Due(sample.MotorState > 0, sample.InPits, sample.ET, out bool atPitExit) && !Game.RegenBusy)
+                            if (driving && Settings.CommandsOn && regenSchedule.Due(sample.MotorState > 0, sample.InPits, sample.ET, out bool atPitExit) && !Game.RegenBusy)
                             {
                                 string regenKey = GameApi.RegenKey(sample);
                                 ThreadPool.QueueUserWorkItem(_ => Game.ReadDeckRegen(regenKey, atPitExit));
                             }
-                            if (driving && Settings.CompanionOn)
+                            if (driving && Settings.CommandsOn)
                             {
                                 var penaltyLine = standings?.Player;
                                 if (penaltyLine != null && DateTime.UtcNow - penaltyLine.ReceivedUtc > TimeSpan.FromSeconds(5)) penaltyLine = null;
@@ -1048,7 +1050,7 @@ namespace EnduranceManager.SimHub
             EnduranceManager.SimHub.Report.State("profils", Settings.Profiles ? $"{Profiles.Car} · actif {Profiles.Active ?? "aucun"} · {Profiles.Message}" : "coupé");
             if (Settings.Share) EnduranceManager.SimHub.Report.State("partage", live.Status);
             if (Settings.Wall) EnduranceManager.SimHub.Report.State("mur", wall.Status);
-            EnduranceManager.SimHub.Report.State("fmt companion", Companion.Status);
+            EnduranceManager.SimHub.Report.State("commandes", Commands.Status);
             if (driving && tick % 100 == 0)
                 try { var data = CompatibilityDiagnostic(); if (data != null) EnduranceManager.SimHub.Report.Log("comparaison SimHub", Newtonsoft.Json.JsonConvert.SerializeObject(data)); }
                 catch (Exception e) { EnduranceManager.SimHub.Report.Error("Diagnostic SimHub", e); }

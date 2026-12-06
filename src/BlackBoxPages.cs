@@ -3,7 +3,7 @@
 // ◂ ▸ changent de page (le tour dans les deux sens). Sur chaque page, les boutons font ce que fait la black box du jeu
 // (Nathan) :
 // - Arrêt aux stands : ▲ ▼ changent de ligne, − + la valeur (BlackBox, envoyée au jeu par son API) ;
-// - Électronique : ▲ ▼ changent de ligne, − + passent par les commandes de FMT companion (TC, ABS, carto…), comme ses
+// - Électronique : ▲ ▼ changent de ligne, − + passent par le moteur de commandes (TC, ABS, carto…), comme ses
 //   boutons directs : le jeu reçoit la touche, rien n'est écrit à sa place ;
 // - Chrono : − + passent de Delta à Secteur à Split, ▲ ▼ de Timing (meilleur tour, tour optimal) à Relatif (dernier
 //   tour) ;
@@ -39,7 +39,7 @@ namespace EnduranceManager.SimHub
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
         readonly BlackBox stands;
-        // A FMT companion command by its id (« TC.Next »…): null when sent, otherwise why not.
+        // A command of the engine by its id (« TC.Next »…): null when sent, otherwise why not.
         readonly Func<string, string> command;
         readonly object gate = new object();
 
@@ -168,7 +168,7 @@ namespace EnduranceManager.SimHub
 
         // ── Électronique ────────────────────────────────────────────────────────────────────────────────────────────
 
-        // One setting of the car: its name as the game's page shows it, its value, and FMT companion's commands for − and +.
+        // One setting of the car: its name as the game's page shows it, its value, and the engine's commands for − and +.
         public class Setting { public string Key, Name, Value, Down, Up; }
 
         void MoveSetting(int step)
@@ -194,7 +194,7 @@ namespace EnduranceManager.SimHub
         {
             var setting = settings.FirstOrDefault(x => x.Key == elecChosen);
             if (setting == null) return;
-            string why = command == null ? "FMT companion absent" : command(step > 0 ? setting.Up : setting.Down);
+            string why = command == null ? "moteur de commandes absent" : command(step > 0 ? setting.Up : setting.Down);
             if (why != null) Say(why);
         }
 

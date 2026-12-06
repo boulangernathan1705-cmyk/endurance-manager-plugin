@@ -71,7 +71,7 @@ namespace EnduranceManager.SimHub
             if (seen == 0) Log("erreur", where + " : " + e.GetType().Name + " " + e.Message + " " + e.StackTrace?.Split('\n').FirstOrDefault()?.Trim());
         }
 
-        // A state written when it changes (game, link, modules, mur, profiles, FMT companion).
+        // A state written when it changes (game, link, modules, mur, profiles, command engine).
         public static void State(string name, string value)
         {
             if (!On) return;

@@ -46,7 +46,7 @@ namespace EnduranceManager.SimHub
         public string Error { get; private set; }
 
         // view: what /vue answers (the wall and the active profile); placed: the window's place and size, from this PC.
-        // state, act: the plugin's screen (ScreenApi), on this PC only; state gets the query (« bb=1 »: the page of FMT companion).
+        // state, act: the plugin's screen (ScreenApi), on this PC only; state gets the query (« bb=1 »: the page of the command engine).
         public WallServer(Func<object> view, Action<int, int, int, int> placed, Func<string, object> state = null, Func<string, object> act = null, Func<object> traffic = null)
         {
             this.view = view;

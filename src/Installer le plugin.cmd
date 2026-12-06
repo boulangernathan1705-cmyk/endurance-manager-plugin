@@ -45,18 +45,40 @@ if (-not (Test-Path $dll)) { Done "Le fichier EnduranceManager.SimHub.dll doit �
 if (-not (Test-Path (Join-Path $simhub 'SimHubWPF.exe'))) { Done "SimHub est introuvable ($simhub). Installe SimHub, lance-le une fois, puis relance cet installeur."; return }
 
 # The copy alone, run again as administrator when the SimHub folder needs it.
-# FMT companion goes in our folder, run by the plugin's module of the same name (never twice: no more alone in SimHub's).
+# An old standalone copy of the commands engine (FMTCompanion.dll, from before it was built in) would run twice: it is
+# set aside, never deleted, in %LOCALAPPDATA%\EnduranceManager\Ancien moteur.
 function Copy-Plugin {
     Copy-Item $dll $simhub -Force -ErrorAction Stop
     Unblock-File (Join-Path $simhub 'EnduranceManager.SimHub.dll')
-    $kept = Join-Path $simhub 'EnduranceManager'
     $alone = Join-Path $simhub 'FMTCompanion.dll'
-    $shipped = Join-Path (Split-Path $env:EM_SELF) 'FMTCompanion.dll'
-    if ((Test-Path $alone) -or (Test-Path $shipped)) { New-Item -ItemType Directory -Force $kept | Out-Null }
-    if (Test-Path $alone) { Move-Item $alone (Join-Path $kept 'FMTCompanion.dll') -Force -ErrorAction Stop }
-    if (Test-Path $shipped) { Copy-Item $shipped $kept -Force -ErrorAction Stop }
-    if (Test-Path (Join-Path $kept 'FMTCompanion.dll')) { Unblock-File (Join-Path $kept 'FMTCompanion.dll') }
+    if (Test-Path $alone) {
+        $aside = Join-Path $env:LOCALAPPDATA 'EnduranceManager\Ancien moteur'
+        New-Item -ItemType Directory -Force $aside | Out-Null
+        Move-Item $alone (Join-Path $aside 'FMTCompanion.dll') -Force -ErrorAction Stop
+    }
 }
+
+# The one migration of the commands' names (docs/identite-em.md), with the engine carried by the DLL being installed,
+# while SimHub is closed: status, Stream Deck closed if one of its pages changes, apply. Exit code of Migrator.Cli:
+# 0 done or nothing to do, 1 blocked before any write, 2 cancelled and restored, 3 restore incomplete.
+$tool = Join-Path $env:LOCALAPPDATA 'EnduranceManager\migration\outil'
+function Migration-Tool {
+    New-Item -ItemType Directory -Force $tool | Out-Null
+    $plugin = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($dll))
+    foreach ($item in @(@('commands/EnduranceManager.Commands.dll', 'EnduranceManager.Commands.dll'), @('migration/lancer.ps1', 'lancer.ps1'))) {
+        $stream = $plugin.GetManifestResourceStream($item[0])
+        if ($null -eq $stream) { throw "$($item[0]) absent du plugin" }
+        try { $file = [IO.File]::Create((Join-Path $tool $item[1])); try { $stream.CopyTo($file) } finally { $file.Dispose() } } finally { $stream.Dispose() }
+    }
+    Copy-Item (Join-Path $simhub 'Newtonsoft.Json.dll') $tool -Force -ErrorAction Stop
+}
+function Migration([string[]]$arguments) {
+    $script:migrationLines = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $tool 'lancer.ps1') -Engine (Join-Path $tool 'EnduranceManager.Commands.dll') @arguments
+    $code = $LASTEXITCODE
+    $script:migrationLines | ForEach-Object { Write-Host $_ }
+    return $code
+}
+
 if ($copyOnly) { Copy-Plugin; return }
 
 Write-Host 'Installation du plugin Fiches combo dans SimHub'
@@ -75,13 +97,43 @@ if ($running) {
     while (Get-Process SimHubWPF -ErrorAction SilentlyContinue) { Read-Host 'SimHub est encore ouvert : ferme-le, puis appuie sur Entrée' | Out-Null }
 }
 
+Write-Host 'Vérification des noms des commandes...'
+$deckData = Join-Path $env:APPDATA 'Elgato\StreamDeck'
+$names = @("simhub=$simhub", "deck=$deckData")
+try { Migration-Tool } catch { Done "Préparation de la migration impossible ($($_.Exception.Message)). SimHub n'a pas été modifié."; return }
+$null = Migration (@('status') + $names)
+$deckPath = $null
+if (($script:migrationLines | Where-Object { $_ -match 'DECK=1' }) -and (Get-Process StreamDeck -ErrorAction SilentlyContinue)) {
+    $deckPath = (Get-Process StreamDeck | Select-Object -First 1).Path
+    Write-Host 'Stream Deck doit être fermé (ses pages changent) : fermeture...'
+    Get-Process StreamDeck -ErrorAction SilentlyContinue | ForEach-Object { try { $null = $_.CloseMainWindow() } catch { } }
+    Start-Sleep 3
+    while (Get-Process StreamDeck -ErrorAction SilentlyContinue) { Read-Host 'Quitte Stream Deck (icône près de l''horloge › Quitter), puis appuie sur Entrée' | Out-Null }
+}
+$migration = Migration (@('apply') + $names)
+$migrated = [bool]($script:migrationLines | Where-Object { $_ -eq 'MIGRE=1' })
+function Restart-Deck { if ($deckPath -and -not (Get-Process StreamDeck -ErrorAction SilentlyContinue)) { Start-Process -FilePath $deckPath -ErrorAction SilentlyContinue } }
+if ($migration -ne 0) {
+    Restart-Deck
+    $why = switch ($migration) { 1 { 'bloquée avant toute modification' } 3 { 'restauration incomplète : ne touche pas à tes boutons' } default { 'annulée, tes fichiers ont été remis' } }
+    Done "Migration des noms des commandes $why (voir ci-dessus). Le plugin n'a pas été mis à jour. Envoie cette fenêtre en capture au support."
+    return
+}
+
 try { Copy-Plugin }
 catch {
     Write-Host 'Le dossier de SimHub demande les droits administrateur : accepte la fenêtre de Windows.'
     try { Start-Process $env:EM_SELF -ArgumentList 'copie' -Verb RunAs -Wait -WindowStyle Hidden } catch { }
 }
 $installed = Get-Item (Join-Path $simhub 'EnduranceManager.SimHub.dll') -ErrorAction SilentlyContinue
-if (-not $installed -or $installed.Length -ne (Get-Item $dll).Length) { Done "La copie n'a pas pu se faire. SimHub n'a pas été modifié."; return }
+if (-not $installed -or $installed.Length -ne (Get-Item $dll).Length) {
+    # The previous version stays: it reads the former names, so the migration just made (if any) is undone.
+    $undo = if ($migrated) { Migration (@('rollback') + $names) } else { 0 }
+    Restart-Deck
+    Done $(if ($undo -eq 0) { "La copie n'a pas pu se faire. SimHub n'a pas été modifié." } else { "La copie n'a pas pu se faire et le retour aux anciens noms a échoué : envoie cette fenêtre en capture au support." })
+    return
+}
+Restart-Deck
 
 Write-Host 'Plugin copié, SimHub redémarre.'
 Start-Process (Join-Path $simhub 'SimHubWPF.exe') -WorkingDirectory $simhub
