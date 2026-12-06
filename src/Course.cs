@@ -52,7 +52,7 @@ namespace EnduranceManager.SimHub
                 Raw = lines;
                 Shared?.Invoke(answer);
             }
-            catch { }
+            catch (Exception failure) { Report.Error("Course.Menu", failure); }
             finally { busy = 0; }
         }
 
@@ -644,8 +644,8 @@ namespace EnduranceManager.SimHub
             view.LastStop = stop != null ? R(stop.Stationary, 1) : null;
 
             ReadMenu(view, menu, s, service);
-            try { ReadApi(view, game, refuel, s); } catch { }
-            try { ReadMore(view, game, refuel, s, standings, sheets, fraction); } catch { }
+            try { ReadApi(view, game, refuel, s); } catch (Exception failure) { Report.Error("Course.ReadApi", failure); }
+            try { ReadMore(view, game, refuel, s, standings, sheets, fraction); } catch (Exception failure) { Report.Error("Course.ReadMore", failure); }
             View = view;
         }
 

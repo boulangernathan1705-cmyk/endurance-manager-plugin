@@ -148,7 +148,7 @@ namespace EnduranceManager.SimHub
                     if (setup != null) { Setup = setup; setupKey = key; }
                 }
             }
-            catch { }
+            catch (Exception failure) { Report.Error("GameApi.Read", failure); }
             finally { busy = 0; }
         }
     }

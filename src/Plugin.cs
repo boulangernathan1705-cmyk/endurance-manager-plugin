@@ -536,7 +536,7 @@ namespace EnduranceManager.SimHub
         public void Preview(Settings settings)
         {
             Settings = settings;
-            try { Rotary.Configure(Settings.Rotaries); } catch { }
+            try { Rotary.Configure(Settings.Rotaries); } catch (Exception failure) { Report.Error("Plugin.Rotaries", failure); }
             home = Path.Combine(Path.GetTempPath(), "EnduranceManagerPreview");
             Directory.CreateDirectory(home);
             uploader = new Uploader(home);
@@ -1117,8 +1117,8 @@ namespace EnduranceManager.SimHub
             while (running)
             {
                 // The link's real state, checked when due (30 min when good, sooner when the site did not answer).
-                if (GameState != "track" || Settings.Share) try { LinkCheck.Tick(Link); } catch { }
-                if (Settings.Enabled && GameState != "track") try { uploader.SendAll(Link, () => Link); } catch { }
+                if (GameState != "track" || Settings.Share) try { LinkCheck.Tick(Link); } catch (Exception failure) { Report.Error("Plugin.LinkCheck", failure); }
+                if (Settings.Enabled && GameState != "track") try { uploader.SendAll(Link, () => Link); } catch (Exception failure) { Report.Error("Plugin.Upload", failure); }
                 if (GameState != "track") try { EnduranceManager.SimHub.Report.SendAll(Link); } catch { }
                 // A newer version on the site, looked for once an hour: offered on the plugin's screen.
                 updater.Check(Link);

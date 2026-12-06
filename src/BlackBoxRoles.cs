@@ -91,7 +91,7 @@ namespace EnduranceManager.SimHub
             {
                 if (input != null && input.StartsWith(Prefix, StringComparison.Ordinal) && handlers.TryGetValue(input.Substring(Prefix.Length), out var act)) act();
             }
-            catch { }
+            catch (Exception failure) { Report.Error("BlackBoxRoles.Press", failure); }
             return false;
         }
 
@@ -101,7 +101,7 @@ namespace EnduranceManager.SimHub
             {
                 if (input != null && input.StartsWith(Prefix, StringComparison.Ordinal) && releases.TryGetValue(input.Substring(Prefix.Length), out var act)) act();
             }
-            catch { }
+            catch (Exception failure) { Report.Error("BlackBoxRoles.Release", failure); }
             return false;
         }
 

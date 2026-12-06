@@ -286,7 +286,7 @@ namespace EnduranceManager.SimHub
             string now = File.Exists(target) ? UpdateTrust.Sha256File(target) : "";
             if (now == sha) return;
             string old = target + ".old";
-            try { if (File.Exists(old)) { if (File.Exists(target)) File.Delete(target); File.Move(old, target); } } catch { }
+            try { if (File.Exists(old)) { if (File.Exists(target)) File.Delete(target); File.Move(old, target); } } catch (Exception failure) { Report.Error("Update.Restore", failure); }
             try { File.Delete(Path.Combine(folder, "attendu.json")); } catch { }
             bool back = (File.Exists(target) ? UpdateTrust.Sha256File(target) : "") == before;
             if (!back) Report.Log("mise à jour", "Ancienne DLL non remise à l'identique : réinstalle avec l'installeur du site.");
@@ -413,7 +413,7 @@ namespace EnduranceManager.SimHub
             try { File.Move(next, target); return true; }
             catch
             {
-                try { if (!File.Exists(target) && File.Exists(old)) File.Move(old, target); } catch { }
+                try { if (!File.Exists(target) && File.Exists(old)) File.Move(old, target); } catch (Exception failure) { Report.Error("Update.Restore", failure); }
                 TryDelete(next);
                 return false;
             }

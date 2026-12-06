@@ -120,7 +120,7 @@ namespace EnduranceManager.SimHub
                     File.WriteAllBytes(path, carried);
                     return path;
                 }
-                catch { }
+                catch (Exception failure) { Report.Error("Commands.Carry", failure); }
             }
             return File.Exists(Kept) ? Kept : null;
         }
@@ -139,7 +139,7 @@ namespace EnduranceManager.SimHub
                 var offerMethod = service?.GetType().GetMethod("Offer", Any, null, new[] { typeof(string) }, null);
                 if (offerMethod != null) offer = (Action<string>)Delegate.CreateDelegate(typeof(Action<string>), service, offerMethod);
             }
-            catch { }
+            catch (Exception failure) { Report.Error("Commands.Offer", failure); }
         }
 
         // A role of the engine under either name (Nettoyage.cs, Repartir.cs): asked to the engine's own map.
@@ -193,7 +193,7 @@ namespace EnduranceManager.SimHub
         public void DataUpdate(PluginManager manager, ref GameData data)
         {
             if (plugin is IDataPlugin data2)
-                try { data2.DataUpdate(manager, ref data); } catch { }
+                try { data2.DataUpdate(manager, ref data); } catch (Exception failure) { Report.Error("Commands.DataUpdate", failure); }
         }
 
         // The engine's own WPF screen, inside our « Black box sur boutons » tab.
@@ -207,7 +207,7 @@ namespace EnduranceManager.SimHub
         public void End(PluginManager manager)
         {
             offer = null; touch = null;
-            try { plugin?.End(manager); } catch { }
+            try { plugin?.End(manager); } catch (Exception failure) { Report.Error("Commands.End", failure); }
             plugin = null;
         }
     }

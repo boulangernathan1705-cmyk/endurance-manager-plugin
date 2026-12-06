@@ -166,7 +166,7 @@ namespace EnduranceManager.SimHub
                     request=requests.Dequeue();
                 }
                 try {Serve(request.Client,request.Local);}
-                catch {}
+                catch (Exception failure) { Report.Error("WallServer.Serve", failure); }
                 finally {request.Deadline?.Dispose();request.Client.Dispose();Leave(request.Local,request.Address);}
             }
         }
@@ -334,7 +334,7 @@ namespace EnduranceManager.SimHub
                         Send(stream, 200, Type(path == "" ? "index.html" : path), file, cookie);
                     else Send(stream, 404, "text/plain", Encoding.UTF8.GetBytes("Introuvable"));
                 }
-                catch { }
+                catch (Exception failure) { Report.Error("WallServer.Request", failure); }
             }
         }
 

@@ -60,6 +60,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Contrôle d'identité (Endurance Manager / EM seulement, exceptions justifiées)
         run: python3 tools/identite/verifier.py
+      - name: Catch muets (le nombre ne peut que baisser)
+        run: python3 tools/hygiene/catch-silencieux.py
       - uses: actions/setup-node@v4
         with:
           node-version: 22

@@ -467,7 +467,7 @@ namespace EnduranceManager.SimHub
         static void ReadMap(int token,string expected,string layout,string name,double length)
         {
             JArray points=null; string fingerprint=null;
-            try { points=MapPoints(MapClient.GetStringAsync(MapUrl).GetAwaiter().GetResult()); fingerprint=PitFingerprint.Create(points,length); } catch { }
+            try { points=MapPoints(MapClient.GetStringAsync(MapUrl).GetAwaiter().GetResult()); fingerprint=PitFingerprint.Create(points,length); } catch (Exception failure) { Report.Error("PitCapture.Map", failure); }
             lock(Gate)
             {
                 if(token!=generation || writer==null) return;

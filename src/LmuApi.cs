@@ -84,7 +84,7 @@ namespace EnduranceManager.SimHub
                 ReadSetup();
                 if (!setupOnly) ReadScreens(compound);
             }
-            catch { }
+            catch (Exception failure) { Report.Error("LmuApi.Read", failure); }
             finally { busy = 0; }
         }
 
@@ -94,7 +94,7 @@ namespace EnduranceManager.SimHub
         {
             if (System.Threading.Interlocked.Exchange(ref busy, 1) == 1) return;
             try { TakeLight(Get("garage/UIScreen/RepairAndRefuel")); }
-            catch { }
+            catch (Exception failure) { Report.Error("LmuApi.ReadLight", failure); }
             finally { busy = 0; }
         }
 

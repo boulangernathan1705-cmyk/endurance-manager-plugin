@@ -51,7 +51,7 @@ namespace EnduranceManager.SimHub
                         if(PitFingerprint.Create(map,PitPreview.Length)==Fingerprint)
                             ready=Build(map);
                     }
-                    catch {}
+                    catch (Exception failure) { Report.Error("PitEntrySpatial.Map", failure); }
                     finally{lock(Gate){loading=false;retry=DateTime.UtcNow.AddSeconds(5);}}
                 });
                 return null;

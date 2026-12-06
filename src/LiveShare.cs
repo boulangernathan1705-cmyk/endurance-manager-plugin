@@ -302,7 +302,7 @@ namespace EnduranceManager.SimHub
                 string track = s.Track; int session = s.Session;
                 double x = s.X, z = s.Z;
                 bool onTrack = !s.InPits && s.Speed > 50;
-                ThreadPool.QueueUserWorkItem(_ => { try { ReadGame(track, session, x, z, onTrack, wantMap); } catch { } finally { reading = 0; } });
+                ThreadPool.QueueUserWorkItem(_ => { try { ReadGame(track, session, x, z, onTrack, wantMap); } catch (Exception failure) { Report.Error("LiveShare.ReadGame", failure); } finally { reading = 0; } });
             }
         }
 
@@ -817,7 +817,7 @@ namespace EnduranceManager.SimHub
                     }
                 }
             }
-            catch { }
+            catch (Exception failure) { Report.Error("LiveShare.Receive", failure); }
             if (socket == opened) try { opened.Abort(); } catch { }
         }
 
