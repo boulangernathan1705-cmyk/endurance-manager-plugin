@@ -1,6 +1,6 @@
-// Le mur des stands dans SimHub, en solo (plugin 2.6) : le dash « Endurance Manager · Mur » (Dashes.cs) montre notre
+// Le mur des stands dans SimHub, en solo (plugin 2.6) : la page du mur (src/mur, servie par WallServer.cs) montre notre
 // voiture avec ce que le plugin lit sur ce PC, sans le site. Une fois par seconde en piste, la photo du jeu que le site
-// recevrait (LiveShare.Local) passe par le salon refait ici (LocalRoom.cs, les règles de shared/live.mjs), et le dash en
+// recevrait (LiveShare.Local) passe par le salon refait ici (LocalRoom.cs, les règles de shared/live.mjs), et le mur en
 // tire ses chiffres : classement de notre catégorie, piste à plat centrée sur notre voiture, relatif, pneus et dégâts,
 // énergie et carburant, chrono, réglages, entrées. Rien n'est inventé : chaque case est une valeur du jeu ou un calcul
 // simple dessus, vide quand elle manque.

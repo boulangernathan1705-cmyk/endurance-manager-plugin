@@ -113,8 +113,8 @@ Envoie les séances Le Mans Ultimate d'un pilote à la fiche mémo de son équip
 - affiche le mur des stands dans SimHub, en solo depuis la 2.6.0 : module « Mur des stands » (coupé par défaut) → une fois
   par seconde, la photo du jeu que le site recevrait (`LiveShare.Local`) passe par le salon refait sur le PC
   (`LocalRoom.cs`, les règles de `shared/live.mjs`), sans le site ; le rejeu vérifie que ce mur est case pour case celui
-  qu'on obtient par le salon du site (sauf les entrées). Il publie chaque case du mur en propriétés `EnduranceManagerPlugin.Mur.*` (`WallProperties.cs`). Le dash « Endurance Manager · Mur »
-  (2560 × 1440, `WallDash.cs`, installé avec les overlays) les affiche : classement de notre catégorie, pneus et dégâts,
+  qu'on obtient par le salon du site (sauf les entrées). Depuis la 0.4.6 il s'affiche dans la page du mur (`src/mur/`, `WallServer.cs`) ;
+  l'ancien dash Dash Studio « Endurance Manager · Mur » et ses propriétés `Mur.*` sont retirés en 0.5. Il montre : classement de notre catégorie, pneus et dégâts,
   réglages, bande du rythme, piste à plat centrée sur notre voiture, relatif, énergie et carburant, entrées. Une alerte
   fait clignoter le cadre concerné, rien ne masque le reste.
 

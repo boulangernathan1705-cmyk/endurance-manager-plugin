@@ -35,6 +35,11 @@
       "type": "mieux",
       "text": "DEV de test : stands analysés par empreinte de circulation, essai géométrique Imola, diagnostic des raccourcis rétroviseurs.",
       "page": "bb"
+    },
+    {
+      "type": "mieux",
+      "text": "Ancien mur Dash Studio retiré du plugin (ses propriétés Mur.* aussi) : le mur s'ouvre dans sa page, fenêtre ou tablette.",
+      "page": "mur"
     }
   ]
 }

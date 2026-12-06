@@ -1,11 +1,11 @@
-// Les propriétés SimHub du mur (EnduranceManagerPlugin.Mur.*), lues par le dash « Endurance Manager · Mur » (Dashes.cs).
-// Une ligne par case de la maquette validée ; chaque valeur vient de WallView (Wall.cs).
+// Le mur (WallView, Wall.cs) mis à plat, une valeur par case : sert aux tests à comparer le mur par le site et le mur
+// local, et aux photos. Ancien jeu de propriétés SimHub « Mur.* » du dash Dash Studio retiré en 0.5 : plus publié.
 using System;
 using System.Collections.Generic;
 
-namespace EnduranceManager.SimHub
+namespace EnduranceManager.SimHub.Replay
 {
-    public static class WallProperties
+    public static class WallFields
     {
         static readonly string[] Corners = { "AVG", "AVD", "ARG", "ARD" };
 

@@ -63,7 +63,7 @@ namespace EnduranceManager.SimHub
         public int? MurY { get; set; }
         public int? MurW { get; set; }
         public int? MurH { get; set; }
-        // Mur des stands (Wall.cs): our car on the dash « Endurance Manager · Mur », from this PC alone. Off by default.
+        // Mur des stands (Wall.cs): our car on the mur page (WallServer.cs), from this PC alone. Off by default.
         public bool Wall { get; set; } = false;
         // Local calibration only, independent of site sharing; the pilot can disable it from Home.
         public bool PitCollect { get; set; } = true;
@@ -307,7 +307,6 @@ namespace EnduranceManager.SimHub
                 if (retiredRaceDash) this.SaveCommonSettings("GeneralSettings", Settings);
                 if (displayDispatcher != null) Displays = new DisplayManager(this, displayDispatcher);
             } catch (Exception e) { Settings.Displays = new DisplayAssignment[0]; EnduranceManager.SimHub.Report.Error("Configuration écrans", e); }
-            foreach (var (name, get) in WallProperties.All) this.AttachDelegate(name, () => { wallSeen.Seen(); return get(wall.View); });
             sheets = new LovelyData(home);
             // The game's live standings are for the race figures only: listened to while they are wanted.
             standings = new Standings(() => Reading && (courseWanted || Settings.CommandsOn || (Settings.Wall && wallSeen.Now)) && GameState == "track", Path.Combine(home, "api", "ws-LiveStandings.json"));
@@ -1068,7 +1067,6 @@ namespace EnduranceManager.SimHub
                 {
                     var values = new List<KeyValuePair<string, object>>();
                     if (CourseOn) foreach (var (name, get) in Course.Properties) values.Add(new KeyValuePair<string, object>(name, get(Course.View)));
-                    if (Settings.Wall) foreach (var p in WallProperties.All) values.Add(new KeyValuePair<string, object>(p.Name, p.Get(wall.View)));
                     EnduranceManager.SimHub.Report.Figures(values);
                 }
                 catch (Exception e) { EnduranceManager.SimHub.Report.Error("Chiffres", e); }

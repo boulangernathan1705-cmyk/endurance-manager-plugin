@@ -143,7 +143,6 @@ namespace EnduranceManager.SimHub.Replay
             var names = PluginPropertyNames.All;
             var all = Telemetry.Properties.Select(p => p.Name)
                 .Concat(Course.Properties.Select(p => p.Name))
-                .Concat(WallProperties.All.Select(p => p.Name))
                 .Concat(new BlackBoxPages(new BlackBox()).Properties().Select(p => p.name))
                 .Concat(SessionReview.Properties.Select(p => p.Name)).Concat(names.Keys).Concat(names.Values).ToArray();
             bool ok = names.Count == 150
@@ -177,16 +176,11 @@ namespace EnduranceManager.SimHub.Replay
 
         static bool DisplayPropertyNames()
         {
-            var wall = WallProperties.All;
             var blackBox = new BlackBoxPages(new BlackBox()).Properties().ToArray();
-            var legacyWall = wall.Where(p => p.Name.StartsWith("Mur.", StringComparison.Ordinal)).ToArray();
-            var aliasesWall = wall.Where(p => p.Name.StartsWith("Affichage.Mur.", StringComparison.Ordinal)).ToArray();
             var legacyBox = blackBox.Where(p => p.name.StartsWith("BlackBox.", StringComparison.Ordinal)).ToArray();
             var aliasesBox = blackBox.Where(p => p.name.StartsWith("Affichage.BlackBox.", StringComparison.Ordinal)).ToArray();
-            bool ok = wall.Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() == wall.Length
-                && blackBox.Select(p => p.name).Distinct(StringComparer.OrdinalIgnoreCase).Count() == blackBox.Length
-                && legacyWall.Length == aliasesWall.Length && legacyBox.Length == aliasesBox.Length
-                && legacyWall.All(p => aliasesWall.Count(a => ReferenceEquals(a.Get, p.Get)) == 1)
+            bool ok = blackBox.Select(p => p.name).Distinct(StringComparer.OrdinalIgnoreCase).Count() == blackBox.Length
+                && legacyBox.Length == aliasesBox.Length
                 && legacyBox.All(p => aliasesBox.Count(a => ReferenceEquals(a.get, p.get)) == 1);
             Console.WriteLine(ok ? "OK nomenclature affichage" : "ÉCHEC nomenclature affichage");
             return ok;
@@ -778,7 +772,7 @@ namespace EnduranceManager.SimHub.Replay
                 {
                     // The wall halfway through the session too, car on track (for the picture, dash-render.mjs).
                     if (index++ == lines.Length / 2)
-                        File.WriteAllText(Path.Combine(outDir, f.File + ".mur-milieu.json"), JsonConvert.SerializeObject(WallProperties.All.ToDictionary(x => x.Name, x => x.Get(wall.View)), Formatting.Indented));
+                        File.WriteAllText(Path.Combine(outDir, f.File + ".mur-milieu.json"), JsonConvert.SerializeObject(WallFields.All.ToDictionary(x => x.Name, x => x.Get(wall.View)), Formatting.Indented));
                     var item = JObject.Parse(line);
                     now = (long)item["at"];
                     bool whole = wall.Hear((string)item["message"]);
@@ -786,7 +780,7 @@ namespace EnduranceManager.SimHub.Replay
                     if (wall.LastError != null && errors++ < 5) r.Is(false, "Mur : " + wall.LastError.GetType().Name + " " + wall.LastError.Message + " " + wall.LastError.StackTrace?.Split('\n').FirstOrDefault()?.Trim());
                 }
                 var v = wall.View;
-                File.WriteAllText(Path.Combine(outDir, f.File + ".mur.json"), JsonConvert.SerializeObject(WallProperties.All.ToDictionary(x => x.Name, x => x.Get(v)), Formatting.Indented));
+                File.WriteAllText(Path.Combine(outDir, f.File + ".mur.json"), JsonConvert.SerializeObject(WallFields.All.ToDictionary(x => x.Name, x => x.Get(v)), Formatting.Indented));
                 r.Is(v.Live, $"Mur : pas « en direct » ({v.Status})");
                 r.Is(v.Track == f.Track, $"Mur : circuit « {v.Track} »");
                 r.Is(v.Class != null, "Mur : catégorie vide");
@@ -797,9 +791,9 @@ namespace EnduranceManager.SimHub.Replay
                 r.Is(v.Standing.Count(x => x.Visible && x.Us) == 1, "Mur : notre voiture absente du classement");
                 // The mur des stands on the PC alone (LocalRoom) shows the same as through the site's room, inputs aside
                 // (the room passes our car's frames ten times a second, the PC its reading of the moment).
-                var viaSite = WallProperties.All.ToDictionary(x => x.Name, x => JsonConvert.SerializeObject(x.Get(v)));
-                var solo = WallProperties.All.ToDictionary(x => x.Name, x => JsonConvert.SerializeObject(x.Get(run.Solo.View)));
-                File.WriteAllText(Path.Combine(outDir, f.File + ".mur-solo.json"), JsonConvert.SerializeObject(WallProperties.All.ToDictionary(x => x.Name, x => x.Get(run.Solo.View)), Formatting.Indented));
+                var viaSite = WallFields.All.ToDictionary(x => x.Name, x => JsonConvert.SerializeObject(x.Get(v)));
+                var solo = WallFields.All.ToDictionary(x => x.Name, x => JsonConvert.SerializeObject(x.Get(run.Solo.View)));
+                File.WriteAllText(Path.Combine(outDir, f.File + ".mur-solo.json"), JsonConvert.SerializeObject(WallFields.All.ToDictionary(x => x.Name, x => x.Get(run.Solo.View)), Formatting.Indented));
                 var differ = viaSite.Keys.Where(k => viaSite[k] != solo[k] && !Inputs.Any(k.Contains)).ToList();
                 r.Is(differ.Count == 0, "Mur solo différent du mur par le site : " + string.Join(", ", differ.Take(8).Select(k => $"{k} {solo[k]} au lieu de {viaSite[k]}")));
                 // The mur's page (WallServer.cs) answers /vue with this wall, as the window and a tablet read it.

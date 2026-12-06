@@ -125,39 +125,6 @@ namespace EnduranceManager.SimHub
             return (dash, metadata);
         }
 
-        static (JObject dash, JObject metadata) MakeWall()
-        {
-            int width = WallDash.Width, height = WallDash.Height;
-            var layer = new JObject
-            {
-                ["$type"] = Layer, ["Group"] = true, ["Repetitions"] = 0, ["Visible"] = true, ["Name"] = "Mur", ["RenderingSkip"] = 0,
-                ["MinimumRefreshIntervalMS"] = RefreshMs, ["Top"] = 0, ["Left"] = 0, ["Height"] = height, ["Width"] = width, ["BackgroundColor"] = "#00FFFFFF",
-                ["Childrens"] = WallDash.Items()
-            };
-            var metadata = new JObject
-            {
-                ["Category"] = "Endurance Manager", ["Title"] = "Endurance Manager · Mur", ["Author"] = "Endurance Manager",
-                ["Description"] = "Le mur des stands de ta voiture sur l'écran du PC (2560 × 1440). Plugin Endurance Manager requis, module « Mur des stands » activé.",
-                ["ScreenCount"] = 1.0, ["InGameScreensIndexs"] = new JArray(0), ["IdleScreensIndexs"] = new JArray(0), ["MainPreviewIndex"] = 0, ["IsOverlay"] = false,
-                ["Width"] = (double)width, ["Height"] = (double)height, ["OverlaySizeWarning"] = false, ["MetadataVersion"] = 2.0, ["EnableOnDashboardMessaging"] = true,
-                ["PitScreensIndexs"] = new JArray()
-            };
-            var dash = new JObject
-            {
-                ["DashboardDebugManager"] = new JObject { ["Maximized"] = false }, ["Version"] = 2, ["Id"] = "0b5c6c9e-4f0a-4d39-9d3e-6a1d2b7c1a05", ["BaseHeight"] = height, ["BaseWidth"] = width,
-                ["BackgroundColor"] = "#FF0A0C10",
-                ["Screens"] = new JArray(new JObject
-                {
-                    ["Name"] = "Mur", ["InGameScreen"] = true, ["IdleScreen"] = true, ["PitScreen"] = false, ["ScreenId"] = "0b5c6c9e-4f0a-4d39-9d3e-6a1d2b7c1a06", ["IsForegroundLayer"] = false,
-                    ["IsBackgroundLayer"] = false, ["BackgroundColor"] = "#FF0A0C10", ["Items"] = new JArray(layer)
-                }),
-                ["SnapToGrid"] = false, ["HideLabels"] = true, ["ShowForeground"] = true, ["ForegroundOpacity"] = 100.0, ["ShowBackground"] = true, ["BackgroundOpacity"] = 100.0,
-                ["ShowBoundingRectangles"] = false, ["GridSize"] = 2, ["Images"] = new JArray(), ["Metadata"] = metadata, ["ShowOnScreenControls"] = false,
-                ["IsOverlay"] = false, ["EnableClickThroughOverlay"] = false, ["EnableOnDashboardMessaging"] = true
-            };
-            return (dash, metadata);
-        }
-
         // SimHub 9.13.6 or newer: images may be SVG (the black box's page icons). Read from SimHub's own file version.
         public static bool SvgImages
         {
@@ -255,8 +222,7 @@ namespace EnduranceManager.SimHub
                                (File.GetAttributes(p) & FileAttributes.ReparsePoint) != 0)) return false;
             string original = File.ReadAllText(file);
             string hash = Hash(original);
-            if ((!written.TryGetValue(name, out var recorded) || recorded != hash) &&
-                Hash(MakeWall().dash.ToString(Formatting.None)) != hash && !LegacyWallIdentity(original))
+            if ((!written.TryGetValue(name, out var recorded) || recorded != hash) && !LegacyWallIdentity(original))
             {
                 Report.Log("dashs", "Ancien mur non retiré : identité non reconnue (fichier conservé).");
                 return false;
