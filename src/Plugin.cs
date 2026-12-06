@@ -154,7 +154,7 @@ namespace EnduranceManager.SimHub
         public BlackBox BlackBox { get; private set; } = new BlackBox();
         // Its seven pages, as the game's black box (BlackBoxPages.cs).
         public BlackBoxPages BlackBoxPages { get; private set; }
-        BlackBoxRoles blackBoxRoles, profileRoles;
+        BlackBoxRoles blackBoxRoles, profileRoles, wallRoles;
         public GameApi Game { get; } = new GameApi();
         // The pilot's setting profiles, car by car, and the wheel buttons that apply or memorise them (Profiles.cs).
         public Profiles Profiles { get; private set; }
@@ -388,6 +388,12 @@ namespace EnduranceManager.SimHub
             }
             profileRoles = new BlackBoxRoles(() => PluginManager ?? pluginManager, profilePress, profileRelease, "EM - Profil");
             if (Settings.Profiles) profileRoles.Start();
+            // The wall has its own role, independent of the Black Box and profile modules.
+            wallRoles = new BlackBoxRoles(() => PluginManager ?? pluginManager, new Dictionary<string, Action>
+            {
+                ["EM - Mur pilote - Ouvrir/Fermer"] = () => Displays?.ToggleWallFromButton()
+            }, label: "EM - Mur pilote");
+            wallRoles.Start();
             // Where the roles stand (created, Control Mapper missing…), readable in SimHub's property list.
             AttachNamedProperty("BlackBox.Roles", () => blackBoxRoles.Status);
             AttachNamedProperty("Profils.Actif", () => Settings.Profiles ? Profiles.Active ?? "" : "");
@@ -423,6 +429,7 @@ namespace EnduranceManager.SimHub
             // Independent wall actions, available even before assignment so the pilot can bind them.
             actions.Add("MurLancer", () => true, (manager, button) => Displays?.FromButton(true, "wall"));
             actions.Add("MurFermer", () => true, (manager, button) => Displays?.FromButton(false, "wall"));
+            actions.Add("MurBasculer", () => true, (manager, button) => Displays?.ToggleWallFromButton());
             actions.Sync();
             // The dashes' own buttons A and B, that pilots already have on their wheel, do the same while the overlays show
             // (practice or race, car on track): A one lap more, B one lap less.
@@ -608,6 +615,7 @@ namespace EnduranceManager.SimHub
             pluginManager.InputToActionTriggered -= DashButton;
             blackBoxRoles?.Stop();
             profileRoles?.Stop();
+            wallRoles?.Stop();
             Commands.End(pluginManager);
             Commands.MigrateOnClose(GetType().Assembly.GetName().Version.ToString(3));
             EnduranceManager.SimHub.Report.Close("SimHub fermé", Modules());

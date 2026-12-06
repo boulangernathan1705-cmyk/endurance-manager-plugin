@@ -10,6 +10,26 @@
       "type": "nouveau",
       "text": "Migration unique et vérifiée des anciens noms (boutons, réglages, Stream Deck), toute seule à la fermeture de SimHub, avec sauvegarde et retour arrière.",
       "page": "bb"
+    },
+    {
+      "type": "corrige",
+      "text": "Redémarrage SimHub : confirmation de l'assistant externe, arrêt complet vérifié et journal de chaque étape.",
+      "page": "maj"
+    },
+    {
+      "type": "nouveau",
+      "text": "Mur pilote : un seul bouton Ouvrir/Fermer dans Control Mapper, indépendant des autres écrans.",
+      "page": "displays"
+    },
+    {
+      "type": "corrige",
+      "text": "Ancien mur Dash Studio : reconnaissance du modèle historique même si SimHub l'a réenregistré, avec sauvegarde.",
+      "page": "displays"
+    },
+    {
+      "type": "mieux",
+      "text": "DEV de test : stands analysés par empreinte de circulation, essai géométrique Imola, diagnostic des raccourcis rétroviseurs.",
+      "page": "bb"
     }
   ]
 }
