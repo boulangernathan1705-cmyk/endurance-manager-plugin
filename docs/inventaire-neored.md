@@ -2,16 +2,15 @@
 
 Généré par `python tools/inventaire/neored.py <profil Stream Deck décompressé>` : ne pas modifier à la main.
 
-- 311 propriétés publiées deux fois : nom NeoRed (`EnduranceManagerPlugin.<nom>`) et nom Endurance Manager (`EnduranceManagerPlugin.Course.…`).
+- 311 noms NeoRed, clés internes de 307 propriétés publiées sous leur nom Endurance Manager (`EnduranceManagerPlugin.Course.…`) ; depuis 0.5 les noms NeoRed ne sont plus publiés.
 - 56 d'entre elles portent un nom d'une ancienne version de NeoRed.
-- Lues dans ce dépôt sous le nom NeoRed : 1 ; sous le nom EM : 0.
+- Lues dans ce dépôt sous le nom NeoRed : 0 ; sous le nom EM : 0.
 - Source : `Course.View`, refaite une fois par seconde en roulant (`Course.Update`, mémoire du jeu + API LMU) ; chaque nom
-  est un délégué SimHub, calculé seulement quand un dash ou un écran le lit. Coût d'un alias : une entrée de plus dans la
-  liste des propriétés de SimHub, aucun calcul.
+  est un délégué SimHub, calculé seulement quand un dash ou un écran le lit.
 
 | Nom NeoRed | Nom EM | Calcul | Version NeoRed | Lu (nom NeoRed) | Lu (nom EM) |
 | --- | --- | --- | --- | --- | --- |
-| `Energy.VE.Current_%` | `Course.Energie.VE.Restante_Pct` | `v.VeCurrent` | actuelle | src/Plugin.cs | — |
+| `Energy.VE.Current_%` | `Course.Energie.VE.Restante_Pct` | `v.VeCurrent` | actuelle | — | — |
 | `Energy.VE.PerLastLap_%` | `Course.Energie.VE.ConsommationDernierTour_Pct` | `v.VeLastLap` | actuelle | — | — |
 | `Energy.VE.PerLast5Lap_%` | `Course.Energie.VE.ConsommationMoyenne5Tours_Pct` | `v.VeAvg5` | actuelle | — | — |
 | `Energy.VE.FractionPerLap_%` | `Course.Energie.VE.ConsommationMoyenne5Tours_Pct` | `v.VeAvg5` | actuelle | — | — |

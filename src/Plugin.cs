@@ -450,7 +450,7 @@ namespace EnduranceManager.SimHub
                 AttachNamedProperty(at + "Nombre", () => block(Practice.View).Number);
                 AttachNamedProperty(at + "ViseNombre", () => block(Practice.View).TargetNumber);
             }
-            // The race figures under NeoRed's names (EnduranceManagerPlugin.Energy.VE.Current_%…), for any dashboard.
+            // The race figures (EnduranceManagerPlugin.Course.…), for any dashboard.
             foreach (var (name, get) in Course.Properties) this.AttachDelegate(name, () => { courseSeen.Seen(); return get(Course.View); });
             foreach (var (name, get) in BlackBoxPages.Properties()) this.AttachDelegate(name, blackBoxSeen.Wrap(get));
             // Which screens read the plugin now, to check in SimHub's property list that a closed one costs nothing.

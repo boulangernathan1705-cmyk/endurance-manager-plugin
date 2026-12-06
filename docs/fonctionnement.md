@@ -43,6 +43,9 @@ Envoie les séances Le Mans Ultimate d'un pilote à la fiche mémo de son équip
   propriétés publiées ne changent pas : les données de l'équipe continuent d'alimenter le rythme et l'usure visés.
   Un overlay modifié dans Dash Studio n'est plus réécrit.
 
+- **Depuis la 0.5, ces chiffres ne sont publiés que sous les noms Endurance Manager (`EnduranceManagerPlugin.Course.…`)** :
+  les noms NeoRed cités ci-dessous (historique) ne sont plus publiés, le convertisseur de dash est retiré (`docs/neored.md`).
+
 - publie, depuis la 2.0.0, les chiffres de course qu'un dash LMU prend d'habitude au plugin NeoRed (`Course.cs`), sous
   les mêmes noms que lui avec notre préfixe (`EnduranceManagerPlugin.Energy.VE.Current_%`…) : énergie et carburant
   (dernier tour, moyenne des 5 derniers, tours restants, besoin jusqu'à l'arrivée, à remettre, avec un tour de marge),
@@ -50,8 +53,7 @@ Envoie les séances Le Mans Ultimate d'un pilote à la fiche mémo de son équip
   arrêts, pénalités, points de track limits, réglages en voiture (TC, ABS, répartition, migration, map moteur, barres),
   batterie, écarts avec les voitures autour, menu des stands tel que réglé (lu toutes les 2 s, `garage/PitMenu/receivePitMenu`), durée de
   l'arrêt qu'il demande (temps de service du jeu : les travaux faits pendant le ravitaillement se chevauchent, les
-  autres s'ajoutent), pneus, freins, état de la voiture et météo. `Convertir un dash NeoRed.ps1` passe un dash de
-  NeoRed à ces propriétés et liste celles qu'il lit encore sur NeoRed. Les réponses de l'API du jeu pas encore lues
+  autres s'ajoutent), pneus, freins, état de la voiture et météo. Les réponses de l'API du jeu pas encore lues
   (estimation d'arrêt, état de la voiture, prévision météo…) sont gardées une fois par lancement de SimHub dans
   `%LOCALAPPDATA%\EnduranceManager\Combos\api`, pour en connaître le format exact.
 

@@ -1,8 +1,8 @@
 // Chiffres de course pour les tableaux de bord : ce qu'un dash LMU prend d'habitude au plugin NeoRed (énergie et carburant
 // jusqu'à l'arrivée, à remettre, tours restants, positions dans la classe, menu des stands, durée de l'arrêt, pénalités,
 // pneus, état de la voiture, météo), calculé ici depuis la même copie de la mémoire du jeu et le menu des stands de l'API
-// locale. Publiés en propriétés SimHub sous les mêmes noms que NeoRed (EnduranceManagerPlugin.Energy.VE.Current_%…),
-// pour qu'un dash passe de l'un à l'autre en changeant seulement le préfixe (« Convertir un dash NeoRed.ps1 »).
+// locale. Publiés en propriétés SimHub sous les noms Endurance Manager (EnduranceManagerPlugin.Course.…) ; les noms NeoRed
+// d'origine ne servent plus que de clés internes (docs/neored.md).
 // Des chiffres bruts, aucun conseil. Rien ici ne modifie le jeu.
 using System;
 using System.Collections.Generic;
@@ -682,9 +682,13 @@ namespace EnduranceManager.SimHub
             foreach (var (name, _, _) in SessionSettings)
                 list.Add(("Session." + name, v => v.Session.TryGetValue(name, out var value) ? value : null));
             if (list.Count != CanonicalNames.Count) throw new InvalidOperationException("Catalogue Course incomplet");
+            // Published under Endurance Manager's names only (Course.*). The keys above are the names of the source each
+            // figure was first written against (NeoRed's, docs/neored.md); since 0.5 they are no longer published.
             var added = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var legacy in list.ToArray())
-                if (added.Add(CanonicalNames[legacy.Item1])) list.Add((CanonicalNames[legacy.Item1], legacy.Item2));
+            var source = list.ToArray();
+            list.Clear();
+            foreach (var entry in source)
+                if (added.Add(CanonicalNames[entry.Item1])) list.Add((CanonicalNames[entry.Item1], entry.Item2));
             // API originale sans conversion d'unité non vérifiée.
             list.Add(("Course.Degats.Aerodynamique.ValeurAPI", v => v.AeroDamageRaw));
             string[] roues = { "AVG", "AVD", "ARG", "ARD" };

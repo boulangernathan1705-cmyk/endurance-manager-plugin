@@ -26,12 +26,11 @@ def users(name):
 rows = [(neo, em, fields.get(neo, "(boucle)"), "ancienne" if neo in older_names else "actuelle", users(neo), users(em)) for neo, em in canon.items()]
 print("# Inventaire des propriétés « façon NeoRed »\n")
 print("Généré par `python tools/inventaire/neored.py <profil Stream Deck décompressé>` : ne pas modifier à la main.\n")
-print(f"- {len(rows)} propriétés publiées deux fois : nom NeoRed (`EnduranceManagerPlugin.<nom>`) et nom Endurance Manager (`EnduranceManagerPlugin.Course.…`).")
+print(f"- {len(rows)} noms NeoRed, clés internes de {len(set(canon.values()))} propriétés publiées sous leur nom Endurance Manager (`EnduranceManagerPlugin.Course.…`) ; depuis 0.5 les noms NeoRed ne sont plus publiés.")
 print(f"- {sum(r[3]=='ancienne' for r in rows)} d'entre elles portent un nom d'une ancienne version de NeoRed.")
 print(f"- Lues dans ce dépôt sous le nom NeoRed : {sum(bool(r[4]) for r in rows)} ; sous le nom EM : {sum(bool(r[5]) for r in rows)}.")
 print("- Source : `Course.View`, refaite une fois par seconde en roulant (`Course.Update`, mémoire du jeu + API LMU) ; chaque nom")
-print("  est un délégué SimHub, calculé seulement quand un dash ou un écran le lit. Coût d'un alias : une entrée de plus dans la")
-print("  liste des propriétés de SimHub, aucun calcul.\n")
+print("  est un délégué SimHub, calculé seulement quand un dash ou un écran le lit.\n")
 print("| Nom NeoRed | Nom EM | Calcul | Version NeoRed | Lu (nom NeoRed) | Lu (nom EM) |")
 print("| --- | --- | --- | --- | --- | --- |")
 for neo, em, field, age, un, ue in rows:

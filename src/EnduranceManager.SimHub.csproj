@@ -78,7 +78,6 @@
   <ItemGroup>
     <!-- L'installeur en double-clic, à donner aux pilotes avec la DLL. -->
     <None Update="Installer le plugin.cmd" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="Convertir un dash NeoRed.ps1" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- Hors Windows (compilation dans le cloud), WPF par ses DLL de référence : le plugin n'a pas de XAML. -->
   <ItemGroup Condition="'$(OS)' != 'Windows_NT'">

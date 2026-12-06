@@ -12,6 +12,11 @@
       "page": "bb"
     },
     {
+      "type": "mieux",
+      "text": "Chiffres de course publiés seulement sous les noms Endurance Manager (Course.…) : les noms NeoRed et le convertisseur de dash sont retirés.",
+      "page": "relais"
+    },
+    {
       "type": "corrige",
       "text": "Redémarrage SimHub : confirmation de l'assistant externe, arrêt complet vérifié et journal de chaque étape.",
       "page": "maj"
