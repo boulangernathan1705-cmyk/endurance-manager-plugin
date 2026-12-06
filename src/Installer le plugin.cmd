@@ -44,7 +44,7 @@ function Put-Dll($source, $sha) {
     Copy-Item -LiteralPath $source -Destination $new -Force -ErrorAction Stop
     Unblock-File -LiteralPath $new
     if ((Sha $new) -ne $sha) { Remove-Item -LiteralPath $new -Force -ErrorAction SilentlyContinue; throw 'copie non conforme' }
-    try { if (Test-Path -LiteralPath $target) { [IO.File]::Replace($new, $target, $null) } else { [IO.File]::Move($new, $target) } }
+    try { if (Test-Path -LiteralPath $target) { [IO.File]::Replace($new, $target, [NullString]::Value) } else { [IO.File]::Move($new, $target) } }
     finally { Remove-Item -LiteralPath $new -Force -ErrorAction SilentlyContinue }
     if ((Sha $target) -ne $sha) { throw 'DLL installée non conforme' }
 }
@@ -70,7 +70,7 @@ function Restore-Dll {
 # Directly, or as administrator when SimHub's folder needs it. The result is always checked here, never assumed.
 function In-SimHub($action, $elevatedMode) {
     try { & $action; return }
-    catch { Write-Host "Le dossier de SimHub demande les droits administrateur : accepte la fenêtre de Windows." }
+    catch { Write-Host "($($_.Exception.Message))"; Write-Host "Le dossier de SimHub demande les droits administrateur : accepte la fenêtre de Windows." }
     try { Start-Process $env:EM_SELF -ArgumentList $elevatedMode -Verb RunAs -Wait -WindowStyle Hidden } catch { }
 }
 function Installed-Ok { $j = Read-Journal; (Sha $target) -eq $j.expected -and -not (Test-Path -LiteralPath $alone) }
