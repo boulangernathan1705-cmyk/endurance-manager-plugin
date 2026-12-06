@@ -319,7 +319,64 @@ jobs:
           if ($out -notmatch 'Installation pr.c.dente interrompue') { throw 'Coupure non détectée.' }
           if ((Get-FileHash $target).Hash -ne $newSha -or (Test-Path $journal)) { throw 'Reprise : installation non terminée.' }
           if (-not (Get-Content $mapper -Raw).Contains('EM - Voiture - Phares')) { throw 'Reprise : noms non migrés.' }
-          'Installeur : échec de copie, installation et reprise OK'
+
+          # Cuts at each step (EM_TEST_COUPURE stops the installer dead, like a power cut), then the next run.
+          function Install-Cut($step) { $env:EM_TEST_COUPURE = $step; try { Install } finally { $env:EM_TEST_COUPURE = '' }; if ($out -notmatch "coupure : $step") { throw "Coupure $step non atteinte." } }
+          function Reset-Old {
+            [IO.File]::WriteAllBytes($target, [byte[]](1..200)); Legacy-Config
+            [IO.File]::WriteAllBytes((Join-Path $simhub $oldDll), [byte[]](7..90))
+            Remove-Item $journal -ErrorAction SilentlyContinue
+          }
+          function Names($em) { $text = Get-Content $mapper -Raw; if ($em) { $text.Contains('EM - Voiture - Phares') } else { $text.Contains($old) } }
+          function Final-Ok($why) {
+            if ((Get-FileHash $target).Hash -ne $newSha -or (Test-Path $journal) -or -not (Names $true) -or (Test-Path (Join-Path $simhub $oldDll))) { throw "$why : installation finale non conforme." }
+          }
+
+          "== 4. Coupure avant la migration : rien n'a changé, relance = installation"
+          Reset-Old
+          Install-Cut 'avant-migration'
+          if ((Get-FileHash $target).Hash -ne $oldSha -or -not (Names $false) -or -not (Test-Path $journal)) { throw 'Avant migration : état inattendu.' }
+          Install
+          if ($out -notmatch 'Installation pr.c.dente interrompue') { throw 'Avant migration : coupure non vue.' }
+          Final-Ok 'Avant migration'
+
+          "== 5. Coupure après la migration, avant la DLL : noms EM avec l'ancienne DLL, puis coupure pendant le retour"
+          Reset-Old
+          Install-Cut 'apres-migration'
+          if ((Get-FileHash $target).Hash -ne $oldSha -or -not (Names $true)) { throw 'Après migration : état inattendu.' }
+          if ($out -match 'SimHub red.marre') { throw 'Après migration : SimHub relancé.' }
+          Install-Cut 'pendant-retour'
+          if (-not (Test-Path $journal) -or (Get-FileHash $target).Hash -ne $oldSha) { throw 'Pendant le retour : journal perdu ou DLL changée.' }
+          "== 6. Relance : retour fini (anciens noms), puis coupure juste après la nouvelle DLL"
+          Install-Cut 'apres-dll'
+          if ($out -notmatch 'Version d.avant remise et v.rifi.e') { throw 'Retour non terminé avant la nouvelle installation.' }
+          if ((Get-FileHash $target).Hash -ne $newSha -or -not (Test-Path (Join-Path $simhub $oldDll)) -or -not (Names $true)) { throw 'Après DLL : état inattendu.' }
+          Install
+          if ($out -notmatch 'Installation pr.c.dente interrompue') { throw 'Après DLL : coupure non vue.' }
+          Final-Ok 'Après DLL'
+
+          "== 7. Coupure après la copie, avant la validation : tout est en place, gardé"
+          Reset-Old
+          Install-Cut 'apres-copie'
+          Install
+          if ($out -notmatch 'Installation pr.c.dente : termin.e et v.rifi.e') { throw 'Après copie : installation complète non reconnue.' }
+          Final-Ok 'Après copie'
+
+          "== 8. Coupure après la copie, DLL abîmée ensuite : DLL et ancien moteur remis, noms d'avant, puis réinstallation"
+          Reset-Old
+          Install-Cut 'apres-copie'
+          [IO.File]::WriteAllBytes($target, [byte[]](0..10))
+          Install
+          if ($out -notmatch 'Ancien moteur remis') { throw 'Ancien moteur non remis.' }
+          Final-Ok 'DLL abîmée'
+
+          "== 9. Deux installeurs en même temps : le second ne touche à rien"
+          Reset-Old
+          $guard = [IO.File]::Open((Join-Path $env:LOCALAPPDATA 'EnduranceManager\Installation\verrou'), 'OpenOrCreate', 'ReadWrite', 'None')
+          try { Install } finally { $guard.Dispose() }
+          if ($out -notmatch 'Un autre installeur') { throw 'Second installeur non arrêté.' }
+          if ((Get-FileHash $target).Hash -ne $oldSha -or -not (Names $false) -or (Test-Path $journal)) { throw 'Second installeur : quelque chose a changé.' }
+          'Installeur : échec de copie, installation, reprise, coupures à chaque étape et verrou OK'
 
       - name: Préparer le zip
         id: zip

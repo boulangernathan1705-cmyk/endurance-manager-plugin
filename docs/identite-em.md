@@ -95,11 +95,28 @@ repère d'identité tel qu'il était avant la migration.
 
 ### Installeur
 
-Empreinte SHA-256 de la DLL vérifiée (téléchargement, copie, après élévation des droits, DLL en place). Ancienne DLL
-sauvegardée (`%LOCALAPPDATA%\EnduranceManager\Installation\<date>`), nouvelle DLL écrite à côté puis échangée d'un coup
-(`File.Replace`). Journal `en-cours.json` écrit avant de toucher au dossier de SimHub : une installation coupée est
-reprise au lancement suivant (version d'avant et anciens noms remis, puis installation). En cas d'échec : DLL d'avant
-remise et vérifiée, migration annulée ; SimHub n'est relancé qu'après une installation vérifiée.
+Une seule opération journalisée, défaite si elle est coupée :
+
+1. Un installeur à la fois (`Installation\verrou`) ; un second s'arrête sans rien toucher.
+2. Une installation coupée avant (journal `Installation\en-cours.json` présent) : gardée si tout est en place et vérifié
+   (DLL attendue, ancien moteur mis de côté, noms migrés), sinon défaite (étape 7) avant toute autre chose.
+3. **Avant tout changement** : DLL en place copiée et vérifiée (`Installation\<date>`), journal écrit (empreintes, place
+   prévue pour l'ancien moteur autonome, sauvegardes de migration déjà présentes). Échec (disque plein, droits) : rien
+   n'a changé, Stream Deck revient.
+4. Migration des noms (codes 0 à 4). 1 ou 2 : rien de changé ou tout remis et vérifié, journal retiré. 3 ou 4 : rien
+   n'est relancé, journal gardé pour la reprise.
+5. DLL écrite à côté, vérifiée (SHA-256), échangée d'un coup (`File.Replace`) ; ancien moteur autonome déplacé à la
+   place notée dans le journal, son empreinte vérifiée.
+6. Tout vérifié : journal retiré, Stream Deck et SimHub relancés.
+7. **Défaire** : DLL d'avant et ancien moteur remis et vérifiés (droits administrateur demandés si besoin ; refusés :
+   rien n'est fait et rien n'est déclaré remis), migration interrompue terminée (`recover`), puis la migration faite par
+   **cette** installation annulée (`rollback` sur la sauvegarde apparue après le journal) et vérifiée. Le journal ne part
+   qu'une fois tout vérifié ; coupé pendant le retour, l'installeur suivant le refait. Rien n'est relancé tant que ce
+   n'est pas fini.
+
+Tests (CI Windows PowerShell 5.1, `EM_TEST_COUPURE`) : DLL verrouillée, coupure avant la migration, après la migration,
+pendant le retour, juste après la nouvelle DLL, après la copie (gardée), DLL abîmée après la copie (ancien moteur remis),
+deux installeurs en même temps.
 
 La mise à jour depuis le plugin (`Update.cs`) suit la même règle : DLL écrite à côté et vérifiée, mise en place par
 renommage (jamais de fichier à moitié copié), relue après coup, ancienne DLL remise et relue en cas d'écart.
