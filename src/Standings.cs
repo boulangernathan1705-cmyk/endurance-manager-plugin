@@ -65,7 +65,7 @@ namespace EnduranceManager.SimHub
                     Listen();
                     wait = 5;
                 }
-                catch { }
+                catch (Exception failure) { Report.Error("Standings.Listen", failure); }
                 Clear();
                 // The game closed or not ready yet: again a little later, less and less often.
                 Sleep(wait);

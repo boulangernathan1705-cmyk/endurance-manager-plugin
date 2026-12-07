@@ -73,7 +73,7 @@ namespace EnduranceManager.SimHub
         public static string Documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         public static Func<bool> Running = () => { try { return Process.GetProcessesByName("StreamDeck").Length > 0; } catch { return false; } };
 
-        public static string ExportedFile => Path.Combine(Documents, "FMT companion", Profile);
+        public static string ExportedFile => Path.Combine(Documents, "Endurance Manager", Profile);
 
         // The exported profile's fingerprint (12 hex), null when not exported yet.
         public static string ProfileFingerprint()

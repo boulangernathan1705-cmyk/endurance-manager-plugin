@@ -15,6 +15,10 @@ namespace EnduranceManager.SimHub
 {
     public static class PitCapture
     {
+        public const int TargetPassages=20, TargetFamily=5, TargetSessions=2, DiagnosticPassages=50;
+        public const int TargetHuman=1;
+        public const double TargetAgreement=95, TargetTolerance=5;
+        public static object Targets => new { passages=TargetPassages, family=TargetFamily, sessions=TargetSessions, human=TargetHuman, agreement=TargetAgreement, tolerance=TargetTolerance, diagnostic=DiagnosticPassages };
         static readonly object Gate = new object();
         static readonly HttpClient MapClient = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
         const string MapUrl = "http://localhost:6397/rest/watch/trackmap";
@@ -102,12 +106,36 @@ namespace EnduranceManager.SimHub
                     x.key,x.track,x.length,x.entries,x.exits,x.sessions,x.cars,x.humanEntries,x.humanExits,x.maps,
                     x.countsReady,x.families,x.fingerprint,x.fingerprintConflict,validated=valid.Contains(x.key)
                 }).OrderBy(x=>x.track,StringComparer.OrdinalIgnoreCase).ThenBy(x=>x.length).ToArray();
-                return new { layouts, active=recording?activeLayout:null, catalogueComplete=PitCatalog.Complete };
+                return new { layouts, active=recording?activeLayout:null, catalogueComplete=PitCatalog.Complete, targets=Targets };
             }
         }
         static void LoadCoverage()
         {
             if(coverageByLayout==null)coverageByLayout=SafeFile.Load<Dictionary<string,Coverage>>(CoveragePath,out _)??new Dictionary<string,Coverage>();
+        }
+        // Rebuild only the fingerprint metadata from the existing closed captures. Never reset
+        // passage counts, catalogue or aliases. Old v1 conflicts are cleared only by a complete v2 analysis.
+        internal static void RecordAnalyzedFingerprint(string key,string hash,bool conflict,int rejectedFiles)
+        {
+            if(string.IsNullOrEmpty(key)||rejectedFiles!=0)return;
+            lock(Gate)
+            {
+                if(recording)return;
+                LoadCoverage();
+                if(!coverageByLayout.TryGetValue(key,out var c)||c==null)return;
+                if(conflict){c.FingerprintConflict=true;}
+                else
+                {
+                    if(string.IsNullOrEmpty(hash)||!hash.StartsWith("v2:",StringComparison.Ordinal))return;
+                    // Current v2 evidence may come from captures no longer present: retain a real conflict.
+                    if(c.Fingerprint?.StartsWith("v2:",StringComparison.Ordinal)==true)
+                    {
+                        if(c.Fingerprint!=hash)c.FingerprintConflict=true;
+                    }
+                    else {c.Fingerprint=hash;c.FingerprintConflict=false;}
+                }
+                coverageDirty=true;summaryDirty=true;SaveCoverage();PublishSummary();
+            }
         }
         static void PublishSummary()
         {
@@ -124,10 +152,11 @@ namespace EnduranceManager.SimHub
             public bool Map;
             public string Fingerprint;
             public bool FingerprintConflict;
-            public int MissingEntries => Math.Max(0,50-Entries.Sum());
-            public int MissingExits => Math.Max(0,50-Exits.Sum());
-            public bool CountsReady => MissingEntries==0 && MissingExits==0 && Entries.All(n=>n>=10) && Exits.All(n=>n>=10) && Sessions>=3 && Cars>=5 && Map;
-            public object Families() => new[]{"Hypercar","LMP2","LMP3","GT"}.Select((name,i)=>new { name, entries=Entries[i], exits=Exits[i], missingEntries=Math.Max(0,10-Entries[i]), missingExits=Math.Max(0,10-Exits[i]) }).ToArray();
+            public int MissingEntries => Math.Max(0,TargetPassages-Entries.Sum());
+            public int MissingExits => Math.Max(0,TargetPassages-Exits.Sum());
+            // AI passages count for collection. Human proof and spatial concordance are checked per candidate by calibration.
+            public bool CountsReady => MissingEntries==0 && MissingExits==0 && Entries.All(n=>n>=TargetFamily) && Exits.All(n=>n>=TargetFamily) && Sessions>=TargetSessions && Map;
+            public object Families() => new[]{"Hypercar","LMP2","LMP3","GT"}.Select((name,i)=>new { name, entries=Entries[i], exits=Exits[i], missingEntries=Math.Max(0,TargetFamily-Entries[i]), missingExits=Math.Max(0,TargetFamily-Exits[i]) }).ToArray();
         }
         static void SelectCoverage(string track,double length)
         {
@@ -163,8 +192,8 @@ namespace EnduranceManager.SimHub
                 (failure==null?"":" · "+failure);
             var c=coverage??new Coverage();
             progress=new { track=trackName, frames, maps=c.Map?1:0, entries=c.Entries.Sum(), exits=c.Exits.Sum(), families=c.Families(),
-                missingEntries=c.MissingEntries, missingExits=c.MissingExits, sessions=c.Sessions, missingSessions=Math.Max(0,3-c.Sessions),
-                cars=c.Cars, missingCars=Math.Max(0,5-c.Cars), humanEntries=c.HumanEntries, humanExits=c.HumanExits,
+                missingEntries=c.MissingEntries, missingExits=c.MissingExits, sessions=c.Sessions, missingSessions=Math.Max(0,TargetSessions-c.Sessions),
+                cars=c.Cars, humanEntries=c.HumanEntries, humanExits=c.HumanExits,
                 countsReady=c.CountsReady, dropped=Volatile.Read(ref dropped), complete=hasCurrentLayout?currentValidated:PitCatalog.Complete };
         }
         public static void Initialize()
@@ -438,7 +467,7 @@ namespace EnduranceManager.SimHub
         static void ReadMap(int token,string expected,string layout,string name,double length)
         {
             JArray points=null; string fingerprint=null;
-            try { points=MapPoints(MapClient.GetStringAsync(MapUrl).GetAwaiter().GetResult()); fingerprint=PitFingerprint.Create(points,length); } catch { }
+            try { points=MapPoints(MapClient.GetStringAsync(MapUrl).GetAwaiter().GetResult()); fingerprint=PitFingerprint.Create(points,length); } catch (Exception failure) { Report.Error("PitCapture.Map", failure); }
             lock(Gate)
             {
                 if(token!=generation || writer==null) return;
@@ -448,7 +477,7 @@ namespace EnduranceManager.SimHub
                 try
                 {
                     Write(new { kind="map", track=name, length, points }); writer.Flush();
-                    maps.Add(layout); mapCount++;if(coverage!=null){coverage.Map=true;if(fingerprint!=null){if(coverage.Fingerprint!=null&&coverage.Fingerprint!=fingerprint)coverage.FingerprintConflict=true;else coverage.Fingerprint=fingerprint;}coverageDirty=true;summaryDirty=true;SaveCoverage();}Publish(true);
+                    maps.Add(layout); mapCount++;if(coverage!=null){coverage.Map=true;if(fingerprint!=null){if(coverage.Fingerprint?.StartsWith("v2:",StringComparison.Ordinal)==true){if(coverage.Fingerprint!=fingerprint)coverage.FingerprintConflict=true;}else if(!coverage.FingerprintConflict)coverage.Fingerprint=fingerprint;}coverageDirty=true;summaryDirty=true;SaveCoverage();}Publish(true);
                 }
                 catch { failure="Capture interrompue (carte)"; StopLocked(); }
             }

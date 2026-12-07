@@ -250,6 +250,9 @@ namespace EnduranceManager.SimHub
             var cars = cached?cache.Cars:new List<object[]>(count);
             double? own = cached?cache.Own:null, farthestBox = null;
             bool entryKnown = pitEntry >= 0 && pitEntry < length;
+#if EM_DEV
+            var entryMap=!cached&&PitPreview.Matches(s.Track,length)&&PitCatalog.Get(s.Track,length)==null?PitEntrySpatial.GetOrLoad():null;
+#endif
             if(!cached)for (int i = 0; i < count; i++)
             {
                 int at = VehScoring + i * VehSize;
@@ -262,16 +265,32 @@ namespace EnduranceManager.SimHub
                 // mLocalVel (+288, 3 doubles, m/s): the game's own speed of every car, equal to the REST API's.
                 double vx = F64(b, at + 288), vy = F64(b, at + 296), vz = F64(b, at + 304), v = Math.Sqrt(vx * vx + vy * vy + vz * vz) * 3.6;
                 int id = I32(b, at);
+#if EM_DEV
+                bool spatialEntry=false;
+                if(entryMap!=null && b[at+457]!=4 && d>=PitPreview.Separation-150 && d<=PitPreview.Entry+45)
+                {
+                    if(entryMap.TryProject(F64(b,at+264),F64(b,at+272),F64(b,at+280),d,out double corrected))
+                    { d=corrected; spatialEntry=true; }
+                }
+#endif
                 if (id == s.Id) own = d;
                 // mPitState (+457), already used in Field(): 0 none, 1 asked, 2 entering, 3 stopped, 4 leaving.
                 // Append it to the local wall only; the existing six fields retain their indices.
+#if EM_DEV
+                if(spatialEntry) cars.Add(new object[] { id, R(d, 1), b[at + 198] != 0, b[at + 505] == 1, (sbyte)b[at + 102], double.IsNaN(v) || double.IsInfinity(v) ? (double?)null : R(v, 1), b[at + 457], true });
+                else
+#endif
                 cars.Add(new object[] { id, R(d, 1), b[at + 198] != 0, b[at + 505] == 1, (sbyte)b[at + 102], double.IsNaN(v) || double.IsInfinity(v) ? (double?)null : R(v, 1), b[at + 457] });
             }
             // Positions come from the scoring block (5 Hz): they carry its clock mCurrentET, never the 100 Hz telemetry
             // clock, so a frame whose positions did not move keeps the same time and the page skips it.
             object pit = cached?cache.Pit:entryKnown ? new { entry = R(pitEntry.Value, 1), boxes = farthestBox.HasValue ? R(farthestBox.Value, 1) : (double?)null } : null;
             if(!cached && cache!=null){cache.Track=s.Track;cache.Session=s.Session;cache.Player=s.Id;cache.Length=length;cache.Et=et;cache.Entry=pitEntry;cache.Own=own;cache.Cars=cars;cache.Pit=pit;}
-            return new { track = s.Track, session = s.Session, et = R(et, 3), length, me = s.Id, dist = R(own ?? s.LapDist, 1), pit, yellow = s.UnderYellow == 1, sectors = s.SectorFlags, cars, relative, inputs = new[] { R(s.Throttle * 100, 1), R(s.BrakePedal * 100, 1), R(s.Steer * 100, 1), R(s.Speed, 1) } };
+            return new { track = s.Track, session = s.Session, et = R(et, 3), length, me = s.Id, dist = R(own ?? s.LapDist, 1), pit,
+#if EM_DEV
+                entrySpatial = PitPreview.Matches(s.Track,length)&&PitCatalog.Get(s.Track,length)==null?PitEntrySpatial.Status:null,
+#endif
+                yellow = s.UnderYellow == 1, sectors = s.SectorFlags, cars, relative, inputs = new[] { R(s.Throttle * 100, 1), R(s.BrakePedal * 100, 1), R(s.Steer * 100, 1), R(s.Speed, 1) } };
         }
 
         // The game's API every 20 s for the cars' numbers (and once per track for its map).
@@ -283,7 +302,7 @@ namespace EnduranceManager.SimHub
                 string track = s.Track; int session = s.Session;
                 double x = s.X, z = s.Z;
                 bool onTrack = !s.InPits && s.Speed > 50;
-                ThreadPool.QueueUserWorkItem(_ => { try { ReadGame(track, session, x, z, onTrack, wantMap); } catch { } finally { reading = 0; } });
+                ThreadPool.QueueUserWorkItem(_ => { try { ReadGame(track, session, x, z, onTrack, wantMap); } catch (Exception failure) { Report.Error("LiveShare.ReadGame", failure); } finally { reading = 0; } });
             }
         }
 
@@ -798,7 +817,7 @@ namespace EnduranceManager.SimHub
                     }
                 }
             }
-            catch { }
+            catch (Exception failure) { Report.Error("LiveShare.Receive", failure); }
             if (socket == opened) try { opened.Abort(); } catch { }
         }
 

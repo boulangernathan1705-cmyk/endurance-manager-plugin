@@ -81,7 +81,7 @@ namespace EnduranceManager.SimHub
                 new Choice { Name = "Réglages voiture en course", Text = "Tes réglages perso de la black box en une touche.",
                     Get = s => s.Profiles, Set = (p, on) => p.SetModule(x => x.Profiles = on) },
                 new Choice { Name = "Black box sur boutons", Text = "Modifie la black box et le menu des stands avec des boutons, sur ton volant ou ton Stream Deck.",
-                    Get = s => s.CompanionOn, Set = (p, on) => { if (on != p.Settings.CompanionOn) p.SetModule(x => x.Companion = on); } },
+                    Get = s => s.CommandsOn, Set = (p, on) => { if (on != p.Settings.CommandsOn) p.SetModule(x => x.Commands = on); } },
                 new Choice { Name = "Mur des stands", Text = "Le mur des stands de ta voiture dans SimHub, sans le site.",
                     Get = s => s.Wall, Set = (p, on) => p.SetWall(on) },
             };
@@ -160,7 +160,7 @@ namespace EnduranceManager.SimHub
             settings = new List<Func<UIElement>>();
             if (mine[0].On) settings.Add(Overlay);
             if (mine[1].On) settings.Add(Profiles);
-            if (mine[2].On) settings.Add(Companion);
+            if (mine[2].On) settings.Add(Commands);
             if (mine[3].On) settings.Add(Wall);
             if (team.Any(c => c.On)) settings.Insert(0, Site);
         }
@@ -171,11 +171,11 @@ namespace EnduranceManager.SimHub
             body.Children.Add(Heading("Relier au site"));
             var state = new TextBlock { FontSize = 14, Margin = new Thickness(0, 6, 0, 12), TextWrapping = TextWrapping.Wrap };
             body.Children.Add(state);
-            body.Children.Add(Steps("Ouvre la page Fiches combo du site de ton équipe.", "Clique « Créer mon code ». Le code est copié.", "Reviens ici : le plugin le trouve tout seul."));
+            body.Children.Add(Steps("Ouvre l'Espace pilote du site de ton équipe.", "Clique « Crée ton code ». Le code est copié.", "Reviens ici : le plugin le trouve tout seul."));
             var open = Theme.Secondary("Ouvrir le site");
             open.Margin = new Thickness(0, 4, 0, 12);
             open.HorizontalAlignment = HorizontalAlignment.Left;
-            open.Click += (sender, args) => { try { Process.Start(new ProcessStartInfo((plugin.Link?.Origin ?? Updater.PublicSite) + "/fiches-combo.html") { UseShellExecute = true }); } catch { } };
+            open.Click += (sender, args) => { try { Process.Start(new ProcessStartInfo((plugin.Link?.Origin ?? Updater.PublicSite) + "/simhub.html#installer") { UseShellExecute = true }); } catch { } };
             body.Children.Add(open);
             var dot = new System.Windows.Shapes.Ellipse { Width = 12, Height = 12, Margin = new Thickness(0, 3, 12, 0), VerticalAlignment = VerticalAlignment.Top };
             var title = new TextBlock { FontWeight = FontWeights.SemiBold };
@@ -218,8 +218,8 @@ namespace EnduranceManager.SimHub
             "Dans l'onglet Réglages voiture en course, donne à chaque commande de LMU le bouton qui appuie dessus.",
             "Charge une voiture dans LMU : ses profils apparaissent dans l'onglet.");
 
-        UIElement Companion() => Info("Black box sur boutons",
-            plugin.Companion.Running ? "Le moteur de commandes est déjà démarré dans le plugin." : "Le moteur de commandes démarre au prochain lancement de SimHub.",
+        UIElement Commands() => Info("Black box sur boutons",
+            plugin.Commands.Running ? "Le moteur de commandes est déjà démarré dans le plugin." : "Le moteur de commandes démarre au prochain lancement de SimHub.",
             "Dans Commandes, choisis de conserver tes réglages ou de repartir de zéro. La remise à zéro nécessite une confirmation et une sauvegarde.",
             "Ensuite, donne tes boutons du volant ou du Stream Deck à chaque commande.");
 
@@ -239,7 +239,7 @@ namespace EnduranceManager.SimHub
             {
                 any = true;
                 bool needsSite = team.Contains(c) && code == null;
-                bool later = c == mine[2] && !plugin.Companion.Running;
+                bool later = c == mine[2] && !plugin.Commands.Running;
                 list.Children.Add(Row(c.Name, needsSite ? "À faire : relier au site" : later ? "Au prochain lancement de SimHub" : "Prêt", needsSite || later ? Orange : Green));
             }
             if (team.Any(c => c.On) && code != null) list.Children.Insert(0, Row("Site de l'équipe", "Relié à " + new Uri(code.Origin).Host, Green));

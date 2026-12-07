@@ -16,8 +16,8 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- The same plugin files as the replay tests (tests/Replay/Replay.csproj), and its session synthesiser. -->
-    <Compile Include="..\..\src\*.cs" Exclude="..\..\src\Plugin.cs;..\..\src\Actions.cs;..\..\src\SettingsControl.cs;..\..\src\ProfilesControl.cs;..\..\src\ProfilePopup.cs;..\..\src\Profiles.cs;..\..\src\Companion.cs;..\..\src\BlackBoxRoles.cs;..\..\src\Nettoyage.cs;..\..\src\Repartir.cs;..\..\src\CompanionPage.cs;..\..\src\Guide.cs;..\..\src\Theme.cs;..\..\src\ScreenApi.cs;..\..\src\WebScreen.cs;..\..\src\UpdateWindow.cs;..\..\src\LocalSecret.cs" LinkBase="Plugin" />
-    <Compile Include="..\..\src\fmt\FmtCompanion\StopGoDisplay.cs" Link="StopGoDisplay.cs" />
+    <Compile Include="..\..\src\*.cs" Exclude="..\..\src\Plugin.cs;..\..\src\Actions.cs;..\..\src\SettingsControl.cs;..\..\src\ProfilesControl.cs;..\..\src\ProfilePopup.cs;..\..\src\Profiles.cs;..\..\src\CommandEngine.cs;..\..\src\BlackBoxRoles.cs;..\..\src\Nettoyage.cs;..\..\src\Repartir.cs;..\..\src\CommandsPage.cs;..\..\src\Guide.cs;..\..\src\Theme.cs;..\..\src\ScreenApi.cs;..\..\src\WebScreen.cs;..\..\src\UpdateWindow.cs;..\..\src\LocalSecret.cs" LinkBase="Plugin" />
+    <Compile Include="..\..\src\commands\StopGoDisplay.cs" Link="StopGoDisplay.cs" />
     <Compile Include="..\Replay\Synth.cs" Link="Replay\Synth.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />

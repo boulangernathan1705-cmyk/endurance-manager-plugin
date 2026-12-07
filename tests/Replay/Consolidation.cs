@@ -91,10 +91,10 @@ namespace EnduranceManager.SimHub.Replay
                 web.Add(status, HttpStatusCode.Forbidden, "{\"error\":\"Tu n’as plus accès.\"}");
                 check.Verify(code);
                 Is(check.For(code).State == LinkCheck.Forbidden, "droits insuffisants");
-                web.Add(status, HttpStatusCode.OK, "{\"pilot\":\"Max\",\"community\":\"FMT\"}");
+                web.Add(status, HttpStatusCode.OK, "{\"pilot\":\"Max\",\"community\":\"Équipe EM\"}");
                 check.Verify(code);
                 var ok = check.For(code);
-                Is(ok.State == LinkCheck.Ok && ok.Pilot == "Max" && ok.Community == "FMT" && ok.OkAt == now, "code valide confirmé");
+                Is(ok.State == LinkCheck.Ok && ok.Pilot == "Max" && ok.Community == "Équipe EM" && ok.OkAt == now, "code valide confirmé");
                 // Another code: nothing reused from the previous one.
                 Is(check.For(other).State == LinkCheck.Checking, "autre code : vérification à refaire");
                 // The site down or slow: « offline », not refused; the last confirmation is kept; checked again later.
@@ -234,6 +234,9 @@ namespace EnduranceManager.SimHub.Replay
             Is(server.Running, "serveur démarré");
             if (!server.Running) return;
             int port = server.Port;
+            // SimHub open with the plugin: its own server holds 8686 on every address. The test's must take another port,
+            // never share that one on 127.0.0.1 only (the tablet tests would then reach SimHub's: failure of 06/12/2026).
+            Is(server.Network, "serveur de test sur le réseau (port " + port + ", sinon un autre programme garde ce port)");
             try
             {
                 string Get(string path, string headers = "") => Raw(port, $"GET /{path} HTTP/1.1\r\nHost: localhost:{port}\r\n{headers}\r\n");
@@ -395,7 +398,7 @@ namespace EnduranceManager.SimHub.Replay
             {
                 DeckCheck.Documents = dir; DeckCheck.ProgramFiles = dir; DeckCheck.AppData = dir; DeckCheck.Running = () => false;
                 Is(DeckCheck.ProfileFingerprint() == null, "pas exporté : pas d'empreinte");
-                Directory.CreateDirectory(Path.Combine(dir, "FMT companion"));
+                Directory.CreateDirectory(Path.Combine(dir, "Endurance Manager"));
                 File.WriteAllText(DeckCheck.ExportedFile, "profil 1");
                 string first = DeckCheck.ProfileFingerprint();
                 File.WriteAllText(DeckCheck.ExportedFile, "profil 2");
@@ -572,13 +575,52 @@ namespace EnduranceManager.SimHub.Replay
             return new JObject { ["payload"] = Convert.ToBase64String(data), ["signature"] = Convert.ToBase64String(signature), ["cle"] = id }.ToString();
         }
 
+        // Exercise the real PowerShell watchdog on a disposable sleeping process, never SimHub.
+        static void RestartProcessCheck()
+        {
+            string root = Temp();
+            string ps = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+            string exe = Path.Combine(Environment.SystemDirectory, "where.exe");
+            try {
+                foreach (bool stuck in new[] { false, true }) {
+                    string log = Path.Combine(root, stuck ? "stuck.log" : "normal.log");
+                    string ready = log + ".ready", go = log + ".go";
+                    using (var target = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ps, "-NoProfile -NonInteractive -Command \"Start-Sleep -Seconds 60\"") { UseShellExecute=false, CreateNoWindow=true }))
+                    {
+                        try {
+                            var script = Updater.RestartScript(target.Id, target.StartTime.ToUniversalTime().Ticks, exe, log, ready, go, 500);
+                            var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+                            using (var helper = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ps, "-NoProfile -NonInteractive -EncodedCommand " + encoded) { UseShellExecute=false, CreateNoWindow=true }))
+                            {
+                                try {
+                                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                                    while (!File.Exists(ready) && !helper.HasExited && clock.ElapsedMilliseconds < 15000) Thread.Sleep(50);
+                                    Is(File.Exists(ready) && !target.HasExited, "assistant réellement lancé avant fermeture");
+                                    if (!File.Exists(ready)) continue;
+                                    if (!stuck) { target.Kill(); target.WaitForExit(5000); }
+                                    File.WriteAllText(go, "go");
+                                    Is(helper.WaitForExit(20000) && helper.ExitCode == 0, "assistant termine normalement");
+                                    Is(target.HasExited, "ancien processus effectivement terminé");
+                                    string trace = File.Exists(log) ? File.ReadAllText(log) : "";
+                                    Is(trace.Contains("Arrêt complet confirmé") && trace.Contains("SimHub relancé") &&
+                                        trace.Contains("Arrêt forcé") == stuck, "journal fermeture normale / processus resté en arrière-plan : " + trace);
+                                } finally { if (!helper.HasExited) helper.Kill(); }
+                            }
+                        } finally { if (!target.HasExited) target.Kill(); }
+                    }
+                }
+            } finally { try { Directory.Delete(root, true); } catch { } }
+        }
+
         static void UpdateSigned()
         {
-            var restart = Updater.RestartScript(123, 456, @"C:\SimHub\SimHubWPF.exe", @"C:\SimHub\redemarrage.log");
-            Is(restart.Contains("GetProcessById(123)") && restart.Contains("Ticks -eq 456") &&
+            var restart = Updater.RestartScript(123, 456, @"C:\SimHub\SimHubWPF.exe", @"C:\SimHub\redemarrage.log", @"C:\SimHub\ready", @"C:\SimHub\go");
+            Is(restart.Contains("GetProcessById(123)") && restart.Contains("::Parse('456'") &&
+                restart.Contains("WriteAllText($ready") && restart.Contains("Exists($go)") &&
                 restart.Contains("WaitForExit(30000)") && restart.Contains("$p.Kill()") &&
                 restart.Contains("WaitForExit(15000)") && restart.IndexOf("WaitForExit(15000)") < restart.IndexOf("Start-Process"),
-                "redémarrage : arrêt normal puis ciblé, vérification avant relance");
+                "redémarrage : assistant prêt, confirmation, arrêt normal puis ciblé, vérification avant relance");
+            if (Environment.OSVersion.Platform == PlatformID.Win32NT) RestartProcessCheck();
             string home = Temp();
             try
             {
@@ -607,6 +649,7 @@ namespace EnduranceManager.SimHub.Replay
                 var installed = updater.Prepare(evil, target);
                 Is(installed.ToString(3) == "9.1.0" && File.ReadAllBytes(target).SequenceEqual(dll), "DLL installée");
                 Is(File.Exists(updater.Backup) && File.ReadAllBytes(updater.Backup).SequenceEqual(before), "ancienne version gardée");
+                Is(!File.Exists(target + ".em-new") && File.ReadAllBytes(target + ".old").SequenceEqual(before), "DLL mise en place par renommage, rien de partiel laissé");
                 // The link code never chooses the source, and no token ever goes to the update site.
                 Is(web.Seen.All(r => r.Url.StartsWith(site) && r.Auth == null), "seul le site public est contacté, sans jeton");
 

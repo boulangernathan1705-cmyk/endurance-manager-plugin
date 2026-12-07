@@ -104,7 +104,7 @@ namespace EnduranceManager.SimHub
             var metadata = new JObject
             {
                 ["Category"] = "Endurance Manager", ["Title"] = title, ["Author"] = "Endurance Manager",
-                ["Description"] = "Temps, énergie et usure du dernier tour en grands chiffres, écart signé coloré et cible « vs ». Plugin « Fiches combo » requis.",
+                ["Description"] = "Temps, énergie et usure du dernier tour en grands chiffres, écart signé coloré et cible « vs ». Plugin « Endurance Manager » requis.",
                 ["ScreenCount"] = 1.0, ["InGameScreensIndexs"] = new JArray(0), ["IdleScreensIndexs"] = new JArray(), ["MainPreviewIndex"] = 0, ["IsOverlay"] = true,
                 ["Width"] = (double)width, ["Height"] = (double)height, ["OverlaySizeWarning"] = false, ["MetadataVersion"] = 2.0, ["EnableOnDashboardMessaging"] = true,
                 ["PitScreensIndexs"] = new JArray()
@@ -121,39 +121,6 @@ namespace EnduranceManager.SimHub
                 ["SnapToGrid"] = false, ["HideLabels"] = true, ["ShowForeground"] = true, ["ForegroundOpacity"] = 100.0, ["ShowBackground"] = true, ["BackgroundOpacity"] = 100.0,
                 ["ShowBoundingRectangles"] = false, ["GridSize"] = 2, ["Images"] = new JArray(), ["Metadata"] = metadata, ["ShowOnScreenControls"] = false,
                 ["IsOverlay"] = true, ["EnableClickThroughOverlay"] = true, ["EnableOnDashboardMessaging"] = true
-            };
-            return (dash, metadata);
-        }
-
-        static (JObject dash, JObject metadata) MakeWall()
-        {
-            int width = WallDash.Width, height = WallDash.Height;
-            var layer = new JObject
-            {
-                ["$type"] = Layer, ["Group"] = true, ["Repetitions"] = 0, ["Visible"] = true, ["Name"] = "Mur", ["RenderingSkip"] = 0,
-                ["MinimumRefreshIntervalMS"] = RefreshMs, ["Top"] = 0, ["Left"] = 0, ["Height"] = height, ["Width"] = width, ["BackgroundColor"] = "#00FFFFFF",
-                ["Childrens"] = WallDash.Items()
-            };
-            var metadata = new JObject
-            {
-                ["Category"] = "Endurance Manager", ["Title"] = "Endurance Manager · Mur", ["Author"] = "Endurance Manager",
-                ["Description"] = "Le mur des stands de ta voiture sur l'écran du PC (2560 × 1440). Plugin Endurance Manager requis, module « Mur des stands » activé.",
-                ["ScreenCount"] = 1.0, ["InGameScreensIndexs"] = new JArray(0), ["IdleScreensIndexs"] = new JArray(0), ["MainPreviewIndex"] = 0, ["IsOverlay"] = false,
-                ["Width"] = (double)width, ["Height"] = (double)height, ["OverlaySizeWarning"] = false, ["MetadataVersion"] = 2.0, ["EnableOnDashboardMessaging"] = true,
-                ["PitScreensIndexs"] = new JArray()
-            };
-            var dash = new JObject
-            {
-                ["DashboardDebugManager"] = new JObject { ["Maximized"] = false }, ["Version"] = 2, ["Id"] = "0b5c6c9e-4f0a-4d39-9d3e-6a1d2b7c1a05", ["BaseHeight"] = height, ["BaseWidth"] = width,
-                ["BackgroundColor"] = "#FF0A0C10",
-                ["Screens"] = new JArray(new JObject
-                {
-                    ["Name"] = "Mur", ["InGameScreen"] = true, ["IdleScreen"] = true, ["PitScreen"] = false, ["ScreenId"] = "0b5c6c9e-4f0a-4d39-9d3e-6a1d2b7c1a06", ["IsForegroundLayer"] = false,
-                    ["IsBackgroundLayer"] = false, ["BackgroundColor"] = "#FF0A0C10", ["Items"] = new JArray(layer)
-                }),
-                ["SnapToGrid"] = false, ["HideLabels"] = true, ["ShowForeground"] = true, ["ForegroundOpacity"] = 100.0, ["ShowBackground"] = true, ["BackgroundOpacity"] = 100.0,
-                ["ShowBoundingRectangles"] = false, ["GridSize"] = 2, ["Images"] = new JArray(), ["Metadata"] = metadata, ["ShowOnScreenControls"] = false,
-                ["IsOverlay"] = false, ["EnableClickThroughOverlay"] = false, ["EnableOnDashboardMessaging"] = true
             };
             return (dash, metadata);
         }
@@ -226,8 +193,22 @@ namespace EnduranceManager.SimHub
             lock (installGate) InstallCore(home, Templates, SvgImages);
         }
 
-        // Only retire the exact former template when we can prove it is ours and unchanged.
-        // Back it up outside DashTemplates before removing it; never remove a custom dashboard.
+        // Dash Studio may reserialize the original template, so the hash alone is not enough.
+        // Recognize only the canonical original identity, not copies with another title/ID.
+        internal static bool LegacyWallIdentity(string json)
+        {
+            try {
+                var dash = JObject.Parse(json);
+                var metadata = dash["Metadata"] as JObject;
+                return string.Equals((string)dash["Id"], "0b5c6c9e-4f0a-4d39-9d3e-6a1d2b7c1a05", StringComparison.OrdinalIgnoreCase)
+                    && (string)metadata?["Title"] == "Endurance Manager · Mur"
+                    && (string)metadata?["Author"] == "Endurance Manager"
+                    && (string)metadata?["Category"] == "Endurance Manager";
+            } catch { return false; }
+        }
+
+        // Retire only the known old template. Keep the actual bytes, including any edits, outside DashTemplates.
+        // Unknown/custom identities and extra personal files are not touched.
         internal static bool RetireLegacyWall(string templates, string home, Dictionary<string, string> written)
         {
             const string name = "Endurance Manager · Mur";
@@ -239,9 +220,13 @@ namespace EnduranceManager.SimHub
             if (Directory.GetDirectories(folder).Length != 0 ||
                 files.Any(p => !allowed.Contains(p, StringComparer.OrdinalIgnoreCase) ||
                                (File.GetAttributes(p) & FileAttributes.ReparsePoint) != 0)) return false;
-            string hash = Hash(File.ReadAllText(file));
-            if ((!written.TryGetValue(name, out var recorded) || recorded != hash) &&
-                Hash(MakeWall().dash.ToString(Formatting.None)) != hash) return false;
+            string original = File.ReadAllText(file);
+            string hash = Hash(original);
+            if ((!written.TryGetValue(name, out var recorded) || recorded != hash) && !LegacyWallIdentity(original))
+            {
+                Report.Log("dashs", "Ancien mur non retiré : identité non reconnue (fichier conservé).");
+                return false;
+            }
             string backup = Path.Combine(home, "Dashs-retirés", Guid.NewGuid().ToString("N"), name);
             Directory.CreateDirectory(backup);
             foreach (string p in files) File.Copy(p, Path.Combine(backup, Path.GetFileName(p)));
@@ -251,6 +236,7 @@ namespace EnduranceManager.SimHub
             foreach (string p in files.Where(p => !string.Equals(p, file, StringComparison.OrdinalIgnoreCase))) File.Delete(p);
             if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
             written.Remove(name);
+            Report.Log("dashs", "Ancien mur archivé hors DashTemplates : " + backup);
             return true;
         }
 

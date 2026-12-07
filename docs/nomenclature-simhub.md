@@ -988,14 +988,14 @@ Tests : unicité et couverture bijective des alias par identité de délégué. 
 | GameInfos.isDQ | Course.Seance.Disqualification |
 | Pit.StopAndGo | Course.Stands.Menu.StopAndGo.Texte |
 | Pit.StopAndGo_Value | Course.Stands.Menu.StopAndGo.Index |
-| Track.Name | Course.Piste.NomFichier |
-| Track.Corners | Course.Piste.NombreVirages |
-| Track.SegmentName | Course.Piste.Segment.Nom |
-| Track.SegmentNumber | Course.Piste.Segment.NumeroTexte |
-| Track.Time.DriveThrough | Course.Stands.TempsReference.DriveThrough |
-| Track.Time.StopAndGo | Course.Stands.TempsReference.StopAndGo |
-| Track.Time.PitStop | Course.Stands.TempsReference.Arret |
-| Redline.PerGear | Course.Moteur.RegimeLimiteRapport_tr_min |
+| Track.Name | Course.Piste.NomFichier (retiré le 06/12/2026 avec Lovely, credits.md) |
+| Track.Corners | Course.Piste.NombreVirages (retiré le 06/12/2026 avec Lovely, credits.md) |
+| Track.SegmentName | Course.Piste.Segment.Nom (retiré le 06/12/2026 avec Lovely, credits.md) |
+| Track.SegmentNumber | Course.Piste.Segment.NumeroTexte (retiré le 06/12/2026 avec Lovely, credits.md) |
+| Track.Time.DriveThrough | Course.Stands.TempsReference.DriveThrough (retiré le 06/12/2026 avec Lovely, credits.md) |
+| Track.Time.StopAndGo | Course.Stands.TempsReference.StopAndGo (retiré le 06/12/2026 avec Lovely, credits.md) |
+| Track.Time.PitStop | Course.Stands.TempsReference.Arret (retiré le 06/12/2026 avec Lovely, credits.md) |
+| Redline.PerGear | Course.Moteur.RegimeLimiteRapport_tr_min (retiré le 06/12/2026 avec Lovely, credits.md) |
 | Extended.VM_BRAKE_PRESSURE | Course.Electronique.PressionFrein.Niveau |
 | Extended.VM_ENGINE_MIXTURE | Course.Electronique.MelangeMoteur.Niveau |
 | Extended.VM_REGEN_LEVEL | Course.Electronique.Hybride.RechargeNiveau |

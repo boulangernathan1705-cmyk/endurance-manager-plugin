@@ -3,11 +3,11 @@ using System.Threading;
 
 namespace EnduranceManager.SimHub
 {
-    // FMT returns null when a command succeeds; only a missing sender is an absent companion.
+    // The engine returns null when a command succeeds; only a missing sender is an absent engine.
     public static class ProfileCommand
     {
         public static string Send(Func<string, string> sender, string id)
-            => sender == null ? "FMT companion absent" : sender(id);
+            => sender == null ? "moteur de commandes absent" : sender(id);
     }
 
     // One car setting brought to its profile value (Profiles.Reach), without SimHub: read the game, send the clicks one

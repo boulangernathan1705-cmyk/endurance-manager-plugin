@@ -1,13 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Plugin SimHub des fiches combo d'Endurance Manager. Se compile sur un PC Windows où SimHub est installé :
+  <!-- Plugin SimHub d'Endurance Manager. Se compile sur un PC Windows où SimHub est installé :
        dotnet build -c Release   (ou -p:SimHubDir="D:\SimHub" si SimHub est ailleurs).
        La DLL produite se copie dans le dossier de SimHub (voir README.md à la racine du dépôt). -->
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
     <UseWPF Condition="'$(OS)' == 'Windows_NT'">true</UseWPF>
     <AssemblyName>EnduranceManager.SimHub</AssemblyName>
+    <!-- Shown in the DLL's Windows properties: Endurance Manager only (tools/identite/verifier.py checks the built DLL). -->
+    <Product>Endurance Manager</Product>
+    <Company>Endurance Manager</Company>
+    <AssemblyTitle>Endurance Manager · Plugin SimHub</AssemblyTitle>
+    <Description>Plugin SimHub d'Endurance Manager pour Le Mans Ultimate</Description>
     <!-- The plugin's version: raised for each new build given to the pilots (docs/publier.md). -->
-    <Version>0.4.7</Version>
+    <Version>0.4.15</Version>
     <EmEdition Condition="'$(EmEdition)' == ''">PUBLIC</EmEdition>
     <DefineConstants Condition="'$(EmEdition)' == 'DEV'">$(DefineConstants);EM_DEV</DefineConstants>
     <!-- The commit in the build's identity (2.6.0+sha, shown « 2.6.0 (abc1234) » on the plugin's screen). -->
@@ -47,31 +52,32 @@
   <!-- Les tests et la façade ont leurs propres projets : pas compilés dans la DLL du plugin. -->
   <ItemGroup>
     <Compile Remove="bin\**;obj\**" />
-    <Compile Remove="PitCapture.cs;PitReferenceCatalog.cs;PitFingerprint.cs;PitCalibration.cs;GuidedBenchmark.cs" Condition="'$(EmEdition)' != 'DEV'" />
-    <!-- FMT companion has its own project (fmt/FmtCompanion.csproj): its code is not compiled into this DLL. -->
-    <Compile Remove="fmt\**" />
-    <None Remove="fmt\**" />
-    <EmbeddedResource Remove="fmt\**" />
+    <Compile Remove="PitCapture.cs;PitReferenceCatalog.cs;PitFingerprint.cs;PitCalibration.cs;PitPreview.cs;PitEntrySpatial.cs;GuidedBenchmark.cs" Condition="'$(EmEdition)' != 'DEV'" />
+    <!-- The command engine has its own project (commands/EnduranceManager.Commands.csproj): not compiled into this DLL. -->
+    <Compile Remove="commands\**" />
+    <None Remove="commands\**" />
+    <EmbeddedResource Remove="commands\**" />
+    <!-- The migration's scripts (CommandEngine.Migrate, installer): run outside SimHub. -->
+    <EmbeddedResource Include="migration\*.ps1" LogicalName="migration/%(Filename)%(Extension)" />
     <!-- The mur's page, served by WallServer.cs from the DLL. -->
     <EmbeddedResource Include="mur\**\*" LogicalName="mur/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- The plugin's screen as a web page (ScreenApi.cs, WebScreen.cs), served under /ecran/. -->
     <EmbeddedResource Include="ecran\**\*" LogicalName="ecran/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
-  <!-- FMT companion, built from its code (fmt/) and carried inside the plugin: the update gives it to every pilot
-       (Companion.cs). -->
+  <!-- The command engine, built from its code (commands/) and carried inside the plugin: the update gives it to every
+       pilot (CommandEngine.cs). -->
   <ItemGroup>
-    <ProjectReference Include="fmt\FmtCompanion.csproj" ReferenceOutputAssembly="false" Private="false" OutputItemType="EmFmtDll" />
+    <ProjectReference Include="commands\EnduranceManager.Commands.csproj" ReferenceOutputAssembly="false" Private="false" OutputItemType="EmCommandsDll" />
   </ItemGroup>
-  <Target Name="EmEmbedFmt" AfterTargets="ResolveProjectReferences" BeforeTargets="PrepareResources">
+  <Target Name="EmEmbedCommands" AfterTargets="ResolveProjectReferences" BeforeTargets="PrepareResources">
     <ItemGroup>
-      <EmbeddedResource Include="@(EmFmtDll)" Condition="'%(Extension)' == '.dll'" LogicalName="fmt/FMTCompanion.dll" />
+      <EmbeddedResource Include="@(EmCommandsDll)" Condition="'%(Extension)' == '.dll'" LogicalName="commands/EnduranceManager.Commands.dll" />
     </ItemGroup>
-    <Error Condition="'@(EmFmtDll)' == ''" Text="FMTCompanion.dll n'a pas été construit (src/fmt)." />
+    <Error Condition="'@(EmCommandsDll)' == ''" Text="EnduranceManager.Commands.dll n'a pas été construit (src/commands)." />
   </Target>
   <ItemGroup>
     <!-- L'installeur en double-clic, à donner aux pilotes avec la DLL. -->
     <None Update="Installer le plugin.cmd" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="Convertir un dash NeoRed.ps1" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- Hors Windows (compilation dans le cloud), WPF par ses DLL de référence : le plugin n'a pas de XAML. -->
   <ItemGroup Condition="'$(OS)' != 'Windows_NT'">

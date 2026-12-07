@@ -65,7 +65,7 @@ namespace EnduranceManager.SimHub
         }
         public static void Load()
         {
-            try { if(File.Exists(FilePath))Replace(JsonConvert.DeserializeObject<Snapshot>(File.ReadAllText(FilePath))); } catch { }
+            try { if(File.Exists(FilePath))Replace(JsonConvert.DeserializeObject<Snapshot>(File.ReadAllText(FilePath))); } catch (Exception failure) { Report.Error("PitCatalog.Load", failure); }
         }
         // Only files created with a single, explicit layout in their header qualify.
         // Old/malformed/mixed captures are deliberately retained for manual audit.

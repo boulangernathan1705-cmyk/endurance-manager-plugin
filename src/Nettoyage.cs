@@ -1,9 +1,9 @@
 // « Tout nettoyer » (Réglages voiture en course, demande de Nathan 24/11/2026) : repartir propre pour relier ses boutons.
-// Avec une sauvegarde du mapping avant (celle de FMT companion) :
-// - LMU : les touches que FMT companion a ajoutées sont retirées (son « Annuler », qui ne touche qu'à ce qu'il a mis) ;
-// - Control Mapper : tout ce qui vise un rôle « FMT - … » est délié (boutons du volant, croix, axes, sorties) et les
-//   boutons virtuels de ces rôles sont retirés ; les liaisons « EM - … » (profils, black box) restent ;
-// - FMT companion oublie les boutons du pilote qu'il réutilisait.
+// Avec une sauvegarde du mapping avant (celle du moteur de commandes) :
+// - LMU : les touches que le moteur a ajoutées sont retirées (son « Annuler », qui ne touche qu'à ce qu'il a mis) ;
+// - Control Mapper : tout ce qui vise un rôle du moteur (RoleMap, sous son nom EM ou ancien) est délié (boutons du volant,
+//   croix, axes, sorties) et les boutons virtuels de ces rôles sont retirés ; les liaisons des profils et de la black box restent ;
+// - le moteur oublie les boutons du pilote qu'il réutilisait.
 // LMU n'est pas remis entièrement par défaut : le volant, les pédales et les touches du pilote restent. Ensuite :
 // « Préparer LMU ». Tout passe par réflexion, comme BlackBoxRoles.cs.
 using System;
@@ -18,8 +18,8 @@ namespace EnduranceManager.SimHub
     {
         const string PluginType = "SimHub.Plugins.OutputPlugins.ControlRemapper.ControlMapperPlugin";
 
-        // Only FMT companion's (Nathan 24/11 : « retirer que les touches FMT ») : the « EM - … » links stay.
-        static bool Ours(object item) => Member(item, "TargetRole") is string role && role.StartsWith("FMT - ", StringComparison.OrdinalIgnoreCase);
+        // Only the engine's (Nathan 24/11 : « retirer que les touches » du moteur) : the profiles' and black box's links stay.
+        static Func<object, bool> Ours(EnduranceManagerPlugin plugin) => item => Member(item, "TargetRole") is string role && plugin.Commands.IsEngineRole(role);
 
         static int cleaning;
         public static bool Busy=>Volatile.Read(ref cleaning)!=0;
@@ -28,9 +28,10 @@ namespace EnduranceManager.SimHub
             if(Interlocked.Exchange(ref cleaning,1)!=0)return new {ok=false,message="Maintenance déjà en cours."};
             try
             {
-                var page = plugin.CompanionPage;
-                bool fmt = plugin.Companion.Running;
-                if(!fmt)return new {ok=false,message="Moteur FMT arrêté : aucune liaison n’a été retirée."};
+                var page = plugin.CommandsPage;
+                bool engine = plugin.Commands.Running;
+                if(!engine)return new {ok=false,message="Moteur de commandes arrêté : aucune liaison n’a été retirée."};
+                var ours = Ours(plugin);
                 // Full recoverable snapshot before the existing destructive action.
                 Repartir.BackupForMaintenance(plugin);
                 if(!page.UndoForCleanup(out string reason))return new {ok=false,message=reason+" Sauvegarde conservée."};
@@ -47,7 +48,7 @@ namespace EnduranceManager.SimHub
                     void Unlink(object list)
                     {
                         if (!(list is IEnumerable items)) return;
-                        foreach (var item in items.Cast<object>().Where(Ours).ToList()) { Set(item, "TargetRole", null); unlinked++; }
+                        foreach (var item in items.Cast<object>().Where(ours).ToList()) { Set(item, "TargetRole", null); unlinked++; }
                     }
                     if (Member(settings, "ControllerMappings") is IEnumerable sources)
                         foreach (var source in sources)
@@ -58,20 +59,20 @@ namespace EnduranceManager.SimHub
                     var output = Member(Member(settings, "OutputMapping"), "ControllerMapping");
                     Unlink(Member(output, "Buttons"));
                     if (Member(output, "VirtualButtons") is IList virtuals)
-                        foreach (var item in virtuals.Cast<object>().Where(Ours).ToList()) { virtuals.Remove(item); removed++; }
+                        foreach (var item in virtuals.Cast<object>().Where(ours).ToList()) { virtuals.Remove(item); removed++; }
                     type.GetMethod("SaveSettings", Type.EmptyTypes)?.Invoke(mapper, null);
-                    // FMT companion: the pilot's buttons it reused are forgotten.
-                    var fmtSettings = Member(plugin.Companion.Instance, "Settings");
-                    if (Member(fmtSettings, "Reused") is IDictionary reused) { reused.Clear(); plugin.Companion.Instance.GetType().GetMethod("Save", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null)?.Invoke(plugin.Companion.Instance, null); }
+                    // The engine: the pilot's buttons it reused are forgotten.
+                    var engineSettings = Member(plugin.Commands.Instance, "Settings");
+                    if (Member(engineSettings, "Reused") is IDictionary reused) { reused.Clear(); plugin.Commands.Instance.GetType().GetMethod("Save", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null)?.Invoke(plugin.Commands.Instance, null); }
                 }
                 var dispatcher = System.Windows.Application.Current?.Dispatcher;
                 if (dispatcher != null && !dispatcher.CheckAccess()) dispatcher.Invoke(new Action(Clean)); else Clean();
                 if (error != null) return new { ok = false, message = error };
-                Report.Log("nettoyage", unlinked + " liaisons retirées, " + removed + " boutons virtuels retirés, FMT " + (fmt ? "annulé" : "absent"));
+                Report.Log("nettoyage", unlinked + " liaisons retirées, " + removed + " boutons virtuels retirés, moteur " + (engine ? "annulé" : "absent"));
                 return new
                 {
                     ok = true,
-                    message = "Nettoyé : " + unlinked + " liaison(s) et " + removed + " bouton(s) FMT retirés" + (fmt ? ", touches FMT retirées de LMU (sauvegarde faite)" : "") +
+                    message = "Nettoyé : " + unlinked + " liaison(s) et " + removed + " bouton(s) EM retirés" + (engine ? ", touches du moteur retirées de LMU (sauvegarde faite)" : "") +
                         ". Clique ensuite « Préparer LMU » dans Black box sur boutons."
                 };
             }

@@ -1,7 +1,7 @@
-// Mur des stands en solo : le salon de l'équipe refait sur le PC du pilote, pour le dash « Endurance Manager · Mur »
-// sans le site. Les mêmes règles que shared/live.mjs (ingest : tours et arrêts de chaque voiture, nos tours, relais ;
+// Mur des stands en solo : le salon de l'équipe refait sur le PC du pilote, pour le mur pilote (page src/mur,
+// WallServer.cs) sans le site. Les mêmes règles que shared/live.mjs (ingest : tours et arrêts de chaque voiture, nos tours, relais ;
 // raceGaps : écarts mesurés sur la piste ; publicFeed : moyennes sur 5 tours), sur la photo du jeu que le plugin
-// enverrait au site (LiveShare.Local). Seulement ce que le dash lit : rien n'est envoyé, rien n'est gardé sur le disque.
+// enverrait au site (LiveShare.Local). Seulement ce que le mur lit : rien n'est envoyé, rien n'est gardé sur le disque.
 using System;
 using System.Collections.Generic;
 using System.Linq;

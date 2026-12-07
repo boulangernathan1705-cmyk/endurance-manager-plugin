@@ -276,17 +276,21 @@ namespace EnduranceManager.SimHub
             return manifest.Version;
         }
 
-        // The fresh DLL in place of the target, by a rename (allowed on a loaded DLL), else with Windows' administrator
-        // prompt; then the target read again: not the expected fingerprint, the previous one goes back.
+        // The fresh DLL in place of the target: written next to it and checked first, then swapped by two renames (allowed
+        // on a loaded DLL), else with Windows' administrator prompt; then the target read again. Not the expected
+        // fingerprint: the previous one goes back, and that is checked too.
         void Put(string fresh, string target, string sha)
         {
+            string before = File.Exists(target) ? UpdateTrust.Sha256File(target) : "";
             if (!Swap(fresh, target)) SwapAsAdmin(fresh, target);
             string now = File.Exists(target) ? UpdateTrust.Sha256File(target) : "";
             if (now == sha) return;
             string old = target + ".old";
-            try { if (File.Exists(old)) { if (File.Exists(target)) File.Delete(target); File.Move(old, target); } } catch { }
+            try { if (File.Exists(old)) { if (File.Exists(target)) File.Delete(target); File.Move(old, target); } } catch (Exception failure) { Report.Error("Update.Restore", failure); }
             try { File.Delete(Path.Combine(folder, "attendu.json")); } catch { }
-            throw new IOException(now == "" ? "la copie dans le dossier de SimHub n'a pas pu se faire" : "la DLL copiée ne correspond pas, l'ancienne est remise");
+            bool back = (File.Exists(target) ? UpdateTrust.Sha256File(target) : "") == before;
+            if (!back) Report.Log("mise à jour", "Ancienne DLL non remise à l'identique : réinstalle avec l'installeur du site.");
+            throw new IOException(now == "" ? "la copie dans le dossier de SimHub n'a pas pu se faire" : back ? "la DLL copiée ne correspond pas, l'ancienne est remise" : "la DLL copiée ne correspond pas et l'ancienne n'a pas pu être remise : réinstalle avec l'installeur du site");
         }
 
         // « Revenir à la version précédente »: the DLL kept by the last update goes back, checked the same way.
@@ -319,64 +323,113 @@ namespace EnduranceManager.SimHub
             });
         }
 
-        // A separate watchdog waits for the exact old process (not merely the window). Allow graceful
-        // shutdown first; if SimHub remains in the tray or hangs, stop only this PID and creation time.
-        // Never start the replacement if the original process has not exited.
-        public static string RestartScript(int pid, long startedUtcTicks, string executable, string log, int graceMs = 30000)
+        // The external helper must acknowledge the exact process before we ask WPF to shut down.
+        // The commit marker is unique per attempt; without it the helper never stops or starts a process.
+        public static string RestartScript(int pid, long startedUtcTicks, string executable, string log, string ready, string go, int graceMs = 30000)
         {
-            return Script(
+            return string.Join("\n", new[] {
                 "$ErrorActionPreference = 'Stop'",
                 $"$log = {Quote(log)}",
-                "function Write-RestartLog($message) { try { Add-Content -LiteralPath $log -Value ((Get-Date -Format o) + ' ' + $message) } catch {} }",
-                "try { " +
-                $"$p = $null; try {{ $p = [System.Diagnostics.Process]::GetProcessById({pid}) }} catch [System.ArgumentException] {{}}; " +
-                $"if ($null -ne $p) {{ try {{ $null = $p.Handle; $same = $p.StartTime.ToUniversalTime().Ticks -eq {startedUtcTicks} }} catch {{ if ($p.HasExited) {{ $same = $false }} else {{ throw }} }}; " +
-                $"if ($same -and -not $p.WaitForExit({graceMs})) {{ Write-RestartLog 'Arrêt forcé du processus SimHub après fermeture normale'; try {{ $p.Kill() }} catch {{ if (-not $p.HasExited) {{ throw }} }}; if (-not $p.WaitForExit(15000)) {{ throw 'SimHub est toujours actif' }} }}; $p.Dispose() }}; " +
-                $"Start-Process -FilePath {Quote(executable)} -WorkingDirectory {Quote(Path.GetDirectoryName(executable))} -ErrorAction Stop; Write-RestartLog 'SimHub relancé' " +
-                "} catch { Write-RestartLog ('Redémarrage impossible : ' + $_.Exception.Message); exit 1 }");
+                $"$ready = {Quote(ready)}",
+                $"$go = {Quote(go)}",
+                "function Write-RestartLog($message) { try { Add-Content -LiteralPath $log -Encoding UTF8 -Value ((Get-Date -Format o) + ' ' + $message) } catch {} }",
+                "$p = $null",
+                "try {",
+                "  Write-RestartLog 'Assistant de redémarrage démarré'",
+                $"  $p = [System.Diagnostics.Process]::GetProcessById({pid})",
+                "  $null = $p.Handle",
+                $"  if ($p.StartTime.ToUniversalTime().Ticks -ne [long]::Parse('{startedUtcTicks.ToString(System.Globalization.CultureInfo.InvariantCulture)}', [System.Globalization.CultureInfo]::InvariantCulture)) {{ throw 'Processus SimHub différent' }}",
+                "  [System.IO.File]::WriteAllText($ready, 'ready')",
+                "  $clock = [System.Diagnostics.Stopwatch]::StartNew()",
+                "  while (-not [System.IO.File]::Exists($go)) { if ($clock.ElapsedMilliseconds -gt 20000) { throw 'Fermeture non confirmée' }; Start-Sleep -Milliseconds 100 }",
+                "  Write-RestartLog 'Fermeture normale demandée'",
+                $"  if (-not $p.WaitForExit({graceMs})) {{",
+                "    Write-RestartLog 'Arrêt forcé du processus SimHub identifié'",
+                "    try { $p.Kill() } catch { if (-not $p.HasExited) { throw } }",
+                "    if (-not $p.WaitForExit(15000)) { throw 'SimHub est toujours actif' }",
+                "  }",
+                "  Write-RestartLog 'Arrêt complet confirmé'",
+                $"  Start-Process -FilePath {Quote(executable)} -WorkingDirectory {Quote(Path.GetDirectoryName(executable))} -ErrorAction Stop",
+                "  Write-RestartLog 'SimHub relancé'",
+                "} catch { Write-RestartLog ('Redémarrage impossible : ' + $_.Exception.Message); exit 1 }",
+                "finally { if ($null -ne $p) { $p.Dispose() }; Remove-Item -LiteralPath $ready,$go -Force -ErrorAction SilentlyContinue }"
+            });
+        }
+
+        static void RestartLog(string path, string message)
+        {
+            // Trace even if PowerShell cannot start or is blocked by Windows.
+            try { File.AppendAllText(path, DateTimeOffset.Now.ToString("o") + " " + message + Environment.NewLine); }
+            catch (Exception e) { Report.Error("Journal redémarrage", e); }
         }
 
         void Restart(Action quit)
         {
-            using (var simhub = Process.GetCurrentProcess())
+            Directory.CreateDirectory(folder);
+            string log = Path.Combine(folder, "redemarrage.log");
+            string token = Guid.NewGuid().ToString("N");
+            string ready = Path.Combine(folder, "restart-" + token + ".ready"), go = Path.Combine(folder, "restart-" + token + ".go");
+            RestartLog(log, "DLL vérifiée · préparation du redémarrage");
+            try
             {
-                string script = RestartScript(simhub.Id, simhub.StartTime.ToUniversalTime().Ticks, simhub.MainModule.FileName, Path.Combine(folder, "redemarrage.log"));
-                using (var helper = Hidden(script, admin: false))
+                using (var simhub = Process.GetCurrentProcess())
                 {
-                    if (helper == null) throw new IOException("impossible de lancer le processus de redémarrage");
+                    string script = RestartScript(simhub.Id, simhub.StartTime.ToUniversalTime().Ticks, simhub.MainModule.FileName, log, ready, go);
+                    using (var helper = Hidden(script, admin: false))
+                    {
+                        if (helper == null) throw new IOException("impossible de lancer le processus de redémarrage");
+                        var clock = Stopwatch.StartNew();
+                        while (!File.Exists(ready))
+                        {
+                            if (helper.HasExited) throw new IOException("assistant de redémarrage arrêté (code " + helper.ExitCode + ")");
+                            if (clock.ElapsedMilliseconds >= 10000) throw new IOException("assistant de redémarrage sans réponse");
+                            Thread.Sleep(100);
+                        }
+                        if (helper.HasExited) throw new IOException("assistant de redémarrage arrêté");
+                        RestartLog(log, "Assistant prêt · fermeture demandée");
+                        File.WriteAllText(go, "go");
+                        quit();
+                    }
                 }
             }
-            Thread.Sleep(600);
-            quit();
+            catch (Exception e) { RestartLog(log, "Redémarrage impossible : " + Plain(e)); throw; }
         }
 
-        // The DLL SimHub runs is renamed (allowed while loaded) and the new one put in its place. false: no rights.
+        // The new DLL is first written next to the one SimHub runs (same folder: a rename, never a copy, puts it in place),
+        // then the running one is renamed (allowed while loaded) and the new one renamed into its place. A cut in the
+        // middle leaves either the old DLL or the complete new one, never half a file. false: no rights.
         static bool Swap(string fresh, string target)
         {
-            string old = target + ".old";
+            string old = target + ".old", next = target + ".em-new";
+            try { File.Copy(fresh, next, true); }
+            catch (UnauthorizedAccessException) { return false; }
+            catch (IOException) { return false; }
             try
             {
                 if (File.Exists(old)) File.Delete(old);
-                File.Move(target, old);
+                if (File.Exists(target)) File.Move(target, old);
             }
-            catch (UnauthorizedAccessException) { return false; }
-            catch (IOException) { return false; }
-            try { File.Copy(fresh, target, true); return true; }
+            catch (Exception e) when (e is UnauthorizedAccessException || e is IOException) { TryDelete(next); return false; }
+            try { File.Move(next, target); return true; }
             catch
             {
-                try { File.Move(old, target); } catch { }
+                try { if (!File.Exists(target) && File.Exists(old)) File.Move(old, target); } catch (Exception failure) { Report.Error("Update.Restore", failure); }
+                TryDelete(next);
                 return false;
             }
         }
+        static void TryDelete(string path) { try { if (File.Exists(path)) File.Delete(path); } catch { } }
 
         // The same, by Windows' administrator prompt (SimHub's folder under Program Files). Waits for it.
         static void SwapAsAdmin(string fresh, string target)
         {
-            string old = target + ".old";
+            string old = target + ".old", next = target + ".em-new";
             var process = Hidden(Script(
+                $"Copy-Item -LiteralPath {Quote(fresh)} -Destination {Quote(next)} -Force",
                 $"Remove-Item -LiteralPath {Quote(old)} -Force -ErrorAction SilentlyContinue",
                 $"Move-Item -LiteralPath {Quote(target)} -Destination {Quote(old)} -Force",
-                $"try {{ Copy-Item -LiteralPath {Quote(fresh)} -Destination {Quote(target)} -Force }} catch {{ Move-Item -LiteralPath {Quote(old)} -Destination {Quote(target)} -Force }}"), admin: true);
+                $"try {{ Move-Item -LiteralPath {Quote(next)} -Destination {Quote(target)} -Force }} catch {{ Move-Item -LiteralPath {Quote(old)} -Destination {Quote(target)} -Force }}",
+                $"Remove-Item -LiteralPath {Quote(next)} -Force -ErrorAction SilentlyContinue"), admin: true);
             if (process == null || !process.WaitForExit(60000)) throw new IOException("Windows n'a pas donné les droits");
         }
 
@@ -387,7 +440,8 @@ namespace EnduranceManager.SimHub
         static Process Hidden(string script, bool admin)
         {
             string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
-            var start = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand " + encoded);
+            string powershell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+            var start = new ProcessStartInfo(powershell, "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand " + encoded);
             if (admin) { start.UseShellExecute = true; start.Verb = "runas"; start.WindowStyle = ProcessWindowStyle.Hidden; }
             else { start.UseShellExecute = false; start.CreateNoWindow = true; }
             try { return Process.Start(start); }

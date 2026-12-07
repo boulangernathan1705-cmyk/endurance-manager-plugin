@@ -58,6 +58,12 @@ jobs:
       DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
     steps:
       - uses: actions/checkout@v4
+      - name: Contrôle d'identité (Endurance Manager / EM seulement, exceptions justifiées)
+        run: |
+          python3 tools/identite/verifier.py --auto-test
+          python3 tools/identite/verifier.py
+      - name: Catch muets (le nombre ne peut que baisser)
+        run: python3 tools/hygiene/catch-silencieux.py
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -147,18 +153,21 @@ jobs:
       - name: Vérifier le profil Racing embarqué dans le ZIP de test
         run: |
           $plugin = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Resolve-Path 'src/bin/Release/EnduranceManager.SimHub.dll').Path))
-          $fmtResource = $plugin.GetManifestResourceStream('fmt/FMTCompanion.dll')
-          if ($null -eq $fmtResource) { throw 'FMT companion absent de la DLL du plugin.' }
-          $fmtBytes = [IO.MemoryStream]::new()
-          $fmtResource.CopyTo($fmtBytes)
-          $fmtResource.Dispose()
-          $fmt = [Reflection.Assembly]::Load($fmtBytes.ToArray())
-          $fmtBytes.Dispose()
-          $profile = $fmt.GetManifestResourceStream('Endurance Manager Racing.streamDeckProfile')
+          $engineResource = $plugin.GetManifestResourceStream('commands/EnduranceManager.Commands.dll')
+          if ($null -eq $engineResource) { throw 'Moteur de commandes absent de la DLL du plugin.' }
+          $engineBytes = [IO.MemoryStream]::new()
+          $engineResource.CopyTo($engineBytes)
+          $engineResource.Dispose()
+          $engine = [Reflection.Assembly]::Load($engineBytes.ToArray())
+          $engineBytes.Dispose()
+          foreach ($script in 'migration/migrer.ps1', 'migration/lancer.ps1') {
+            if ($null -eq $plugin.GetManifestResourceStream($script)) { throw "Script de migration absent de la DLL du plugin : $script" }
+          }
+          $profile = $engine.GetManifestResourceStream('Endurance Manager Racing.streamDeckProfile')
           if ($null -eq $profile) { throw 'Profil Racing absent de la DLL du plugin.' }
           try {
             $actual = (Get-FileHash -InputStream $profile -Algorithm SHA256).Hash
-            $expected = (Get-FileHash -LiteralPath 'streamdeck/Endurance Manager FMT.streamDeckProfile' -Algorithm SHA256).Hash
+            $expected = (Get-FileHash -LiteralPath 'streamdeck/Endurance Manager Racing.streamDeckProfile' -Algorithm SHA256).Hash
             if ($actual -ne $expected) { throw 'Le profil Racing embarqué diffère du profil Stream Deck du dépôt.' }
           } finally {
             $profile.Dispose()
@@ -195,13 +204,223 @@ jobs:
           }
           if ($bad) { exit 1 }
 
+      - name: Migration des noms hors ligne (Windows PowerShell 5.1, comme chez les pilotes)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bad = 0
+          foreach ($f in @(Get-ChildItem src/migration/*.ps1)) {
+            $errors = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errors)
+            foreach ($e in $errors) { "::error file=$($f.Name)::ligne $($e.Extent.StartLineNumber) : $($e.Message)"; $bad++ }
+          }
+          $installer = ((Get-Content -LiteralPath 'src/Installer le plugin.cmd' -Raw -Encoding UTF8) -split '#\s*POWERSHELL\s*#')[1]
+          $errors = $null; [void][System.Management.Automation.Language.Parser]::ParseInput($installer, [ref]$null, [ref]$errors)
+          foreach ($e in $errors) { "::error file=Installer le plugin.cmd::ligne $($e.Extent.StartLineNumber) : $($e.Message)"; $bad++ }
+          if ($bad) { exit 1 }
+          # The engine and lancer.ps1 come out of the plugin's DLL, as the installer takes them.
+          $tool = Join-Path $env:RUNNER_TEMP 'outil'; New-Item -ItemType Directory -Force $tool | Out-Null
+          $plugin = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Resolve-Path 'src/bin/Release/EnduranceManager.SimHub.dll').Path))
+          foreach ($item in @(@('commands/EnduranceManager.Commands.dll', 'EnduranceManager.Commands.dll'), @('migration/lancer.ps1', 'lancer.ps1'))) {
+            $stream = $plugin.GetManifestResourceStream($item[0]); $file = [IO.File]::Create((Join-Path $tool $item[1])); $stream.CopyTo($file); $file.Dispose(); $stream.Dispose()
+          }
+          Copy-Item (Get-ChildItem "$env:USERPROFILE\.nuget\packages\newtonsoft.json\13.0.*\lib\net45\Newtonsoft.Json.dll" | Select-Object -First 1).FullName $tool
+          $engine = Join-Path $tool 'EnduranceManager.Commands.dll'
+          [void][Reflection.Assembly]::LoadFrom((Join-Path $tool 'Newtonsoft.Json.dll'))
+          $legacy = [Reflection.Assembly]::LoadFrom($engine).GetType('EnduranceManager.Commands.LegacyNames', $true)
+          $oldPrefix = $legacy.GetField('RolePrefix').GetRawConstantValue(); $oldSettings = $legacy.GetField('SettingsFile').GetRawConstantValue()
+          if (-not $oldPrefix -or -not $oldSettings) { throw 'Anciens noms introuvables dans le moteur.' }
+          $old = $oldPrefix + 'Voiture - Phares'
+          # A PUBLIC 0.4.7 configuration: one wheel button and one output on the engine's former role name.
+          $simhub = Join-Path $env:RUNNER_TEMP 'SimHub'; $common = Join-Path $simhub 'PluginsData\Common'
+          New-Item -ItemType Directory -Force $common | Out-Null
+          $mapper = Join-Path $common 'ControlMapperPlugin.GeneralSettingsV2.json'
+          $json = @{ OutputMode = 2; ControllerMappings = @(@{ ControllerMapping = @{ Buttons = @(@{ ButtonId = 3; TargetRole = $old }); AxisToButtons = @(); POVDirections = @() } });
+                     OutputMapping = @{ ControllerMapping = @{ Buttons = @(@{ ButtonId = 11; TargetRole = $old }); VirtualButtons = @(@{ TargetRole = $old }) } } } | ConvertTo-Json -Depth 8
+          [IO.File]::WriteAllText($mapper, $json)
+          [IO.File]::WriteAllText((Join-Path $common $oldSettings), '{"Shortcuts":[],"VisibleCommands":["Key.Headlights"],"Prepared":[],"Reused":{}}')
+          $before = (Get-FileHash $mapper).Hash
+          $names = @("simhub=$simhub", "deck=$(Join-Path $env:RUNNER_TEMP 'deck')", "backup-root=$(Join-Path $env:RUNNER_TEMP 'sauvegardes')", 'no-guard')
+          foreach ($step in 'status', 'apply', 'apply', 'rollback') {
+            "== $step"
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $tool 'lancer.ps1') -Engine $engine $step @names
+            if ($LASTEXITCODE -ne 0) { throw "$step : code $LASTEXITCODE" }
+            if ($step -eq 'apply') {
+              $roles = (Get-Content $mapper -Raw | ConvertFrom-Json).OutputMapping.ControllerMapping.Buttons
+              if ($roles[0].TargetRole -ne 'EM - Voiture - Phares' -or $roles[0].ButtonId -ne 11) { throw 'Rôle de sortie mal migré.' }
+              if (-not (Test-Path (Join-Path $common 'EnduranceManagerCommandsPlugin.Settings.json'))) { throw 'Réglages du moteur non migrés.' }
+            }
+          }
+          if ((Get-FileHash $mapper).Hash -ne $before) { throw 'Retour arrière : Control Mapper différent de l''original.' }
+          'Migration, deuxième passage et retour arrière : OK'
+
+      - name: Installeur (Windows PowerShell 5.1) — échec de copie, installation vérifiée, reprise après coupure
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'installeur'; $simhub = Join-Path $root 'SimHub'; $kit = Join-Path $root 'kit'
+          $common = Join-Path $simhub 'PluginsData\Common'
+          New-Item -ItemType Directory -Force $common, $kit | Out-Null
+          Copy-Item "$env:WINDIR\System32\whoami.exe" (Join-Path $simhub 'SimHubWPF.exe')
+          Copy-Item (Get-ChildItem "$env:USERPROFILE\.nuget\packages\newtonsoft.json\13.0.*\lib\net45\Newtonsoft.Json.dll" | Select-Object -First 1).FullName $simhub
+          New-Item -Force 'HKCU:\Software\SimHub' | Out-Null
+          Set-ItemProperty 'HKCU:\Software\SimHub' InstallDirectory $simhub
+          Copy-Item 'src/bin/Release/EnduranceManager.SimHub.dll', 'src/bin/Release/Installer le plugin.cmd' $kit
+          $installer = Join-Path $kit 'Installer le plugin.cmd'
+          $target = Join-Path $simhub 'EnduranceManager.SimHub.dll'
+          $newSha = (Get-FileHash (Join-Path $kit 'EnduranceManager.SimHub.dll')).Hash
+          # The former names, read from the engine carried by the plugin (never written here).
+          $plugin = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $kit 'EnduranceManager.SimHub.dll')))
+          $stream = $plugin.GetManifestResourceStream('commands/EnduranceManager.Commands.dll'); $bytes = New-Object IO.MemoryStream; $stream.CopyTo($bytes)
+          [void][Reflection.Assembly]::LoadFrom((Join-Path $simhub 'Newtonsoft.Json.dll'))
+          $legacy = [Reflection.Assembly]::Load($bytes.ToArray()).GetType('EnduranceManager.Commands.LegacyNames', $true)
+          $old = $legacy.GetField('RolePrefix').GetRawConstantValue() + 'Voiture - Phares'
+          $oldSettings = $legacy.GetField('SettingsFile').GetRawConstantValue(); $oldDll = $legacy.GetField('DllName').GetRawConstantValue()
+          $mapper = Join-Path $common 'ControlMapperPlugin.GeneralSettingsV2.json'
+          function Legacy-Config {
+            $json = @{ OutputMode = 2; ControllerMappings = @(@{ ControllerMapping = @{ Buttons = @(@{ ButtonId = 3; TargetRole = $old }); AxisToButtons = @(); POVDirections = @() } });
+                       OutputMapping = @{ ControllerMapping = @{ Buttons = @(@{ ButtonId = 11; TargetRole = $old }); VirtualButtons = @(@{ TargetRole = $old }) } } } | ConvertTo-Json -Depth 8
+            [IO.File]::WriteAllText($mapper, $json)
+            [IO.File]::WriteAllText((Join-Path $common $oldSettings), '{"Shortcuts":[],"VisibleCommands":[],"Prepared":[],"Reused":{}}')
+            Remove-Item (Join-Path $common 'EnduranceManagerCommandsPlugin.Settings.json'), (Join-Path $common 'EnduranceManager.Identity.json') -ErrorAction SilentlyContinue
+          }
+          function Install {
+            $env:EM_NONINTERACTIF = '1'
+            $p = Start-Process cmd.exe -ArgumentList '/c', "`"$installer`"" -Wait -NoNewWindow -PassThru -RedirectStandardOutput (Join-Path $root 'sortie.txt')
+            $script:out = Get-Content (Join-Path $root 'sortie.txt') -Raw -Encoding UTF8; $script:out
+          }
+          $journal = Join-Path $env:LOCALAPPDATA 'EnduranceManager\Installation\en-cours.json'
+          Remove-Item (Join-Path $env:LOCALAPPDATA 'EnduranceManager') -Recurse -Force -ErrorAction SilentlyContinue
+          [IO.File]::WriteAllBytes($target, [byte[]](1..200)); $oldSha = (Get-FileHash $target).Hash
+          Legacy-Config
+          [IO.File]::WriteAllBytes((Join-Path $simhub $oldDll), [byte[]](7..90))
+
+          # Windows PowerShell reads this script as ANSI: patterns on the installer's output stay accent-free.
+          "== 1. DLL verrouillée : la copie échoue"
+          $lock = [IO.File]::Open($target, 'Open', 'Read', 'Read')
+          try { Install } finally { $lock.Dispose() }
+          if ((Get-FileHash $target).Hash -ne $oldSha) { throw 'Échec de copie : la version d''avant n''est pas en place.' }
+          if (-not (Get-Content $mapper -Raw).Contains($old)) { throw 'Échec de copie : les anciens noms ne sont pas revenus.' }
+          if (Test-Path $journal) { throw 'Échec de copie : journal d''installation resté.' }
+          if ($out -match 'SimHub red.marre') { throw 'Échec de copie : SimHub relancé.' }
+
+          "== 2. Installation normale"
+          Install
+          if ((Get-FileHash $target).Hash -ne $newSha) { throw 'DLL installée différente de celle du paquet.' }
+          if (-not (Get-Content $mapper -Raw).Contains('EM - Voiture - Phares')) { throw 'Noms non migrés.' }
+          if (Test-Path (Join-Path $simhub $oldDll)) { throw 'Ancien moteur seul encore dans SimHub.' }
+          if (-not (Get-ChildItem (Join-Path $env:LOCALAPPDATA 'EnduranceManager\Ancien moteur') -Filter 'ancien-moteur-*.dll')) { throw 'Ancien moteur non mis de côté.' }
+          if (Test-Path $journal) { throw 'Journal d''installation resté après succès.' }
+
+          # Cuts at each step (EM_TEST_COUPURE stops the installer dead, like a power cut), then the next run.
+          function Install-Cut($step) { $env:EM_TEST_COUPURE = $step; try { Install } finally { $env:EM_TEST_COUPURE = '' }; if ($out -notmatch "coupure : $step") { throw "Coupure $step non atteinte." } }
+          function Reset-Old {
+            [IO.File]::WriteAllBytes($target, [byte[]](1..200)); Legacy-Config
+            [IO.File]::WriteAllBytes((Join-Path $simhub $oldDll), [byte[]](7..90))
+            Remove-Item $journal -ErrorAction SilentlyContinue
+          }
+          function Names($em) { $text = Get-Content $mapper -Raw; if ($em) { $text.Contains('EM - Voiture - Phares') } else { $text.Contains($old) } }
+          function Final-Ok($why) {
+            if ((Get-FileHash $target).Hash -ne $newSha -or (Test-Path $journal) -or -not (Names $true) -or (Test-Path (Join-Path $simhub $oldDll))) { throw "$why : installation finale non conforme." }
+          }
+
+          "== 4. Coupure avant la migration : rien n'a changé, relance = installation"
+          Reset-Old
+          Install-Cut 'avant-migration'
+          if ((Get-FileHash $target).Hash -ne $oldSha -or -not (Names $false) -or -not (Test-Path $journal)) { throw 'Avant migration : état inattendu.' }
+          Install
+          if ($out -notmatch 'Installation pr.c.dente interrompue') { throw 'Avant migration : coupure non vue.' }
+          Final-Ok 'Avant migration'
+
+          "== 5. Coupure après la migration, avant la DLL : noms EM avec l'ancienne DLL, puis coupure pendant le retour"
+          Reset-Old
+          Install-Cut 'apres-migration'
+          if ((Get-FileHash $target).Hash -ne $oldSha -or -not (Names $true)) { throw 'Après migration : état inattendu.' }
+          if ($out -match 'SimHub red.marre') { throw 'Après migration : SimHub relancé.' }
+          Install-Cut 'pendant-retour'
+          if (-not (Test-Path $journal) -or (Get-FileHash $target).Hash -ne $oldSha) { throw 'Pendant le retour : journal perdu ou DLL changée.' }
+          "== 6. Relance : retour fini (anciens noms), puis coupure juste après la nouvelle DLL"
+          Install-Cut 'apres-dll'
+          if ($out -notmatch 'Version d.avant remise et v.rifi.e') { throw 'Retour non terminé avant la nouvelle installation.' }
+          if ((Get-FileHash $target).Hash -ne $newSha -or -not (Test-Path (Join-Path $simhub $oldDll)) -or -not (Names $true)) { throw 'Après DLL : état inattendu.' }
+          Install
+          if ($out -notmatch 'Installation pr.c.dente interrompue') { throw 'Après DLL : coupure non vue.' }
+          Final-Ok 'Après DLL'
+
+          "== 7. Coupure après la copie, avant la validation : tout est en place, gardé"
+          Reset-Old
+          Install-Cut 'apres-copie'
+          Install
+          if ($out -notmatch 'Installation pr.c.dente : termin.e et v.rifi.e') { throw 'Après copie : installation complète non reconnue.' }
+          Final-Ok 'Après copie'
+
+          "== 8. Coupure après la copie, DLL abîmée ensuite : DLL et ancien moteur remis, noms d'avant, puis réinstallation"
+          Reset-Old
+          Install-Cut 'apres-copie'
+          [IO.File]::WriteAllBytes($target, [byte[]](0..10))
+          Install
+          if ($out -notmatch 'Ancien moteur remis') { throw 'Ancien moteur non remis.' }
+          Final-Ok 'DLL abîmée'
+
+          "== 9. Deux installeurs en même temps : le second ne touche à rien"
+          Reset-Old
+          $guard = [IO.File]::Open((Join-Path $env:LOCALAPPDATA 'EnduranceManager\Installation\verrou'), 'OpenOrCreate', 'ReadWrite', 'None')
+          try { Install } finally { $guard.Dispose() }
+          if ($out -notmatch 'Un autre installeur') { throw 'Second installeur non arrêté.' }
+          if ((Get-FileHash $target).Hash -ne $oldSha -or -not (Names $false) -or (Test-Path $journal)) { throw 'Second installeur : quelque chose a changé.' }
+
+          "== 10. Journal impossible à écrire (vrai échec d'écriture) : aucune migration, rien de changé"
+          Reset-Old
+          $migrationRoot = Join-Path $env:LOCALAPPDATA 'EnduranceManager\Migration'
+          $backupsBefore = @(Get-ChildItem $migrationRoot -Directory -ErrorAction SilentlyContinue).Count
+          New-Item -ItemType Directory -Force "$journal.tmp" | Out-Null
+          New-Item -ItemType File -Force (Join-Path "$journal.tmp" 'bloque') | Out-Null
+          Install
+          if ($out -notmatch 'Pr.paration de l.installation impossible|journal partiel impossible') { throw 'Journal : échec non signalé.' }
+          if ((Get-FileHash $target).Hash -ne $oldSha -or -not (Names $false) -or (Test-Path $journal)) { throw 'Journal : quelque chose a changé.' }
+          if (@(Get-ChildItem $migrationRoot -Directory -ErrorAction SilentlyContinue).Count -ne $backupsBefore) { throw 'Journal : une migration a été lancée.' }
+          Remove-Item "$journal.tmp" -Recurse -Force -ErrorAction SilentlyContinue
+
+          "== 11. État des noms absent puis inconnu pendant le retour : journal gardé, rien déclaré remis"
+          Reset-Old
+          Install-Cut 'apres-migration'
+          $env:EM_TEST_ETAT = 'absent'; try { Install } finally { $env:EM_TEST_ETAT = '' }
+          if ($out -notmatch 'impossible . lire' -or -not (Test-Path $journal) -or $out -match 'SimHub red.marre') { throw 'État absent pris pour un succès.' }
+          $env:EM_TEST_ETAT = 'Inconnu'; try { Install } finally { $env:EM_TEST_ETAT = '' }
+          if ($out -notmatch 'impossible . lire' -or -not (Test-Path $journal) -or $out -match 'SimHub red.marre') { throw 'État inconnu pris pour un succès.' }
+          Install
+          Final-Ok 'États non vérifiables puis reprise'
+
+          "== 12. Vrai état Mixed (bouton changé après la coupure) : retour refusé, journal gardé"
+          Reset-Old
+          Install-Cut 'apres-migration'
+          $mapperCopy = Join-Path $root 'mapper.json'; Copy-Item $mapper $mapperCopy -Force
+          $mixed = Get-Content $mapper -Raw | ConvertFrom-Json
+          $mixed.ControllerMappings[0].ControllerMapping.Buttons += [pscustomobject]@{ ButtonId = 9; TargetRole = $old }
+          [IO.File]::WriteAllText($mapper, ($mixed | ConvertTo-Json -Depth 8))
+          Install
+          if (-not (Test-Path $journal) -or $out -match 'Version d.avant remise et v.rifi.e' -or $out -match 'SimHub red.marre') { throw 'État Mixed pris pour un succès.' }
+          Copy-Item $mapperCopy $mapper -Force
+          Install
+          Final-Ok 'Mixed puis reprise'
+
+          "== 13. Deux sauvegardes possibles pour l'opération : aucune choisie au hasard"
+          Reset-Old
+          Install-Cut 'apres-migration'
+          $fake = Join-Path $migrationRoot '29991231-235959-999'; New-Item -ItemType Directory -Force $fake | Out-Null
+          Install
+          if ($out -notmatch 'Plusieurs sauvegardes' -or -not (Test-Path $journal) -or -not (Names $true)) { throw 'Sauvegarde ambiguë non refusée.' }
+          Remove-Item $fake -Recurse -Force
+          Install
+          Final-Ok 'Sauvegarde ambiguë puis reprise'
+          'Installeur : échec de copie, installation, reprise, coupures, journal, états non vérifiables et verrou OK'
+
       - name: Préparer le zip
         id: zip
         run: |
           $version = ([xml](Get-Content src/EnduranceManager.SimHub.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           New-Item -ItemType Directory -Force zip | Out-Null
-          Copy-Item src/bin/Release/EnduranceManager.SimHub.dll, "src/bin/Release/Installer le plugin.cmd", "src/bin/Release/Convertir un dash NeoRed.ps1" zip/
+          Copy-Item src/bin/Release/EnduranceManager.SimHub.dll, "src/bin/Release/Installer le plugin.cmd" zip/
           # Zips de test des PR : le benchmark en un double-clic (tests/Benchmark/pc), jamais dans une version publiée.
           # Les outils de benchmark sont empaquetés exclusivement dans le ZIP DEV.
           # plugin.json for the site's update folder (/downloads/simhub/v0/, docs/publier.md): version, size, fingerprint
@@ -233,10 +452,16 @@ jobs:
           if ($public.GetName().Name -ne $dev.GetName().Name) { throw 'Identité SimHub modifiée' }
           $version = '${{ steps.zip.outputs.version }}'
           New-Item -ItemType Directory -Force zip-dev/Benchmark | Out-Null
-          Copy-Item dev-build/EnduranceManager.SimHub.dll, "src/Installer le plugin.cmd", "src/Convertir un dash NeoRed.ps1" zip-dev/
+          Copy-Item dev-build/EnduranceManager.SimHub.dll, "src/Installer le plugin.cmd" zip-dev/
           Copy-Item tests/Benchmark/pc/*.ps1, "tests/Benchmark/pc/Lancer le benchmark.cmd" zip-dev/Benchmark/
           'Edition DEV uniquement. Une seule DLL dans SimHub. Les mises à jour du site sont désactivées. Installer le prochain ZIP DEV de la PR.' | Set-Content zip-dev/DEV.txt -Encoding UTF8
           Compress-Archive -Path zip-dev/* -DestinationPath "plugin-endurance-manager-$version-DEV.zip" -Force
+
+      - name: Identité des ZIP et des DLL (métadonnées, entrées, textes)
+        run: |
+          $version = '${{ steps.zip.outputs.version }}'
+          python tools/identite/verifier.py --dll src/commands/bin/Release/EnduranceManager.Commands.dll --archive "plugin-endurance-manager-$version.zip" --archive "plugin-endurance-manager-$version-DEV.zip"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Joindre le ZIP DEV (jamais au site)
         uses: actions/upload-artifact@v4
@@ -404,13 +629,15 @@ jobs:
       - run: python -m pip install cairosvg pillow
       - name: Générer le profil et son aperçu
         run: python streamdeck/build.py
+      - name: Identité du profil généré
+        run: python tools/identite/verifier.py --archive "streamdeck/Endurance Manager Racing.streamDeckProfile"
       - name: Vérifier les dix valeurs électroniques
         run: |
           python - <<'PY'
           import base64, json, zipfile
           from pathlib import Path
           expected = {'TC','CoupureTC','GlisseTC','ABS','Carto','Migration','AntiroulisAV','AntiroulisAR','Repartition'}
-          with zipfile.ZipFile('streamdeck/Endurance Manager FMT.streamDeckProfile') as z:
+          with zipfile.ZipFile('streamdeck/Endurance Manager Racing.streamDeckProfile') as z:
               assert z.testzip() is None
               root_path, = (name for name in z.namelist()
                             if name.startswith('Profiles/') and name.count('/') == 2 and name.endswith('/manifest.json'))
@@ -432,7 +659,7 @@ jobs:
                           if action.get('Name') == 'demande-stand':
                               assert len(states) == 3
                               assert all(not s.get('RichLabel') for s in states)
-                              assert states[0]['OnPress']['ControlMapperRoleName'] == "FMT - Voiture - Demande d'arrêt"
+                              assert states[0]['OnPress']['ControlMapperRoleName'] == "EM - Voiture - Demande d'arrêt"
                               for s, label in zip(states, ['—', 'ON', 'OFF']):
                                   svg = base64.b64decode(s['ButtonRenderer']['IconStyle']['Image']).decode()
                                   assert '>' + label + '</text>' in svg
@@ -441,7 +668,7 @@ jobs:
                               pit_key_checked = True
                           if action.get('Name') == 'wipers':
                               assert len(states) == 5
-                              assert states[0]['OnPress']['ControlMapperRoleName'] == 'FMT - Voiture - Essuie-glace'
+                              assert states[0]['OnPress']['ControlMapperRoleName'] == 'EM - Voiture - Essuie-glace'
                               assert all(not s.get('RichLabel') for s in states)
                               for s, label in zip(states, ['—', 'AUTO', 'OFF', 'LENT', 'RAPIDE']):
                                   svg = base64.b64decode(s['ButtonRenderer']['IconStyle']['Image']).decode()
@@ -470,7 +697,7 @@ jobs:
         with:
           name: streamdeck-profile-${{ github.sha }}
           path: |
-            streamdeck/Endurance Manager FMT.streamDeckProfile
+            streamdeck/Endurance Manager Racing.streamDeckProfile
             streamdeck/apercu.png
       - name: Ranger le profil généré sur la branche
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
@@ -479,7 +706,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add 'streamdeck/Endurance Manager FMT.streamDeckProfile' streamdeck/apercu.png
+          git add 'streamdeck/Endurance Manager Racing.streamDeckProfile' streamdeck/apercu.png
           git diff --cached --quiet && exit 0
           git commit -m 'Régénérer le profil Stream Deck [skip ci]'
           git push origin "HEAD:refs/heads/$HEAD_REF"

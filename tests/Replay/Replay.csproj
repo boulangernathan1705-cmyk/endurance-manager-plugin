@@ -13,10 +13,10 @@
     <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="..\..\src\*.cs" Exclude="..\..\src\Plugin.cs;..\..\src\Actions.cs;..\..\src\SettingsControl.cs;..\..\src\ProfilesControl.cs;..\..\src\ProfilePopup.cs;..\..\src\Profiles.cs;..\..\src\Companion.cs;..\..\src\BlackBoxRoles.cs;..\..\src\Nettoyage.cs;..\..\src\Repartir.cs;..\..\src\CompanionPage.cs;..\..\src\Guide.cs;..\..\src\Theme.cs;..\..\src\ScreenApi.cs;..\..\src\WebScreen.cs;..\..\src\UpdateWindow.cs;..\..\src\LocalSecret.cs" LinkBase="Plugin" />
-    <Compile Include="..\..\src\fmt\FmtCompanion\StopGoDisplay.cs" Link="StopGoDisplay.cs" />
-    <Compile Include="..\..\src\fmt\FmtCompanion\Catalog.cs;..\..\src\fmt\FmtCompanion\FmtFunction.cs;..\..\src\fmt\FmtCompanion\FunctionKind.cs;..\..\src\fmt\FmtCompanion\ComboRules.cs" LinkBase="FmtTests" />
-    <Compile Include="..\..\src\fmt\FmtCompanion\PitMenu.cs;..\..\src\fmt\FmtCompanion\PitCommand.cs;..\..\src\fmt\FmtCompanion\Commands.cs;..\..\src\fmt\FmtCompanion\PitService.cs;..\..\src\fmt\FmtCompanion\IPitTransport.cs;..\..\src\fmt\FmtCompanion\IMountedTyreTransport.cs;..\..\src\fmt\FmtCompanion\MountedTyreState.cs;..\..\src\fmt\FmtCompanion\ServiceState.cs" LinkBase="FmtTests" />
+    <Compile Include="..\..\src\*.cs" Exclude="..\..\src\Plugin.cs;..\..\src\Actions.cs;..\..\src\SettingsControl.cs;..\..\src\ProfilesControl.cs;..\..\src\ProfilePopup.cs;..\..\src\Profiles.cs;..\..\src\CommandEngine.cs;..\..\src\BlackBoxRoles.cs;..\..\src\Nettoyage.cs;..\..\src\Repartir.cs;..\..\src\CommandsPage.cs;..\..\src\Guide.cs;..\..\src\Theme.cs;..\..\src\ScreenApi.cs;..\..\src\WebScreen.cs;..\..\src\UpdateWindow.cs;..\..\src\LocalSecret.cs" LinkBase="Plugin" />
+    <Compile Include="..\..\src\commands\StopGoDisplay.cs" Link="StopGoDisplay.cs" />
+    <Compile Include="..\..\src\commands\Catalog.cs;..\..\src\commands\CommandFunction.cs;..\..\src\commands\FunctionKind.cs;..\..\src\commands\ComboRules.cs;..\..\src\commands\Identity.cs;..\..\src\commands\Legacy\LegacyNames.cs;..\..\src\commands\Migration\*.cs" LinkBase="Commands" />
+    <Compile Include="..\..\src\commands\PitMenu.cs;..\..\src\commands\PitCommand.cs;..\..\src\commands\PitCommands.cs;..\..\src\commands\PitService.cs;..\..\src\commands\IPitTransport.cs;..\..\src\commands\IMountedTyreTransport.cs;..\..\src\commands\MountedTyreState.cs;..\..\src\commands\ServiceState.cs" LinkBase="Commands" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <!-- .NET Framework 4.8 sans son Developer Pack (n'agit que sur net48). -->
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
@@ -27,5 +27,6 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="empreintes\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

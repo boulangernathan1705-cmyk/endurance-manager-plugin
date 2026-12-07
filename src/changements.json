@@ -1,40 +1,50 @@
 {
-  "version": "0.4.7",
+  "version": "0.4.15",
   "changes": [
     {
-      "type": "nouveau",
-      "text": "Catalogue partagé des circuits validés, synchronisé au démarrage et utilisable hors ligne.",
-      "page": "mur"
-    },
-    {
-      "type": "nouveau",
-      "text": "Luminosité fixe ou adaptative LMU sur les dashs fournis et le mur pilote.",
-      "page": "displays"
-    },
-    {
-      "type": "corrige",
-      "text": "Black Box LMP2/LMP3 : ARB non réglables retirés ; transition visuelle des entrées tardives aux stands adoucie.",
-      "page": "mur"
-    },
-    {
-      "type": "corrige",
-      "text": "Mur pilote : un seul affichage récent, ancien dash d’origine sauvegardé et retiré, guide et secours navigateur corrigés.",
-      "page": "mur"
-    },
-    {
-      "type": "nouveau",
-      "text": "Premier accès aux commandes : conserver ses réglages ou repartir de zéro, préparation sauvegardée et essai réel à confirmer.",
+      "type": "mieux",
+      "text": "Tout s'appelle Endurance Manager : commandes « EM - … », propriétés EnduranceManagerCommandsPlugin, profil Stream Deck Racing.",
       "page": "bb"
     },
     {
-      "type": "corrige",
-      "text": "Rétroviseurs : réutilisation des commandes de siège existantes, préparation des liaisons nécessaires et appuis mieux gérés.",
+      "type": "nouveau",
+      "text": "Migration unique et vérifiée des anciens noms (boutons, réglages, Stream Deck), toute seule à la fermeture de SimHub, avec sauvegarde et retour arrière.",
       "page": "bb"
     },
     {
       "type": "mieux",
-      "text": "État et résultat d’envoi des raccourcis de rétroviseurs dans le diagnostic.",
+      "text": "Chiffres de course publiés seulement sous les noms Endurance Manager (Course.…) : les noms NeoRed et le convertisseur de dash sont retirés.",
+      "page": "relais"
+    },
+    {
+      "type": "mieux",
+      "text": "Plus aucun téléchargement chez Lovely Sim Racing : les 8 chiffres de course tirés de ses fiches (virages, temps de référence des stands, régime par rapport) sont retirés, l'ancien cache est effacé.",
+      "page": "relais"
+    },
+    {
+      "type": "corrige",
+      "text": "Redémarrage SimHub : confirmation de l'assistant externe, arrêt complet vérifié et journal de chaque étape.",
+      "page": "maj"
+    },
+    {
+      "type": "nouveau",
+      "text": "Mur pilote : un seul bouton Ouvrir/Fermer dans Control Mapper, indépendant des autres écrans.",
+      "page": "displays"
+    },
+    {
+      "type": "corrige",
+      "text": "Ancien mur Dash Studio : reconnaissance du modèle historique même si SimHub l'a réenregistré, avec sauvegarde.",
+      "page": "displays"
+    },
+    {
+      "type": "mieux",
+      "text": "DEV de test : stands analysés par empreinte de circulation, essai géométrique Imola, diagnostic des raccourcis rétroviseurs.",
       "page": "bb"
+    },
+    {
+      "type": "mieux",
+      "text": "Ancien mur Dash Studio retiré du plugin (ses propriétés Mur.* aussi) : le mur s'ouvre dans sa page, fenêtre ou tablette.",
+      "page": "mur"
     }
   ]
 }

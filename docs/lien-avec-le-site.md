@@ -6,11 +6,11 @@ garde tout le côté serveur. Ce dépôt ne contient que le plugin.
 
 ## Liaison
 
-- Le pilote copie son code sur la page Télémétrie Mémo (fiches combo) du site :
+- Le pilote copie son code sur la page Espace pilote du site (« Crée ton code ») :
   `EMCOMBO1 <adresse du site> <clé de 64 caractères> EMCOMBO1` (`Sync.cs`, `LinkCode`). Le plugin le détecte aussi dans
   le presse-papiers.
 - Chaque appel envoie `Authorization: Bearer <clé>`. Le 401 suspend la file de cette liaison. Le 403 et les échecs temporaires la conservent pour un nouvel essai.
-- Module du site : `combos` (privé, équipe FMT). Côté site : `server/combos.mjs`.
+- Module du site : `combos` (privé, équipe de Nathan). Côté site : `server/combos.mjs`.
 
 ## Routes utilisées
 

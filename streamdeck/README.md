@@ -8,7 +8,7 @@ Stream Deck MK.2 (15 touches). Maquette validée par Nathan le 24/11/2026 : http
 
 1. Logiciel Stream Deck 7.6 ou plus, SimHub 9.13.6 ou plus. Installer le plugin Stream Deck **Simhub dynamic button** :
    double-cliquer `C:\Program Files (x86)\SimHub\_Addons\StreamDeckPlugins\com.wotever.simhubdynamicbutton.streamDeckPlugin`.
-2. Plugin Endurance Manager : activer **Black box sur boutons** (rôles « FMT - … ») et **Réglages voiture en course**
+2. Plugin Endurance Manager : activer **Black box sur boutons** (rôles « EM - … ») et **Réglages voiture en course**
    (rôles « EM - Profil 1/2/3 »).
 3. Dans **Commandes & Black box → Stream Deck**, cliquer sur **Exporter le profil Racing**. Le fichier exporté est `Endurance Manager Racing.streamDeckProfile`.
 
@@ -17,7 +17,7 @@ Stream Deck MK.2 (15 touches). Maquette validée par Nathan le 24/11/2026 : http
 - Accueil : les 3 profils (vert = actif, « conseillé » quand l'humidité de la piste le demande), demande d'arrêt,
   limiteur, phares, essuie-glace, pénalités, réparations, appel de phares, et les dossiers Voiture, Stand, Pneus, Caméra,
   Poste.
-- Identité bleu nuit, or EM et l'emblème Discord développeur (image fournie le 26/11/2026).
+- Identité bleu nuit, or EM et le logo Endurance Manager (`em-logo.jpg`, image fournie par Nathan le 26/11/2026).
 - Électronique : Adhérence (TC, coupure, glisse, ABS), Châssis (ARB, répartition, migration), Moteur (cartographie, recharge), dans l'ordre LMU.
 - Pénalités : type SG/DT/TEMPS, échéance exacte issue du menu STOP/GO si disponible, sinon estimation sur trois tours observés (préfixe ~). Aucune échéance inventée si le plugin démarre avec une pénalité active. Appui = effectuer/reporter le Stop & Go. Les freins restent sur la page Stands. Le décompte natif et la cartographie thermique restent à confirmer en jeu.
 - Phares : ON/OFF ; le mode auto/manuel doit être vérifié en jeu. Essuie-glaces : OFF/AUTO/LENT/RAPIDE.
@@ -26,7 +26,7 @@ Stream Deck MK.2 (15 touches). Maquette validée par Nathan le 24/11/2026 : http
 - Toutes les touches de réglage sont des boutons dynamiques de SimHub : image SVG, valeur en direct en bas, vert quand
   c'est actif (profil appliqué, limiteur, phares, essuie-glace), appui = rôle du Control Mapper. Chaque touche se
   retouche dans SimHub (« Edit in SimHub » dans le logiciel Stream Deck).
-- Valeurs en direct : propriétés SimHub (`DataCorePlugin.GameData.*`), FMT companion (`FMTCompanionPlugin.Pit.*`) et
+- Valeurs en direct : propriétés SimHub (`DataCorePlugin.GameData.*`), moteur de commandes (`EnduranceManagerCommandsPlugin.Pit.*`) et
   plugin (`EnduranceManagerPlugin.Profils.N.Titre`, `.Actif`). Les niveaux TC, coupure, glisse, ABS, carto, migration, antiroulis et la répartition proviennent de `EnduranceManagerPlugin.Voiture.Reglages.*` (mémoire LMU). La régénération est une puissance lue en kW, pas un niveau de réglage. Un tiret signale une valeur indisponible lorsque la télémétrie est présente. Le rendu réel doit être validé dans SimHub.
 
 - Ravitaillement : énergie virtuelle en % si disponible, sinon carburant en litres ; un tiret si le menu est indisponible. Les boutons +/− utilisent le choix du menu LMU existant.
@@ -65,3 +65,10 @@ Les codes 0/1/2/3 sont documentés dans pyLMUSharedMemory (`lmu_data.py`, mWiper
 
 ### Demande stand : état avant le premier appui (29/11/2026)
 Retour en jeu : `StreamDeck.PitRequestState` vaut -1 avant le premier appui. La lecture dédiée du scoring ne dépend plus de la disponibilité de la télémétrie physique ni du drapeau realtime. Elle utilise la voiture marquée joueur, ou une correspondance unique avec le slot télémétrie du joueur local. Aucun changement de la lecture historique ni de la touche. Le diagnostic expose `StreamDeck.PitScoringRaw` et l’état converti : -1 si joueur non identifié, 0–4 pour les codes documentés, autre valeur conservée brute mais non interprétée. Les tests synthétiques couvrent le scoring avant realtime, la présence d’un adversaire, l’absence ou l’ambiguïté du joueur et les codes inconnus. Si LMU fournit encore un code inconnu, le matériel reste à vérifier : ne pas forcer OFF.
+
+## Règles (consolidation 0.5)
+
+- Le profil est refait par la CI à chaque PR ; l'archive est reproductible, il n'est recommité que si une touche change.
+- Un changement visuel important du profil se montre d'abord en aperçu (`apercu.png` dans la PR) avant validation.
+- L'export depuis le plugin n'écrase jamais un fichier différent du même nom dans Documents : l'ancien est gardé à côté,
+  daté. Stream Deck importe le profil comme un profil de plus : les profils personnels des pilotes ne sont pas touchés.

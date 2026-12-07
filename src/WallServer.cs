@@ -46,7 +46,7 @@ namespace EnduranceManager.SimHub
         public string Error { get; private set; }
 
         // view: what /vue answers (the wall and the active profile); placed: the window's place and size, from this PC.
-        // state, act: the plugin's screen (ScreenApi), on this PC only; state gets the query (« bb=1 »: the page of FMT companion).
+        // state, act: the plugin's screen (ScreenApi), on this PC only; state gets the query (« bb=1 »: the page of the command engine).
         public WallServer(Func<object> view, Action<int, int, int, int> placed, Func<string, object> state = null, Func<string, object> act = null, Func<object> traffic = null)
         {
             this.view = view;
@@ -70,7 +70,9 @@ namespace EnduranceManager.SimHub
             foreach (int port in ports)
             {
                 foreach (var address in network ? new[] { IPAddress.Any, IPAddress.Loopback } : new[] { IPAddress.Loopback })
-                    try { var l = new TcpListener(address, port); l.Start(); listener = l; Port = port; Network = address.Equals(IPAddress.Any); break; }
+                    // Exclusive: Windows otherwise lets 127.0.0.1 take a port another program (SimHub's own plugin, during the
+                    // tests) holds on every address; the tablet would then reach that program. Taken: the next port.
+                    try { var l = new TcpListener(address, port); if (Environment.OSVersion.Platform == PlatformID.Win32NT) l.ExclusiveAddressUse = true; l.Start(); listener = l; Port = port; Network = address.Equals(IPAddress.Any); break; }
                     catch (Exception e) { Error = e.Message; }
                 if (listener != null) break;
             }
@@ -166,7 +168,7 @@ namespace EnduranceManager.SimHub
                     request=requests.Dequeue();
                 }
                 try {Serve(request.Client,request.Local);}
-                catch {}
+                catch (Exception failure) { Report.Error("WallServer.Serve", failure); }
                 finally {request.Deadline?.Dispose();request.Client.Dispose();Leave(request.Local,request.Address);}
             }
         }
@@ -334,7 +336,7 @@ namespace EnduranceManager.SimHub
                         Send(stream, 200, Type(path == "" ? "index.html" : path), file, cookie);
                     else Send(stream, 404, "text/plain", Encoding.UTF8.GetBytes("Introuvable"));
                 }
-                catch { }
+                catch (Exception failure) { Report.Error("WallServer.Request", failure); }
             }
         }
 

@@ -6,7 +6,7 @@
    `dev`, `guide`, `souci`, `maj`) ou rien. La CI refuse un numéro différent du csproj. Le pilote les lit dans la petite
    fenêtre de mise à jour (`UpdateWindow.cs`) avant et après la mise à jour.
 2. Nathan fusionne la PR dans `main`. La CI publie la Release `vx.y.z` avec `plugin-endurance-manager-x.y.z.zip`
-   (DLL, `Installer le plugin.cmd`, `Convertir un dash NeoRed.ps1`, `plugin.json`) et `plugin.json` à part (version,
+   (DLL, `Installer le plugin.cmd`, `plugin.json`) et `plugin.json` à part (version,
    taille, empreinte SHA-256, changements).
    Si aucune exécution « push » n'apparaît dans Actions après la fusion (fusion faite par une appli), lancer
    Actions › Plugin › Run workflow sur `main` : la Release part de la même façon.

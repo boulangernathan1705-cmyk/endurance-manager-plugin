@@ -1,5 +1,7 @@
 // Données en direct : pendant que le pilote roule, LMU publie son état dans la mémoire partagée « LMU_Data »
-// (offsets de pyLMUSharedMemory, repris de l'ancien plugin retiré en v1.51) : par tour, l'usure, les températures
+// (offsets repris à l'origine de pyLMUSharedMemory via l'ancien synchroniseur retiré en v1.51, tous vérifiés le 06/12/2026
+// contre la référence officielle du jeu, Support\SharedMemoryInterface\SharedMemoryInterface.hpp : tools/lmu/verifier-offsets.py,
+// docs/telemetrie-lmu.md) : par tour, l'usure, les températures
 // et les pressions des pneus, la gomme, les freins, la vitesse max, le carburant en litres, l'énergie virtuelle,
 // la pluie et l'humidité de la piste, les temps des trois secteurs ; chaque arrêt aux stands décomposé ; et la trace du
 // meilleur tour propre de la séance (position, vitesse, pédales, pneus, hauteur, dix points par seconde) pour l'analyse du
@@ -22,7 +24,7 @@ namespace EnduranceManager.SimHub
         public double Spread, Ride;
         // The tread's three temperatures as the game's tyre screen shows them (°C): inner, middle, outer side.
         public double TreadIn, TreadMid, TreadOut;
-        // Plugin 2.5, what LMU Drive reads of each wheel (LMU's own wheel layout, LMU.Data.Base LMUWheel): the rubber's inner
+        // Plugin 2.5, what LMU Drive reads of each wheel (the end of TelemWheelV01 in the game's SharedMemoryInterface: mTireInnerLayerTemperature, mOptimalTemp, mCompoundIndex/Type): the rubber's inner
         // layer under the tread (inner, middle, outer side, °C), the temperature the compound works best at (°C, 0 unknown),
         // the compound on this wheel (the game's index and type: a mixed set shows), a puncture, a lost wheel, the
         // camber (degrees), the load on the tyre (N), its grip used (0 to 1), the brake line pressure (0 to 1) and how
@@ -69,7 +71,7 @@ namespace EnduranceManager.SimHub
         public bool Garage;
         // The settings in the car (levels as the game counts them, with their number of steps), the rear brake share
         // (0 to 1), the hybrid battery (0 to 1) and regeneration (kW), the track limits steps, the gaps to the cars around
-        // (seconds) and the delta to the best lap: LMU's own telemetry, after rF2's (pyLMUSharedMemory, lmu_data.py).
+        // (seconds) and the delta to the best lap: LMU's own telemetry, after rF2's (TelemInfoV01 of the game's SharedMemoryInterface).
         public int TC, TCMax, TCSlip, TCSlipMax, TCCut, TCCutMax, ABS, ABSMax, MotorMap, MotorMapMax, Migration, MigrationMax;
         public int AntiSwayFront, AntiSwayFrontMax, AntiSwayRear, AntiSwayRearMax, TrackLimitsSteps;
         public double RearBrakeBias, Battery, Regen, GapAhead, GapBehind, DeltaBest;
@@ -191,7 +193,7 @@ namespace EnduranceManager.SimHub
             s.ABS = b[t + 756]; s.ABSMax = b[t + 757]; s.MotorMap = b[t + 758]; s.MotorMapMax = b[t + 759]; s.Migration = b[t + 760]; s.MigrationMax = b[t + 761];
             s.AntiSwayFront = b[t + 762]; s.AntiSwayFrontMax = b[t + 763]; s.AntiSwayRear = b[t + 764]; s.AntiSwayRearMax = b[t + 765];
             s.TrackLimitsSteps = b[t + 767]; s.Regen = F32(b, t + 768); s.GapAhead = F32(b, t + 780); s.GapBehind = F32(b, t + 784);
-            // LMUCarTelemetry after the gaps and the settings (offsets checked against LMU.Data.Base, pack 4).
+            // LMUCarTelemetry after the gaps and the settings (TelemInfoV01, pack 4, checked against the game's SharedMemoryInterface on 06/12/2026: docs/telemetrie-lmu.md).
             s.ImpactET = F64(b, t + 552); s.ImpactForce = F64(b, t + 560); s.EngineTorque = F64(b, t + 592);
             s.PitLimiter = b[t + 604] != 0; s.LimiterAvailable = b[t + 656] != 0; s.AntiStall = b[t + 657] != 0; s.Boost = F64(b, t + 672);
             s.MotorTorque = F64(b, t + 712); s.MotorRpm = F64(b, t + 720); s.MotorTemp = F64(b, t + 728); s.MotorWater = F64(b, t + 736); s.MotorState = b[t + 744];
@@ -412,6 +414,9 @@ namespace EnduranceManager.SimHub
         [JsonProperty("game", NullValueHandling = NullValueHandling.Ignore)] public GameForecast Game;
         [JsonProperty("trace", NullValueHandling = NullValueHandling.Ignore)] public LapTrace Trace;
         [JsonProperty("expert", NullValueHandling = NullValueHandling.Ignore)] public Expert Expert;
+        // Took at least one reading of a game version not verified (LmuGuard.cs): never sent, never in the mémo, whatever
+        // the version is when it ends. Kept on this PC only, not in the file.
+        [JsonIgnore] public bool Unverified;
     }
 
     // Turns the samples (ten a second) into laps and stops; Done is called with each finished session.
@@ -460,8 +465,9 @@ namespace EnduranceManager.SimHub
 
         static double Round(double value, int digits) => Math.Round(value, digits, MidpointRounding.AwayFromZero);
 
-        // One sample (ok=false when the game is closed or nobody drives).
-        public void Feed(Sample s, bool ok)
+        // One sample (ok=false when the game is closed or nobody drives). verified=false: the reading is of a game version
+        // not verified, the session it goes to is marked for good.
+        public void Feed(Sample s, bool ok, bool verified = true)
         {
             if (!ok || !s.Realtime)
             {
@@ -477,6 +483,7 @@ namespace EnduranceManager.SimHub
                 lap = new LapState { Start = s };
                 expert = new ExpertState();
             }
+            if (!verified) session.Unverified = true;
             session.FuelCapacity = s.FuelCapacity;
             if (s.Speed > lap.Top && !s.InPits) lap.Top = s.Speed;
             if (s.InPits) lap.Pit = true;

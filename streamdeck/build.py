@@ -1,16 +1,16 @@
-# Profil Stream Deck « Endurance Manager · FMT » (Stream Deck MK.2, 15 touches), maquette validée par Nathan le
+# Profil Stream Deck « Endurance Manager · Racing » (Stream Deck MK.2, 15 touches), maquette validée par Nathan le
 # 24/11/2026 : https://claude.ai/artifact/Gi7MJDFribekYZYFzec85g
 #
-# Fabrique « Endurance Manager FMT.streamDeckProfile » à côté de ce fichier : python3 streamdeck/build.py
+# Fabrique « Endurance Manager Racing.streamDeckProfile » à côté de ce fichier : python3 streamdeck/build.py
 # (dépendance : cairosvg pour dessiner les touches). Le fichier produit est commité : les pilotes le double-cliquent.
 #
 # Toutes les touches de réglage sont des boutons dynamiques de SimHub 9.13.6 (plugin Stream Deck « Simhub dynamic
 # button », livré dans SimHub\_Addons\StreamDeckPlugins, Stream Deck 7.6 ou plus) : image SVG, valeur en direct
-# (formule), image verte quand la condition est vraie, appui = rôle « FMT - … » ou « EM - Profil N » du Control Mapper
+# (formule), image verte quand la condition est vraie, appui = rôle « EM - … » du moteur de commandes ou « EM - Profil N » du Control Mapper
 # (créés par le plugin, modules Black box sur boutons / Réglages voiture en course). Dossiers et retour : actions de
 # Stream Deck.
 #
-# DA : celle du logo FMT (bandes arc-en-ciel) sur le fond du site ; une couleur par famille, sur l'icône, la bande du
+# DA : bandes arc-en-ciel sur le fond du site ; une couleur par famille, sur l'icône, la bande du
 # bas et le coin des dossiers : Voiture rouge, Stand orange, Pneus jaune, Poste vert, Caméra bleu.
 import io
 import base64
@@ -23,11 +23,11 @@ import zipfile
 import cairosvg
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "Endurance Manager FMT.streamDeckProfile")
+OUT = os.path.join(HERE, "Endurance Manager Racing.streamDeckProfile")
 
 FAM = {"car": "#EF5965", "stand": "#FFAD55", "tyre": "#ECD16C", "post": "#64C9A5", "cam": "#5FBEFA", "w": "#DFBD82", "auto": "#43C9ED", "danger": "#FF5D6B"}
 ACTIVE = ("#194635", "#102F26")
-# Exact developer Discord emblem supplied on 26/11/2026, resized for the deck.
+# The Endurance Manager logo supplied by Nathan on 26/11/2026, resized for the deck.
 with open(os.path.join(HERE, "em-logo.jpg"), "rb") as logo:
     EM_LOGO = base64.b64encode(logo.read()).decode("ascii")
 
@@ -300,13 +300,13 @@ def step_button(r, fam, icon):
         missing = "isnull([EnduranceManagerPlugin.StreamDeck.RegenAvailable],0) = 0"
     if fam == "stand":
         if label == "RAVITAIL.":
-            missing = "isnull([FMTCompanionPlugin.Pit.VE.Percent],-1) < 0 and isnull([FMTCompanionPlugin.Pit.Fuel.Litres],-1) < 0"
+            missing = "isnull([EnduranceManagerCommandsPlugin.Pit.VE.Percent],-1) < 0 and isnull([EnduranceManagerCommandsPlugin.Pit.Fuel.Litres],-1) < 0"
         elif label == "PRESSION":
-            missing = "isnull([FMTCompanionPlugin.Deck.FLPRESS], '—') = '—'"
+            missing = "isnull([EnduranceManagerCommandsPlugin.Deck.FLPRESS], '—') = '—'"
         elif label == "RATIO":
-            missing = "isnull([FMTCompanionPlugin.Pit.Ratio],-1) < 0"
+            missing = "isnull([EnduranceManagerCommandsPlugin.Pit.Ratio],-1) < 0"
         elif label == "AILERON":
-            missing = "isnull([FMTCompanionPlugin.Deck.RWING], '—') = '—'"
+            missing = "isnull([EnduranceManagerCommandsPlugin.Deck.RWING], '—') = '—'"
     return dynamic(r + label, svg_key(icon, label, "", fam, "pm"), r=r,
                    on_svg=svg_key(icon, label, "", fam, "pm_disabled") if missing else None, on_when=missing)
 
@@ -320,12 +320,12 @@ def minus(r, fam):
 
 
 EM = "EnduranceManagerPlugin."
-FMT = "FMTCompanionPlugin."
+ENGINE = "EnduranceManagerCommandsPlugin."
 GD = "DataCorePlugin.GameData."
-V = "FMT - Voiture - "
-S = "FMT - Stand - "
-C = "FMT - Caméra - "
-P = "FMT - Poste - "
+V = "EM - Voiture - "
+S = "EM - Stand - "
+C = "EM - Caméra - "
+P = "EM - Poste - "
 
 
 def profile_key(n, icon):
@@ -354,8 +354,8 @@ def pit_request_key():
 def refuel_key():
     # The pit properties use -1 for a missing row; 0 is a valid selected amount.
     # Existing Refuel.Next/Previous commands already choose the same menu row.
-    ve = FMT + "Pit.VE.Percent"
-    fuel = FMT + "Pit.Fuel.Litres"
+    ve = ENGINE + "Pit.VE.Percent"
+    fuel = ENGINE + "Pit.Fuel.Litres"
     formula = f"if(isnull([{ve}],-1) >= 0, format([{ve}], '0') + '%', if(isnull([{fuel}],-1) >= 0, format([{fuel}], '0.#') + ' L', '—'))"
     return dynamic("ravitaillement", svg_key(None, "RAVITAIL.", "", "stand", live=True), formula=formula,
                    size=12, sample="100%", on_svg=svg_key(None, "RAVITAIL.", "", "stand", "disabled", live=True),
@@ -378,7 +378,7 @@ def wiper_key():
 
 def penalty_key():
     typ, label, pending, estimate = [EM + "StreamDeck.Penalty." + x for x in ("Type", "Text", "Pending", "EstimatedLaps")]
-    native, native_text, serve = [FMT + "Pit.StopGo." + x for x in ("LapsLeft", "DeckText", "Serve")]
+    native, native_text, serve = [ENGINE + "Pit.StopGo." + x for x in ("LapsLeft", "DeckText", "Serve")]
     formula = f"if([{typ}] = 'SG', if(isnull([{native}],-1) >= 0, [{native_text}], [{label}] + if([{serve}] = 1, ' OUI', if([{serve}] = 0, ' NON', ''))), [{label}])"
     urgent = f"if([{typ}] = 'SG' and isnull([{native}],-1) >= 0, [{native}] <= 1, isnull([{estimate}],-1) >= 0 and [{estimate}] <= 1)"
     return dynamic("penalties", svg_key(None, "Pénalités", "", "w", live=True), r=S + "Stop & Go effectuer ou reporter", formula=formula, size=11, sample="SG\n2 T\nNON", on_svg=svg_key(None, "Pénalités", "", "stand", "warning", live=True), on_when=f"[{pending}] and not ({urgent})", variants=[(svg_key(None, "Pénalités", "", "danger", "danger", live=True), f"[{pending}] and ({urgent})"), (svg_key(None, "Pénalités", "", "w", "active", live=True), f"[{typ}] = 'RAS'")])
@@ -403,8 +403,8 @@ PAGES = {
         "0,2": dynamic("phares", svg_key(None, "Phares", "", "car", live=True), r=V + "Phares", formula=f"isnull([{EM}StreamDeck.HeadlightsText], '—')", size=11, sample="OFF/AUTO", on_svg=svg_key(None, "Phares", "", "car", "active", live=True), on_when=f"[{EM}StreamDeck.HeadlightsText] = 'ON'", variants=[(svg_key(None, "Phares", "", "auto", "auto", live=True), f"[{EM}StreamDeck.HeadlightsText] = 'OFF/AUTO'")]),
         "1,2": wiper_key(),
         "2,2": penalty_key(),
-        "3,2": live(FMT + "Pit.Damage.Short", "repair", "Réparations", "stand", r=S + "Réparations choix suivant en boucle", size=12),
-        "4,2": dynamic("appel-phares", svg_key("flash", "Appel", "de phares", "car"), r=V + "Appel de phares", on_svg=svg_key("flash", "Appel", "de phares", "w", "active"), on_when=f"[{FMT}Deck.Flash]"),
+        "3,2": live(ENGINE + "Pit.Damage.Short", "repair", "Réparations", "stand", r=S + "Réparations choix suivant en boucle", size=12),
+        "4,2": dynamic("appel-phares", svg_key("flash", "Appel", "de phares", "car"), r=V + "Appel de phares", on_svg=svg_key("flash", "Appel", "de phares", "w", "active"), on_when=f"[{ENGINE}Deck.Flash]"),
     },
     "Voiture": {
         "0,0": back(), "1,0": plus(V + "TC suivant", "car"), "2,0": plus(V + "Coupure TC suivant", "car"),
@@ -440,33 +440,33 @@ PAGES = {
     "Stand": {
         "0,0": back(), "1,0": plus(S + "Énergie suivante", "stand"), "2,0": plus(S + "Ratio suivant", "stand"),
         "3,0": plus(S + "Pressions 4 roues suivantes", "stand"),
-        "4,2": live(FMT + "Pit.Brakes.Short", "brake", "Freins", "stand", r=S + "Freins changer ou garder", state_prop=FMT + "Pit.Brakes.Replace", size=12),
+        "4,2": live(ENGINE + "Pit.Brakes.Short", "brake", "Freins", "stand", r=S + "Freins changer ou garder", state_prop=ENGINE + "Pit.Brakes.Replace", size=12),
         "0,1": folder("Pneus", "tyre", "Pneus", "", "tyre"),
         "1,1": refuel_key(),
-        "2,1": live(FMT + "Pit.Ratio", "fuel", "Ratio", "stand", size=16, formula_override=f"[{FMT}Deck.Ratio]", sample="0,16"),
-        "3,1": live(FMT + "Deck.FLPRESS", "press", "Pressions", "stand", size=16),
-        "4,0": live(FMT + "Pit.Damage.Short", "repair", "Réparations", "stand", r=S + "Réparations choix suivant en boucle", size=12),
+        "2,1": live(ENGINE + "Pit.Ratio", "fuel", "Ratio", "stand", size=16, formula_override=f"[{ENGINE}Deck.Ratio]", sample="0,16"),
+        "3,1": live(ENGINE + "Deck.FLPRESS", "press", "Pressions", "stand", size=16),
+        "4,0": live(ENGINE + "Pit.Damage.Short", "repair", "Réparations", "stand", r=S + "Réparations choix suivant en boucle", size=12),
         "0,2": folder("Aéro", "aero", "Aéro", "Aileron, écopes", "stand"),
         "1,2": minus(S + "Énergie précédente", "stand"), "2,2": minus(S + "Ratio précédent", "stand"),
         "3,2": minus(S + "Pressions 4 roues précédentes", "stand"),
-        "4,1": dynamic("pilote", svg_key(None, "Pilote", "", "stand", live=True), r=S + "Pilote suivant en boucle", formula=f"[{FMT}Deck.Driver]", size=10, sample="N. BOUL.", on_svg=svg_key(None, "SOLO", "", "stand", "disabled", live=True), on_when=f"[{FMT}Deck.DriverSolo]"),
+        "4,1": dynamic("pilote", svg_key(None, "Pilote", "", "stand", live=True), r=S + "Pilote suivant en boucle", formula=f"[{ENGINE}Deck.Driver]", size=10, sample="N. BOUL.", on_svg=svg_key(None, "SOLO", "", "stand", "disabled", live=True), on_when=f"[{ENGINE}Deck.DriverSolo]"),
     },
     "Pneus": {
         "0,0": back(),
-        "1,0": live(FMT + "Pit.Tyre.FL.Name", "tyre", "AV gauche", "tyre", size=16, r=S + "Pneu avant gauche gomme suivante en boucle"),
-        "2,0": live(FMT + "Pit.Tyre.FR.Name", "tyre", "AV droit", "tyre", size=16, r=S + "Pneu avant droit gomme suivante en boucle"),
-        "1,1": live(FMT + "Pit.Tyre.RL.Name", "tyre", "AR gauche", "tyre", size=16, r=S + "Pneu arrière gauche gomme suivante en boucle"),
-        "2,1": live(FMT + "Pit.Tyre.RR.Name", "tyre", "AR droit", "tyre", size=16, r=S + "Pneu arrière droit gomme suivante en boucle"),
+        "1,0": live(ENGINE + "Pit.Tyre.FL.Name", "tyre", "AV gauche", "tyre", size=16, r=S + "Pneu avant gauche gomme suivante en boucle"),
+        "2,0": live(ENGINE + "Pit.Tyre.FR.Name", "tyre", "AV droit", "tyre", size=16, r=S + "Pneu avant droit gomme suivante en boucle"),
+        "1,1": live(ENGINE + "Pit.Tyre.RL.Name", "tyre", "AR gauche", "tyre", size=16, r=S + "Pneu arrière gauche gomme suivante en boucle"),
+        "2,1": live(ENGINE + "Pit.Tyre.RR.Name", "tyre", "AR droit", "tyre", size=16, r=S + "Pneu arrière droit gomme suivante en boucle"),
         "4,0": role(S + "Pneus 4 roues même gomme neuve", "four", "4 roues", "Neufs même\ngomme", "tyre"),
-        "4,1": live(FMT + "Pit.Tyres.Name", "four", "4 roues", "tyre", size=16, r=S + "Pneus 4 roues gomme suivante en boucle"),
+        "4,1": live(ENGINE + "Pit.Tyres.Name", "four", "4 roues", "tyre", size=16, r=S + "Pneus 4 roues gomme suivante en boucle"),
         "4,2": role(S + "Pneus 4 roues aucun changement", "none", "4 roues", "Aucun\nchangement", "tyre"),
     },
     "Aéro": {
         "0,0": back(), "1,0": plus(S + "Aileron suivant", "stand"),
-        "1,1": live(FMT + "Deck.RWING", "aero", "Aileron", "stand"), "1,2": minus(S + "Aileron précédent", "stand"),
-        "3,0": live(FMT + "Deck.GRILLE", "aero", "Calandre", "stand", r=S + "Calandre suivante en boucle"),
-        "3,1": live(FMT + "Deck.FBRAKEDUCT", "brake", "Écopes AV", "stand", r=S + "Écopes avant suivantes en boucle"),
-        "3,2": live(FMT + "Deck.RBRAKEDUCT", "brake", "Écopes AR", "stand", r=S + "Écopes arrière suivantes en boucle"),
+        "1,1": live(ENGINE + "Deck.RWING", "aero", "Aileron", "stand"), "1,2": minus(S + "Aileron précédent", "stand"),
+        "3,0": live(ENGINE + "Deck.GRILLE", "aero", "Calandre", "stand", r=S + "Calandre suivante en boucle"),
+        "3,1": live(ENGINE + "Deck.FBRAKEDUCT", "brake", "Écopes AV", "stand", r=S + "Écopes avant suivantes en boucle"),
+        "3,2": live(ENGINE + "Deck.RBRAKEDUCT", "brake", "Écopes AR", "stand", r=S + "Écopes arrière suivantes en boucle"),
     },
     "Caméra": {
         "0,0": back(), "1,0": role(C + "Conduite", "steer", "Conduite", "", "cam"), "2,0": role(C + "Embarquée", "onboard", "Embarquée", "", "cam"),
@@ -531,7 +531,7 @@ PAGES = {
     },
 }
 
-# The mirror pages: the same cross of four arrows (FMT companion's layout).
+# The mirror pages: the same cross of four arrows (the layout pilots already know).
 for page, prefix in [("Rétro gauche", "Rétro gauche"), ("Rétro droit", "Rétro droit"), ("Rétro central", "Position rétro central"),
                      ("Rétros tous", "Rétros tous"), ("Largeur", "Largeur des rétros"), ("Angle central", "Rétro central")]:
     PAGES[page] = {
@@ -601,7 +601,14 @@ def build():
     package = {"DeviceModel": "20GBA9901", "OSType": "Windows", "DeviceSettings": None, "OSVersion": "10.0",
                "RequiredPlugins": ["com.wotever.simhubdynamicbutton"], "AppVersion": "7.6.0.22849", "FormatVersion": 1}
     base = f"Profiles/{root_id}.sdProfile/"
-    with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:
+    # Same input, same bytes: fixed dates and order in the archive, so the CI commits the profile only when a key changes.
+    class Zip(zipfile.ZipFile):
+        def writestr(self, name, data, *args, **kwargs):
+            info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            super().writestr(info, data)
+    with Zip(OUT, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("package.json", json.dumps(package, indent=2, ensure_ascii=False))
         z.writestr(base + "manifest.json", json.dumps(root, ensure_ascii=False))
         for page_id, m in manifests.items():
@@ -614,7 +621,7 @@ def build():
                         assert "Image" not in s, (a["Name"], "custom Stream Deck icon")
                     if s.get("Image"):
                         used.add(s["Image"])
-            for img in used:
+            for img in sorted(used):
                 z.writestr(folder_path + img, p.images[img])
     # A preview of each page for the docs and the PR (pages side by side), from the same key images.
     return p, manifests
@@ -622,11 +629,11 @@ def build():
 
 # What the live titles show in the preview (Stream Deck draws them over the key images).
 SAMPLE = {EM + "Profils.1.Titre": "Sec", EM + "Profils.2.Titre": "Inter\nconseillé", EM + "Profils.3.Titre": "Pluie", GD + "PitLimiterOn": "0",
-          GD + "HeadlightsActive": "1", GD + "WipersActive": "0", FMT + "Pit.Brakes.Short": "Garder", FMT + "Pit.Damage.Short": "Toutes",
+          GD + "HeadlightsActive": "1", GD + "WipersActive": "0", ENGINE + "Pit.Brakes.Short": "Garder", ENGINE + "Pit.Damage.Short": "Toutes",
           EM + "Voiture.Reglages.TC": "4", EM + "Voiture.Reglages.CoupureTC": "3", EM + "Voiture.Reglages.GlisseTC": "2", EM + "StreamDeck.RegenLevelText": "60 kW", EM + "Voiture.Reglages.Migration": "2", EM + "Voiture.Reglages.AntiroulisAV": "P5", EM + "Voiture.Reglages.AntiroulisAR": "P4", EM + "Voiture.Reglages.ABS": "3", EM + "Voiture.Reglages.Carto": "120 kW", EM + "Profils.Actif": "Sec", EM + "Voiture.Reglages.Repartition": "54,2",
-          FMT + "Pit.VE.Percent": "85", FMT + "Deck.Ratio": "0,84", FMT + "Deck.FLPRESS": "131", FMT + "Pit.Driver.Short": "N. Boul.",
-          FMT + "Pit.Tyre.FL.Name": "GARDER", FMT + "Pit.Tyre.FR.Name": "GARDER", FMT + "Pit.Tyre.RL.Name": "GARDER", FMT + "Pit.Tyre.RR.Name": "GARDER",
-          FMT + "Pit.Tyres.Name": "GARDER", FMT + "Deck.RWING": "P10", FMT + "Deck.GRILLE": "5", FMT + "Deck.FBRAKEDUCT": "Ouvert", FMT + "Deck.RBRAKEDUCT": "20 %"}
+          ENGINE + "Pit.VE.Percent": "85", ENGINE + "Deck.Ratio": "0,84", ENGINE + "Deck.FLPRESS": "131", ENGINE + "Pit.Driver.Short": "N. Boul.",
+          ENGINE + "Pit.Tyre.FL.Name": "GARDER", ENGINE + "Pit.Tyre.FR.Name": "GARDER", ENGINE + "Pit.Tyre.RL.Name": "GARDER", ENGINE + "Pit.Tyre.RR.Name": "GARDER",
+          ENGINE + "Pit.Tyres.Name": "GARDER", ENGINE + "Deck.RWING": "P10", ENGINE + "Deck.GRILLE": "5", ENGINE + "Deck.FBRAKEDUCT": "Ouvert", ENGINE + "Deck.RBRAKEDUCT": "20 %"}
 ON = {EM + "Profils.1.Actif", GD + "HeadlightsActive"}
 
 

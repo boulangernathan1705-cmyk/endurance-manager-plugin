@@ -51,10 +51,10 @@ const state = (over = {}) => Object.assign({
     { name: '0 lecture complète (en piste)', count: 12600, avg: 0.116, min: 0.012, p50: 0.081, p90: 0.2, p95: 0.24, p99: 0.48, max: 11.06 },
     { name: '8 écran · total · diagnostic · bb=1 + diagnostic détaillé', count: 120, avg: 41.2, min: 3.1, p50: 33.4, p90: 70.2, p95: 88.4, p99: 150.2, max: 193.6 },
     { name: '8a écran · construire l\'état · léger + commandes sans la liste', count: 266, avg: 3.2, min: 1.1, p50: 2.9, p90: 5, p95: 6.1, p99: 9.8, max: 12.4 },
-    { name: '9a commandes FMT · attente du fil de SimHub', count: 120, avg: 21.3, min: 0.4, p50: 18.2, p90: 50, p95: 61.5, p99: 151.2, max: 193.6 },
+    { name: '9a commandes EM · attente du fil de SimHub', count: 120, avg: 21.3, min: 0.4, p50: 18.2, p90: 50, p95: 61.5, p99: 151.2, max: 193.6 },
     { name: '13 API LMU · temps de réponse', count: 431, avg: 2.1, min: 0.6, p50: 1.4, p90: 3.9, p95: 5.2, p99: 12.5, max: 31 }] },
   benchmark:{phase:'idle',scenarios:[{id:'A',name:'Accueil',seconds:120,game:'LMU fermé',instructions:'Ouvre Accueil'},{id:'D',name:'Mur des stands',seconds:300,game:'LMU en piste',instructions:'Ouvre le mur pilote'}],history:[]},
-  site: { state: 'ok', title: 'Connecté', detail: 'Max · FMT · endurance-manager.app · dernier envoi à 20:58', linked: true, verified: true, status: 'ok', checkedAt: '21:00', origin: 'https://endurance-manager.app' },
+  site: { state: 'ok', title: 'Connecté', detail: 'Max · Équipe EM · endurance-manager.app · dernier envoi à 20:58', linked: true, verified: true, status: 'ok', checkedAt: '21:00', origin: 'https://endurance-manager.app' },
   game: { state: 'idle', title: 'Ouvert', detail: 'Au menu ou au garage' },
   modules: { relais: true, profils: true, bb: true, mur: true, memo: true, equipe: true, dev: true },
   displays: { config: [], monitors: [{id:'DISPLAY1',number:1,primary:true,width:3440,height:1440,x:0,y:0},{id:'DISPLAY2',number:2,primary:false,width:1280,height:750,x:3440,y:0}], tools: ['wall','rotary','rotary1','rotary2','rotary3','rotary4'].map(id=>({id,available:id==='wall'||id==='rotary',running:false,wanted:false,error:null})) },
@@ -369,11 +369,11 @@ try {
   current.developerBuild=true;
   current.pitReferences=[{id:'lemans.24h',circuit:'Le Mans',layout:'24 Heures',pack:'Jeu de base'},{id:'spa.wec',circuit:'Spa',layout:'WEC',pack:'Jeu de base'},{id:'spa.elms',circuit:'Spa',layout:'ELMS',pack:'Jeu de base'}];
   current.pitAliases={'Le Mans|13626':'lemans.24h'};
-  current.pitLayouts={active:'Le Mans|13626',layouts:[{key:'Le Mans|13626',track:'Le Mans',length:13626,entries:12,exits:9,sessions:1,cars:3,maps:1,families:[{name:'Hypercar',entries:7,exits:6}],humanEntries:2,humanExits:1},{key:'Le Mans|4000',track:'Le Mans',length:4000,entries:50,exits:50,countsReady:true,families:[]},{key:'Spa|7004',track:'Spa',length:7004,validated:true,families:[]}]};
+  current.pitLayouts={active:'Le Mans|13626',targets:{passages:20,family:5,sessions:2,human:1,agreement:95,tolerance:5,diagnostic:50},layouts:[{key:'Le Mans|13626',track:'Le Mans',length:13626,entries:12,exits:9,sessions:1,cars:3,maps:1,families:[{name:'Hypercar',entries:7,exits:6}],humanEntries:2,humanExits:1},{key:'Le Mans|4000',track:'Le Mans',length:4000,entries:20,exits:20,countsReady:true,families:[]},{key:'Spa|7004',track:'Spa',length:7004,validated:true,families:[]}]};
   await page.goto(at('diagnostic'));await page.waitForSelector('[data-developer]');await page.click('[data-developer]');
   await page.click('#nav [data-go="collecte"]');await page.waitForSelector('[data-pit-layout]');
   check(await page.locator('[data-pit-layout]').count()===3&&/Validé/.test(await page.textContent('#main'))&&/À analyser/.test(await page.textContent('#main')),'collecte : toutes les configurations et états');
-  await page.locator('[data-pit-layout]').first().click();check(/Hypercar/.test(await page.textContent('#main'))&&/38 entrées/.test(await page.textContent('#main')),'collecte : détail par famille');
+  await page.locator('[data-pit-layout]').first().click();check(/Hypercar/.test(await page.textContent('#main'))&&/8 entrées/.test(await page.textContent('#main'))&&/11 sorties/.test(await page.textContent('#main'))&&/7\s*\/\s*5/.test(await page.textContent('#main')),'collecte : détail par famille');
   check(await page.locator('[data-pit-circuit]').count()===2,'collecte : inventaire distinct des observations');
   await page.locator('[data-pit-circuit="Spa"]').click();check(/Non identifiée/.test(await page.textContent('#main')),'collecte : tracé jamais associé visible');
   check(await page.locator('#pit-alias-choice option').count()===4,'collecte : association explicite, aucun nom déduit');

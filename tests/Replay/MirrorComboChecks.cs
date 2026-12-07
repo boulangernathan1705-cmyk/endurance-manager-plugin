@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using FmtCompanion;
+using EnduranceManager.Commands;
 namespace EnduranceManager.SimHub.Replay
 {
     static class MirrorComboChecks
@@ -19,6 +19,13 @@ namespace EnduranceManager.SimHub.Replay
               &&ComboRules.SeatRole(seat,Button,reused)=="pilot";
             routes[seat.Role]=7;ok &= ComboRules.SeatRole(seat,Button,reused)==seat.Role;
             routes.Clear();ok &= ComboRules.SeatRole(seat,Button,reused)==null;
+            // The catalogue is a description of the current routing, not a proof of mirror movement.
+            string trace=ComboRules.AttemptSummary(left,"EM - Poste - Siège haut (Bridge)",1,2,true,420);
+            ok &= trace.Contains("Ctrl + Siège haut")&&trace.Contains("(Bridge)")&&trace.Contains("impulsions 2")
+                &&trace.Contains("accepté par Windows")&&trace.Contains("420 ms");
+            string missing=ComboRules.AttemptSummary(right,null,0,0,true,0);
+            ok &= missing.Contains("Alt + Siège haut")&&missing.Contains("sortie non atteinte")&&missing.Contains("sans objet");
+            ok &= ComboRules.AttemptSummary(left,"pilot",1,1,false,120).Contains("non confirmé");
             var q=new ComboRules.Queue();
             ok &= q.Add(left,0,0)==null&&q.Add(left,0,0)=="déjà appuyé";
             var a=q.Next();ok &= a.Held&&q.Add(right,0,0)==null;

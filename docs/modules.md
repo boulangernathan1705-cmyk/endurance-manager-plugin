@@ -9,10 +9,10 @@ du site). Deux groupes, noms choisis par Nathan le 19/11/2026 :
 | --- | --- | --- | --- |
 | **Overlay relais** | Après chaque tour : temps, énergie (ou carburant) et usure des pneus face à la cible. Overlays Dash Studio « Bandeau » et « Colonne ». | `Practice.cs`, `Dashes.cs` | `Overlays` (activé) |
 | **Réglages voiture en course** | Profils perso de black box (Sec, Inter, Pluie) par voiture, appliqués en une touche. | `Profiles.cs`, `ProfilesControl.cs` | `Profiles` (coupé) |
-| **Black box sur boutons** | FMT companion 0.5 tel quel, livré dans la DLL du plugin : black box et menu des stands sur boutons (volant, Stream Deck). Dash « Black box » : la page « Arrêt aux stands » du jeu sur l'écran du volant (VoCore).  Menu « Mes boutons » en bas de sa page : Repartir de zéro, Restaurer, Retirer les touches FMT. | `Companion.cs`, `BlackBoxDash.cs`, `Repartir.cs`, `Nettoyage.cs` | `Companion` (coupé pour un nouveau pilote, activé si sa DLL était déjà là) |
-| **Mur des stands** | Le mur de sa propre voiture dans SimHub (dash « Endurance Manager · Mur », 2560 × 1440), sans le site. | `Wall.cs`, `WallDash.cs`, `WallProperties.cs`, `LocalRoom.cs` | `Wall` (coupé) |
+| **Black box sur boutons** | Moteur de commandes (ancien compagnon 0.5 intégré), livré dans la DLL du plugin : black box et menu des stands sur boutons (volant, Stream Deck). Dash « Black box » : la page « Arrêt aux stands » du jeu sur l'écran du volant (VoCore).  Menu « Mes boutons » en bas de sa page : Repartir de zéro, Restaurer, Retirer les touches ajoutées. | `CommandEngine.cs`, `BlackBoxDash.cs`, `Repartir.cs`, `Nettoyage.cs` | `Commands` (ancien nom de réglage lu une fois, voir `identite-em.md` ; coupé pour un nouveau pilote, activé si le moteur était déjà là) |
+| **Mur des stands** | Le mur de sa propre voiture (page du mur : fenêtre, navigateur ou tablette), sans le site. | `Wall.cs`, `WallServer.cs`, `src/mur/`, `LocalRoom.cs` | `Wall` (coupé) |
 
-Les « chiffres de course » (propriétés façon NeoRed pour les dashs, `Course.cs`, `Telemetry.cs`, `Computed.cs`) ne
+Les « chiffres de course » (propriétés `Course.*` pour les dashs, `Course.cs`, `Telemetry.cs`, `Computed.cs`) ne
 sont plus un module : ils tournent quand Overlay relais ou Mur des stands est activé, et seulement si un dash les lit ou
 si la black box est affichée (`Watched.cs`) ; `Computed.cs` garde un historique (arrêts de chaque voiture) et tourne donc
 tant que l'un de ces deux modules ou le partage avec l'équipe est actif.
@@ -21,7 +21,7 @@ tant que l'un de ces deux modules ou le partage avec l'équipe est actif.
 
 | Module | Ce qu'il fait | Fichiers | Réglage |
 | --- | --- | --- | --- |
-| **Télémétrie Mémo** | Envoie les tours au site (fiches combo : une fiche par voiture + circuit, énergie, pneus, rythme, simulateur d'arrêt). | `Sync.cs`, `Live.cs`, `LmuApi.cs` | code de liaison |
+| **Télémétrie Mémo** | Envoie les tours au site (fiche mémo : une fiche par voiture + circuit, énergie, pneus, rythme, simulateur d'arrêt). | `Sync.cs`, `Live.cs`, `LmuApi.cs` | code de liaison |
 | **Mur des stands équipages** | Envoie sa voiture et le classement au site une fois par seconde : les coéquipiers suivent sur la page « Mur des stands ». | `LiveShare.cs` | `Share` (activé) |
 | **Aide au développement** | Journal léger (erreurs, appuis, états) et bouton « Signaler un problème », envoyés au site. Optionnel. | `Report.cs` | `Report` (coupé) |
 
@@ -31,7 +31,7 @@ tant que l'un de ces deux modules ou le partage avec l'équipe est actif.
   `http://localhost:6397`, lecture seule), `Standings.cs` (WebSocket `ws://localhost:6398`). Fiables, validés en piste.
 - Écran : `SettingsControl.cs` (onglets Général / Pour moi / Avec mon équipe), `Guide.cs` (parcours guidé au premier
   lancement), `Theme.cs` (couleurs du site).
-- `Update.cs` (mise à jour), `Tape.cs` (enregistreur de séance), `Lovely.cs` (fiches circuit/voiture Lovely Sim Racing).
+- `Update.cs` (mise à jour), `Tape.cs` (enregistreur de séance), `LovelyCacheCleanup.cs` (efface l'ancien cache Lovely des 0.4.x, voir `credits.md`).
 
 ## État au 22/11/2026 (version 0.1.0)
 

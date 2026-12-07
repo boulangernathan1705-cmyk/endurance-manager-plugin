@@ -236,7 +236,7 @@ namespace EnduranceManager.SimHub.Benchmark
                     if (driving) Time("mur : images voiture (LiveShare.Frame)", () => live.Frame(s));
                     if (driving && tick % 10 == 0)
                     {
-                        Time("chiffres de course (Course.Update)", () => course.Update(buffer, s, recorder.Current, api.Service, menu, game, api.Refuel, null, null));
+                        Time("chiffres de course (Course.Update)", () => course.Update(buffer, s, recorder.Current, api.Service, menu, game, api.Refuel, null));
                         LiveShare.Snapshot shared=null;
                         Time("mur équipage : message (LiveShare)", () =>
                         {
@@ -253,7 +253,6 @@ namespace EnduranceManager.SimHub.Benchmark
                         });
                         Time("propriétés télémétrie", () => { foreach (var (_, get) in Telemetry.Properties) get(s); });
                         Time("propriétés chiffres de course", () => { foreach (var (_, get) in Course.Properties) get(course.View); });
-                        Time("propriétés mur", () => { foreach (var (_, get) in WallProperties.All) get(wall.View); });
                     }
                     else if (driving) Time("mur local : entrées", () => wall.Inputs(s.Speed, s.Throttle * 100, s.BrakePedal * 100, s.Steer * 100, s.Gear));
                     if (driving && s.InPits && s.Speed < 1 && tick % 300 == 0) Time("API LMU : stand (LmuApi.Read)", () => api.Read(s.FrontCompound));

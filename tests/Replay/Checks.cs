@@ -1,4 +1,4 @@
-// Les tests : pour chaque séance de fixtures/, la mémoire de LMU refaite (Synth), rejouée dans le plugin (Replayer),
+﻿// Les tests : pour chaque séance de fixtures/, la mémoire de LMU refaite (Synth), rejouée dans le plugin (Replayer),
 // puis comparée à ce que le plugin avait vraiment envoyé ce jour-là : mêmes tours, mêmes arrêts, mêmes chiffres.
 // Ensuite le mur : les messages du plugin passent par le salon (room-bridge.mjs, le code du site) et arrivent au mur
 // dans SimHub (Wall), dont on vérifie les cases.
@@ -143,7 +143,6 @@ namespace EnduranceManager.SimHub.Replay
             var names = PluginPropertyNames.All;
             var all = Telemetry.Properties.Select(p => p.Name)
                 .Concat(Course.Properties.Select(p => p.Name))
-                .Concat(WallProperties.All.Select(p => p.Name))
                 .Concat(new BlackBoxPages(new BlackBox()).Properties().Select(p => p.name))
                 .Concat(SessionReview.Properties.Select(p => p.Name)).Concat(names.Keys).Concat(names.Values).ToArray();
             bool ok = names.Count == 150
@@ -162,12 +161,12 @@ namespace EnduranceManager.SimHub.Replay
             var all = props.ToDictionary(p => p.Name, p => p.Get, StringComparer.OrdinalIgnoreCase);
             var view = new CourseView { AeroDamage = 273.4, AeroDamageRaw = 2.734, FuelAvg5 = 0, VeAvg5 = 4.2 };
             bool ok = all.Count == props.Length
-                && props.Count(p => p.Name.StartsWith("Course.", StringComparison.Ordinal)) == 316
+                && props.Length == 308 && props.All(p => p.Name.StartsWith("Course.", StringComparison.Ordinal))
                 && Equals(all["Course.Degats.Aerodynamique.ValeurAPI"](view), 2.734)
                 && Equals(all["Course.Degats.Aerodynamique.ValeurHistoriqueX100"](view), 273.4)
                 && all["Course.Degats.Aerodynamique.ValeurAPI"](new CourseView()) == null
                 && Equals(all["Course.Energie.Carburant.ConsommationMoyenne5Tours_L"](view), 0.0)
-                && Equals(all["Course.Energie.VE.ConsommationMoyenne5Tours_Pct"](view), all["Energy.VE.FractionPerLap_%"](view));
+                && Equals(all["Course.Energie.VE.ConsommationMoyenne5Tours_Pct"](view), 4.2);
             view.SuspensionDamageRaw[1] = 0.222907364;
             ok &= Equals(all["Course.Degats.Suspension.AVD.ValeurAPI"](view), 0.222907364)
                 && all["Course.Degats.Suspension.AVG.ValeurAPI"](view) == null;
@@ -177,16 +176,11 @@ namespace EnduranceManager.SimHub.Replay
 
         static bool DisplayPropertyNames()
         {
-            var wall = WallProperties.All;
             var blackBox = new BlackBoxPages(new BlackBox()).Properties().ToArray();
-            var legacyWall = wall.Where(p => p.Name.StartsWith("Mur.", StringComparison.Ordinal)).ToArray();
-            var aliasesWall = wall.Where(p => p.Name.StartsWith("Affichage.Mur.", StringComparison.Ordinal)).ToArray();
             var legacyBox = blackBox.Where(p => p.name.StartsWith("BlackBox.", StringComparison.Ordinal)).ToArray();
             var aliasesBox = blackBox.Where(p => p.name.StartsWith("Affichage.BlackBox.", StringComparison.Ordinal)).ToArray();
-            bool ok = wall.Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() == wall.Length
-                && blackBox.Select(p => p.name).Distinct(StringComparer.OrdinalIgnoreCase).Count() == blackBox.Length
-                && legacyWall.Length == aliasesWall.Length && legacyBox.Length == aliasesBox.Length
-                && legacyWall.All(p => aliasesWall.Count(a => ReferenceEquals(a.Get, p.Get)) == 1)
+            bool ok = blackBox.Select(p => p.name).Distinct(StringComparer.OrdinalIgnoreCase).Count() == blackBox.Length
+                && legacyBox.Length == aliasesBox.Length
                 && legacyBox.All(p => aliasesBox.Count(a => ReferenceEquals(a.get, p.get)) == 1);
             Console.WriteLine(ok ? "OK nomenclature affichage" : "ÉCHEC nomenclature affichage");
             return ok;
@@ -221,7 +215,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & BlackBoxReferenceChecks.Run() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitCaptureChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run();
+            bool allOk = CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & BlackBoxReferenceChecks.Run() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitCaptureChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run() & MigrationChecks.Run() & IndependenceChecks.Run() & LmuGuardChecks.Run();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);
@@ -232,9 +226,11 @@ namespace EnduranceManager.SimHub.Replay
                 var service = f.Service?.ToObject<ServiceTimes>();
                 var run = Replayer.Run(tape, service, outDir, f.File);
                 foreach (var e in run.Errors) report.Is(false, "Erreur dans le plugin : " + e);
+                report.Is(run.Lmu.Rejected == 0, "lectures refusées par la garde LMU : " + run.Lmu.Rejected + " " + run.Lmu.Reason);
                 Session(f, run, report);
                 Computed(f, run, report);
                 Wall(f, run, outDir, report);
+                CourseValues(file, run, report);
                 Console.WriteLine($"{(report.Failures.Count == 0 ? "OK   " : "ÉCHEC")} {f.Name} : {report.Passed} vérifications, {report.Failures.Count} écart(s), {run.Frames} lectures, {watch.Elapsed.TotalSeconds:0.0} s");
                 foreach (var failure in report.Failures.Take(40)) Console.WriteLine("      " + failure);
                 if (report.Failures.Count > 40) Console.WriteLine($"      … et {report.Failures.Count - 40} autres");
@@ -243,12 +239,40 @@ namespace EnduranceManager.SimHub.Replay
             return allOk;
         }
 
-        sealed class DeckPitTransport : FmtCompanion.IPitTransport
+        // The race figures (Course.*) over the whole replay, compared with the fingerprints recorded before the 0.5 clean-up
+        // (NeoRed names removed): same names, same values, once a second. EM_EMPREINTES=1 writes them again (only after
+        // a change of values that is wanted and checked).
+        // Removed on purpose since (lines taken out of the files by hand, nothing else rewritten): the 8 names fed by Lovely's
+        // sheets (IndependenceChecks.RetiredCourseNames, docs/credits.md), 316 → 308.
+        static void CourseValues(string fixture, Run run, Report report)
         {
-            public FmtCompanion.PitMenu Menu;
+            string name = Path.GetFileNameWithoutExtension(fixture) + ".course.json";
+            string file = Path.Combine(AppContext.BaseDirectory, "empreintes", name);
+            if (Environment.GetEnvironmentVariable("EM_EMPREINTES") == "1")
+            {
+                // Written into the sources (tests/Replay/empreintes), to be committed.
+                var dir = new DirectoryInfo(AppContext.BaseDirectory);
+                while (dir != null && !File.Exists(Path.Combine(dir.FullName, "Replay.csproj"))) dir = dir.Parent;
+                file = Path.Combine(dir?.FullName ?? AppContext.BaseDirectory, "empreintes", name);
+            }
+            var now = run.CourseValues.ToDictionary(p => p.Key, p => Convert.ToBase64String(p.Value.GetHashAndReset()), StringComparer.Ordinal);
+            if (Environment.GetEnvironmentVariable("EM_EMPREINTES") == "1" || !File.Exists(file))
+            {
+                File.WriteAllText(file, JsonConvert.SerializeObject(new SortedDictionary<string, string>(now, StringComparer.Ordinal), Formatting.Indented) + "\n");
+                report.Is(Environment.GetEnvironmentVariable("EM_EMPREINTES") == "1", "empreintes des chiffres de course absentes : écrites dans " + Path.GetFileName(file));
+                return;
+            }
+            var before = JsonConvert.DeserializeObject<Dictionary<string, string>>(File.ReadAllText(file));
+            report.Is(now.Count == before.Count && before.Keys.All(now.ContainsKey), "chiffres de course : mêmes noms (" + now.Count + " / " + before.Count + ")");
+            foreach (var p in before) report.Is(now.TryGetValue(p.Key, out var h) && h == p.Value, "chiffres de course : mêmes valeurs pour " + p.Key);
+        }
+
+        sealed class DeckPitTransport : EnduranceManager.Commands.IPitTransport
+        {
+            public EnduranceManager.Commands.PitMenu Menu;
             public int Writes;
-            public Task<FmtCompanion.PitMenu> Read(CancellationToken ct) => Task.FromResult(Menu.Copy());
-            public Task Write(FmtCompanion.PitMenu menu, CancellationToken ct)
+            public Task<EnduranceManager.Commands.PitMenu> Read(CancellationToken ct) => Task.FromResult(Menu.Copy());
+            public Task Write(EnduranceManager.Commands.PitMenu menu, CancellationToken ct)
             {
                 Menu = menu.Copy();
                 Interlocked.Increment(ref Writes);
@@ -263,15 +287,15 @@ namespace EnduranceManager.SimHub.Replay
                 new JObject { ["name"] = "DRIVER:", ["currentSetting"] = 0, ["settings"] = new JArray("Pilote solo") },
                 new JObject { ["name"] = "VIRTUAL ENERGY:", ["currentSetting"] = 100,
                     ["settings"] = new JArray(Enumerable.Range(0, 101).Select(n => n + "%")) });
-            var menu = new FmtCompanion.PitMenu(rows.ToString());
-            var commands = FmtCompanion.Commands.Create().ToDictionary(c => c.Name);
+            var menu = new EnduranceManager.Commands.PitMenu(rows.ToString());
+            var commands = EnduranceManager.Commands.PitCommands.Create().ToDictionary(c => c.Name);
             var before = menu.Copy();
             commands["Driver.Cycle"].Apply(menu);
             bool ok = menu.SameSettings(before);
-            ok &= FmtCompanion.PitService.RefuelRepeatSteps(TimeSpan.FromMilliseconds(299)) == 1
-                && FmtCompanion.PitService.RefuelRepeatSteps(TimeSpan.FromMilliseconds(300)) == 5
-                && FmtCompanion.PitService.RefuelRepeatSteps(TimeSpan.FromSeconds(1)) == 10
-                && FmtCompanion.PitService.RefuelRepeatSteps(TimeSpan.FromSeconds(2)) == 25;
+            ok &= EnduranceManager.Commands.PitService.RefuelRepeatSteps(TimeSpan.FromMilliseconds(299)) == 1
+                && EnduranceManager.Commands.PitService.RefuelRepeatSteps(TimeSpan.FromMilliseconds(300)) == 5
+                && EnduranceManager.Commands.PitService.RefuelRepeatSteps(TimeSpan.FromSeconds(1)) == 10
+                && EnduranceManager.Commands.PitService.RefuelRepeatSteps(TimeSpan.FromSeconds(2)) == 25;
             var full = before.Copy();
             full.Step("VIRTUAL ENERGY:", -25);
             ok &= full.Value("VIRTUAL ENERGY:") == "75%";
@@ -284,7 +308,7 @@ namespace EnduranceManager.SimHub.Replay
             menu.Step("VIRTUAL ENERGY:", -200);
             ok &= menu.Value("VIRTUAL ENERGY:") == "0%";
             var transport = new DeckPitTransport { Menu = before.Copy() };
-            using (var service = new FmtCompanion.PitService(transport))
+            using (var service = new EnduranceManager.Commands.PitService(transport))
             {
                 service.EnableWrites(true);
                 service.Execute(commands["Driver.Cycle"], CancellationToken.None, 1).GetAwaiter().GetResult();
@@ -415,10 +439,10 @@ namespace EnduranceManager.SimHub.Replay
                 && Telemetry.Cartography(new Sample { MotorMap = 5, MotorMapMax = 5, MotorState = 3 }) == "50 kW"
                 && Telemetry.Cartography(new Sample { MotorMap = 0, MotorMapMax = 1 }) == "SAFETY CAR"
                 && Telemetry.Cartography(new Sample { MotorMap = 1, MotorMapMax = 1 }) == "COURSE";
-            ok &= FmtCompanion.StopGoDisplay.Laps("YES (3)") == 3
-                && FmtCompanion.StopGoDisplay.Laps("NON (1 tour)") == 1
-                && FmtCompanion.StopGoDisplay.Laps("YES (10 seconds)") == -1
-                && FmtCompanion.StopGoDisplay.Laps("NO") == -1;
+            ok &= EnduranceManager.Commands.StopGoDisplay.Laps("YES (3)") == 3
+                && EnduranceManager.Commands.StopGoDisplay.Laps("NON (1 tour)") == 1
+                && EnduranceManager.Commands.StopGoDisplay.Laps("YES (10 seconds)") == -1
+                && EnduranceManager.Commands.StopGoDisplay.Laps("NO") == -1;
             Console.WriteLine((ok ? "OK    " : "ÉCHEC ") + "Stream Deck : délai natif, estimation prudente, cartographies");
             return ok;
         }
@@ -479,7 +503,7 @@ namespace EnduranceManager.SimHub.Replay
             return ok;
         }
 
-        // The profiles' FMT adapter must preserve null as success, not treat it as a missing companion.
+        // The profiles' engine adapter must preserve null as success, not treat it as a missing engine.
         static bool ProfileCommands()
         {
             int tc = 6, calls = 0;
@@ -493,9 +517,9 @@ namespace EnduranceManager.SimHub.Replay
             while (tc > 2 && calls < 4)
                 if (ProfileCommand.Send(send, "TC.Previous") != null) break;
             bool ok = tc == 2 && calls == 4
-                && ProfileCommand.Send(null, "TC.Previous") == "FMT companion absent"
+                && ProfileCommand.Send(null, "TC.Previous") == "moteur de commandes absent"
                 && ProfileCommand.Send(_ => "Control Mapper pas prêt", "TC.Previous") == "Control Mapper pas prêt";
-            Console.WriteLine((ok ? "OK    " : "ÉCHEC ") + "Profils : succès FMT, quatre commandes successives, erreurs conservées");
+            Console.WriteLine((ok ? "OK    " : "ÉCHEC ") + "Profils : succès du moteur, quatre commandes successives, erreurs conservées");
             return ok;
         }
 
@@ -594,7 +618,7 @@ namespace EnduranceManager.SimHub.Replay
             Is((string)PV("BlackBox.3.Nom") == "Niveau de recharge" && (string)PV("BlackBox.4.Nom") == "", "Électronique : seulement les réglages de la voiture");
             pages.Move(1); pages.Change(1); pages.Change(-1);
             System.Threading.Thread.Sleep(300);
-            Is(sent.SequenceEqual(new[] { "Bias.Forward", "Bias.Rearward" }), "Électronique : − + passent par les commandes de FMT companion");
+            Is(sent.SequenceEqual(new[] { "Bias.Forward", "Bias.Rearward" }), "Électronique : − + passent par le moteur de commandes");
             pages.Turn(-1);
             Is((string)PV("BlackBox.1.Nom") == "◂ ▸  Virtual Energy" && (string)PV("BlackBox.1.Valeur") == "80%", "Carburant : Virtual Energy d'abord");
             Is((string)PV("BlackBox.4.Nom") == "Pousser" && (string)PV("BlackBox.4.C1") == "16.0" && (string)PV("BlackBox.4.C2") == "32 mins" && (string)PV("BlackBox.4.C3") == "5.00%", "Carburant : pousser");
@@ -658,7 +682,7 @@ namespace EnduranceManager.SimHub.Replay
             return true;
         }
 
-        // What the plugin sends to the fiches combo: the same laps and stops as the day the session was driven.
+        // What the plugin sends to the fiche mémo: the same laps and stops as the day the session was driven.
         static void Session(Fixture f, Run run, Report r)
         {
             r.Is(run.Sessions.Count == 1, $"Une séance attendue, {run.Sessions.Count} obtenue(s)");
@@ -751,7 +775,7 @@ namespace EnduranceManager.SimHub.Replay
                 {
                     // The wall halfway through the session too, car on track (for the picture, dash-render.mjs).
                     if (index++ == lines.Length / 2)
-                        File.WriteAllText(Path.Combine(outDir, f.File + ".mur-milieu.json"), JsonConvert.SerializeObject(WallProperties.All.ToDictionary(x => x.Name, x => x.Get(wall.View)), Formatting.Indented));
+                        File.WriteAllText(Path.Combine(outDir, f.File + ".mur-milieu.json"), JsonConvert.SerializeObject(WallFields.All.ToDictionary(x => x.Name, x => x.Get(wall.View)), Formatting.Indented));
                     var item = JObject.Parse(line);
                     now = (long)item["at"];
                     bool whole = wall.Hear((string)item["message"]);
@@ -759,7 +783,7 @@ namespace EnduranceManager.SimHub.Replay
                     if (wall.LastError != null && errors++ < 5) r.Is(false, "Mur : " + wall.LastError.GetType().Name + " " + wall.LastError.Message + " " + wall.LastError.StackTrace?.Split('\n').FirstOrDefault()?.Trim());
                 }
                 var v = wall.View;
-                File.WriteAllText(Path.Combine(outDir, f.File + ".mur.json"), JsonConvert.SerializeObject(WallProperties.All.ToDictionary(x => x.Name, x => x.Get(v)), Formatting.Indented));
+                File.WriteAllText(Path.Combine(outDir, f.File + ".mur.json"), JsonConvert.SerializeObject(WallFields.All.ToDictionary(x => x.Name, x => x.Get(v)), Formatting.Indented));
                 r.Is(v.Live, $"Mur : pas « en direct » ({v.Status})");
                 r.Is(v.Track == f.Track, $"Mur : circuit « {v.Track} »");
                 r.Is(v.Class != null, "Mur : catégorie vide");
@@ -770,9 +794,9 @@ namespace EnduranceManager.SimHub.Replay
                 r.Is(v.Standing.Count(x => x.Visible && x.Us) == 1, "Mur : notre voiture absente du classement");
                 // The mur des stands on the PC alone (LocalRoom) shows the same as through the site's room, inputs aside
                 // (the room passes our car's frames ten times a second, the PC its reading of the moment).
-                var viaSite = WallProperties.All.ToDictionary(x => x.Name, x => JsonConvert.SerializeObject(x.Get(v)));
-                var solo = WallProperties.All.ToDictionary(x => x.Name, x => JsonConvert.SerializeObject(x.Get(run.Solo.View)));
-                File.WriteAllText(Path.Combine(outDir, f.File + ".mur-solo.json"), JsonConvert.SerializeObject(WallProperties.All.ToDictionary(x => x.Name, x => x.Get(run.Solo.View)), Formatting.Indented));
+                var viaSite = WallFields.All.ToDictionary(x => x.Name, x => JsonConvert.SerializeObject(x.Get(v)));
+                var solo = WallFields.All.ToDictionary(x => x.Name, x => JsonConvert.SerializeObject(x.Get(run.Solo.View)));
+                File.WriteAllText(Path.Combine(outDir, f.File + ".mur-solo.json"), JsonConvert.SerializeObject(WallFields.All.ToDictionary(x => x.Name, x => x.Get(run.Solo.View)), Formatting.Indented));
                 var differ = viaSite.Keys.Where(k => viaSite[k] != solo[k] && !Inputs.Any(k.Contains)).ToList();
                 r.Is(differ.Count == 0, "Mur solo différent du mur par le site : " + string.Join(", ", differ.Take(8).Select(k => $"{k} {solo[k]} au lieu de {viaSite[k]}")));
                 // The mur's page (WallServer.cs) answers /vue with this wall, as the window and a tablet read it.

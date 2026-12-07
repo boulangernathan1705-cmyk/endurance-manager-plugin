@@ -1,6 +1,6 @@
-# Plugin SimHub · Fiches combo
+# Plugin SimHub · Télémétrie Mémo (envoi des séances)
 
-Envoie les séances Le Mans Ultimate d'un pilote aux fiches combo de son équipe (module privé « combos »,
+Envoie les séances Le Mans Ultimate d'un pilote à la fiche mémo de son équipe (module privé « combos »,
 `server/combos.mjs`). La collecte reprend l'ancien plugin retiré en v1.51 :
 
 - lit la mémoire partagée de LMU (`LMU_Data`) pendant que le pilote roule : usure, températures et pressions des
@@ -23,7 +23,7 @@ Envoie les séances Le Mans Ultimate d'un pilote aux fiches combo de son équipe
 
 - publie les chiffres des overlays d'essais et de course (`Practice.cs`, depuis la 1.4.0, en propriétés depuis la
   1.5.0) : le dernier tour (temps, énergie ou carburant, usure moyenne des 4 pneus) face à la valeur visée, et sous
-  chacun « Moi · Équipe · Meilleur » (moyennes de tous les tours comptés, le meilleur en violet), lus sur la fiche combo
+  chacun « Moi · Équipe · Meilleur » (moyennes de tous les tours comptés, le meilleur en violet), lus sur la fiche mémo
   (`/api/combos/plugin/sheet`, au début de chaque séance puis toutes les 3 minutes) et complétés par les tours de la
   séance en cours, comptés avec les règles de la fiche. Énergie visée : 100 % / tours par relais (carburant : réservoir
   / tours par relais). Temps et usure visés : w × ma moyenne + (1 − w) × moyenne de l'équipe, avec w = mes tours comptés
@@ -43,6 +43,9 @@ Envoie les séances Le Mans Ultimate d'un pilote aux fiches combo de son équipe
   propriétés publiées ne changent pas : les données de l'équipe continuent d'alimenter le rythme et l'usure visés.
   Un overlay modifié dans Dash Studio n'est plus réécrit.
 
+- **Depuis la 0.5, ces chiffres ne sont publiés que sous les noms Endurance Manager (`EnduranceManagerPlugin.Course.…`)** :
+  les noms NeoRed cités ci-dessous (historique) ne sont plus publiés, le convertisseur de dash est retiré (`docs/neored.md`).
+
 - publie, depuis la 2.0.0, les chiffres de course qu'un dash LMU prend d'habitude au plugin NeoRed (`Course.cs`), sous
   les mêmes noms que lui avec notre préfixe (`EnduranceManagerPlugin.Energy.VE.Current_%`…) : énergie et carburant
   (dernier tour, moyenne des 5 derniers, tours restants, besoin jusqu'à l'arrivée, à remettre, avec un tour de marge),
@@ -50,8 +53,7 @@ Envoie les séances Le Mans Ultimate d'un pilote aux fiches combo de son équipe
   arrêts, pénalités, points de track limits, réglages en voiture (TC, ABS, répartition, migration, map moteur, barres),
   batterie, écarts avec les voitures autour, menu des stands tel que réglé (lu toutes les 2 s, `garage/PitMenu/receivePitMenu`), durée de
   l'arrêt qu'il demande (temps de service du jeu : les travaux faits pendant le ravitaillement se chevauchent, les
-  autres s'ajoutent), pneus, freins, état de la voiture et météo. `Convertir un dash NeoRed.ps1` passe un dash de
-  NeoRed à ces propriétés et liste celles qu'il lit encore sur NeoRed. Les réponses de l'API du jeu pas encore lues
+  autres s'ajoutent), pneus, freins, état de la voiture et météo. Les réponses de l'API du jeu pas encore lues
   (estimation d'arrêt, état de la voiture, prévision météo…) sont gardées une fois par lancement de SimHub dans
   `%LOCALAPPDATA%\EnduranceManager\Combos\api`, pour en connaître le format exact.
 
@@ -63,10 +65,7 @@ Envoie les séances Le Mans Ultimate d'un pilote aux fiches combo de son équipe
   (chiffres, textes, type de pneu, pressions en kPa, bar et psi). `GameInfos.PitState` est le texte du jeu (`EXITING`…).
 - reprend, depuis la 2.2.0, tous les noms de NeoRed qu'un dash lit : pénalités par type et statut d'arrivée
   (`Race.Player.*`, `GameInfos.isDNF`/`isDQ`), lus sur le classement en direct du jeu (`Standings.cs`, WebSocket
-  `localhost:6398`, son propre fil, une réponse toutes les 2 s) ; virage en cours, nombre de virages, temps de
-  drive-through, de stop-and-go et d'arrêt (`Track.*`) et régime de passage du rapport engagé (`Redline.PerGear`), pris
-  dans les fiches circuit et voiture de Lovely sur GitHub (`Lovely.cs`, téléchargées une fois, gardées dans
-  `Combos\lovely`) ; pression de frein, mélange et régénération du réglage (`Extended.VM_*`, écran de setup lu une
+  `localhost:6398`, son propre fil, une réponse toutes les 2 s) ; pression de frein, mélange et régénération du réglage (`Extended.VM_*`, écran de setup lu une
   fois par séance voiture arrêtée) ; ligne stop-and-go du menu (`Pit.StopAndGo`) et les anciens noms (`FuelRatio`,
   `Energy.Fuel.LiterPerLap`, `PitMenu.ReplaceBrakes`). `Pit.StopLength` est désormais, comme chez NeoRed, la durée
   de l'arrêt réglé selon le jeu.
@@ -111,14 +110,14 @@ Envoie les séances Le Mans Ultimate d'un pilote aux fiches combo de son équipe
 - affiche le mur des stands dans SimHub, en solo depuis la 2.6.0 : module « Mur des stands » (coupé par défaut) → une fois
   par seconde, la photo du jeu que le site recevrait (`LiveShare.Local`) passe par le salon refait sur le PC
   (`LocalRoom.cs`, les règles de `shared/live.mjs`), sans le site ; le rejeu vérifie que ce mur est case pour case celui
-  qu'on obtient par le salon du site (sauf les entrées). Il publie chaque case du mur en propriétés `EnduranceManagerPlugin.Mur.*` (`WallProperties.cs`). Le dash « Endurance Manager · Mur »
-  (2560 × 1440, `WallDash.cs`, installé avec les overlays) les affiche : classement de notre catégorie, pneus et dégâts,
+  qu'on obtient par le salon du site (sauf les entrées). Depuis la 0.4.6 il s'affiche dans la page du mur (`src/mur/`, `WallServer.cs`) ;
+  l'ancien dash Dash Studio « Endurance Manager · Mur » et ses propriétés `Mur.*` sont retirés en 0.5. Il montre : classement de notre catégorie, pneus et dégâts,
   réglages, bande du rythme, piste à plat centrée sur notre voiture, relatif, énergie et carburant, entrées. Une alerte
   fait clignoter le cadre concerné, rien ne masque le reste.
 
 - est organisé, depuis la 2.6.0, en modules que chaque pilote active ou non, un onglet chacun sur l'écran du plugin
   (noms choisis par Nathan le 19/11/2026). Pour moi, SimHub seul : Overlay relais (`Overlays`), Réglages voiture en course
-  (`Profiles`, coupé par défaut), Black box sur boutons (FMT companion, `Companion`), Mur des stands (`Wall`). Avec mon
+  (`Profiles`, coupé par défaut), Black box sur boutons (moteur de commandes, réglage `Commands`), Mur des stands (`Wall`). Avec mon
   équipe, par le site : Relier au site (le code), Télémétrie Mémo (`Enabled`), Mur des stands équipages (`Share`), Aide au
   développement (`Report`). Le site n'est utilisé que si un module d'équipe est coché (`TeamOn`). Les chiffres de course
   (`Course.cs`) n'ont plus d'interrupteur : ils tournent avec l'Overlay relais ou le Mur des stands. Au premier lancement,
@@ -129,7 +128,7 @@ Envoie les séances Le Mans Ultimate d'un pilote aux fiches combo de son équipe
   12-100 %), renommables. Une action par profil (`Profil1` … `Profil6`, Contrôles et
   événements) : appui court = appliquer, appui de 2 s = mémoriser l'état actuel. En roulant (TC, coupure, slip, ABS,
   répartition, migration, carto, barres) le plugin appuie sur les rôles du Control Mapper trouvés tout seuls
-  (ceux de FMT companion « FMT - … » d'abord, sinon « TC + »… du pilote ; `Profiles.Find`, `StartStopRole`, sortie vJoy ou bridge USB) et relit la mémoire du jeu après chaque appui ;
+  (ceux du moteur « EM - … » d'abord, sinon « TC + »… du pilote ; `Profiles.Find`, `StartStopRole`, sortie vJoy ou bridge USB) et relit la mémoire du jeu après chaque appui ;
   le menu des stands est écrit par l'API du jeu (`garage/PitMenu/loadPitMenu`, menu entier renvoyé puis relu), lignes
   dégâts et pilote non appliquées par défaut. Rien d'automatique : propriétés `Profils.Actif`, `Applique`, `NonActif`,
   `Meteo`, `AChanger`, `Humidite`, `Message`, `Profils.1.Nom` … `6.Nom` pour les dashs. La régén ne se lit pas en
@@ -143,8 +142,7 @@ les fichiers de résultats XML.
 - Rien dans la boucle de SimHub (`DataUpdate` est vide) : la lecture tourne sur son propre fil, en priorité basse,
   dix fois par seconde, et dort le reste du temps. Chaque lecture est une seule copie de la mémoire du jeu (325 Ko).
 - Ce qu'aucun écran ne montre n'est pas calculé (`Watched.cs`, 23/11/2026) : un écran compte comme ouvert 3 s après
-  sa dernière lecture d'une propriété du plugin. Chiffres de course (`Course.cs`, classement en direct, `GameApi.cs`,
-  Lovely) : seulement si un dash les lit (avec Overlay relais ou Mur des stands actif) ou si la black box est affichée.
+  sa dernière lecture d'une propriété du plugin. Chiffres de course (`Course.cs`, classement en direct, `GameApi.cs`) : seulement si un dash les lit (avec Overlay relais ou Mur des stands actif) ou si la black box est affichée.
   Black box : pages calculées seulement dash affiché ; Relatif recalculé seulement quand le jeu publie de nouveaux écarts
   (horloge du scoring, environ 5 fois par seconde) ; menu des stands lu 2 fois par seconde seulement sur la page
   « Arrêt aux stands », toutes les 2 s sinon. Mur local : préparé seulement s'il est affiché. Partage équipe : rien
@@ -202,7 +200,7 @@ La CI « Plugin SimHub » (`.github/workflows/simhub-plugin.yml`, Windows) compi
 lance ApiCheck, rejoue les séances de test et joint la DLL (Artifacts de l'exécution).
 
 `tests/Replay` rejoue des séances dans le code du plugin, sans le jeu : `dotnet run --project tests/Replay -c Release`.
-Pour chaque séance de `tests/Replay/fixtures` (séances réelles des fiches combo), la mémoire de LMU est refaite dix
+Pour chaque séance de `tests/Replay/fixtures` (séances réelles de la fiche mémo), la mémoire de LMU est refaite dix
 fois par seconde, passe par l'enregistreur des tours, les calculs, les chiffres de course et le message du mur, puis
 par le salon du site (`tests/room-bridge.mjs`, le code de `shared/live.mjs`) jusqu'au mur dans SimHub. Le résultat est
 comparé à ce que le plugin avait vraiment envoyé. Les chiffres du dash et du mur sont écrits dans `out/`
@@ -215,13 +213,12 @@ Tout ce que le plugin lit (mémoire de LMU, réponses de son API locale, message
 
 ## Installer et tester
 
-1. Double-cliquer sur `Installer le plugin.cmd`, posé à côté de la DLL dans `bin\Release` : il ferme SimHub, copie
-   la DLL dans le dossier de SimHub (lu dans le registre), la débloque et relance SimHub. Il demande les droits
-   administrateur seulement si le dossier de SimHub l'exige. Dans SimHub, accepter le nouveau plugin.
-2. Sur le site de l'équipe, page « Fiches combo » (`fiches-combo.html`), bloc « Relier SimHub » : « Créer mon code »
+1. Double-cliquer sur `Installer le plugin.cmd` (vérifie la DLL, ferme SimHub, migre les anciens noms, installe,
+   relance SimHub ; détail dans `docs/identite-em.md`, « Installeur »). Dans SimHub, accepter le nouveau plugin.
+2. Sur le site de l'équipe, Espace pilote (`simhub.html`, pastille d'installation) : « Crée ton code »
    le crée et le copie (`POST /api/combos/link`). Le code ressemble à `EMCOMBO1 https://… <clé> EMCOMBO1` et
    contient l'adresse du site : un code créé sur le site de test envoie les séances au site de test.
-3. Copier le code, puis ouvrir le menu « Fiches combo » de SimHub : tant qu'il n'est pas relié, il trouve tout seul
+3. Copier le code, puis ouvrir Endurance Manager dans SimHub : tant qu'il n'est pas relié, il trouve tout seul
    le code dans le presse-papiers. Le bouton « Coller mon code » reste là pour changer de code.
 4. Rouler quelques tours dans LMU avec un arrêt aux stands, revenir au menu : la séance part dans la minute.
 
@@ -231,7 +228,7 @@ plus rien, les séances en attente restent sur le PC. Décochée en roulant, les
 
 Les séances en attente sont dans `%LOCALAPPDATA%\EnduranceManager\Combos\sessions` ; celles que le site refuse sont
 gardées dans `sessions\refused`, avec la raison dans un fichier .txt à côté, et l'écran du plugin l'affiche. Si la
-clé est retirée ou si le pilote n'a plus l'autorisation « Fiches combo », plus rien ne part et les séances attendent
+clé est retirée ou si le pilote n'a plus l'autorisation « Plugin SimHub », plus rien ne part et les séances attendent
 un nouveau code.
 
 Propriétés exposées aux tableaux de bord SimHub : `EnduranceManagerPlugin.Status` et
@@ -240,7 +237,7 @@ Propriétés exposées aux tableaux de bord SimHub : `EnduranceManagerPlugin.Sta
 ## Donner le plugin aux pilotes et le mettre à jour
 
 Le site sert la version rangée dans `release/` (`scripts/build.mjs` la copie dans `public/downloads/simhub/` avec
-`plugin.json` : version, taille et empreinte SHA-256). Sur la page « Fiches combo », « Télécharger l'installeur » donne
+`plugin.json` : version, taille et empreinte SHA-256). Sur l'Espace pilote, « Télécharger l'installeur » donne
 `Installer le plugin.cmd` avec l'adresse du site écrite dedans : au double-clic, il télécharge la DLL de ce site, la
 vérifie, ferme SimHub, l'installe et relance SimHub. Le plugin regarde `plugin.json` une fois par heure sur le site de
 son code ; quand une version plus récente y est, son écran propose « Mettre à jour », qui lance le même installeur

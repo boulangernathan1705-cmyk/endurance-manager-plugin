@@ -18,7 +18,7 @@ namespace EnduranceManager.SimHub
         public string Origin, Token;
         static readonly Regex Pattern = new Regex(@"EMCOMBO1 (https://[A-Za-z0-9.-]+(?::\d+)?) ([a-f0-9]{64}) EMCOMBO1");
 
-        // The code the site gives on the fiches combo page: the site's address and the pilot's key.
+        // The code the site gives on its Espace pilote page: the site's address and the pilot's key.
         // Only a code of the team's site (endurance-manager.app and its subdomains, https, default port) is taken: a code
         // naming another address would send the pilot's key there (0.3.0, docs/securite-0.3.0.md).
         public static LinkCode Parse(string text)

@@ -1,6 +1,6 @@
 # Consignes pour une IA (ChatGPT, Claude, Codex…)
 
-Projet de Nathan (équipe FMT). Répondre en **français**, court. Devise : « La simplicité, c'est la sophistication
+Projet de Nathan. Répondre en **français**, court. Devise : « La simplicité, c'est la sophistication
 suprême » : écran le plus simple, textes courts.
 
 ## Où travailler (toutes les sessions : PC, téléphone, cloud)
@@ -37,8 +37,8 @@ suprême » : écran le plus simple, textes courts.
 - Le plugin marche **avec SimHub seul**. Le site est un module optionnel (« Avec mon équipe ») : aucun module « Pour
   moi » ne doit dépendre du site.
 - **Ne pas changer le comportement** de la lecture LMU (`Live.cs`, `Telemetry.cs`, `LmuApi.cs`, `GameApi.cs`) ni des
-  boutons de la black box (`Profiles.cs`, `Companion.cs`) sans le dire clairement dans la PR : ils sont validés en piste.
-- FMT companion : son code est dans `src/fmt/` (décompilé de la 0.5 le 23/11/2026), compilé en DLL à part, embarquée dans le plugin (`Companion.cs`). Garder sa logique de commandes (relire, vérifier, écrire, relire) : elle est validée en piste.
+  boutons de la black box (`Profiles.cs`, `CommandEngine.cs`) sans le dire clairement dans la PR : ils sont validés en piste.
+- Moteur de commandes (Black box sur boutons) : son code est dans `src/commands/` (décompilé de l'ancien compagnon 0.5 le 23/11/2026), compilé en DLL à part `EnduranceManager.Commands.dll`, embarquée dans le plugin (`CommandEngine.cs`). Identité : uniquement « Endurance Manager » / « EM » ; les anciens noms ne vivent que dans `src/commands/Legacy/` et la migration (voir `docs/identite-em.md`, contrôle CI `tools/identite`). Garder sa logique de commandes (relire, vérifier, écrire, relire) : elle est validée en piste.
 - Jamais de code copié de Strat Calculator (logiciel payant) ou d'un autre produit.
 - Le format envoyé au site est un contrat : `shared/live.mjs` et `shared/combos.mjs` du dépôt
   [app-endurance-manager](https://github.com/boulangernathan1705-cmyk/app-endurance-manager). Un changement de format se

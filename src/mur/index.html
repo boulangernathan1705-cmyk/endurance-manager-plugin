@@ -480,7 +480,7 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 #brightnessVeil{position:fixed;inset:0;pointer-events:none;background:#000;opacity:0;z-index:2147483647}
 </style></head>
 <body class="pw-body"><main id="dash" class="wall offline"><div id="waiting" role="status">En attente d'une séance LMU</div>
-<header class="panel header"><div class="brand" aria-label="FMT">FMT</div><div id="headerFacts" style="display:flex;gap:26px;align-items:center"></div><div class="hfact setupfact"><span>Setup</span><b id="setup">—</b><small id="car" class="carLabel"></small></div><div id="live" class="live">● HORS LIGNE</div><b id="remaining" class="remaining mono">—</b></header>
+<header class="panel header"><div class="brand" aria-label="Endurance Manager">EM</div><div id="headerFacts" style="display:flex;gap:26px;align-items:center"></div><div class="hfact setupfact"><span>Setup</span><b id="setup">—</b><small id="car" class="carLabel"></small></div><div id="live" class="live">● HORS LIGNE</div><b id="remaining" class="remaining mono">—</b></header>
 <nav class="panel tabs" aria-label="Vues" hidden><button data-view="race" aria-pressed="true" id="raceTab">RACE CONTROL</button><button data-view="fuel" aria-pressed="false">RAVITAILLEMENT</button></nav>
 <div id="race" class="race"><section class="panel timing"><div class="heading">CLASSEMENT <div class="filters" id="filters"></div></div><div class="scroll"><table><colgroup><col style="width:4%"><col style="width:6%"><col style="width:20%"><col style="width:8%"><col style="width:8%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:8%"><col style="width:8%"><col style="width:6%"><col style="width:5%"><col style="width:5%"><col style="width:4%"></colgroup><thead id="thead"></thead><tbody id="board"></tbody></table></div></section><div class="right"><section class="panel strategy78"><div class="heading" id="contextTitle">STRATÉGIE DE COURSE</div><div class="context" id="context"></div></section><section class="panel" id="electronicsPanel"><div class="heading">ÉLECTRONIQUE</div><div class="compact grouped" id="electronicsBox"></div></section><section class="panel" id="pitPanel"><div class="heading">PROCHAIN ARRÊT</div><div class="compact grouped" id="pitBox"></div></section></div></div>
 <div id="fuel" class="fuelView" hidden><section class="panel"><div class="heading">ÉNERGIE &amp; CARBURANT</div><div class="fuelContent" id="fuelData"></div></section><section class="panel"><div class="heading" id="finishTitle">JUSQU'À L'ARRIVÉE</div><div class="fuelContent" id="finishData"></div></section><section class="panel"><div class="heading">SIMULATION DU PROCHAIN ARRÊT</div><div class="fuelContent"><div class="sim"><label for="arrival">Niveau estimé à l'entrée (%) ou L</label><input id="arrival" type="number" min="0" step="0.1" value="4"><label for="target">Niveau souhaité (%) ou L</label><input id="target" type="number" min="0" step="0.1" value="100"><label for="change">Pneus</label><select id="change"><option value="0">Aucun</option><option value="4">4 pneus</option></select></div><div class="metrics" id="simResult" style="margin-top:12px"></div><div class="note">Estimation à partir des vitesses et des pertes mesurées. Aucun réglage du jeu n'est modifié.</div></div></section><section class="panel"><div class="heading">AUTONOMIE ADVERSAIRES <span class="small">Estimations, si données disponibles</span></div><div class="fuelContent scroll" style="height:calc(100% - 44px)" id="rivals"></div></section></div>
@@ -610,7 +610,7 @@ const sectorBands=[];for(let i=0;i<6;i++){const el=document.createElement('div')
 const wrap=(x,l)=>((x+l/2)%l+l)%l-l/2, mod=(x,l)=>((x%l)+l)%l;
 function clearTraffic(){set('classLanes','');$('pitUnmapped').hidden=true;for(const x of trafficNodes.values())x.el.remove();trafficNodes.clear();for(const x of markerNodes.values())x.remove();markerNodes.clear();histories.clear();traffic=null;lastEt=null;boundaries=[];hazards=[];ownSamples=[];playEt=null;frameAt=0;sectorSamples.clear();sectorEdges[2].length=sectorEdges[3].length=0;for(const el of sectorBands)el.hidden=true;$('currentSector').hidden=true;for(const id of ['pitRoad0','pitRoad1'])$(id).hidden=true;inputHistory=[];$('yellowNotice').textContent='';$('yellowBand').hidden=true;}
 // Positions absolues rendues sur la même horloge de jeu. Aucun saut au bouclage.
-function appendSample(samples,et,d,pit,state=null){samples.push({et,d,pit:!!pit,state:Number.isInteger(state)&&state>=0&&state<=4?state:null});while(samples.length>2&&et-samples[0].et>1.5)samples.shift();}
+function appendSample(samples,et,d,pit,state=null,spatialEntry=false){samples.push({et,d,pit:!!pit,state:Number.isInteger(state)&&state>=0&&state<=4?state:null,spatialEntry:spatialEntry===true});while(samples.length>2&&et-samples[0].et>1.5)samples.shift();}
 function sampleAt(samples,t,l,extrapolate=false){
  if(!samples.length)return null;
  if(t<=samples[0].et)return mod(samples[0].d,l);
@@ -641,7 +641,7 @@ function apiPit(o,l){
 function loadPits(track,length,key){
  if(!track||!(length>0))return;
  fetch('pits?track='+encodeURIComponent(track)+'&length='+length,{cache:'no-store'}).then(r=>r.ok?r.json():null).then(p=>{
-  if(key===pitTrackKey&&p&&Number.isFinite(p.entry)&&Number.isFinite(p.span)){pitSaved={entry:p.entry,span:p.span,official:true,saved:true};if(p.validated===true&&Number.isFinite(p.slipIn)&&p.slipIn>0&&Number.isFinite(p.slipOut)&&p.slipOut>0){pitSaved.validated=true;pitSaved.slipIn=p.slipIn;pitSaved.slipOut=p.slipOut;pitLocked=pitSaved;pitGeometryCache.set(key,pitSaved);}if(Number.isFinite(p.limitIn)&&Number.isFinite(p.limitOut)){pitSaved.limitIn=p.limitIn;pitSaved.limitOut=p.limitOut;}}
+  if(key===pitTrackKey&&p&&Number.isFinite(p.entry)&&Number.isFinite(p.span)){pitSaved={entry:p.entry,span:p.span,official:true,saved:true};if((p.validated===true||p.preview===true)&&Number.isFinite(p.slipIn)&&p.slipIn>0&&Number.isFinite(p.slipOut)&&p.slipOut>0){pitSaved.validated=p.validated===true;pitSaved.preview=p.preview===true;pitSaved.slipIn=p.slipIn;pitSaved.slipOut=p.slipOut;pitLocked=pitSaved;pitGeometryCache.set(key,pitSaved);}if(Number.isFinite(p.limitIn)&&Number.isFinite(p.limitOut)){pitSaved.limitIn=p.limitIn;pitSaved.limitOut=p.limitOut;}}
  }).catch(()=>{});
 }
 function savePits(pit){
@@ -671,13 +671,14 @@ function pitSpan(l){
 // des bretelles : l'entrée et la sortie observées sont les deux traits du limiteur, et les bretelles sont dessinées
 // avant et après (longueur à l'échelle de la voie, 50 à 120 m).
 const pitSlip=span=>Math.max(50,Math.min(120,span*.2));
-const slipIn=pit=>pit.validated?pit.slipIn:pitSlip(pit.span),slipOut=pit=>pit.validated?pit.slipOut:pitSlip(pit.span);
+const slipIn=pit=>(pit.validated||pit.preview)?pit.slipIn:pitSlip(pit.span),slipOut=pit=>(pit.validated||pit.preview)?pit.slipOut:pitSlip(pit.span);
 function renderPitRoad(l,ownDist,extent,px,pit=pitSpan(l)){
  const parts=[];
  const S=pit?slipIn(pit):0,E=pit?slipOut(pit):0;if(pit){const start=wrap(pit.entry-ownDist,l)-S;for(const shift of [-l,0,l]){const a=Math.max(-extent,start+shift),b=Math.min(extent,start+shift+pit.span+S+E);if(b>a)parts.push([a,b]);}}
  for(let i=0;i<2;i++){const el=$('pitRoad'+i),part=parts[i];if(el.hidden===!!part)el.hidden=!part;if(part){el.style.left=px(part[0]).toFixed(2)+'px';el.style.width=Math.max(1,px(part[1])-px(part[0])).toFixed(2)+'px';}}
  for(let i=0;i<2;i++){const el=$('pitRoad'+i);el.classList.toggle('official',!!pit?.official);el.classList.toggle('provisional',!!pit?.provisional);}
- $('pitUnmapped').hidden=!!pit;
+ $('pitUnmapped').textContent=pit?.preview?('STANDS · IMOLA DEV · '+(traffic?.entrySpatial==='active'?'ENTRÉE SPATIALE ACTIVE':traffic?.entrySpatial==='unavailable'?'CARTE NON CONFORME / INDISPONIBLE':'CARTE EN COURS')):'STANDS · MESURE EN COURS';
+ $('pitUnmapped').hidden=!!pit&&!pit.preview;
  const lanes=[];if(pit){const start=wrap(pit.entry-ownDist,l)-S;for(const shift of [-l,0,l]){const a=start+shift,b=a+pit.span+S+E;if(b>-extent&&a<extent)lanes.push({xa:px(a),xl0:px(a+S),xl1:px(a+S+pit.span),xb:px(b)});}}
  return drawPitLane(lanes,!!pit?.provisional);
 }
@@ -743,10 +744,10 @@ function pitPathAt(o,absolute,l,pit,t){
  const startSlip=slipIn(pit),endSlip=slipOut(pit),off=pitOffset(absolute,pit,l),end=pit.span;
  if(off < -startSlip || off > end+endSlip)return {path:false,pit:false};
  const nearFuture=n&&continuousPitSample(s,n,l)&&n.et-t<=.5;
- const confirmedEntry=s.pit||s.state===2||nearFuture&&(n.pit||n.state===2);
+ const confirmedEntry=s.pit||s.state===2||nearFuture&&(n.pit||n.state===2)||pit.preview&&(s.spatialEntry||nearFuture&&n.spatialEntry);
  if(off<0)return {path:!!confirmedEntry,pit:s.pit};
  // Within the limiter: a genuine entry/stop/exit state or a confirmed pit flag.
- if(off<=end)return {path:!!(s.pit||s.state===2||s.state===3||s.state===4),pit:s.pit};
+ if(off<=end)return {path:!!(s.pit||s.state===2||s.state===3||s.state===4||pit.preview&&s.spatialEntry),pit:s.pit};
  // On the exit slip, retain a coherent observed exit even after mInPits is cleared.
  // The spatial gate follows the circuit's drawn slip, not a fixed number of metres/seconds.
  const e=o.pitExit,exitOffset=e?pitOffset(e.d,pit,l)-end:Infinity;
@@ -852,12 +853,12 @@ if(!Number.isFinite(f.et)||lastEt!=null&&f.et<=lastEt)return;trafficAt=performan
 appendSample(ownSamples,f.et,f.dist,false);if(playEt==null)playEt=f.et-RENDER_DELAY;lastEt=f.et;traffic=f;
 if(last?.vue&&fastRelative(last.vue)&&view==='race')renderRelative(f.relative);
 const l=f.length, meta=new Map((last?.vue?.FullStanding||[]).map(r=>[String(r.Id),r])), seenIds=new Set(), now=performance.now(), candidates=[], ownClass=classGroup(last?.vue?.Class||[...meta.values()].find(x=>x.Us)?.ClassName), fastest=classLayout(last?.vue)[0];
-for(const [id,d,pit,yellow,sector,gameSpeed,pitState] of f.cars||[]){
+for(const [id,d,pit,yellow,sector,gameSpeed,pitState,spatialEntry] of f.cars||[]){
 if(!Number.isFinite(d))continue;const sid=String(id),r=meta.get(sid);observeSector(sid,f.et,d,pit,sector,l);if(!r&&id!==f.me)continue;seenIds.add(sid);
 const own=id===f.me,target=own?0:wrap(d-f.dist,l);
 let o=trafficNodes.get(sid);
 if(!o){const el=document.createElement('div');el.className='trafficItem';el.dataset.id=sid;el.innerHTML='<span class="tag"></span><span class="distance"></span>';$('lane').append(el);o={el,tag:el.firstChild,distanceEl:el.lastChild,samples:[],own,pit,id};trafficNodes.set(sid,o);}
-const prior=o.samples[o.samples.length-1];appendSample(o.samples,f.et,d,pit,pitState);const newest=o.samples[o.samples.length-1];observePitEdge(prior,newest,l);rememberPitExit(o,prior,newest,l);
+const prior=o.samples[o.samples.length-1];appendSample(o.samples,f.et,d,pit,pitState,spatialEntry);const newest=o.samples[o.samples.length-1];observePitEdge(prior,newest,l);rememberPitExit(o,prior,newest,l);
 o.own=own;o.pit=!!pit;o.category=classGroup(r?.ClassName|| (own?last?.vue?.Class:null));const position=String(r?.Pos??(own?last?.vue?.Place:null)??"").match(/^P?\s*(\d+)$/i)?.[1];o.other=!own&&o.category!==ownClass;o.leader=o.other&&o.category===fastest&&position==="1";const color=css(r?.ClassColor||(own?[...meta.values()].find(x=>x.Us)?.ClassColor:null)),tag=o.other?(o.leader?"1":""):(pit?"P ":"")+(position||"—");
 if(o.color!==color){o.color=color;o.el.style.setProperty('--cat',color);}if(o.tag.textContent!==tag)o.tag.textContent=tag;o.tagWidth=o.other?(o.leader?26:20):own?26:pit?Math.max(28,10+tag.length*8):23;
 let history=histories.get(sid)||[];history.push([f.et,d]);while(history.length>1&&f.et-history[0][0]>1.4)history.shift();histories.set(sid,history);

@@ -67,11 +67,16 @@ namespace EnduranceManager.SimHub
             if (!On || e == null) return;
             string key = where + ":" + e.GetType().Name + ":" + e.Message;
             int seen;
-            lock (gate) { errors.TryGetValue(key, out seen); errors[key] = seen + 1; }
+            lock (gate)
+            {
+                // At most 200 kinds kept: a message that changes every time is counted under one line, never a growing list.
+                if (!errors.ContainsKey(key) && errors.Count >= 200) key = where + ":autres";
+                errors.TryGetValue(key, out seen); errors[key] = seen + 1;
+            }
             if (seen == 0) Log("erreur", where + " : " + e.GetType().Name + " " + e.Message + " " + e.StackTrace?.Split('\n').FirstOrDefault()?.Trim());
         }
 
-        // A state written when it changes (game, link, modules, mur, profiles, FMT companion).
+        // A state written when it changes (game, link, modules, mur, profiles, command engine).
         public static void State(string name, string value)
         {
             if (!On) return;

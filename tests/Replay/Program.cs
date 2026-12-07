@@ -26,13 +26,6 @@ namespace EnduranceManager.SimHub.Replay
                     Console.WriteLine("Écrit : " + args[2]);
                     return 0;
                 }
-                // The dash « Endurance Manager · Mur » as SimHub's Dash Studio gets it (its items), for the picture (dash-render.mjs).
-                if (args.Length >= 2 && args[0] == "dash-mur")
-                {
-                    File.WriteAllText(args[1], WallDash.Items().ToString(Newtonsoft.Json.Formatting.None));
-                    Console.WriteLine("Écrit : " + args[1]);
-                    return 0;
-                }
                 // Our dashes' items (Bandeau, Colonne, Black box) for their pictures in the plugin's screen (tests/apercus-dashs.mjs).
                 if (args.Length >= 2 && args[0] == "dashs")
                 {
@@ -92,6 +85,8 @@ namespace EnduranceManager.SimHub.Replay
                     foreach (var e in run.Errors.Take(20)) Console.WriteLine("  " + e);
                     return run.Errors.Count == 0 ? 0 : 1;
                 }
+                // After an LMU update, game running (docs/compatibilite-lmu.md): reads only, changes nothing.
+                if (args.Length >= 1 && args[0] == "lmu") return LmuLive.Run(args.Length > 1 ? int.Parse(args[1]) : 20, args.Length > 2 ? args[2] : null);
                 if (args.Length >= 1 && args[0] == "controles") return Checks.RunAll(new System.Collections.Generic.List<string>(), out_) ? 0 : 1;
                 var fixtures = Directory.GetFiles(Path.Combine(here, "fixtures"), "*.json").OrderBy(f => f).ToList();
                 return Checks.RunAll(fixtures, out_) ? 0 : 1;
