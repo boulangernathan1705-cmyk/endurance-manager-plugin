@@ -287,6 +287,7 @@ namespace EnduranceManager.SimHub
             if(pass.Next==3&&!prev.Pits&&!inPits&&Cross(end)){Mark(3,end);Accept(pass);pass.Next=0;}
             else if((pass.Next==1&&inPits)||(pass.Next==2&&!inPits)||(pass.Next==3&&inPits)||along>end+2)pass.Next=0;
         }
+        public void ResetPassages(){prepared?.passages.Clear();passages.Clear();}
         public void Retain(HashSet<int> seen)
         {
             if(passages.Count==0)return;
