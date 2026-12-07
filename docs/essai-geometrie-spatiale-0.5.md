@@ -2,13 +2,13 @@
 
 ## Périmètre
 
-Mur pilote uniquement. Le code est indépendant des noms de circuit et s'applique à toutes les variantes disponibles si la carte native type 0/type 1 permet d'identifier une séparation et une jonction. Le catalogue publié est prioritaire et inchangé, ainsi que l'ancien comportement de secours. La méthode Imola existante est conservée pendant la phase d'observation. Aucun changement de la mémoire, des calculs de course, de la collecte existante ou du site.
+Mur pilote uniquement. Le code est indépendant des noms de circuit et s'applique à toutes les variantes disponibles si la carte native type 0/type 1 permet d'identifier une séparation et une jonction. Le catalogue publié est inchangé et reste le secours. Dans cette seule compilation DEV, un candidat peut temporairement remplacer l'affichage même sur un tracé déjà calibré afin de tester toutes les variantes. La méthode Imola existante est conservée pendant la phase d'observation. Aucun changement de la mémoire, des calculs de course, de la collecte existante ou du site.
 
 ## Méthode et limites
 
 - Carte native chargée hors du fil de lecture, limitée à trois tentatives par contexte circuit/longueur/session ; une réponse tardive ne peut pas remplacer le contexte actif.
 - Les repères géométriques de séparation et de jonction sont les franchissements du corridor 8 m déjà utilisé par PitCalibration.MapGates, pas des limites officielles LMU. La carte et l'ordre des segments doivent être cohérents.
-- Deux passages complets concordants (quatre repères à ±8 m, sans rupture) sont nécessaires pour activer un candidat en mémoire, non validé. Les lignes du limiteur sont observées indépendamment. Aucune persistance du candidat ni écriture de catalogue. Les calibrations publiées restent prioritaires.
+- Deux passages complets concordants (quatre repères à ±8 m, sans rupture) sont nécessaires pour activer un candidat en mémoire, non validé. Les lignes du limiteur sont observées indépendamment. Aucune persistance du candidat ni écriture de catalogue. Les calibrations publiées restent intactes et sont utilisées si aucun candidat n'est disponible.
 - Projection de la position sur la branche et interpolation par morceaux entre les quatre repères ; fondu symétrique aux extrémités, contrôle de proximité en 3D et rejet d'une correction supérieure à 100 m. La distance corrigée sert uniquement au dessin. Distance LMU conservée pour l'observation du limiteur, les secteurs et les mesures.
 - Une carte absente, ambiguë, discontinue, des passages non observés ou des sauts de distance qui empêchent l'apprentissage déclenchent le maintien du comportement précédent. Une voie très proche de la piste peut ne pas satisfaire le corridor 8 m. Aucune géométrie universelle réelle n'est prouvée avant essais.
 - Les limites numériques sont des seuils de l'algorithme de projection, pas un jugement des valeurs physiques LMU. Ce premier prototype ne promet pas d'éliminer tous les sauts. La transition d'activation du candidat, les passages simultanés et les faux positifs doivent notamment être observés.
