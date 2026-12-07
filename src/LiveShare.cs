@@ -236,7 +236,16 @@ namespace EnduranceManager.SimHub
             internal double? Entry, Own;
             internal List<object[]> Cars;
             internal object Pit;
-            public void Clear(){Cars=null;Pit=null;Own=null;}
+#if EM_DEV
+            internal PitSpatialRoute Spatial;
+            internal PitSpatialRoute.Geometry SpatialGeometry;
+            internal double? DisplayOwn;
+#endif
+            public void Clear(){Cars=null;Pit=null;Own=null;
+#if EM_DEV
+                Spatial?.ResetPassages();SpatialGeometry=null;DisplayOwn=null;
+#endif
+            }
         }
 
         public static object LocalTraffic(byte[] b, Sample s, double? pitEntry = null, BlackBoxRow[] relative = null, TrafficFieldCache cache = null)
@@ -251,7 +260,16 @@ namespace EnduranceManager.SimHub
             double? own = cached?cache.Own:null, farthestBox = null;
             bool entryKnown = pitEntry >= 0 && pitEntry < length;
 #if EM_DEV
-            var entryMap=!cached&&PitPreview.Matches(s.Track,length)&&PitCatalog.Get(s.Track,length)==null?PitEntrySpatial.GetOrLoad():null;
+            // An unvalidated DEV candidate never overrides the published geometry.
+            bool experimental=cache!=null&&PitCatalog.Get(s.Track,length)==null;
+            if(experimental&&(!cached&&(cache.Spatial==null||!cache.Spatial.Matches(s.Track,length,s.Session)||et<cache.Et)))
+                cache.Spatial=new PitSpatialRoute(s.Track,length,s.Session);
+            var route=experimental&&!cached?cache.Spatial.GetOrLoad():null;
+            var spatialGeometry=experimental?(cached?cache.SpatialGeometry:route?.Result):null;
+            var learning=route!=null&&spatialGeometry==null;
+            var seen=learning?new HashSet<int>():null;
+            double? displayOwn=experimental&&cached?cache.DisplayOwn:null;
+            var entryMap=!cached&&spatialGeometry==null&&PitPreview.Matches(s.Track,length)&&PitCatalog.Get(s.Track,length)==null?PitEntrySpatial.GetOrLoad():null;
 #endif
             if(!cached)for (int i = 0; i < count; i++)
             {
@@ -267,6 +285,14 @@ namespace EnduranceManager.SimHub
                 int id = I32(b, at);
 #if EM_DEV
                 bool spatialEntry=false;
+                double display=d;
+                bool spatialRoute=false;
+                if(route!=null)
+                {
+                    double x=F64(b,at+264),y=F64(b,at+272),z=F64(b,at+280);
+                    if(learning){seen.Add(id);route.Observe(id,et,d,x,y,z,b[at+198]!=0);}
+                    if(spatialGeometry!=null)spatialRoute=route.TryProject(x,y,z,d,out display);
+                }
                 if(entryMap!=null && b[at+457]!=4 && d>=PitPreview.Separation-150 && d<=PitPreview.Entry+45)
                 {
                     if(entryMap.TryProject(F64(b,at+264),F64(b,at+272),F64(b,at+280),d,out double corrected))
@@ -274,14 +300,22 @@ namespace EnduranceManager.SimHub
                 }
 #endif
                 if (id == s.Id) own = d;
+#if EM_DEV
+                if(id==s.Id&&spatialRoute)displayOwn=display;
+#endif
                 // mPitState (+457), already used in Field(): 0 none, 1 asked, 2 entering, 3 stopped, 4 leaving.
                 // Append it to the local wall only; the existing six fields retain their indices.
 #if EM_DEV
-                if(spatialEntry) cars.Add(new object[] { id, R(d, 1), b[at + 198] != 0, b[at + 505] == 1, (sbyte)b[at + 102], double.IsNaN(v) || double.IsInfinity(v) ? (double?)null : R(v, 1), b[at + 457], true });
+                if(spatialRoute) cars.Add(new object[] { id, R(d, 1), b[at + 198] != 0, b[at + 505] == 1, (sbyte)b[at + 102], double.IsNaN(v) || double.IsInfinity(v) ? (double?)null : R(v, 1), b[at + 457], false, R(display,1), true });
+                else if(spatialEntry) cars.Add(new object[] { id, R(d, 1), b[at + 198] != 0, b[at + 505] == 1, (sbyte)b[at + 102], double.IsNaN(v) || double.IsInfinity(v) ? (double?)null : R(v, 1), b[at + 457], true });
                 else
 #endif
                 cars.Add(new object[] { id, R(d, 1), b[at + 198] != 0, b[at + 505] == 1, (sbyte)b[at + 102], double.IsNaN(v) || double.IsInfinity(v) ? (double?)null : R(v, 1), b[at + 457] });
             }
+ #if EM_DEV
+            if(learning)route.Retain(seen);
+            if(!cached&&cache!=null){cache.SpatialGeometry=spatialGeometry;cache.DisplayOwn=displayOwn;}
+#endif
             // Positions come from the scoring block (5 Hz): they carry its clock mCurrentET, never the 100 Hz telemetry
             // clock, so a frame whose positions did not move keeps the same time and the page skips it.
             object pit = cached?cache.Pit:entryKnown ? new { entry = R(pitEntry.Value, 1), boxes = farthestBox.HasValue ? R(farthestBox.Value, 1) : (double?)null } : null;
@@ -289,6 +323,7 @@ namespace EnduranceManager.SimHub
             return new { track = s.Track, session = s.Session, et = R(et, 3), length, me = s.Id, dist = R(own ?? s.LapDist, 1), pit,
 #if EM_DEV
                 entrySpatial = PitPreview.Matches(s.Track,length)&&PitCatalog.Get(s.Track,length)==null?PitEntrySpatial.Status:null,
+                spatialPit=spatialGeometry, spatialStatus=experimental?cache.Spatial?.Status:null, displayDist=displayOwn.HasValue?R(displayOwn.Value,1):(double?)null,
 #endif
                 yellow = s.UnderYellow == 1, sectors = s.SectorFlags, cars, relative, inputs = new[] { R(s.Throttle * 100, 1), R(s.BrakePedal * 100, 1), R(s.Steer * 100, 1), R(s.Speed, 1) } };
         }
