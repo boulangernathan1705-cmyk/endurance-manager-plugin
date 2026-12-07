@@ -610,7 +610,7 @@ const sectorBands=[];for(let i=0;i<6;i++){const el=document.createElement('div')
 const wrap=(x,l)=>((x+l/2)%l+l)%l-l/2, mod=(x,l)=>((x%l)+l)%l;
 function clearTraffic(){set('classLanes','');$('pitUnmapped').hidden=true;for(const x of trafficNodes.values())x.el.remove();trafficNodes.clear();for(const x of markerNodes.values())x.remove();markerNodes.clear();histories.clear();traffic=null;lastEt=null;boundaries=[];hazards=[];ownSamples=[];playEt=null;frameAt=0;sectorSamples.clear();sectorEdges[2].length=sectorEdges[3].length=0;for(const el of sectorBands)el.hidden=true;$('currentSector').hidden=true;for(const id of ['pitRoad0','pitRoad1'])$(id).hidden=true;inputHistory=[];$('yellowNotice').textContent='';$('yellowBand').hidden=true;}
 // Positions absolues rendues sur la même horloge de jeu. Aucun saut au bouclage.
-function appendSample(samples,et,d,pit,state=null,spatialEntry=false){samples.push({et,d,pit:!!pit,state:Number.isInteger(state)&&state>=0&&state<=4?state:null,spatialEntry:spatialEntry===true});while(samples.length>2&&et-samples[0].et>1.5)samples.shift();}
+function appendSample(samples,et,d,pit,state=null,spatialEntry=false,display=null,spatialRoute=false){samples.push({et,d:Number.isFinite(display)?display:d,rawD:d,pit:!!pit,state:Number.isInteger(state)&&state>=0&&state<=4?state:null,spatialEntry:spatialEntry===true,spatialRoute:spatialRoute===true});while(samples.length>2&&et-samples[0].et>1.5)samples.shift();}
 function sampleAt(samples,t,l,extrapolate=false){
  if(!samples.length)return null;
  if(t<=samples[0].et)return mod(samples[0].d,l);
@@ -650,6 +650,10 @@ function savePits(pit){
  fetch('pits?track='+encodeURIComponent(track)+'&length='+length+'&entry='+pit.entry.toFixed(1)+'&span='+pit.span.toFixed(1),{cache:'no-store'}).catch(()=>{});
 }
 function pitSpan(l){
+ if(pitLocked?.validated)return pitLocked;
+ // A spatial candidate is session-local, never written to the catalogue or Stands.json.
+ const spatial=traffic?.spatialPit;
+ if(spatial?.spatial===true&&[spatial.entry,spatial.span,spatial.slipIn,spatial.slipOut].every(Number.isFinite)&&spatial.entry>=0&&spatial.entry<l&&spatial.span>5&&spatial.slipIn>0&&spatial.slipOut>0&&spatial.span+spatial.slipIn+spatial.slipOut<l/2)return spatial;
  if(pitLocked)return pitLocked;
  const official=traffic?.pit;
  const observedEntry=edgeEstimate(pitEdges.entry,l),observedExit=edgeEstimate(pitEdges.exit,l);
@@ -677,7 +681,7 @@ function renderPitRoad(l,ownDist,extent,px,pit=pitSpan(l)){
  const S=pit?slipIn(pit):0,E=pit?slipOut(pit):0;if(pit){const start=wrap(pit.entry-ownDist,l)-S;for(const shift of [-l,0,l]){const a=Math.max(-extent,start+shift),b=Math.min(extent,start+shift+pit.span+S+E);if(b>a)parts.push([a,b]);}}
  for(let i=0;i<2;i++){const el=$('pitRoad'+i),part=parts[i];if(el.hidden===!!part)el.hidden=!part;if(part){el.style.left=px(part[0]).toFixed(2)+'px';el.style.width=Math.max(1,px(part[1])-px(part[0])).toFixed(2)+'px';}}
  for(let i=0;i<2;i++){const el=$('pitRoad'+i);el.classList.toggle('official',!!pit?.official);el.classList.toggle('provisional',!!pit?.provisional);}
- $('pitUnmapped').textContent=pit?.preview?('STANDS · IMOLA DEV · '+(traffic?.entrySpatial==='active'?'ENTRÉE SPATIALE ACTIVE':traffic?.entrySpatial==='unavailable'?'CARTE NON CONFORME / INDISPONIBLE':'CARTE EN COURS')):'STANDS · MESURE EN COURS';
+ $('pitUnmapped').textContent=pit?.spatial?'STANDS · GÉOMÉTRIE SPATIALE DEV · NON VALIDÉE':pit?.preview?('STANDS · IMOLA DEV · '+(traffic?.entrySpatial==='active'?'ENTRÉE SPATIALE ACTIVE':traffic?.entrySpatial==='unavailable'?'CARTE NON CONFORME / INDISPONIBLE':'CARTE EN COURS')):'STANDS · MESURE EN COURS';
  $('pitUnmapped').hidden=!!pit&&!pit.preview;
  const lanes=[];if(pit){const start=wrap(pit.entry-ownDist,l)-S;for(const shift of [-l,0,l]){const a=start+shift,b=a+pit.span+S+E;if(b>-extent&&a<extent)lanes.push({xa:px(a),xl0:px(a+S),xl1:px(a+S+pit.span),xb:px(b)});}}
  return drawPitLane(lanes,!!pit?.provisional);
@@ -744,15 +748,16 @@ function pitPathAt(o,absolute,l,pit,t){
  const startSlip=slipIn(pit),endSlip=slipOut(pit),off=pitOffset(absolute,pit,l),end=pit.span;
  if(off < -startSlip || off > end+endSlip)return {path:false,pit:false};
  const nearFuture=n&&continuousPitSample(s,n,l)&&n.et-t<=.5;
- const confirmedEntry=s.pit||s.state===2||nearFuture&&(n.pit||n.state===2)||pit.preview&&(s.spatialEntry||nearFuture&&n.spatialEntry);
+ const spatial=pit.spatial===true&&(s.spatialRoute||nearFuture&&n.spatialRoute);
+ const confirmedEntry=s.pit||s.state===2||nearFuture&&(n.pit||n.state===2)||pit.preview&&(s.spatialEntry||nearFuture&&n.spatialEntry)||spatial;
  if(off<0)return {path:!!confirmedEntry,pit:s.pit};
  // Within the limiter: a genuine entry/stop/exit state or a confirmed pit flag.
- if(off<=end)return {path:!!(s.pit||s.state===2||s.state===3||s.state===4||pit.preview&&s.spatialEntry),pit:s.pit};
+ if(off<=end)return {path:!!(s.pit||s.state===2||s.state===3||s.state===4||pit.preview&&s.spatialEntry||spatial),pit:s.pit};
  // On the exit slip, retain a coherent observed exit even after mInPits is cleared.
  // The spatial gate follows the circuit's drawn slip, not a fixed number of metres/seconds.
  const e=o.pitExit,exitOffset=e?pitOffset(e.d,pit,l)-end:Infinity;
  const exitSeen=e&&exitOffset>=-endSlip&&exitOffset<=endSlip&&t-e.et<=45&&t-e.et>=-.5;
- return {path:!!(s.pit||s.state===4||exitSeen),pit:s.pit};
+ return {path:!!(s.pit||s.state===4||exitSeen||spatial),pit:s.pit};
 }
 function entryBlend(o,onPath,roadTop,target,now){
  if(onPath&&!o.wasPitPath&&o.wasPitPath===false&&target>roadTop+1)o.entryAt=now;
@@ -850,15 +855,15 @@ if(key!==trafficKey||lastEt!=null&&(f.et<lastEt-.1||f.et-lastEt>1)){clearTraffic
 if(Array.isArray(f.inputs)){const at=performance.now();inputHistory.push([at,f.inputs[0],f.inputs[1]]);inputHistory=inputHistory.filter(x=>at-x[0]<=10000);if(last?.vue?.Live)updateInputs({...last.vue,Throttle:f.inputs[0],Brake:f.inputs[1],Steer:f.inputs[2],Speed:f.inputs[3]});}
 // Positions: one sample per scoring update (game clock, 5 Hz); a repeated time is the same snapshot.
 if(!Number.isFinite(f.et)||lastEt!=null&&f.et<=lastEt)return;trafficAt=performance.now();
-appendSample(ownSamples,f.et,f.dist,false);if(playEt==null)playEt=f.et-RENDER_DELAY;lastEt=f.et;traffic=f;
+appendSample(ownSamples,f.et,f.dist,false,null,false,f.displayDist);if(playEt==null)playEt=f.et-RENDER_DELAY;lastEt=f.et;traffic=f;
 if(last?.vue&&fastRelative(last.vue)&&view==='race')renderRelative(f.relative);
 const l=f.length, meta=new Map((last?.vue?.FullStanding||[]).map(r=>[String(r.Id),r])), seenIds=new Set(), now=performance.now(), candidates=[], ownClass=classGroup(last?.vue?.Class||[...meta.values()].find(x=>x.Us)?.ClassName), fastest=classLayout(last?.vue)[0];
-for(const [id,d,pit,yellow,sector,gameSpeed,pitState,spatialEntry] of f.cars||[]){
+for(const [id,d,pit,yellow,sector,gameSpeed,pitState,spatialEntry,displayDist,spatialRoute] of f.cars||[]){
 if(!Number.isFinite(d))continue;const sid=String(id),r=meta.get(sid);observeSector(sid,f.et,d,pit,sector,l);if(!r&&id!==f.me)continue;seenIds.add(sid);
 const own=id===f.me,target=own?0:wrap(d-f.dist,l);
 let o=trafficNodes.get(sid);
 if(!o){const el=document.createElement('div');el.className='trafficItem';el.dataset.id=sid;el.innerHTML='<span class="tag"></span><span class="distance"></span>';$('lane').append(el);o={el,tag:el.firstChild,distanceEl:el.lastChild,samples:[],own,pit,id};trafficNodes.set(sid,o);}
-const prior=o.samples[o.samples.length-1];appendSample(o.samples,f.et,d,pit,pitState,spatialEntry);const newest=o.samples[o.samples.length-1];observePitEdge(prior,newest,l);rememberPitExit(o,prior,newest,l);
+const prior=o.samples[o.samples.length-1];appendSample(o.samples,f.et,d,pit,pitState,spatialEntry,displayDist,spatialRoute);const newest=o.samples[o.samples.length-1];const rawSample=s=>s?{...s,d:s.rawD}:null;observePitEdge(rawSample(prior),rawSample(newest),l);rememberPitExit(o,rawSample(prior),rawSample(newest),l);
 o.own=own;o.pit=!!pit;o.category=classGroup(r?.ClassName|| (own?last?.vue?.Class:null));const position=String(r?.Pos??(own?last?.vue?.Place:null)??"").match(/^P?\s*(\d+)$/i)?.[1];o.other=!own&&o.category!==ownClass;o.leader=o.other&&o.category===fastest&&position==="1";const color=css(r?.ClassColor||(own?[...meta.values()].find(x=>x.Us)?.ClassColor:null)),tag=o.other?(o.leader?"1":""):(pit?"P ":"")+(position||"—");
 if(o.color!==color){o.color=color;o.el.style.setProperty('--cat',color);}if(o.tag.textContent!==tag)o.tag.textContent=tag;o.tagWidth=o.other?(o.leader?26:20):own?26:pit?Math.max(28,10+tag.length*8):23;
 let history=histories.get(sid)||[];history.push([f.et,d]);while(history.length>1&&f.et-history[0][0]>1.4)history.shift();histories.set(sid,history);
