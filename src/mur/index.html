@@ -651,8 +651,8 @@ function savePits(pit){
  fetch('pits?track='+encodeURIComponent(track)+'&length='+length+'&entry='+pit.entry.toFixed(1)+'&span='+pit.span.toFixed(1),{cache:'no-store'}).catch(()=>{});
 }
 function pitSpan(l){
- if(pitLocked?.validated)return pitLocked;
- // A spatial candidate is session-local, never written to the catalogue or Stands.json.
+ // A spatial candidate is session-local, emitted only by DEV and never written to the catalogue or Stands.json.
+ // It can temporarily be previewed even on calibrated layouts; without a candidate, the catalogue remains the fallback.
  const spatial=traffic?.spatialPit;
  if(spatial?.spatial===true&&[spatial.entry,spatial.span,spatial.slipIn,spatial.slipOut].every(Number.isFinite)&&spatial.entry>=0&&spatial.entry<l&&spatial.span>5&&spatial.slipIn>0&&spatial.slipOut>0&&spatial.span+spatial.slipIn+spatial.slipOut<l/2)return spatial;
  if(pitLocked)return pitLocked;
