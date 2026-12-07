@@ -260,8 +260,9 @@ namespace EnduranceManager.SimHub
             double? own = cached?cache.Own:null, farthestBox = null;
             bool entryKnown = pitEntry >= 0 && pitEntry < length;
 #if EM_DEV
-            // An unvalidated DEV candidate never overrides the published geometry.
-            bool experimental=cache!=null&&PitCatalog.Get(s.Track,length)==null;
+            // DEV test only: learn on every layout, including those with a published calibration.
+            // The catalogue is never modified; it remains the fallback if no candidate can be measured.
+            bool experimental=cache!=null;
             if(experimental&&(!cached&&(cache.Spatial==null||!cache.Spatial.Matches(s.Track,length,s.Session)||et<cache.Et)))
                 cache.Spatial=new PitSpatialRoute(s.Track,length,s.Session);
             var route=experimental&&!cached?cache.Spatial.GetOrLoad():null;
