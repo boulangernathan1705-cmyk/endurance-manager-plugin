@@ -55,7 +55,8 @@
     <!-- The mur's page, served by WallServer.cs from the DLL. -->
     <EmbeddedResource Include="mur\**\*" LogicalName="mur/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- The plugin's screen as a web page (ScreenApi.cs, WebScreen.cs), served under /ecran/. -->
-    <EmbeddedResource Include="ecran\**\*" LogicalName="ecran/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="ecran\**\*" Exclude="ecran\dash-lab.html" LogicalName="ecran/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="ecran\dash-lab.html" LogicalName="ecran/dash-lab.html" Condition="'$(EmEdition)' == 'DEV'" />
   </ItemGroup>
   <!-- FMT companion, built from its code (fmt/) and carried inside the plugin: the update gives it to every pilot
        (Companion.cs). -->
