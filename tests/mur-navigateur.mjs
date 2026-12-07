@@ -37,6 +37,17 @@ try {
   const samples=[];appendSample(samples,1,160,false,0,false,150,true);
   return [path(995,true),path(145,true),path(145,false),path(170,true),path(145,true,{...p,spatial:false,preview:false,validated:true}),samples[0].d,samples[0].rawD];
  });assert.deepEqual(universalSpatial,[true,true,false,false,false,150,160]);
+ const universalPriority=await page.evaluate(()=>{
+  const previousTraffic=traffic,previousLocked=pitLocked;
+  try {
+   const catalog={entry:800,span:100,validated:true,slipIn:20,slipOut:20};
+   const candidate={entry:20,span:110,slipIn:35,slipOut:35,spatial:true,preview:true,validated:false};
+   pitLocked=catalog;traffic={spatialPit:candidate};const dev=pitSpan(1000);
+   traffic={};const fallback=pitSpan(1000);
+   return [dev===candidate,fallback===catalog,catalog.entry,catalog.validated];
+  }finally{traffic=previousTraffic;pitLocked=previousLocked;}
+ });assert.deepEqual(universalPriority,[true,true,800,true]);
+
 
  const sizes=await page.evaluate(()=>{
   const dims=s=>{const e=document.querySelector(s);return [e.offsetWidth,e.offsetHeight]};
