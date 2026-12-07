@@ -611,6 +611,7 @@ const wrap=(x,l)=>((x+l/2)%l+l)%l-l/2, mod=(x,l)=>((x%l)+l)%l;
 function clearTraffic(){set('classLanes','');$('pitUnmapped').hidden=true;for(const x of trafficNodes.values())x.el.remove();trafficNodes.clear();for(const x of markerNodes.values())x.remove();markerNodes.clear();histories.clear();traffic=null;lastEt=null;boundaries=[];hazards=[];ownSamples=[];playEt=null;frameAt=0;sectorSamples.clear();sectorEdges[2].length=sectorEdges[3].length=0;for(const el of sectorBands)el.hidden=true;$('currentSector').hidden=true;for(const id of ['pitRoad0','pitRoad1'])$(id).hidden=true;inputHistory=[];$('yellowNotice').textContent='';$('yellowBand').hidden=true;}
 // Positions absolues rendues sur la même horloge de jeu. Aucun saut au bouclage.
 function appendSample(samples,et,d,pit,state=null,spatialEntry=false,display=null,spatialRoute=false){samples.push({et,d:Number.isFinite(display)?display:d,rawD:d,pit:!!pit,state:Number.isInteger(state)&&state>=0&&state<=4?state:null,spatialEntry:spatialEntry===true,spatialRoute:spatialRoute===true});while(samples.length>2&&et-samples[0].et>1.5)samples.shift();}
+const rawSample=s=>s&&s.rawD!==s.d?{...s,d:s.rawD}:s;
 function sampleAt(samples,t,l,extrapolate=false){
  if(!samples.length)return null;
  if(t<=samples[0].et)return mod(samples[0].d,l);
@@ -863,7 +864,7 @@ if(!Number.isFinite(d))continue;const sid=String(id),r=meta.get(sid);observeSect
 const own=id===f.me,target=own?0:wrap(d-f.dist,l);
 let o=trafficNodes.get(sid);
 if(!o){const el=document.createElement('div');el.className='trafficItem';el.dataset.id=sid;el.innerHTML='<span class="tag"></span><span class="distance"></span>';$('lane').append(el);o={el,tag:el.firstChild,distanceEl:el.lastChild,samples:[],own,pit,id};trafficNodes.set(sid,o);}
-const prior=o.samples[o.samples.length-1];appendSample(o.samples,f.et,d,pit,pitState,spatialEntry,displayDist,spatialRoute);const newest=o.samples[o.samples.length-1];const rawSample=s=>s?{...s,d:s.rawD}:null;observePitEdge(rawSample(prior),rawSample(newest),l);rememberPitExit(o,rawSample(prior),rawSample(newest),l);
+const prior=o.samples[o.samples.length-1];appendSample(o.samples,f.et,d,pit,pitState,spatialEntry,displayDist,spatialRoute);const newest=o.samples[o.samples.length-1];observePitEdge(rawSample(prior),rawSample(newest),l);rememberPitExit(o,rawSample(prior),rawSample(newest),l);
 o.own=own;o.pit=!!pit;o.category=classGroup(r?.ClassName|| (own?last?.vue?.Class:null));const position=String(r?.Pos??(own?last?.vue?.Place:null)??"").match(/^P?\s*(\d+)$/i)?.[1];o.other=!own&&o.category!==ownClass;o.leader=o.other&&o.category===fastest&&position==="1";const color=css(r?.ClassColor||(own?[...meta.values()].find(x=>x.Us)?.ClassColor:null)),tag=o.other?(o.leader?"1":""):(pit?"P ":"")+(position||"—");
 if(o.color!==color){o.color=color;o.el.style.setProperty('--cat',color);}if(o.tag.textContent!==tag)o.tag.textContent=tag;o.tagWidth=o.other?(o.leader?26:20):own?26:pit?Math.max(28,10+tag.length*8):23;
 let history=histories.get(sid)||[];history.push([f.et,d]);while(history.length>1&&f.et-history[0][0]>1.4)history.shift();histories.set(sid,history);
