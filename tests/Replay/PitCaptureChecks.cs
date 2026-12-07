@@ -124,6 +124,46 @@ namespace EnduranceManager.SimHub.Replay
                 ok &= !spatial.TryProject(110,0,10,4600,out _) && !spatial.TryProject(50,0,10,220,out _);
                 ok &= spatial.TryProject(10,0,10,4493.04,out double entryStart) && Math.Abs(entryStart-4493.04)<.01;
             }
+            // Universal DEV candidate: both ends of a native type-1 branch, a limiter in
+            // the middle, and a lap-distance origin that wraps inside the entrance.
+            var universalMap=new JArray();
+            void MapPoint(int type,double x,double z)=>universalMap.Add(new JObject{["type"]=type,["x"]=x,["y"]=0,["z"]=z});
+            for(int x=0;x<300;x+=5)MapPoint(0,x,0);
+            for(int z=0;z>-200;z-=5)MapPoint(0,300,z);
+            for(int x=300;x>0;x-=5)MapPoint(0,x,-200);
+            for(int z=-200;z<0;z+=5)MapPoint(0,0,z);
+            double BranchZ(int x)=>Math.Max(0,Math.Min(20,Math.Min((x-30)*2.0/3,(230-x)*2.0/3)));
+            for(int x=20;x<=240;x+=5)MapPoint(1,x,BranchZ(x));
+            var universal=PitSpatialRoute.Prepare(universalMap,1000);
+            ok &= universal!=null;
+            if(universal!=null)
+            {
+                double LapD(int x)=>(950+x)%1000;
+                void Pass(int id,double t,bool usePit,bool skipExit=false)
+                {
+                    for(int x=20;x<=240;x+=5)
+                    {
+                        if(skipExit&&x>=185)break;
+                        universal.Observe(id,t+(x-20)/25.0,LapD(x),x,0,usePit?BranchZ(x):0,usePit&&x>=75&&x<185);
+                    }
+                }
+                Pass(1,0,false);ok &= universal.Result==null;
+                Pass(2,20,true,true);universal.Retain(new System.Collections.Generic.HashSet<int>());ok &= universal.Result==null;
+                Pass(3,40,true);ok &= universal.Result==null;
+                Pass(4,60,true);var learned=universal.Result;
+                ok &= learned!=null&&learned.preview&&!learned.validated&&learned.spatial;
+                if(learned!=null)
+                {
+                    ok &= learned.entry>15&&learned.entry<30&&learned.span>100&&learned.span<120;
+                    ok &= learned.slipIn>20&&learned.slipIn<45&&learned.slipOut>20&&learned.slipOut<45;
+                    // Independent longitudinal correction on both sides; no main-road capture.
+                    ok &= universal.TryProject(65,0,BranchZ(65),LapD(65)+10,out double entryDisplay)&&Math.Abs(entryDisplay-LapD(65))<8;
+                    ok &= universal.TryProject(205,0,BranchZ(205),LapD(205)+10,out double exitDisplay)&&Math.Abs(exitDisplay-LapD(205))<8;
+                    ok &= !universal.TryProject(100,0,0,LapD(100),out _);
+                    ok &= !universal.TryProject(100,0,20,LapD(100)+300,out _);
+                }
+            }
+            ok &= PitSpatialRoute.Prepare(new JArray(),1000)==null;
             ok &= PitCatalogSyncChecks.Run();
             var valid=new PitCatalog.Geometry { Track="Test LMU",Length=7000,Revision="test-1",Entry=6900,Span=300,SlipIn=230,SlipOut=90,Validated=true };
             try {
