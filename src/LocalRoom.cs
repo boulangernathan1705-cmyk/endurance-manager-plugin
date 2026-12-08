@@ -34,6 +34,69 @@ namespace EnduranceManager.SimHub
         List<Lap> ours = new List<Lap>();
         List<Stint> stints = new List<Stint>();
         Start start;
+        // Energy stint, independent of tyre age, driver changes and mere pit-lane visits.
+        int? energyStartLap;
+        int energyPit = -1;
+        double? energyBefore, fuelBefore, energyPeak, fuelPeak;
+        bool energySeen, fuelSeen, visitKnown;
+        void ResetEnergyStint()
+        {
+            energyStartLap = null; energyPit = -1;
+            energyBefore = fuelBefore = energyPeak = fuelPeak = null;
+            energySeen = fuelSeen = visitKnown = false;
+        }
+        void ObserveEnergyStint(JObject me, JArray mine)
+        {
+            int laps = I(mine, "laps"), pit = (int)(D(me["pit"]) ?? -1);
+            double? ve = D(me["ve"]), fuel = D(me["fuel"]), capacity = D(me["capacity"]);
+            if (!(ve >= 0 && ve <= 100)) ve = null;
+            if (!(fuel >= 0) || (capacity > 0 && fuel > capacity + 0.1)) fuel = null;
+            if (pit < 0 || pit > 2 || laps < 0) { ResetEnergyStint(); return; }
+            if (energyPit < 0 && laps == 0 && D(V(mine, "stops")) == 0 && pit == 0)
+                energyStartLap = 0;
+            if (pit == 2) // Return to garage can change the tank without an observed stop.
+            {
+                energyStartLap = null; visitKnown = false; energySeen = fuelSeen = false;
+                energyBefore = fuelBefore = energyPeak = fuelPeak = null;
+            }
+            else if (pit == 1)
+            {
+                if (energyPit != 1)
+                {
+                    visitKnown = energyPit == 0;
+                    energyPeak = energyBefore; fuelPeak = fuelBefore;
+                    energySeen = energyBefore.HasValue || ve.HasValue;
+                    fuelSeen = fuelBefore.HasValue || fuel.HasValue;
+                }
+                if (ve.HasValue) { energySeen = true; energyPeak = Math.Max(energyPeak ?? ve.Value, ve.Value); }
+                if (fuel.HasValue) { fuelSeen = true; fuelPeak = Math.Max(fuelPeak ?? fuel.Value, fuel.Value); }
+            }
+            else
+            {
+                if (energyPit == 1)
+                {
+                    // Ignore noise (0.2 percentage points VE / 0.1 litre fuel). Use VE when observed,
+                    // never let a fuel-only change reset a known VE stint.
+                    double? baseline = energySeen || ve.HasValue ? energyBefore : fuelBefore;
+                    double? peak = energySeen || ve.HasValue ? energyPeak : fuelPeak;
+                    double? after = energySeen || ve.HasValue ? ve : fuel;
+                    double tolerance = energySeen || ve.HasValue ? .2 : .1;
+                    if (visitKnown && baseline.HasValue && peak.HasValue && after.HasValue)
+                    {
+                        if (Math.Max(peak.Value, after.Value) - baseline.Value >= tolerance) energyStartLap = laps;
+                    }
+                    else energyStartLap = null;
+                    visitKnown = false;
+                }
+                else if (energyPit == 2)
+                    energyStartLap = laps == 0 ? 0 : (int?)null;
+                energyBefore = ve; fuelBefore = fuel;
+                energyPeak = fuelPeak = null;
+                energySeen = fuelSeen = false;
+            }
+            if (energyStartLap.HasValue && laps < energyStartLap.Value) energyStartLap = null;
+            energyPit = pit;
+        }
 
         static double? D(JToken t) => t != null && (t.Type == JTokenType.Float || t.Type == JTokenType.Integer) ? (double)t : (double?)null;
         static string S(JToken t) => t == null || t.Type == JTokenType.Null ? null : (string)t;
@@ -73,7 +136,7 @@ namespace EnduranceManager.SimHub
             string k = S(snap["track"]) + "|" + D(snap["session"]) + "|" + (S(me["vehicle"]) ?? myId.ToString());
             if (k != key || OtherSession(snap, at))
             {
-                key = k; before = null; cars.Clear(); ours.Clear(); stints.Clear(); start = null;
+                key = k; before = null; cars.Clear(); ours.Clear(); stints.Clear(); start = null; ResetEnergyStint();
             }
             double et = D(snap["et"]) ?? 0;
             updated = at;
@@ -113,6 +176,7 @@ namespace EnduranceManager.SimHub
             if (mine != null)
             {
                 int myLaps = I(mine, "laps");
+                ObserveEnergyStint(me, mine);
                 bool inPit = (D(me["pit"]) ?? 0) != 0;
                 if (start == null) start = new Start { Laps = myLaps, Ve = D(me["ve"]), Fuel = D(me["fuel"]), Wheels = WheelsLeft(me) };
                 if (inPit) start.Pit = true;
@@ -239,6 +303,7 @@ namespace EnduranceManager.SimHub
                 ["ve5"] = Avg(recent, l => l.Ve), ["fuel5"] = Avg(recent, l => l.Fuel),
                 ["ratioPaired"] = ratio, ["ratioSamples"] = ratioLaps.Count,
                 ["wear5"] = JArray.FromObject(Enumerable.Range(0, 4).Select(i => Avg(recent, l => l.Wear?[i])).ToArray()),
+                ["energyStintLaps"] = mine != null && energyStartLap.HasValue ? (int?)Math.Max(0, I(mine, "laps") - energyStartLap.Value) : null,
                 ["lastVe"] = ours.LastOrDefault()?.Ve, ["lastFuel"] = ours.LastOrDefault()?.Fuel,
                 ["stintVe"] = Avg(stintLaps, l => l.Ve), ["stintFuel"] = Avg(stintLaps, l => l.Fuel),
                 ["stintAvg"] = Avg(stintLaps.Where(l => l.T.HasValue && !l.Pit), l => l.T),
