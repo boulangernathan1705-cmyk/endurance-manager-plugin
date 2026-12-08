@@ -56,6 +56,14 @@ try{
  await pilot.keyboard.press('Escape');
  assert.equal(await pilot.locator('header').isVisible(),false);
  await pilot.close();
+ // Partial data is honest: a service timer and planned tyres are not actual service progress.
+ fixture={...fixture,Live:true,SessionCode:10,Dash:{category:'gt3',pitState:3,garage:false,boxElapsed:7.2,pitPlan:{fuel:'25 L',energy:'80%',tyres:['Soft','NoChange','Wet',null],estimate:42,repairTime:2}}};
+ await page.waitForFunction(()=>document.querySelector('[data-id="service"]')?.textContent.includes('7.2 s'));
+ assert.match(await widget('service').textContent(),/S \/ = \/ W \/ —/);
+ assert.match(await widget('service').textContent(),/PROGRESSION DES INTERVENTIONS NON FOURNIE/);
+ assert.equal(await widget('gear').count(),0);
+ fixture={...fixture,Dash:{...fixture.Dash,garage:true}};
+ await page.waitForFunction(()=>!document.querySelector('[data-id="service"]'));
  assert.deepEqual(errors,[]);
  console.log('OK six dashs : catégories, gommes par roue, valeurs live, perte de données et simulation séparée');
 }finally{await browser.close();await new Promise(r=>server.close(r))}

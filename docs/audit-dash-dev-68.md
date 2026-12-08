@@ -1,0 +1,25 @@
+# Audit Dash EM – DEV #68 (08/12/2026)
+
+Objectif : conserver les six dispositions et le moteur partagé du mur. Aucune valeur simulée dans le mode pilote. Les constats ci-dessous ne valent pas validation dans LMU.
+
+| Cadre | Source / état après correction | Contrôle restant |
+|---|---|---|
+| Typographie | Chakra Petch et JetBrains Mono embarquées ; valeurs droites, alignements | Contrôle sur écran 7 pouces et textes longs |
+| Delta | Compact 352 x 68, 3 décimales, référence meilleur tour, absent sans meilleur tour | Comparer au HUD LMU ; signe et latence |
+| Météo | Températures, pluie actuelle et humidité piste ; nœud actuel et futurs, icônes et secondes | Comparer météo LMU, séances longues/courtes et changement de séance |
+| Pneus/dégâts | Gomme par roue, température Black Box partagée, couleurs mur, 8 zones et 4 suspensions | 4 gommes mixtes, crevaison, roue perdue, surchauffe, ordre des zones |
+| Batterie | SOC LMU/SimHub et puissance couple × régime ; échelle pour cartes 5/10 crans | Vérifier signe récupération/déploiement et pleine puissance LMH/LMDh |
+| Course | Type de séance, tour et maximum si fini par tours | P1/P catégorie, fin de course, essais, qualif |
+| Secteurs | Derniers secteurs mesurés comparés aux meilleurs secteurs personnels ; pas un delta instantané | Confirmer référence et validité des tours |
+| Carburant / VE | Quantité et autonomie existantes ; zéro n'est pas absence | Valider 6 catégories, VE absente, tours propres |
+| Conso / rythme | Moyennes existantes ; dépend des tours valides | Essais, qualif, course, invalidation |
+| Pit Window | Fin de relais estimée avec marge (même règle que le mur), repère de tour | Arrêt anticipé/undercut non calculé ; pas de fausse fenêtre stratégique |
+| Prochain arrêt | Menu demandé (pas une action réelle) et estimation existante | Fraîcheur du menu lors des changements de voiture/session ; libellés de changement |
+| Interventions | Temps immobile mesuré, quantité actuelle, menu et durée estimée | Progression réelle et temps restant non fournis ; aucune barre fictive |
+| Pit limiter | État du limiteur et vitesse | Distance exacte au box et positionnement non raccordés |
+| Trafic | Cadres présents en édition, masqués en direct | Calcul de rattrapage pas encore raccordé ; filtrage multicatégorie, stands et virages |
+| Stint | Nombre de tours | Durée du relais non raccordée |
+| Cibles | Les options de cible restent sans calcul validé | Conso/rythme cible utilisateur et stratégies à définir |
+| Performances | Même WallView, rafraîchissement des SVG uniquement modifiés, lookup DOM par ID | Mesure WebView2 en jeu et coexistence mur+dash, latence vitesse/régime |
+
+Ne pas confondre : tiret avant le premier tour valide = absence normale ; tiret sur champ raccordé = source manquante ; champ non raccordé = travail DEV restant. Les tests navigateur sont des fixtures, pas une preuve de conformité LMU. Ne pas publier en PUBLIC.
