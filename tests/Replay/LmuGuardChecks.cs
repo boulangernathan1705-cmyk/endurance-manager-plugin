@@ -189,6 +189,10 @@ namespace EnduranceManager.SimHub.Replay
                 Is(c.Driving(true, s, out stale) && !stale, "données qui repartent : retour automatique");
             }
 
+            // LMU 1.5.0.0 (08/12/2026): layout checked against its header, trusted at once like 1.4.2.0.
+            guard = new LmuGuard();
+            Is(Feed(guard, Game(15000)) && guard.State == LmuState.Compatible && guard.Trusted && guard.VersionKnown && guard.VersionText == "1.5.0.0", "LMU 1.5.0.0 vérifiée : " + guard.State);
+
             // An unknown version with the same layout: proved first, then used here, never sent.
             guard = new LmuGuard();
             Is(!Feed(guard, Game(14300), LmuGuard.Proof) && guard.State == LmuState.Unavailable, "version inconnue : pas utilisée avant la preuve");

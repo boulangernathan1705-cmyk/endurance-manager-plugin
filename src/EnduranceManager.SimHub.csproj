@@ -12,7 +12,7 @@
     <AssemblyTitle>Endurance Manager · Plugin SimHub</AssemblyTitle>
     <Description>Plugin SimHub d'Endurance Manager pour Le Mans Ultimate</Description>
     <!-- The plugin's version: raised for each new build given to the pilots (docs/publier.md). -->
-    <Version>0.4.15</Version>
+    <Version>0.4.16</Version>
     <EmEdition Condition="'$(EmEdition)' == ''">PUBLIC</EmEdition>
     <DefineConstants Condition="'$(EmEdition)' == 'DEV'">$(DefineConstants);EM_DEV</DefineConstants>
     <!-- The commit in the build's identity (2.6.0+sha, shown « 2.6.0 (abc1234) » on the plugin's screen). -->
