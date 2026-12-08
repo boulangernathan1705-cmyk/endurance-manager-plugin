@@ -243,7 +243,7 @@ namespace EnduranceManager.SimHub
                 timeOfDay = s.TimeOfDay >= 0 && s.TimeOfDay < 86400 ? R(s.TimeOfDay, 0) : null,
                 sessionRemaining = s.SessionLeft >= 0 && s.SessionLeft < 1e6 ? R(s.SessionLeft, 2) : null,
                 lapTime = DashLapTime(s), fuelFill = s.FuelCapacity > 0 ? R(s.Fuel / s.FuelCapacity, 4) : null,
-                pitLimiter = s.PitLimiter, pitState = s.PitStateScoring, map = CarCapabilities.MapText(s),
+                pitLimiter = s.PitLimiter, pitState = s.PitStateScoring, map = CarCapabilities.DashMapText(s), hybridMap = CarCapabilities.DashHybridMap(s), migrationText = CarCapabilities.DashMigrationText(s),
                 tcMax = s.TCMax, cutMax = s.TCCutMax, slipMax = s.TCSlipMax, absMax = s.ABSMax, mapMax = s.MotorMapMax, migrationMax = s.MigrationMax,
                 mapLevel = s.MotorMapMax > 0 && s.MotorMap >= 0 && s.MotorMap <= s.MotorMapMax ? (int?)s.MotorMap : null,
                 motorPowerScale = s.MotorState > 0 && s.MotorMapMax == 5 ? (int?)50 : s.MotorState > 0 && s.MotorMapMax == 10 ? (int?)200 : null,
