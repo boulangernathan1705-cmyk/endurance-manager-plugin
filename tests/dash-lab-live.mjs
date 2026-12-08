@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 const { chromium }=createRequire(import.meta.url)('playwright');
 const pageHtml=readFileSync(new URL('../src/ecran/dash-lab.html',import.meta.url));
 let fixture=null, trafficFixture=null, fastOverride=null, slowRequests=0, fastRequests=0, streamFrames=0, streams=0, noStream=false, et=0;
-const fastBody=()=>JSON.stringify(fixture?{at:Date.now(),et:(et+=1/60),session:fixture.SessionCode,track:fixture.Track,car:fixture.Model,speed:fixture.Speed,gear:fixture.Gear,rpm:fixture.EngineRpm,rpmMax:fixture.EngineRpmMax,delta:fixture.DashDelta,power:fixture.Dash?.motorPower,lapTime:fixture.Dash?.lapTime,...fastOverride}:null);
+const fastBody=()=>JSON.stringify(fixture?{at:Date.now(),et:(et+=1/60),session:fixture.SessionCode,track:fixture.Track,car:fixture.Model,speed:fixture.Speed,gear:fixture.Gear,rpm:fixture.EngineRpm,rpmMax:fixture.EngineRpmMax,delta:fixture.DashDelta,power:fixture.Dash?.motorPower,lapTime:fixture.Dash?.lapTime,pitLimiter:false,inPits:false,...fastOverride}:null);
 const server=createServer((req,res)=>{
  // The plugin pushes each new LMU frame on one open stream (Server-Sent Events); the fixture pushes at 60 Hz.
  if(req.url.startsWith('/ecran/dash-flux')){if(noStream){res.statusCode=404;return res.end()}streams++;res.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-store'});res.write('retry: 500\n\n');const timer=setInterval(()=>{streamFrames++;res.write('data: '+fastBody()+'\n\n')},1000/60);req.on('close',()=>clearInterval(timer));return}
@@ -78,6 +78,23 @@ try{
  assert.equal(await page.evaluate(()=>window.speedNode===document.querySelector('[data-id="speed"] svg')&&window.deltaNode===document.querySelector('[data-id="delta"] svg')&&window.tyreNode===document.querySelector('[data-id="vehicle"] svg')),true);
  fastOverride={at:Date.now()-1000};await page.waitForFunction(()=>document.querySelector('[data-id="speed"]')?.textContent.includes('187'));assert.match(await widget('gear').textContent(),/3/);
  fixture.InputAt=Date.now()-2000;await page.waitForFunction(()=>document.querySelector('[data-id="speed"]')?.textContent.includes('—'));delete fixture.InputAt;
+ // Verify configured shift cue, fallback and suppression on the last known gear.
+ const sh={source:'simhub',threshold:7800,maxGear:6,zone1:0,zone2:0};
+ const expectShift=async(level,source)=>{await page.waitForFunction(([l,s])=>{const t=document.querySelector('[data-id="gear"] [data-shift-digit]');return t?.dataset.shiftLevel===String(l)&&t?.dataset.shiftSource===s},[level,source]);};
+ fastOverride={gear:'3',rpm:7000,shift:sh};await expectShift(0,'simhub');
+ fastOverride={gear:'3',rpm:7600,shift:{...sh,zone2:.5}};await expectShift(1,'simhub');
+ fastOverride={gear:'3',rpm:7900,shift:sh};await expectShift(2,'simhub');
+ assert.match(await widget('gear').locator('[data-shift-digit]').getAttribute('class'),/em-shift-pulse/);
+ fastOverride={gear:'3',rpm:8500,shift:sh};await expectShift(3,'simhub');
+ assert.match(await widget('gear').locator('[data-shift-digit]').getAttribute('class'),/em-shift-limit/);
+ fastOverride={gear:'4',rpm:6500,shift:sh};await expectShift(0,'simhub');
+ fastOverride={gear:'6',rpm:8500,shift:sh};await expectShift(0,'simhub-last');
+ fastOverride={gear:'N',rpm:8500,shift:sh};await expectShift(0,'none');
+ fastOverride={gear:'R',rpm:8500,shift:sh};await expectShift(0,'none');
+ fastOverride={gear:'3',rpm:8500,shift:sh,pitLimiter:true};await expectShift(0,'none');
+ fastOverride={gear:'3',rpm:8000,shift:null};await expectShift(1,'lmu-max');
+ fastOverride={gear:'3',rpm:8500,shift:null};await expectShift(3,'lmu-max');
+ fastOverride={gear:'3',rpm:6500,shift:null};await expectShift(0,'lmu-max');
  fastOverride=null;
  trafficFixture={session:10,front:[{id:2,badge:'HY',color:'#FFE4002B',name:'A Driver',seconds:4.7,metres:70}],rear:[{id:3,badge:'P2',color:'#FF0057B8',name:'B Driver',seconds:3.1,metres:50}]};
  await page.waitForFunction(()=>document.querySelector('[data-id="front"]')?.textContent.includes('4.7 s')&&document.querySelector('[data-id="rear"]')?.textContent.includes('3.1 s'));
