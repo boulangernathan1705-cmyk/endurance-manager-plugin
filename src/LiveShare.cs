@@ -226,8 +226,31 @@ namespace EnduranceManager.SimHub
             string dashClass = CarCapabilities.DashCategory(s);
             bool rpmKnown = s.EngineRpmMax >= 1000 && s.EngineRpmMax <= 30000 && s.EngineRpm >= 0 && s.EngineRpm <= s.EngineRpmMax * 1.2;
             object forecast = null, pitPlan = null;
+            double? pitEntry = null;
+            var laps = recorder.Current?.Laps;
+            var fuelUses = EnergyMath.Recent(laps, l => l.Fuel);
+            var veUses = EnergyMath.Recent(laps, l => l.Energy);
+            double? fuelUse = EnergyMath.Average(fuelUses), veUse = EnergyMath.Average(veUses);
+            double? ratio = EnergyMath.Ratio(laps, out int ratioSamples);
+            var nativeForecast = api.ForecastFor(s);
+            double? fuelNow = s.Fuel >= 0 && s.FuelCapacity > 0 && s.Fuel <= s.FuelCapacity ? (double?)s.Fuel : null;
+            bool veKnown = snap.Me.TryGetValue("ve", out var veReading) && veReading != null;
+            bool hasVe = veKnown || dashClass == "hyh" || dashClass == "hy" || dashClass == "gt3" || nativeForecast?.Energy > 0;
+            double? veNow = veKnown && s.Energy >= 0 && s.Energy <= 100 ? (double?)s.Energy : null;
+            double? safe = EnergyMath.SafeRange(fuelNow, fuelUse, hasVe, veNow, veUse);
+            var energyModel = new {
+                fuelAvg = fuelUse, veAvg = veUse, fuelLast = EnergyMath.Latest(fuelUses), veLast = EnergyMath.Latest(veUses),
+                ratio, ratioSamples, hasVe, fuelSamples = fuelUses.Length, veSamples = veUses.Length,
+                // Both are estimates until the exact HUD fields are identified. The game's own expectedUsage is the startup fallback.
+                fuelLaps = EnergyMath.Range(fuelNow, fuelUse ?? nativeForecast?.Fuel),
+                veLaps = EnergyMath.Range(veNow, veUse ?? nativeForecast?.Energy),
+                fuelLapsSource = fuelUse.HasValue ? "EM" : nativeForecast?.Fuel > 0 ? "LMU_EXPECTED_USAGE" : null,
+                veLapsSource = veUse.HasValue ? "EM" : nativeForecast?.Energy > 0 ? "LMU_EXPECTED_USAGE" : null,
+                safeLaps = safe
+            };
             if (course != null && !course.Empty && course.Track == s.Track && course.Car == s.Car && course.SessionCode == s.Session)
             {
+                pitEntry = course.PitEntryDist;
                 object W(string k) => course.Weather.TryGetValue("Weather." + k, out var value) ? value : null;
                 var nodes = new[] { "START", "NODE_25", "NODE_50", "NODE_75", "FINISH" };
                 int current = Array.IndexOf(nodes, W("CurrentNodeName") as string);
@@ -238,8 +261,10 @@ namespace EnduranceManager.SimHub
                     rain = W(node + "_WNV_RAIN_CHANCEStr"), sky = W(node + "_WNV_SKYStr")
                 }).Where(n => current < 0 || n.index >= current).ToArray();
             }
+            int? pitEndLap = !s.InPits && !s.Garage ? EnergyMath.LastEntry(s.LapsDone + 1, s.LapDist, F64(b, ScoringInfo + 88), pitEntry, safe) : null;
             all["wallDash"] = JObject.FromObject(new {
-                category = dashClass, rejoinLoss = !s.InPits && s.Session >= 10 && s.Session <= 13 ? computed?.RejoinLoss : null, rejoinPlace = !s.InPits && s.Session >= 10 && s.Session <= 13 ? computed?.RejoinPlace : null, wet = s.Wet >= 0 && s.Wet <= 1 ? R(s.Wet * 100, 1) : null, maxLaps = snap.Top.TryGetValue("maxLaps", out var ml) ? ml : null, rawDelta = R(s.DeltaBest, 3), inPits = s.InPits, garage = s.Garage, pitPlan, tyresRenewed = computed?.TyresRenewed, repairObserved = computed?.RepairObserved, fuelDelivered = computed?.FuelDelivered, veDelivered = snap.Me.TryGetValue("ve", out var energyKnown) && energyKnown != null ? computed?.VeDelivered : null, stintSeconds = computed?.StintSeconds(s.Id), boxElapsed = s.PitStateScoring == 3 && !s.Garage ? computed?.BoxNow(s.Id) : null, rpm = rpmKnown ? R(s.EngineRpm, 0) : null, rpmMax = rpmKnown ? R(s.EngineRpmMax, 0) : null, forecast, water = R(s.Water, 1), oil = R(s.Oil, 1), rain = s.Rain >= 0 && s.Rain <= 1 ? R(s.Rain * 100, 1) : null,
+                energyModel, pitEndLap, invalid = s.Invalid, motorState = s.MotorState,
+                category = dashClass, rejoinLoss = !s.InPits && s.Session >= 10 && s.Session <= 13 ? computed?.RejoinLoss : null, rejoinPlace = !s.InPits && s.Session >= 10 && s.Session <= 13 ? computed?.RejoinPlace : null, wet = s.WetAverage >= 0 && s.WetAverage <= 1 ? R(s.WetAverage * 100, 1) : null, maxLaps = snap.Top.TryGetValue("maxLaps", out var ml) ? ml : null, rawDelta = R(s.DeltaBest, 3), inPits = s.InPits, garage = s.Garage, pitPlan, tyresRenewed = computed?.TyresRenewed, repairObserved = computed?.RepairObserved, fuelDelivered = computed?.FuelDelivered, veDelivered = snap.Me.TryGetValue("ve", out var energyKnown) && energyKnown != null ? computed?.VeDelivered : null, stintSeconds = computed?.StintSeconds(s.Id), boxElapsed = s.PitStateScoring == 3 && !s.Garage ? computed?.BoxNow(s.Id) : null, rpm = rpmKnown ? R(s.EngineRpm, 0) : null, rpmMax = rpmKnown ? R(s.EngineRpmMax, 0) : null, forecast, water = R(s.Water, 1), oil = R(s.Oil, 1), rain = s.Rain >= 0 && s.Rain <= 1 ? R(s.Rain * 100, 1) : null,
                 timeOfDay = s.TimeOfDay >= 0 && s.TimeOfDay < 86400 ? R(s.TimeOfDay, 0) : null,
                 sessionRemaining = s.SessionLeft >= 0 && s.SessionLeft < 1e6 ? R(s.SessionLeft, 2) : null,
                 lapTime = DashLapTime(s), fuelFill = s.FuelCapacity > 0 ? R(s.Fuel / s.FuelCapacity, 4) : null,
@@ -247,7 +272,7 @@ namespace EnduranceManager.SimHub
                 tcMax = s.TCMax, cutMax = s.TCCutMax, slipMax = s.TCSlipMax, absMax = s.ABSMax, mapMax = s.MotorMapMax, migrationMax = s.MigrationMax,
                 mapLevel = s.MotorMapMax > 0 && s.MotorMap >= 0 && s.MotorMap <= s.MotorMapMax ? (int?)s.MotorMap : null,
                 motorPowerScale = s.MotorState > 0 && s.MotorMapMax == 5 ? (int?)50 : s.MotorState > 0 && s.MotorMapMax == 10 ? (int?)200 : null,
-                motorPower = s.MotorState > 0 ? R(s.MotorTorque * s.MotorRpm * Math.PI / 30000, 1) : null
+                motorPower = DashMotorPower(s)
             });
 #endif
             var levels = localLevels;
@@ -267,8 +292,15 @@ namespace EnduranceManager.SimHub
                 gear = s.Gear >= -1 && s.Gear <= 12 ? (s.Gear < 0 ? "R" : s.Gear == 0 ? "N" : s.Gear.ToString(System.Globalization.CultureInfo.InvariantCulture)) : null,
                 rpm = rpmKnown ? R(s.EngineRpm, 0) : null, rpmMax = rpmKnown ? R(s.EngineRpmMax, 0) : null,
                 delta = !s.InPits && Math.Abs(s.DeltaBest) < 60 ? R(s.DeltaBest, 3) : null,
-                power = s.MotorState > 0 ? R(s.MotorTorque * s.MotorRpm * Math.PI / 30000, 1) : null
+                power = DashMotorPower(s), motorState = s.MotorState
             };
+        }
+
+        internal static double? DashMotorPower(Sample s)
+        {
+            if (s.MotorState < 1 || s.MotorState > 3) return null;
+            // Keep the measured sign until the game's separate state and torque convention are verified on track.
+            return R(s.MotorTorque * s.MotorRpm * Math.PI / 30000, 1);
         }
 
         // The lap running now from the telemetry clock (mElapsedTime - mLapStartET), as fast as speed and gear; the
