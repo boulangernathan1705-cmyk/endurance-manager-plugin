@@ -52,6 +52,14 @@ try{
   assert.doesNotMatch(await widget('finish').textContent(),/RATIO MENU LMU/);
   assert.match(await widget('window').textContent(),/P8 · ~62.1 s/);
   assert.equal(await widget('hybrid').count(),category==='hyh'?1:0);await checkGeometry(page);
+   fixture={...fixture,CurrentLap:23,StintLaps:'4',EnergyStintLaps:12,DashTimeLeft:'00:00',Finish:0,Dash:{...fixture.Dash,maxLaps:76,timeOfDay:52320}};
+   await page.waitForFunction(()=>{const t=document.querySelector('[data-id="race"]')?.textContent||'';return t.includes('00:00')&&t.includes('23 / 76')&&t.includes('12')&&t.includes('14:32')});
+   for(const [status,label] of [[1,'ARRIVÉE'],[2,'ABANDON'],[3,'DSQ']]){
+    fixture.Finish=status;await page.waitForFunction(label=>document.querySelector('[data-id="race"]')?.textContent.includes(label),label);
+   }
+   fixture.Finish=0;fixture.EnergyStintLaps=null;fixture.Dash.maxLaps=2147483647;
+   await page.waitForFunction(()=>{const t=document.querySelector('[data-id="race"]')?.textContent||'';return !t.includes('23 / 76')&&t.includes('23')&&t.includes('—')});
+
  }
  // LMU 1.5 Innovative / unknown class: validated layout, only what the game gives (maxima, VE, battery). Nothing invented.
  for(const [category,dash,ve,expected] of [
