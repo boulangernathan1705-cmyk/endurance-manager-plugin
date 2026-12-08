@@ -97,7 +97,7 @@ namespace EnduranceManager.SimHub
         public class Tyre
         {
             public string Left, In, Mid, Out, Tread, Carcass, Brake, Pressure, Wear5, Compound, GameCompound;
-            public double? LeftValue, GameTemp, GameBrake;
+            public double? LeftValue, GameTemp, GameBrake, GameOptimalTemp;
             public bool Worn, VeryWorn, Flat, Off;
         }
     }
@@ -503,11 +503,14 @@ namespace EnduranceManager.SimHub
                 t.Flat = w["flat"]?.Type == JTokenType.Boolean && (bool)w["flat"];
                 t.Off = w["off"]?.Type == JTokenType.Boolean && (bool)w["off"];
                 t.GameTemp = D((snap["wallTyreTemps"] as JArray)?[i]); t.GameBrake = D((snap["wallBrakeTemps"] as JArray)?[i]);
+                double? optimal = D(w["optimal"]);
+                t.GameOptimalTemp = !t.Off && optimal > 0 && !double.IsInfinity(optimal.Value) ? optimal : null;
                 var inner = w["inner"] as JArray;
                 if (!t.GameTemp.HasValue && !t.Off && D(w["carcass"]) is double carcass && D(inner?[0]) is double ii && D(inner?[1]) is double im && D(inner?[2]) is double io) t.GameTemp = BlackBoxPages.TyreTemperature(carcass,ii,im,io);
                 if (!t.GameBrake.HasValue) t.GameBrake = D(w["brake"]);
                 t.Compound = Letter(compounds.Length > 1 && i >= 2 ? compounds[1] : compounds[0]); // legacy dash contract
                 t.GameCompound = snap["wallCompoundNames"] is JArray ownNames && ownNames.Count == 4 ? Letter(S(ownNames[i])) : v.FullStanding.FirstOrDefault(r => r.Us)?.Compounds[i] ?? (S(V(mine,"wcmp")) == null ? t.Compound : null);
+                if (t.Off) t.GameCompound = "";
                 if (snap["wallCompoundNames"] is JArray) t.Compound = t.GameCompound;
             }
             if (me["dents"] is JArray dents && dents.Count == 8) for (int i = 0; i < 8; i++) v.Dents[i] = (int)(D(dents[i]) ?? 0);
