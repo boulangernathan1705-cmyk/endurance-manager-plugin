@@ -11,7 +11,7 @@ namespace EnduranceManager.SimHub
         public enum Family { Unknown, Hypercar, Lmp2, Lmp3, Gte, Gt3, Innovative }
         // IP_VehicleClass 7 = Innovative (InternalsPlugin.hpp of LMU 1.5.0.0). The other families stay recognised by name.
         public const byte InnovativeId = 7;
-        public static Family Classify(Sample s) => s.ClassId == InnovativeId ? Family.Innovative : Classify(s.Class);
+        public static Family Classify(Sample s) => s.ClassIdRead && s.ClassId == InnovativeId ? Family.Innovative : Classify(s.Class);
         public static Family Classify(string name)
         {
             string c = name ?? "";
