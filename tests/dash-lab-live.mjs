@@ -21,6 +21,14 @@ const errors=[];page.on('pageerror',e=>errors.push(String(e)));
 try{
  await page.goto('http://127.0.0.1:'+server.address().port+'/ecran/dash-lab.html');
  const widget=id=>page.locator('[data-id="'+id+'"]');
+  async function checkGeometry(p){
+   const g=await p.evaluate(()=>{
+    const nodes=[...document.querySelectorAll('#stage .widget')],box=id=>nodes.find(n=>n.dataset.id===id)?.getBoundingClientRect();
+    const pairs=[];for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){const a=nodes[i].getBoundingClientRect(),b=nodes[j].getBoundingClientRect();if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>.8&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>.8)pairs.push(nodes[i].dataset.id+'/'+nodes[j].dataset.id)}
+    const stage=document.querySelector('#stage').getBoundingClientRect(),delta=box('delta'),gear=box('gear'),flag=box('flag'),race=box('race'),weather=box('weather'),fuel=box('ve')||box('fuel');
+    return {pairs,side:race.width/stage.width,right:weather.width/stage.width,deltaBottom:delta?Math.abs(delta.bottom-fuel.bottom):0,flagAbove:!flag||flag.bottom<=gear.top+.8};
+   });assert.deepEqual(g.pairs,[]);assert.ok(g.side>.35&&g.right>.35,JSON.stringify(g));assert.ok(g.deltaBottom<1,JSON.stringify(g));assert.ok(g.flagAbove,JSON.stringify(g));
+  }
  assert.equal(await page.locator('#simulation').isChecked(),false);
  assert.match(await widget('gear').textContent(),/—/);
  assert.doesNotMatch(await widget('vehicle').textContent(),/91%|482°/);
@@ -43,7 +51,7 @@ try{
   assert.equal(await widget('finish').locator('svg text').count(),ve?9:8);
   assert.doesNotMatch(await widget('finish').textContent(),/RATIO MENU LMU/);
   assert.match(await widget('window').textContent(),/P8 · ~62.1 s/);
-  assert.equal(await widget('hybrid').count(),category==='hyh'?1:0);
+  assert.equal(await widget('hybrid').count(),category==='hyh'?1:0);await checkGeometry(page);
  }
  // LMU 1.5 Innovative / unknown class: validated layout, only what the game gives (maxima, VE, battery). Nothing invented.
  for(const [category,dash,ve,expected] of [
@@ -54,7 +62,7 @@ try{
   for(const id of ['tc','tccut','tcslip','abs','bb','map','hy'])assert.equal(await widget(id).count(),expected.includes(id)?1:0,category+' '+id);
   assert.equal(await widget('ve').count(),ve?1:0);
   assert.equal(await widget('hybrid').count(),dash.motorPower?1:0);
-  assert.equal(await widget('gear').count(),1);assert.equal(await widget('fuel').count(),1);
+  assert.equal(await widget('gear').count(),1);assert.equal(await widget('fuel').count(),1);await checkGeometry(page);
  }
  // The fast path must not rebuild the speed SVG or touch slow frames. A slower response must not overwrite it.
  await page.evaluate(()=>{window.speedNode=document.querySelector('[data-id="speed"] svg');window.deltaNode=document.querySelector('[data-id="delta"] svg');window.tyreNode=document.querySelector('[data-id="vehicle"] svg')});
@@ -73,7 +81,8 @@ try{
  fastOverride=null;
  trafficFixture={session:10,front:[{id:2,badge:'HY',color:'#FFE4002B',name:'A Driver',seconds:4.7,metres:70}],rear:[{id:3,badge:'P2',color:'#FF0057B8',name:'B Driver',seconds:3.1,metres:50}]};
  await page.waitForFunction(()=>document.querySelector('[data-id="front"]')?.textContent.includes('4.7 s')&&document.querySelector('[data-id="rear"]')?.textContent.includes('3.1 s'));
- assert.match(await widget('front').textContent(),/DEVANT/);assert.match(await widget('rear').textContent(),/DERRIÈRE/);
+ assert.match(await widget('front').textContent(),/DEVANT/);assert.match(await widget('rear').textContent(),/DERRIÈRE/);await checkGeometry(page);
+  fixture.SectorFlags=[0,1,0];await page.waitForFunction(()=>document.querySelector('[data-id="flag"]')&&!document.querySelector('[data-id="front"]')&&!document.querySelector('[data-id="rear"]'));await checkGeometry(page);delete fixture.SectorFlags;
  trafficFixture=null;await page.waitForFunction(()=>!document.querySelector('[data-id="front"]')&&!document.querySelector('[data-id="rear"]'));
  fixture=null;
  await page.waitForFunction(()=>document.getElementById('liveTag').textContent.includes('ATTENTE'));
