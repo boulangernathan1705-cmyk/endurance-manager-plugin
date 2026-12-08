@@ -1,6 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace EnduranceManager.SimHub
@@ -29,6 +33,19 @@ namespace EnduranceManager.SimHub
             }
             if(main.Count<100||pit.Count<8)return null;
             return new JArray(main.Concat(pit).Select(p=>p.DeepClone()));
+        }
+        public static string Create(JArray points,double length)
+        {
+            if(double.IsNaN(length)||double.IsInfinity(length)||length<=100)return null;
+            var circulation=Circulation(points);
+            if(circulation==null)return null;
+            var b=new StringBuilder("LMU-CIRCULATION-V2|").Append(Math.Round(length,1).ToString("F1",CultureInfo.InvariantCulture));
+            foreach(var p in circulation)
+            {
+                b.Append('|').Append((int)p["type"]);
+                foreach(var k in new[]{"x","y","z"})b.Append(':').Append(Math.Round((double)p[k],2).ToString("F2",CultureInfo.InvariantCulture));
+            }
+            using(var sha=SHA256.Create())return "v2:"+BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(b.ToString()))).Replace("-","").ToLowerInvariant();
         }
     }
 }
