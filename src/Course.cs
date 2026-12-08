@@ -500,6 +500,37 @@ namespace EnduranceManager.SimHub
 
         // Once a second while driving: everything from the same copy of the game's memory, the session recorded so far
         // (its laps and stops), the game's service times and the pit menu.
+        // The overall leader determines the chequered flag in multiclass races. All estimates are in OUR laps.
+        internal static double? ProjectRaceLaps(byte[] b, Sample s, double? pace)
+        {
+            if (s.Session < 10 || s.Session > 13 || b == null || b.Length < ScoringInfo + 108) return null;
+            int count = Math.Max(0, Math.Min(I32(b, ScoringInfo + 104), MaxVehicles));
+            int own = -1, leader = -1;
+            for (int i = 0; i < count; i++)
+            {
+                int at = VehScoring + i * VehSize;
+                if (at + 507 >= b.Length) return null;
+                if (I32(b, at) == s.Id) own = at;
+                if (b[at + 199] == 1 && ((sbyte)b[at + 103] == 0 || (sbyte)b[at + 103] == 1)) leader = at;
+            }
+            if (own < 0) return null;
+            if ((sbyte)b[own + 103] == 1) return 0;
+            if (leader < 0) return null;
+            double length = F64(b, ScoringInfo + 88);
+            if (!(length > 100 && length < 100000)) return null;
+            double ourPos = F64(b, own + 104), leaderPos = F64(b, leader + 104);
+            double best = F64(b, own + 144);
+            if (!(pace > 0) && best > 0 && best < 3600) pace = best;
+            double last = F64(b, leader + 168), leaderBest = F64(b, leader + 144);
+            double? leaderPace = own == leader ? pace : last > 0 && last < 3600 && b[leader + 198] == 0 ? (double?)last : leaderBest > 0 && leaderBest < 3600 ? (double?)leaderBest : null;
+            double et = F64(b, ScoringInfo + 68), end = F64(b, ScoringInfo + 76);
+            double? remaining = end > 0 && end < 1e6 && et >= 0 ? (double?)Math.Max(0,end-et) : null;
+            if (remaining.HasValue && s.SessionLeft >= 0 && Math.Abs(remaining.Value - s.SessionLeft) <= 2) remaining = s.SessionLeft;
+            return EnergyMath.RaceRange(ourPos/length, (sbyte)b[own+103], pace,
+                I16(b,leader+100), leaderPos/length, (sbyte)b[leader+103], leaderPace,
+                I32(b,ScoringInfo+84), remaining, own==leader);
+        }
+
         public void Update(byte[] b, Sample s, LiveSession session, ServiceTimes service, PitMenu menu, GameApi game, JObject refuel,
             Standings standings)
         {
@@ -607,6 +638,10 @@ namespace EnduranceManager.SimHub
                 left = time <= rest ? 1 - fraction : 1 - fraction + Math.Ceiling((time - rest) / pace.Value);
                 view.TimeLeft = R(time, 0);
             }
+#if EM_DEV
+            if (s.Session >= 10 && s.Session <= 13)
+                left = ProjectRaceLaps(b, s, EnergyMath.Pace(laps, false));
+#endif
             view.LapsLeft = R(left, 2);
 
             if (veMean > 0 && s.Energy >= 0 && s.Energy <= 100)
