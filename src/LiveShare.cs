@@ -387,10 +387,11 @@ namespace EnduranceManager.SimHub
                 public string cls;
             }
             readonly Dictionary<int, Queue<History>> histories = new Dictionary<int, Queue<History>>();
+            readonly Dictionary<int, (double et, double gap, Alert alert)> lastGood = new Dictionary<int, (double, double, Alert)>();
             string key;
             double lastEt = -1;
             Frame last;
-            public void Clear() { histories.Clear(); key = null; lastEt = -1; last = null; }
+            public void Clear() { histories.Clear(); lastGood.Clear(); key = null; lastEt = -1; last = null; }
             static bool Finite(double x) => !double.IsNaN(x) && !double.IsInfinity(x);
             internal static double SignedGap(double own, double other, double length)
             {
@@ -402,7 +403,7 @@ namespace EnduranceManager.SimHub
             internal static double? Catch(double previous, double current, double elapsed)
             {
                 if (!Finite(previous) || !Finite(current) || elapsed < 1.2 || elapsed > 4 || Math.Sign(previous) != Math.Sign(current)
-                    || Math.Abs(current) < 3 || Math.Abs(current) > 250) return null;
+                    || Math.Abs(current) < 3 || Math.Abs(current) > 780) return null;
                 double closing = (Math.Abs(previous) - Math.Abs(current)) / elapsed;
                 if (closing < 2 || closing > 65) return null;
                 double eta = Math.Abs(current) / closing;
@@ -436,26 +437,42 @@ namespace EnduranceManager.SimHub
                     double pos = F64(b, p + 104);
                     if (!Finite(pos)) continue;
                     double gap = SignedGap(own, pos, length);
-                    if (Math.Abs(gap) > 350 || Math.Abs(gap) < 3) continue;
+                    if (Math.Abs(gap) > 900 || Math.Abs(gap) < 3) continue;
                     // Discard any stopped or extremely slow car: this is a closing-traffic alert, not a yellow flag.
                     double vx = F64(b, p + 288), vy = F64(b, p + 296), vz = F64(b, p + 304);
                     double speed = Math.Sqrt(vx * vx + vy * vy + vz * vz) * 3.6;
                     if (!Finite(speed) || speed < 50 || speed > 600) continue;
                     present.Add(id);
                     if (!histories.TryGetValue(id, out var q)) histories[id] = q = new Queue<History>();
-                    if (q.Count > 0 && (q.Peek().cls != cls || Math.Sign(q.Peek().gap) != Math.Sign(gap))) q.Clear();
+                    if (q.Count > 0 && (q.Peek().cls != cls || Math.Sign(q.Peek().gap) != Math.Sign(gap))) { q.Clear(); lastGood.Remove(id); }
                     q.Enqueue(new History { time = et, gap = gap, cls = cls });
                     while (q.Count > 1 && et - q.Peek().time > 3) q.Dequeue();
                     var old = q.Peek(); var eta = Catch(old.gap, gap, et - old.time);
-                    if (!eta.HasValue || q.Count < 4) continue;
                     // Both halves of the observation must be closing: reject transient braking/oscillation.
-                    var mid = q.ElementAt(q.Count / 2);
-                    if (Math.Abs(old.gap) <= Math.Abs(mid.gap) || Math.Abs(mid.gap) <= Math.Abs(gap)) continue;
-                    var (badge, color) = BlackBoxPages.Badge(cls);
-                    var alert = new Alert { id = id, badge = badge, color = color, name = BlackBoxPages.Short(Text(b, p + 4, 32)), seconds = eta.Value, metres = Math.Round(Math.Abs(gap)) };
+                    bool stable = false;
+                    if (eta.HasValue && q.Count >= 4)
+                    {
+                        var mid = q.ElementAt(q.Count / 2);
+                        stable = Math.Abs(old.gap) > Math.Abs(mid.gap) && Math.Abs(mid.gap) > Math.Abs(gap);
+                    }
+                    Alert alert;
+                    if (stable)
+                    {
+                        var (badge, color) = BlackBoxPages.Badge(cls);
+                        alert = new Alert { id = id, badge = badge, color = color, name = BlackBoxPages.Short(Text(b, p + 4, 32)), seconds = eta.Value, metres = Math.Round(Math.Abs(gap)) };
+                        lastGood[id] = (et, gap, alert);
+                    }
+                    else if (lastGood.TryGetValue(id, out var previous) && et-previous.et <= .5 && Math.Sign(previous.gap)==Math.Sign(gap)
+                        && Math.Abs(gap) <= Math.Abs(previous.gap)+5)
+                    {
+                        // Brief anti-flicker hold only for a still-present car, not a passed/stopped/in-pit rival.
+                        alert = new Alert { id=id, badge=previous.alert.badge, color=previous.alert.color, name=previous.alert.name,
+                            seconds=Math.Round(Math.Max(.1,previous.alert.seconds-(et-previous.et)),1), metres=Math.Round(Math.Abs(gap)) };
+                    }
+                    else { lastGood.Remove(id); continue; }
                     (gap > 0 ? front : rear).Add(alert);
                 }
-                foreach (int id in histories.Keys.Where(id => !present.Contains(id)).ToArray()) histories.Remove(id);
+                foreach (int id in histories.Keys.Where(id => !present.Contains(id)).ToArray()) { histories.Remove(id); lastGood.Remove(id); }
                 return last = new Frame { at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), track = s.Track, session = s.Session, car = s.Car,
                     front = front.OrderBy(a => a.seconds).Take(2).ToArray(), rear = rear.OrderBy(a => a.seconds).Take(2).ToArray() };
             }
