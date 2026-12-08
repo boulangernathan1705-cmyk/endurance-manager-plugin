@@ -42,6 +42,17 @@ try{
   assert.match(await widget('window').textContent(),/P8 · ~62.1 s/);
   assert.equal(await widget('hybrid').count(),category==='hyh'?1:0);
  }
+ // LMU 1.5 Innovative / unknown class: validated layout, only what the game gives (maxima, VE, battery). Nothing invented.
+ for(const [category,dash,ve,expected] of [
+  ['inn',{tcMax:10,cutMax:0,slipMax:0,absMax:4,mapMax:0},false,['tc','abs','bb']],
+  ['auto',{tcMax:6,cutMax:6,slipMax:0,absMax:0,mapMax:5,motorPower:60},true,['tc','tccut','bb','hy']]]){
+  fixture={...fixture,Class:'Mystery',Energy:ve?'40 %':'50.0 L',EnergyLabel:ve?'ÉNERGIE VIRTUELLE':'CARBURANT',Dash:{...fixture.Dash,category,motorPower:undefined,...dash}};
+  await page.waitForFunction(c=>document.getElementById('car').value===c,category);
+  for(const id of ['tc','tccut','tcslip','abs','bb','map','hy'])assert.equal(await widget(id).count(),expected.includes(id)?1:0,category+' '+id);
+  assert.equal(await widget('ve').count(),ve?1:0);
+  assert.equal(await widget('hybrid').count(),dash.motorPower?1:0);
+  assert.equal(await widget('gear').count(),1);assert.equal(await widget('fuel').count(),1);
+ }
  // The fast path must not rebuild the speed SVG or touch slow frames. A slower response must not overwrite it.
  await page.evaluate(()=>{window.speedNode=document.querySelector('[data-id="speed"] svg');window.deltaNode=document.querySelector('[data-id="delta"] svg');window.tyreNode=document.querySelector('[data-id="vehicle"] svg')});
  fastOverride={speed:263,gear:'6',rpm:8110,delta:.123,lapTime:40.125};
