@@ -12,7 +12,9 @@ namespace EnduranceManager.SimHub
     {
         const string Root = "http://localhost:6397/";
         readonly HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
-        int busy;
+        int busy, conditionRequested;
+        public void RequestConditionRefresh() => System.Threading.Interlocked.Exchange(ref conditionRequested, 1);
+        internal static bool ConditionRefreshDue(TimeSpan elapsed, bool requested) => elapsed >= TimeSpan.FromSeconds(5) || (requested && elapsed >= TimeSpan.FromSeconds(1));
         // An answer kept through a failed request, this long at most: older, it is unknown, not « still the same ».
         internal static readonly TimeSpan Keep = TimeSpan.FromSeconds(10);
         DateTime stateOk, estimateOk, conditionOk, infoOk;
@@ -113,6 +115,7 @@ namespace EnduranceManager.SimHub
         {
             State = Estimate = Condition = Info = null;
             freshCondition = null;
+            System.Threading.Interlocked.Exchange(ref conditionRequested, 0);
             tyreReading = null; Tyres = null; staticAt = DateTime.MinValue;
             stateOk = estimateOk = conditionOk = infoOk = DateTime.MinValue;
         }
@@ -131,19 +134,22 @@ namespace EnduranceManager.SimHub
             try
             {
                 var now = DateTime.Now;
+                // One request at most per second, only on the existing worker. Prioritize a detected impact or repair.
+                if (ConditionRefreshDue(now - conditionAt, System.Threading.Volatile.Read(ref conditionRequested) != 0))
+                {
+                    System.Threading.Interlocked.Exchange(ref conditionRequested, 0);
+                    conditionAt = now;
+                    var condition = Get("rest/garage/getVehicleCondition");
+                    if (condition != null) freshCondition = new ConditionReading { Data = condition, At = DateTime.UtcNow };
+                    Condition = Fresh(condition, Condition, ref conditionOk, now);
+                }
                 if (now - stateAt >= TimeSpan.FromSeconds(2))
                 {
                     stateAt = now;
                     State = Fresh(Get("rest/sessions/GetGameState"), State, ref stateOk, now);
                     Estimate = Fresh(Get("rest/strategy/pitstop-estimate"), Estimate, ref estimateOk, now);
                 }
-                if (now - conditionAt >= TimeSpan.FromSeconds(5))
-                {
-                    conditionAt = now;
-                    var condition = Get("rest/garage/getVehicleCondition");
-                    if (condition != null) freshCondition = new ConditionReading { Data = condition, At = DateTime.UtcNow };
-                    Condition = Fresh(condition, Condition, ref conditionOk, now);
-                }
+
                 if (now - infoAt >= TimeSpan.FromSeconds(5))
                 {
                     infoAt = now;
