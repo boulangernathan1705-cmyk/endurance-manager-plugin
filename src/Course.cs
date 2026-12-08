@@ -615,6 +615,7 @@ namespace EnduranceManager.SimHub
             view.LastLap = last != null && last.Time > 0 ? R(last.Time, 3) : null;
             view.LapTimeAvg10 = R(Mean(timed.Skip(Math.Max(0, timed.Count - 10)).Select(l => l.Time)), 3);
             double? pace = Mean(timed.Skip(Math.Max(0, timed.Count - 5)).Select(l => l.Time)) ?? (view.BestLap > 0 ? view.BestLap : null);
+#if EM_DEV
             var ve = EnergyMath.Recent(laps, l => l.Energy);
             var fuel = EnergyMath.Recent(laps, l => l.Fuel);
             double? veMean = EnergyMath.Average(ve), fuelMean = EnergyMath.Average(fuel);
@@ -638,10 +639,8 @@ namespace EnduranceManager.SimHub
                 left = time <= rest ? 1 - fraction : 1 - fraction + Math.Ceiling((time - rest) / pace.Value);
                 view.TimeLeft = R(time, 0);
             }
-#if EM_DEV
             if (s.Session >= 10 && s.Session <= 13)
                 left = ProjectRaceLaps(b, s, EnergyMath.Pace(laps, false));
-#endif
             view.LapsLeft = R(left, 2);
 
             if (veMean > 0 && s.Energy >= 0 && s.Energy <= 100)
@@ -668,6 +667,56 @@ namespace EnduranceManager.SimHub
                     view.FuelToRefillSafe = R(Math.Min(Math.Max(0, needed + fuelMean.Value - s.Fuel), room), 1);
                 }
             }
+#else
+            var ve = laps.Where(l => !l.Pit && l.Energy > 0).Select(l => l.Energy).ToList();
+            var fuel = laps.Where(l => !l.Pit && l.Fuel > 0).Select(l => l.Fuel).ToList();
+            view.VeLastLap = ve.Count > 0 ? R(ve.Last(), 2) : null;
+            view.VeAvg5 = R(Mean(ve.Skip(Math.Max(0, ve.Count - 5))), 2);
+            view.FuelLastLap = fuel.Count > 0 ? R(fuel.Last(), 2) : null;
+            view.FuelAvg5 = R(Mean(fuel.Skip(Math.Max(0, fuel.Count - 5))), 2);
+            var veClear = laps.Where(l => !l.Pit && !l.Invalid && l.Energy > 0).Select(l => l.Energy).ToList();
+            view.VeAvg5Clear = R(Mean(veClear.Skip(Math.Max(0, veClear.Count - 5))), 2);
+            if (view.FuelAvg5 > 0 && s.FuelCapacity > 0) view.FuelFraction = R(view.FuelAvg5 / s.FuelCapacity * 100, 2);
+            if (view.VeLastLap > 0 && view.FuelLastLap > 0) view.RatioLastLap = R(view.FuelLastLap / view.VeLastLap, 3);
+            if (view.VeAvg5 > 0 && view.FuelAvg5 > 0) view.RatioAvg5 = R(view.FuelAvg5 / view.VeAvg5, 3);
+
+            // What is left to drive, in laps from where the car is: by laps when the race counts them, else by time
+            // (the lap running when the clock ends is finished).
+            double? left = null;
+            if (maxLaps > 0 && maxLaps < 10000) left = Math.Max(0, maxLaps - s.LapsDone - fraction);
+            else if (end > 0 && end < 1e6 && pace > 0)
+            {
+                double time = Math.Max(0, end - et), rest = (1 - fraction) * pace.Value;
+                left = time <= rest ? 1 - fraction : 1 - fraction + Math.Ceiling((time - rest) / pace.Value);
+                view.TimeLeft = R(time, 0);
+            }
+            view.LapsLeft = R(left, 2);
+
+            if (view.VeAvg5 > 0)
+            {
+                view.VeLapsLeft = R(s.Energy / view.VeAvg5, 2);
+                if (left != null)
+                {
+                    double needed = left.Value * view.VeAvg5.Value;
+                    view.VeNeeded = R(needed, 1);
+                    // What to add, no more than the room left (100 %).
+                    double room = Math.Max(0, 100 - s.Energy);
+                    view.VeToRefill = R(Math.Min(Math.Max(0, needed - s.Energy), room), 1);
+                    view.VeToRefillSafe = R(Math.Min(Math.Max(0, needed + view.VeAvg5.Value - s.Energy), room), 1);
+                }
+            }
+            if (view.FuelAvg5 > 0)
+            {
+                view.FuelLapsLeft = R(s.Fuel / view.FuelAvg5, 2);
+                if (left != null)
+                {
+                    double needed = left.Value * view.FuelAvg5.Value, room = s.FuelCapacity > 0 ? Math.Max(0, s.FuelCapacity - s.Fuel) : double.MaxValue;
+                    view.FuelNeeded = R(needed, 1);
+                    view.FuelToRefill = R(Math.Min(Math.Max(0, needed - s.Fuel), room), 1);
+                    view.FuelToRefillSafe = R(Math.Min(Math.Max(0, needed + view.FuelAvg5.Value - s.Fuel), room), 1);
+                }
+            }
+#endif
             var stop = session?.Stops?.LastOrDefault();
             view.LastStop = stop != null ? R(stop.Stationary, 1) : null;
 
