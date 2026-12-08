@@ -38,6 +38,7 @@ namespace EnduranceManager.SimHub
         internal double? VeDelivered => delivery.Ve;
         internal bool?[] TyresRenewed => delivery.Tyres;
         internal bool? RepairObserved => delivery.Repair;
+        internal double? ServiceElapsed => delivery.BoxElapsed;
         // Ours: game time of the last impact counted, impacts this stint, lockups this lap and last lap.
         double impactET;
         bool locking;
@@ -89,10 +90,11 @@ namespace EnduranceManager.SimHub
             int[] compounds = new int[4];
             int[] dents = null;
             bool detached;
-            internal double? Fuel, Ve;
+            internal double? Fuel, Ve, BoxElapsed;
+            double? boxStart;
             internal bool?[] Tyres = new bool?[4];
             internal bool? Repair;
-            void ResetEvidence() { Array.Clear(wear, 0, wear.Length); Array.Clear(compounds, 0, compounds.Length); dents = null; detached = false; Array.Clear(Tyres, 0, Tyres.Length); Repair = null; }
+            void ResetEvidence() { boxStart = BoxElapsed = null; Array.Clear(wear, 0, wear.Length); Array.Clear(compounds, 0, compounds.Length); dents = null; detached = false; Array.Clear(Tyres, 0, Tyres.Length); Repair = null; }
             static double? Valid(double n, double max) => n >= 0 && n <= max && !double.IsInfinity(n) ? n : (double?)null;
             internal void Update(Sample s, double et)
             {
@@ -116,6 +118,8 @@ namespace EnduranceManager.SimHub
                 {
                     if (!active) { active = approach; approach = false; }
                     if (!active) return;
+                    if (s.Speed >= 0 && s.Speed < 1) { if (!boxStart.HasValue) boxStart = et; BoxElapsed = Math.Round(Math.Max(0, et - boxStart.Value), 1); }
+                    else { boxStart = BoxElapsed = null; }
                     Fuel = fuel.HasValue && startFuel.HasValue ? Math.Round(fuel.Value - startFuel.Value, 1) : (double?)null;
                     Ve = ve.HasValue && startVe.HasValue ? Math.Round(ve.Value - startVe.Value, 1) : (double?)null;
                     // Evidence only: same compound/new-to-new cannot be determined. Do not equate no evidence with no change.
