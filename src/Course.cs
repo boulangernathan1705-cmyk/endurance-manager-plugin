@@ -620,6 +620,7 @@ namespace EnduranceManager.SimHub
             var ve = EnergyMath.Recent(laps, EnergyMath.Ve);
             var fuel = EnergyMath.Recent(laps, EnergyMath.Fuel);
             double? veMean = EnergyMath.Average(ve), fuelMean = EnergyMath.Average(fuel);
+            double? vePlan = EnergyMath.Average(EnergyMath.StrategicRecent(laps,EnergyMath.Ve)), fuelPlan = EnergyMath.Average(EnergyMath.StrategicRecent(laps,EnergyMath.Fuel));
             view.VeLastLap = R(EnergyMath.Latest(ve), 2);
             view.VeAvg5 = R(veMean, 2);
             view.FuelLastLap = R(EnergyMath.Latest(fuel), 2);
@@ -647,25 +648,25 @@ namespace EnduranceManager.SimHub
             if (veMean > 0 && s.Energy >= 0 && s.Energy <= 100)
             {
                 view.VeLapsLeft = R(EnergyMath.Range(s.Energy, veMean), 2);
-                if (left != null)
+                if (left != null && vePlan > 0)
                 {
-                    double needed = left.Value * veMean.Value;
+                    double needed = left.Value * vePlan.Value;
                     view.VeNeeded = R(needed, 1);
                     // What to add, no more than the room left (100 %).
                     double room = Math.Max(0, 100 - s.Energy);
                     view.VeToRefill = R(Math.Min(Math.Max(0, needed - s.Energy), room), 1);
-                    view.VeToRefillSafe = R(Math.Min(Math.Max(0, needed + veMean.Value - s.Energy), room), 1);
+                    view.VeToRefillSafe = R(Math.Min(Math.Max(0, needed + vePlan.Value - s.Energy), room), 1);
                 }
             }
             if (fuelMean > 0 && s.Fuel >= 0 && s.FuelCapacity > 0 && s.Fuel <= s.FuelCapacity)
             {
                 view.FuelLapsLeft = R(EnergyMath.Range(s.Fuel, fuelMean), 2);
-                if (left != null)
+                if (left != null && fuelPlan > 0)
                 {
-                    double needed = left.Value * fuelMean.Value, room = s.FuelCapacity > 0 ? Math.Max(0, s.FuelCapacity - s.Fuel) : double.MaxValue;
+                    double needed = left.Value * fuelPlan.Value, room = s.FuelCapacity > 0 ? Math.Max(0, s.FuelCapacity - s.Fuel) : double.MaxValue;
                     view.FuelNeeded = R(needed, 1);
                     view.FuelToRefill = R(Math.Min(Math.Max(0, needed - s.Fuel), room), 1);
-                    view.FuelToRefillSafe = R(Math.Min(Math.Max(0, needed + fuelMean.Value - s.Fuel), room), 1);
+                    view.FuelToRefillSafe = R(Math.Min(Math.Max(0, needed + fuelPlan.Value - s.Fuel), room), 1);
                 }
             }
 #else
@@ -717,6 +718,9 @@ namespace EnduranceManager.SimHub
                     view.FuelToRefillSafe = R(Math.Min(Math.Max(0, needed + view.FuelAvg5.Value - s.Fuel), room), 1);
                 }
             }
+#endif
+#if EM_DEV
+            if (left == 0) { view.FuelNeeded = view.FuelToRefill = view.FuelToRefillSafe = 0; if (CarCapabilities.Classify(s)==CarCapabilities.Family.Hypercar || CarCapabilities.Classify(s)==CarCapabilities.Family.Gt3 || veMean>0) view.VeNeeded=view.VeToRefill=view.VeToRefillSafe=0; }
 #endif
             var stop = session?.Stops?.LastOrDefault();
             view.LastStop = stop != null ? R(stop.Stationary, 1) : null;
