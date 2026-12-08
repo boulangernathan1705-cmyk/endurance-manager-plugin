@@ -77,6 +77,14 @@ try{
    await page.waitForFunction(()=>{const t=document.querySelector('[data-id="race"]')?.textContent||'';return !t.includes('23 / 76')&&t.includes('23')&&t.includes('—')});
 
  }
+ // New shared energy model: explicit unavailable versus startup estimate; no exact-HUD claim.
+ fixture={...fixture,EnergyLabel:'ÉNERGIE VIRTUELLE',CurrentLap:20,SafeLaps:1.4,Dash:{...fixture.Dash,category:'gt3',energyModel:{version:1,hasVe:true,fuelLaps:10,veLaps:7.2,fuelLapsSource:'LMU_EXPECTED_USAGE',veLapsSource:'EM'},pitEndLap:21,invalid:true,sectorLive:[{time:32.5,reference:33,invalid:false},{time:null,reference:40,invalid:false},{time:null,reference:48,invalid:false}]}};
+ await page.waitForFunction(()=>document.querySelector('[data-id="fuel"]')?.textContent.includes('~10.0 T')&&document.querySelector('[data-id="window"]')?.textContent.includes('T21')&&document.querySelector('[data-id="sectors"]')?.textContent.includes('32,500'));
+ assert.match(await widget('ve').textContent(),/~7.2 T/);
+ assert.equal(await widget('timing').locator('svg text').nth(1).getAttribute('fill'),'#ff5964');
+ fixture.Dash.energyModel.veLaps=null;fixture.Dash.pitEndLap=null;fixture.Dash.invalid=false;
+ await page.waitForFunction(()=>document.querySelector('[data-id="ve"]')?.textContent.includes('— T')&&document.querySelector('[data-id="window"]')?.textContent.includes('ATTENTE CONSOMMATION'));
+ delete fixture.Dash.energyModel;delete fixture.Dash.pitEndLap;delete fixture.Dash.sectorLive;delete fixture.Dash.invalid;
  // Same known category, different native capabilities: adapt the stock row, not the driver's saved coordinates.
  fixture={...fixture,Class:'LMP2',TC:'4',TCCut:'2',TCSlip:'3',ABS:'1',Bias:'52.5',Dash:{...fixture.Dash,category:'lmp2',tcMax:8,cutMax:0,slipMax:6,absMax:0,mapMax:1,mapLevel:1,map:'Course',hybridMap:false,motorPower:undefined}};
  await page.waitForFunction(()=>document.querySelector('[data-id="tc"]')?.textContent.includes('4')&&document.querySelector('[data-id="tcslip"]')&&!document.querySelector('[data-id="tccut"]'));
@@ -135,7 +143,8 @@ try{
  trafficFixture={session:10,front:[{id:2,badge:'HY',color:'#FFE4002B',name:'A Driver',seconds:4.7,metres:70}],rear:[{id:3,badge:'P2',color:'#FF0057B8',name:'B Driver',seconds:3.1,metres:50}]};
  await page.waitForFunction(()=>document.querySelector('[data-id="front"]')?.textContent.includes('4.7 s')&&document.querySelector('[data-id="rear"]')?.textContent.includes('3.1 s'));
  assert.match(await widget('front').textContent(),/DEVANT/);assert.match(await widget('rear').textContent(),/DERRIÈRE/);await checkGeometry(page);
-  fixture.SectorFlags=[0,1,0];await page.waitForFunction(()=>document.querySelector('[data-id="flag"]')&&!document.querySelector('[data-id="front"]')&&!document.querySelector('[data-id="rear"]'));await checkGeometry(page);delete fixture.SectorFlags;
+   fixture.SectorFlags=[0,1,0];await page.waitForFunction(()=>document.querySelector('[data-id="flag"]')?.textContent.includes('JAUNE SUR CIRCUIT')&&document.querySelector('[data-id="front"]')&&document.querySelector('[data-id="rear"]'));await checkGeometry(page);
+   fixture.Yellow=true;await page.waitForFunction(()=>document.querySelector('[data-id="flag"]')?.textContent.includes('DRAPEAU JAUNE')&&!document.querySelector('[data-id="front"]')&&!document.querySelector('[data-id="rear"]'));await checkGeometry(page);delete fixture.SectorFlags;delete fixture.Yellow;
  trafficFixture=null;await page.waitForFunction(()=>!document.querySelector('[data-id="front"]')&&!document.querySelector('[data-id="rear"]'));
  fixture=null;
  await page.waitForFunction(()=>document.getElementById('liveTag').textContent.includes('ATTENTE'));
@@ -163,6 +172,10 @@ try{
  await pilot.keyboard.press('Escape');
  assert.equal(await pilot.locator('header').isVisible(),false);
  await pilot.close();
+ // The exit phase remains visible after the driver disengages the limiter.
+ fixture={...fixture,Live:true,SessionCode:10,Dash:{category:'gt3',pitState:4,inPits:true,garage:false,pitLimiter:false}};
+ await page.waitForFunction(()=>document.querySelector('[data-id="pit"]')?.textContent.includes('SORTIE DES STANDS'));
+ assert.match(await widget('pit').textContent(),/LIMITEUR INACTIF/);
  // Partial data is honest: a service timer and planned tyres are not actual service progress.
  fixture={...fixture,Live:true,SessionCode:10,Dash:{category:'gt3',pitState:3,garage:false,boxElapsed:7.2,veDelivered:12.3,tyresRenewed:[true,null,true,null],repairObserved:true,pitPlan:{fuel:'25 L',energy:'80%',tyres:['Soft','NoChange','Wet',null],estimate:42,repairTime:2}}};
  await page.waitForFunction(()=>document.querySelector('[data-id="service"]')?.textContent.includes('7.2 s'));
