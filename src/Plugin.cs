@@ -208,6 +208,8 @@ namespace EnduranceManager.SimHub
         readonly Watched courseSeen = new Watched(), blackBoxSeen = new Watched(), wallSeen = new Watched(), deckRegenSeen = new Watched(), dashSeen = new Watched();
         // The race figures are wanted now (a dash reads them, or the black box's pages): set by the reading thread.
         volatile bool courseWanted;
+        // The session being recorded, for the EM dash's stint (read on the server's thread).
+        volatile LiveSession dashSession;
         Actions actions;
         readonly RegenSchedule regenSchedule = new RegenSchedule();
 
@@ -589,7 +591,7 @@ namespace EnduranceManager.SimHub
                 if (Settings.MurX == x && Settings.MurY == y && Settings.MurW == w && Settings.MurH == h) return;
                 Settings.MurX = x; Settings.MurY = y; Settings.MurW = w; Settings.MurH = h;
                 this.SaveCommonSettings("GeneralSettings", Settings);
-            }, query => screenApi.State(query), body => screenApi.Act(body), () => { wallSeen.Seen(); return wallTraffic; }) { Key = Settings.WallKey, Dash = () => { dashSeen.Seen(); return DashFeed.Build(latest, Course.View, recorder.Current); } };
+            }, query => screenApi.State(query), body => screenApi.Act(body), () => { wallSeen.Seen(); return wallTraffic; }) { Key = Settings.WallKey, Dash = () => { dashSeen.Seen(); return DashFeed.Build(latest, Course.View, dashSession); } };
         }
 
         // The profiles' popup on screen now, or null.
@@ -958,6 +960,7 @@ namespace EnduranceManager.SimHub
                                 if (recorder.Current?.Unverified == true) share = false;
                             }
                             review.Update(driving ? (Sample?)sample : null, recorder.Current);
+                            dashSession = recorder.Current;
                             latest = driving ? (object)sample : null;
                             deckPitScoring = usable ? LmuMemory.DeckPitScoring(buffer) : -1;
                             if (ok && Settings.Profiles) Profiles.Seen(sample);
