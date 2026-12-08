@@ -339,7 +339,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = DashTrafficChecks() & DashFastChecks() & MixedTyreCatalogue() & CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & BlackBoxReferenceChecks.Run() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitCaptureChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run() & MigrationChecks.Run() & IndependenceChecks.Run() & LmuGuardChecks.Run();
+            bool allOk = DashTrafficChecks() & DashFastChecks() & MixedTyreCatalogue() & CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & BlackBoxReferenceChecks.Run() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitCaptureChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run() & MigrationChecks.Run() & IndependenceChecks.Run() & LmuGuardChecks.Run() & CategoryChecks.Run();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);

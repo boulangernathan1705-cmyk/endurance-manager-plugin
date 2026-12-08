@@ -223,10 +223,7 @@ namespace EnduranceManager.SimHub
             all["me"]["underYellow"] = s.UnderYellow;
             all["wallCompoundNames"] = JArray.FromObject(s.WheelCompounds ?? api.WheelCompounds(s));
 #if EM_DEV
-            var family = CarCapabilities.Classify(s);
-            string dashClass = family == CarCapabilities.Family.Hypercar ? (s.MotorState > 0 ? "hyh" : "hy") :
-                family == CarCapabilities.Family.Lmp2 ? "lmp2" : family == CarCapabilities.Family.Lmp3 ? "lmp3" :
-                family == CarCapabilities.Family.Gte ? "gte" : family == CarCapabilities.Family.Gt3 ? "gt3" : null;
+            string dashClass = CarCapabilities.DashCategory(s);
             bool rpmKnown = s.EngineRpmMax >= 1000 && s.EngineRpmMax <= 30000 && s.EngineRpm >= 0 && s.EngineRpm <= s.EngineRpmMax * 1.2;
             object forecast = null, pitPlan = null;
             if (course != null && !course.Empty && course.Track == s.Track && course.Car == s.Car && course.SessionCode == s.Session)
@@ -351,8 +348,9 @@ namespace EnduranceManager.SimHub
                 for (int i = 0; i < count; i++) if (I32(b, VehScoring + i * VehSize) == s.Id) { mine = VehScoring + i * VehSize; break; }
                 if (mine < 0) { Clear(); return null; }
                 double own = F64(b, mine + 104);
-                var ownFamily = CarCapabilities.Classify(s);
-                if (!Finite(own) || ownFamily == CarCapabilities.Family.Unknown) { Clear(); return null; }
+                // Another category: another known family, or an unknown class with another name (LMU 1.5 Innovative, a
+                // future class). A car whose class is not read is never an alert.
+                if (!Finite(own) || string.IsNullOrWhiteSpace(s.Class)) { Clear(); return null; }
                 var present = new HashSet<int>();
                 var front = new List<Alert>(); var rear = new List<Alert>();
                 for (int i = 0; i < count; i++)
@@ -360,8 +358,7 @@ namespace EnduranceManager.SimHub
                     int p = VehScoring + i * VehSize, id = I32(b, p);
                     if (id == s.Id || b[p + 198] != 0 || b[p + 507] != 0 || b[p + 457] >= 2 || (sbyte)b[p + 103] != 0) continue;
                     string cls = Text(b, p + 200, 32);
-                    var family = CarCapabilities.Classify(new Sample { Class = cls });
-                    if (family == ownFamily || family == CarCapabilities.Family.Unknown) continue;
+                    if (string.IsNullOrWhiteSpace(cls) || CarCapabilities.SameCategory(cls, s.Class)) continue;
                     double pos = F64(b, p + 104);
                     if (!Finite(pos)) continue;
                     double gap = SignedGap(own, pos, length);

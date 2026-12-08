@@ -40,6 +40,9 @@ namespace EnduranceManager.SimHub
         public bool Realtime;
         public int Session;
         public string Track, Car, Class, Driver;
+        // LMU's own class number (TelemInfoV01 mVehicleClass, IP_VehicleClass): 7 = Innovative since LMU 1.5. Only meaningful
+        // when ClassIdRead (a Sample built elsewhere, a test or a replay, leaves both at their default: not read).
+        public byte ClassId; public bool ClassIdRead;
         public double TrackTemp, AirTemp, Rain, Wet;
         public short LapsDone;
         public int OutstandingPenalties;
@@ -202,6 +205,8 @@ namespace EnduranceManager.SimHub
             s.PitLimiter = b[t + 604] != 0; s.LimiterAvailable = b[t + 656] != 0; s.AntiStall = b[t + 657] != 0; s.Boost = F64(b, t + 672);
             s.MotorTorque = F64(b, t + 712); s.MotorRpm = F64(b, t + 720); s.MotorTemp = F64(b, t + 728); s.MotorWater = F64(b, t + 736); s.MotorState = b[t + 744];
             s.AbsOn = b[t + 746] != 0; s.TcOn = b[t + 747] != 0; s.SpeedLimiter = b[t + 748] != 0; s.Wipers = b[t + 749]; s.LiftCoast = b[t + 766];
+            // IP_VehicleClass after the model (InternalsPlugin.hpp of LMU 1.5.0.0, 08/12/2026): only Innovative (7) is used from it.
+            s.ClassId = b[t + 826]; s.ClassIdRead = true;
             // Not read: 772 (LMU Drive's « SoC », 457 to 9857 on track, not a percent) and 788/792 (« place gaps », -800 to
             // -1200 on track, not seconds): checked on Nathan's PC, 2026-11-19. The battery stays at 704.
             // LMUVehicleScoringInfo: headlights, pit state, the flag shown to the car, yellow, whether the lap counts,

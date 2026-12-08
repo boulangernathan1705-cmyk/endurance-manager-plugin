@@ -56,6 +56,15 @@ Règle (Nathan, 06/12/2026) : **faire confiance aux données de LMU, sécuriser 
 - Le retour à la normale est automatique.
 - Politique de la version non vérifiée validée par Nathan le 06/12/2026.
 
+## LMU 1.5.0.0 (08/12/2026)
+
+- `gameVersion` lu sur le PC de Nathan : **15000** (journaux du plugin 0.4.15 : « version 1.5.0.0 (non vérifiée) »).
+- En-tête livré avec le jeu (`Support\SharedMemoryInterface`) comparé à celui de la 1.4.2 : `SharedMemoryInterface.hpp`
+  et `PluginObjects.hpp` identiques ; `InternalsPlugin.hpp` gagne seulement `Innovative` (7) dans `IP_VehicleClass`
+  (`PaceCar` reste 8). `tools/lmu/verifier-offsets.py` : 318 lectures OK. 15000 ajouté aux versions vérifiées.
+- Nouvelle lecture : `mVehicleClass` (télémétrie, position 826) pour reconnaître Innovative sur notre voiture. Les autres
+  familles restent reconnues par leur nom (inchangé).
+
 ## Verrou officiel : étudié, pas utilisé
 
 Mesuré : les deux évènements de nouvelle image sont manuels (les attendre ne vole rien aux autres), le verrou est pris

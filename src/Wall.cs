@@ -398,10 +398,18 @@ namespace EnduranceManager.SimHub
                 if (row.Us && snap["wallCompoundNames"] is JArray ownCompounds && ownCompounds.Count == 4)
                     for (int w = 0; w < 4; w++) row.Compounds[w] = Letter(S(ownCompounds[w]));
                 string categoryKey = (category ?? "").ToLowerInvariant();
-                bool virtualEnergy = row.Us ? D(me["ve"]).HasValue : categoryKey.Contains("hyper") || categoryKey.Contains("lmh") || categoryKey.Contains("lmdh") || categoryKey.Contains("gt3");
-                row.TankKind = virtualEnergy ? "VE" : "FUEL";
+                var family = CarCapabilities.Classify(category);
+                // A class whose energy rule is not known (LMU 1.5 Innovative, a future class): VE or fuel as for our car when it
+                // is our class, otherwise neither is guessed and only the game's tank level is shown, as « NIVEAU ».
+                bool unknownRule = family == CarCapabilities.Family.Unknown || family == CarCapabilities.Family.Innovative;
+                bool ruleUnknown = !row.Us && unknownRule && !CarCapabilities.SameCategory(category, v.Class);
+                bool virtualEnergy = row.Us || unknownRule
+                    ? D(me["ve"]).HasValue
+                    : categoryKey.Contains("hyper") || categoryKey.Contains("lmh") || categoryKey.Contains("lmdh") || categoryKey.Contains("gt3");
+                row.TankKind = ruleUnknown ? "" : virtualEnergy ? "VE" : "FUEL";
                 double? level = null;
                 if (row.Us) { level = virtualEnergy ? D(me["ve"]) : D(me["capacity"]) > 0 ? D(me["fuel"])*100/D(me["capacity"]) : null; row.TankSource = "Télémétrie pilote LMU"; }
+                else if (ruleUnknown) { level = OpponentLevel(null, null, D(V(car,"tank")), out string source); row.TankSource = source; }
                 else {
                     liveLevels.TryGetValue(id, out var liveEntry); levels.TryGetValue(id, out var restEntry);
                     string field = virtualEnergy ? "veFraction" : "fuelFraction";
