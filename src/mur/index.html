@@ -654,13 +654,13 @@ const DENT_NAMES=['Avant','Avant droit','Droite','Arrière droit','Arrière','Ar
 // zones de carrosserie sont les huit tronçons du contour ; orange = touché, rouge = gros dégât, comme en jeu.
 const DENT_PANELS=['M45 15 H70','M73 15 Q83 15 83 25','M82.5 63 V83','M83 120 V124 Q83 128 78 128','M40 128 H75','M37 128 Q32 128 32 124 V120','M32.5 63 V83','M32 25 Q32 15 42 15'];
 function damageCar(v){
- const d=v.Dents||[],c=i=>!v.DamageKnown?'#343a4c':d[i]>=2?'#ef4444':d[i]>0?'#ff7f00':'#505061';
+ const d=v.Dents||[],c=i=>!v.DamageKnown||![0,1,2].includes(d[i])?'#343a4c':d[i]===2?'#ef4444':d[i]===1?'#ff7f00':'#95a7bb';
  const suspension=v.SuspensionDamage||[],corners=['AVG','AVD','ARG','ARD'];
  const chevrons=[[45,43,1],[69,43,-1],[45,102,1],[69,102,-1]];
  const parts=chevrons.map(([x,y,dir],i)=>{const n=num(suspension[i]),known=n!=null&&n>=0&&n<=1,color=!known?'#343a4c':n===0?'#505061':n<.15?'#facc15':n<.35?'#ff7f00':'#ef4444';return '<g class="suspensionMark" data-corner="'+corners[i]+'"><path d="M'+x+' '+(y-6)+' L'+(x+dir*8)+' '+y+' L'+x+' '+(y+6)+'" fill="none" stroke="'+color+'" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><title>Suspension '+corners[i]+' : '+(known?esc((n*100).toFixed(1)+' %'):'indisponible')+'</title></g>';}).join('');
- const wheels=[[18,28],[81,28],[18,87],[81,87]].map(([x,y])=>'<rect x="'+x+'" y="'+y+'" width="16" height="30" rx="2.5" fill="#4f93cf"/>').join('');
+ const wheels=[[18,28],[81,28],[18,87],[81,87]].map(([x,y],i)=>'<rect x="'+x+'" y="'+y+'" width="16" height="30" rx="2.5" fill="'+(v.Tyres?.[i]?.Off||v.Tyres?.[i]?.Flat?'#ff5964':'#4f93cf')+'"/>').join('');
  const calipers=[[37,33],[74,33],[37,92],[74,92]].map(([x,y])=>'<rect x="'+x+'" y="'+y+'" width="4" height="20" rx="1.5" fill="#3f7cc0"/>').join('');
- return '<div class="damageCar"><svg viewBox="0 0 115 145" role="img" aria-label="Dégâts de la voiture, comme le HUD de LMU">'+wheels+calipers+Array.from({length:8},(_,i)=>{const spot=DENT_CLOCKWISE?i:(8-i)%8;return '<path data-dent="'+i+'" d="'+DENT_PANELS[spot]+'" fill="none" stroke="'+c(i)+'" stroke-width="2" stroke-linecap="round"><title>'+DENT_NAMES[spot]+'</title></path>';}).join('')+parts+'<rect x="27" y="133" width="61" height="8" rx="3" fill="'+(v.WingOff?'#ef4444':'#505061')+'"/></svg></div>';
+ return '<div class="damageCar"><svg viewBox="0 0 115 145" role="img" aria-label="Dégâts de la voiture, comme le HUD de LMU">'+wheels+calipers+Array.from({length:8},(_,i)=>{const spot=DENT_CLOCKWISE?i:(8-i)%8;return '<path data-dent="'+i+'" d="'+DENT_PANELS[spot]+'" fill="none" stroke="'+c(i)+'" stroke-width="2" stroke-linecap="round"><title>'+DENT_NAMES[spot]+'</title></path>';}).join('')+parts+'<rect x="27" y="133" width="61" height="8" rx="3" fill="'+(v.WingKnown===true?(v.WingOff?'#ff5964':'#8497ad'):'#343a4c')+'"/></svg></div>';
 }
 function context(v){
 const race=raceMode(v),qual=qualMode(v);
