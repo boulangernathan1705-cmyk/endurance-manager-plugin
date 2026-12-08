@@ -240,6 +240,57 @@ namespace EnduranceManager.SimHub
             if (behind.car != null) { RejoinBehind = Math.Round(behind.gap, 1); RejoinBehindCar = behind.car; }
         }
 
+        // DEV: use the next configured service time, not the stationary duration of the last stop.
+        // Transit is measured separately; no extra game request or faster loop.
+        internal static double? PlannedPitLoss(IEnumerable<LiveStop> stops, double[] profile, double length, double? service)
+        {
+            if (!(service >= 0 && service <= 900)) return null;
+            var losses = (stops ?? Enumerable.Empty<LiveStop>())
+                .Where(x => x.Stationary > 0 && x.Lane >= x.Stationary && x.Lane < 600 &&
+                    x.EntryDist >= 0 && x.EntryDist < length && x.ExitDist >= 0 && x.ExitDist < length)
+                .Select(x => LiveShare.Drive(x, profile, length)).Where(x => x >= 0 && x < 300)
+                .Select(x => x.Value).OrderBy(x => x).ToArray();
+            if (losses.Length == 0) return null;
+            int mid = losses.Length / 2;
+            double transit = losses.Length % 2 == 0 ? (losses[mid-1]+losses[mid])/2 : losses[mid];
+            return Math.Round(transit + service.Value,1);
+        }
+
+        internal static (double? loss, int? place) ProjectNextStop(byte[] b, Sample s, LiveSession current, double? service)
+        {
+            if (b == null || current == null || s.InPits || s.Garage || s.Session < 10 || s.Session > 13 ||
+                current.Track != s.Track || current.Car != s.Car || current.Session != s.Session) return (null,null);
+            double length = F64(b, ScoringInfo + 88);
+            var profile = current.Trace != null && length > 100 ? LiveShare.Profile(current.Trace, length) : null;
+            double? loss = PlannedPitLoss(current.Stops,profile,length,service);
+            if (!loss.HasValue || profile == null || !(s.LapDist >= 0 && s.LapDist < length)) return (loss,null);
+            var stop = current.Stops.LastOrDefault(x=>x.Stationary>0 && x.EntryDist>=0 && x.EntryDist<length && x.ExitDist>=0 && x.ExitDist<length && LiveShare.Drive(x,profile,length)>=0);
+            double? ownPace = EnergyMath.Pace(current.Laps,false);
+            if (stop == null || !(ownPace > 0)) return (loss,null);
+            double At(double dist) { double x=dist/length*100; int k=(int)x; return (profile[k]+(profile[k+1]-profile[k])*(x-k))*ownPace.Value/profile[100]; }
+            double now = At(s.LapDist), entry = At(stop.EntryDist), exit = At(stop.ExitDist);
+            double toEntry = (entry-now+ownPace.Value)%ownPace.Value;
+            double stretch = (exit-entry+ownPace.Value)%ownPace.Value;
+            double tau = toEntry+stretch+loss.Value;
+            // Relative progress at the measured exit, accounting for a start/finish line within the pit lane.
+            double ourExit = s.LapsDone + stop.ExitDist/length + (stop.EntryDist<s.LapDist?1:0) + (stop.ExitDist<stop.EntryDist?1:0);
+            int count=Math.Max(0,Math.Min(I32(b,ScoringInfo+104),MaxVehicles)), place=1;
+            for(int i=0;i<count;i++)
+            {
+                int at=VehScoring+i*VehSize;
+                if(at+507>=b.Length)return(loss,null);
+                if(I32(b,at)==s.Id || !CarCapabilities.SameCategory(Text(b,at+200,32),s.Class) || (sbyte)b[at+103]!=0 || b[at+507]!=0)continue;
+                // Unknown rival service/pace cannot yield a reliable projected class place.
+                if(b[at+198]!=0)return(loss,null);
+                double pos=F64(b,at+104), pace=F64(b,at+168);
+                if(!(pace>0 && pace<3600))pace=F64(b,at+144);
+                if(!(pos>=0 && pos<length && pace>0 && pace<3600))return(loss,null);
+                double rival = I16(b,at+100)+pos/length+tau/pace;
+                if(rival>ourExit)place++;
+            }
+            return(loss,place);
+        }
+
         // The game time at each tenth of the lap as the car crosses it; at the line, the ten parts against the best.
         void MicroSectors(Sample s, double et, double length)
         {
