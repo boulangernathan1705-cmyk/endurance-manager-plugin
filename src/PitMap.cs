@@ -50,7 +50,7 @@ namespace EnduranceManager.SimHub
         public const string MapUrl = "http://localhost:6397/rest/watch/trackmap";
         // Corridor that defines a slip (the pit line more than 8 m from the track), calibration window around each slip,
         // agreement of two limiter observations.
-        internal const double Corridor = 8, Fork = 2.5, Window = 300, Agree = 8;
+        internal const double Corridor = 8, Fork = 2.5, Window = 150, Agree = 8;
         internal const int CalibrationSamples = 8;
         static readonly HttpClient Client = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
 
@@ -63,6 +63,13 @@ namespace EnduranceManager.SimHub
         int attempts;
         bool loading;
         DateTime retry;
+        // Why the last map was refused (shown on the mur), thread-local to the loader.
+        [ThreadStatic] static string Why;
+        volatile string refusal;
+        public string Refusal { get { var p = prepared; return p == null ? refusal : p.Result == null ? p.Waiting : null; } }
+        string calibrationWhy;
+        // While being placed on the lap: what is missing.
+        string Waiting => calibrationWhy ?? ("voitures en piste près des bretelles " + Math.Min(CalibrationSamples, Math.Min(offsets[0].Count, offsets[2].Count)) + "/" + CalibrationSamples);
         public PitSpatialRoute(string track, double length, int session) { this.track = track; this.length = length; this.session = session; }
 
         public PitSpatialRoute GetOrLoad()
@@ -70,13 +77,14 @@ namespace EnduranceManager.SimHub
             if (prepared != null) return prepared;
             lock (loadGate)
             {
-                if (prepared != null || loading || attempts >= 3 || DateTime.UtcNow < retry) return prepared;
+                // LMU may answer an empty map in the garage: keep asking, less and less often (5 s to 1 min).
+                if (prepared != null || loading || DateTime.UtcNow < retry) return prepared;
                 loading = true; attempts++;
                 ThreadPool.QueueUserWorkItem(_ =>
                 {
-                    try { prepared = Prepare(MapPoints(Client.GetStringAsync(MapUrl).GetAwaiter().GetResult()), length, track); }
-                    catch (Exception failure) { Report.Error("PitSpatialRoute.Map", failure); }
-                    finally { lock (loadGate) { loading = false; retry = DateTime.UtcNow.AddSeconds(5); } }
+                    try { prepared = Prepare(MapPoints(Client.GetStringAsync(MapUrl).GetAwaiter().GetResult()), length, track); if (prepared == null) refusal = Why; }
+                    catch (Exception failure) { refusal = "carte LMU sans réponse"; if (attempts == 1) Report.Error("PitSpatialRoute.Map", failure); }
+                    finally { lock (loadGate) { loading = false; retry = DateTime.UtcNow.AddSeconds(Math.Min(60, 5 * attempts)); } }
                 });
                 return null;
             }
@@ -85,7 +93,7 @@ namespace EnduranceManager.SimHub
         // lap; active: drawn from the map.
         public string Status
         {
-            get { var p = prepared; if (p != null) return p.Result != null ? "active" : "learning"; lock (loadGate) return attempts >= 3 && !loading ? "unavailable" : "loading"; }
+            get { var p = prepared; if (p != null) return p.Result != null ? "active" : "learning"; lock (loadGate) return attempts >= 3 ? "unavailable" : "loading"; }
         }
 
         // ----- The map -----
@@ -150,7 +158,8 @@ namespace EnduranceManager.SimHub
             if (track.Where((p, i) => Dist(p, track[(i + 1) % track.Length]) > 20).Any() || pit.Take(pit.Length - 1).Where((p, i) => Dist(p, pit[i + 1]) > 20).Any()) return null;
             var roadLine = Segments(track, true);
             var gap = pit.Select(p => Math.Sqrt(Nearest(roadLine, p, out _))).ToArray();
-            if (gap.Take(3).Any(d => d > Corridor) || gap.Skip(gap.Length - 3).Any(d => d > Corridor)) return null;
+            // A pit line that starts or ends away from the track (no shared section): its own end is the slip.
+            bool openStart = gap.Take(3).Any(d => d > Corridor), openEnd = gap.Skip(gap.Length - 3).Any(d => d > Corridor);
             int Find(bool entry)
             {
                 var order = (entry ? Enumerable.Range(0, pit.Length) : Enumerable.Range(0, pit.Length).Reverse()).ToArray();
@@ -158,12 +167,12 @@ namespace EnduranceManager.SimHub
                     if (order.Skip(i - 2).Take(3).All(j => gap[j] <= Corridor) && order.Skip(i + 1).Take(3).All(j => gap[j] > Corridor)) return Math.Min(order[i], order[i + 1]);
                 return -1;
             }
-            int first = Find(true), lastIndex = Find(false);
-            if (first < 0 || lastIndex <= first) return null;
+            int first = openStart ? 0 : Find(true), lastIndex = openEnd ? pit.Length - 2 : Find(false);
+            if (first < 0 || lastIndex <= first) { Why = "bretelles introuvables"; return null; }
             // The 8 m departure only proves a real branch. The slip itself is where the pit line leaves the track's line
             // (Fork): a pit exit that runs beside the track, a few metres away, is part of the pit line up to there.
-            while (first > 0 && gap[first] > Fork) first--;
-            while (lastIndex < pit.Length - 2 && gap[lastIndex + 1] > Fork) lastIndex++;
+            if (!openStart) while (first > 0 && gap[first] > Fork) first--;
+            if (!openEnd) while (lastIndex < pit.Length - 2 && gap[lastIndex + 1] > Fork) lastIndex++;
             lane = Segments(pit, false);
             var segments = lane;
             double Cross(int i)
@@ -174,24 +183,25 @@ namespace EnduranceManager.SimHub
                 var at = new Point(a.X + f * (b.X - a.X), a.Y + f * (b.Y - a.Y), a.Z + f * (b.Z - a.Z));
                 Nearest(segments, at, out double along); return along;
             }
-            return new[] { Cross(first), Cross(lastIndex) };
+            return new[] { openStart ? 0 : Cross(first), openEnd ? lane[lane.Length - 1].Start + lane[lane.Length - 1].Length : Cross(lastIndex) };
         }
 
         public static PitSpatialRoute Prepare(JArray map, double length, string track = null)
         {
-            if (!Finite(length) || length <= 100) return null;
+            Why = null;
+            if (!Finite(length) || length <= 100) { Why = "longueur du tour inconnue"; return null; }
             var lines = PitFingerprint.Circulation(map);
-            if (lines == null) return null;
+            if (lines == null) { Why = map == null ? "carte vide" : "pas de voie des stands sur la carte"; return null; }
             Point[] Read(int type) => lines.Where(p => (int)p["type"] == type).Select(p => new Point((double)p["x"], (double)p["y"], (double)p["z"])).ToArray();
             var trackPoints = Read(0); var pitPoints = Read(1);
             var slips = Slips(trackPoints, pitPoints, out var lane);
-            if (slips == null) return null;
+            if (slips == null) { Why = Why ?? "tracé incomplet"; return null; }
             double start = slips[0], end = slips[1];
-            if (end - start < 30 || end - start > length / 2) return null;
+            if (end - start < 30 || end - start > length / 2) { Why = "voie des stands de " + Math.Round(end - start) + " m"; return null; }
             var road = Segments(trackPoints, true);
             double perimeter = road.Sum(s => s.Length);
             // The map's track and the game's lap must be the same loop (5 % at most).
-            if (!(Math.Abs(perimeter - length) <= length * .05)) return null;
+            if (!(Math.Abs(perimeter - length) <= length * .05)) { Why = "carte de " + Math.Round(perimeter) + " m pour un tour de " + Math.Round(length) + " m"; return null; }
             var local = lane.Where(s => s.Start + s.Length >= start - 20 && s.Start <= end + 20).ToArray();
             Point At(double along) { var s = lane.First(x => x.Start + x.Length >= along); double f = (along - s.Start) / s.Length; return new Point(s.A.X + f * (s.B.X - s.A.X), s.A.Y + f * (s.B.Y - s.A.Y), s.A.Z + f * (s.B.Z - s.A.Z)); }
             Nearest(road, At(start), out double roadSplit); Nearest(road, At(end), out double roadJoin);
@@ -201,7 +211,7 @@ namespace EnduranceManager.SimHub
             // Road around both slips for the calibration (Window metres of track on each side).
             bool AroundSlip(Segment s) => Math.Abs(Delta(roadSplit, s.Start, perimeter)) <= Window + 20 || Math.Abs(Delta(roadJoin, s.Start, perimeter)) <= Window + 20;
             var calibration = road.Where(AroundSlip).ToArray();
-            if (near.Length == 0 || calibration.Length == 0) return null;
+            if (near.Length == 0 || calibration.Length == 0) { Why = "piste introuvable près des bretelles"; return null; }
             var route = new PitSpatialRoute(track, length, 0)
             {
                 key = track + "|" + Math.Round(length, 1).ToString("F1", CultureInfo.InvariantCulture),
@@ -296,15 +306,15 @@ namespace EnduranceManager.SimHub
             double r0 = Centre(offsets[1], out double rs0), r1 = Centre(offsets[3], out double rs1);
             bool forward = fs0 + fs1 <= rs0 + rs1;
             double spread0 = forward ? fs0 : rs0, spread1 = forward ? fs1 : rs1;
-            if (spread0 > 6 || spread1 > 6) return;
+            if (spread0 > 10 || spread1 > 10) { calibrationWhy = "relevés dispersés (" + Math.Round(Math.Max(spread0, spread1)) + " m)"; return; }
             double atSplit = forward ? Mod(f0 + scale * roadSplit, length) : Mod(r0 - scale * roadSplit, length);
             double atJoin = forward ? Mod(f1 + scale * roadJoin, length) : Mod(r1 - scale * roadJoin, length);
             // Driven entry first: against the lap, the map's first slip is the exit.
             double a = forward ? atSplit : atJoin, b = forward ? atJoin : atSplit;
             double span = Mod(b - a, length);
             // The pit line runs between the slips, forward, and is about as long as the track between them.
-            if (!(span > 30 && span < length / 2 && span / (end - start) > .5 && span / (end - start) < 2)) { foreach (var o in offsets) o.Clear(); return; }
-            split = a; join = b; laneForward = forward;
+            if (!(span > 30 && span < length / 2 && span / (end - start) > .5 && span / (end - start) < 2)) { calibrationWhy = "calage refusé (" + Math.Round(span) + " m pour une voie de " + Math.Round(end - start) + " m)"; foreach (var o in offsets) o.Clear(); return; }
+            split = a; join = b; laneForward = forward; calibrationWhy = null;
             Refresh();
         }
 

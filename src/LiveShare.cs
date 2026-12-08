@@ -476,7 +476,7 @@ namespace EnduranceManager.SimHub
             if(!cached && cache!=null){cache.Track=s.Track;cache.Session=s.Session;cache.Player=s.Id;cache.Length=length;cache.Et=et;cache.Entry=pitEntry;cache.Own=own;cache.Cars=cars;cache.Pit=pit;}
             return new { track = s.Track, session = s.Session, et = R(et, 3), length, me = s.Id, dist = R(own ?? s.LapDist, 1), pit,
 #if EM_DEV
-                spatialPit=spatialGeometry, spatialStatus=experimental?cache.Spatial?.Status:null, displayDist=displayOwn.HasValue?R(displayOwn.Value,1):(double?)null,
+                spatialPit=spatialGeometry, spatialStatus=experimental?cache.Spatial?.Status:null, spatialWhy=experimental?cache.Spatial?.Refusal:null, displayDist=displayOwn.HasValue?R(displayOwn.Value,1):(double?)null,
 #endif
                 yellow = s.UnderYellow == 1, sectors = s.SectorFlags, cars, relative, inputs = new[] { R(s.Throttle * 100, 1), R(s.BrakePedal * 100, 1), R(s.Steer * 100, 1), R(s.Speed, 1) } };
         }

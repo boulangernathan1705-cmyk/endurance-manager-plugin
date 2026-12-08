@@ -760,8 +760,10 @@ function renderPitRoad(l,ownDist,extent,px,pit=pitSpan(l)){
  // Carte LMU (DEV) : bretelles tirées de la carte ; tant que les deux lignes du limiteur ne sont pas vues deux fois,
  // la zone limitée est estimée et ses traits sont en pointillés.
  const label=pit?.spatial?(pit.limitEstimate?'STANDS · CARTE LMU · LIMITEUR EN APPRENTISSAGE':''):spatialStatus==='learning'?'STANDS · CALAGE SUR LA CARTE LMU':spatialStatus==='unavailable'?'STANDS · CARTE LMU INDISPONIBLE':spatialStatus==='loading'?'STANDS · LECTURE DE LA CARTE LMU':!pit?'STANDS · MESURE EN COURS':'';
- if($('pitUnmapped').textContent!==label)$('pitUnmapped').textContent=label;
- $('pitUnmapped').hidden=!label;
+ const why=!pit?.spatial&&typeof traffic?.spatialWhy==='string'?traffic.spatialWhy.toUpperCase():'';
+ const text=label&&why?label+' · '+why:label;
+ if($('pitUnmapped').textContent!==text)$('pitUnmapped').textContent=text;
+ $('pitUnmapped').hidden=!text;
  const lanes=[];if(pit){const start=wrap(pit.entry-ownDist,l)-S;for(const shift of [-l,0,l]){const a=start+shift,b=a+pit.span+S+E;if(b>-extent&&a<extent)lanes.push({xa:px(a),xl0:px(a+S),xl1:px(a+S+pit.span),xb:px(b)});}}
  return drawPitLane(lanes,!!pit?.provisional||!!pit?.limitEstimate);
 }
