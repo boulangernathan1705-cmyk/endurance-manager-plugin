@@ -242,7 +242,7 @@ namespace EnduranceManager.SimHub
                 }).Where(n => current < 0 || n.index >= current).ToArray();
             }
             all["wallDash"] = JObject.FromObject(new {
-                category = dashClass, wet = s.Wet >= 0 && s.Wet <= 1 ? R(s.Wet * 100, 1) : null, maxLaps = snap.Top.TryGetValue("maxLaps", out var ml) ? ml : null, rawDelta = R(s.DeltaBest, 3), inPits = s.InPits, garage = s.Garage, pitPlan, boxElapsed = s.PitStateScoring == 3 && !s.Garage ? computed?.BoxNow(s.Id) : null, rpm = rpmKnown ? R(s.EngineRpm, 0) : null, rpmMax = rpmKnown ? R(s.EngineRpmMax, 0) : null, forecast, water = R(s.Water, 1), oil = R(s.Oil, 1), rain = s.Rain >= 0 && s.Rain <= 1 ? R(s.Rain * 100, 1) : null,
+                category = dashClass, wet = s.Wet >= 0 && s.Wet <= 1 ? R(s.Wet * 100, 1) : null, maxLaps = snap.Top.TryGetValue("maxLaps", out var ml) ? ml : null, rawDelta = R(s.DeltaBest, 3), inPits = s.InPits, garage = s.Garage, pitPlan, stintSeconds = computed?.StintSeconds(s.Id), boxElapsed = s.PitStateScoring == 3 && !s.Garage ? computed?.BoxNow(s.Id) : null, rpm = rpmKnown ? R(s.EngineRpm, 0) : null, rpmMax = rpmKnown ? R(s.EngineRpmMax, 0) : null, forecast, water = R(s.Water, 1), oil = R(s.Oil, 1), rain = s.Rain >= 0 && s.Rain <= 1 ? R(s.Rain * 100, 1) : null,
                 timeOfDay = s.TimeOfDay >= 0 && s.TimeOfDay < 86400 ? R(s.TimeOfDay, 0) : null,
                 lapTime = s.IntoLap >= 0 ? R(s.IntoLap, 3) : null, fuelFill = s.FuelCapacity > 0 ? R(s.Fuel / s.FuelCapacity, 4) : null,
                 pitLimiter = s.PitLimiter, pitState = s.PitStateScoring, map = CarCapabilities.MapText(s),
@@ -270,6 +270,103 @@ namespace EnduranceManager.SimHub
                 delta = !s.InPits && Math.Abs(s.DeltaBest) < 60 ? R(s.DeltaBest, 3) : null,
                 power = s.MotorState > 0 ? R(s.MotorTorque * s.MotorRpm * Math.PI / 30000, 1) : null
             };
+        }
+
+        // Dash-only catch alerts. Use scoring clock and measured change of signed distance,
+        // never the instantaneous difference in speed in a corner. No additional LMU read.
+        internal sealed class DashTrafficTracker
+        {
+            internal sealed class Alert
+            {
+                public int id;
+                public string badge, color, name;
+                public double seconds, metres;
+            }
+            internal sealed class Frame
+            {
+                public long at;
+                public string track, car;
+                public int session;
+                public Alert[] front, rear;
+            }
+            sealed class History
+            {
+                public double time, gap;
+                public string cls;
+            }
+            readonly Dictionary<int, Queue<History>> histories = new Dictionary<int, Queue<History>>();
+            string key;
+            double lastEt = -1;
+            Frame last;
+            public void Clear() { histories.Clear(); key = null; lastEt = -1; last = null; }
+            static bool Finite(double x) => !double.IsNaN(x) && !double.IsInfinity(x);
+            internal static double SignedGap(double own, double other, double length)
+            {
+                double d = (other - own) % length;
+                if (d > length / 2) d -= length;
+                if (d < -length / 2) d += length;
+                return d;
+            }
+            internal static double? Catch(double previous, double current, double elapsed)
+            {
+                if (!Finite(previous) || !Finite(current) || elapsed < 1.2 || elapsed > 4 || Math.Sign(previous) != Math.Sign(current)
+                    || Math.Abs(current) < 3 || Math.Abs(current) > 250) return null;
+                double closing = (Math.Abs(previous) - Math.Abs(current)) / elapsed;
+                if (closing < 2 || closing > 65) return null;
+                double eta = Math.Abs(current) / closing;
+                return eta <= 12 ? Math.Round(eta, 1) : (double?)null;
+            }
+            public Frame Update(byte[] b, Sample s)
+            {
+                if (s.InPits || s.Garage || s.PitStateScoring >= 2 || s.UnderYellow == 1) { Clear(); return null; }
+                double length = F64(b, ScoringInfo + 88), et = F64(b, ScoringInfo + 68);
+                string nowKey = s.Track + "|" + s.Session + "|" + s.Id + "|" + s.Car;
+                if (!Finite(et) || !Finite(length) || length < 100 || !Finite(s.Speed) || s.Speed < 50) { Clear(); return null; }
+                if (nowKey != key || et < lastEt || et - lastEt > 1.5) { Clear(); key = nowKey; }
+                if (et == lastEt) return last;
+                lastEt = et;
+                int count = Math.Max(0, Math.Min(I32(b, ScoringInfo + 104), MaxVehicles));
+                int mine = -1;
+                for (int i = 0; i < count; i++) if (I32(b, VehScoring + i * VehSize) == s.Id) { mine = VehScoring + i * VehSize; break; }
+                if (mine < 0) { Clear(); return null; }
+                double own = F64(b, mine + 104);
+                var ownFamily = CarCapabilities.Classify(s);
+                if (!Finite(own) || ownFamily == CarCapabilities.Family.Unknown) { Clear(); return null; }
+                var present = new HashSet<int>();
+                var front = new List<Alert>(); var rear = new List<Alert>();
+                for (int i = 0; i < count; i++)
+                {
+                    int p = VehScoring + i * VehSize, id = I32(b, p);
+                    if (id == s.Id || b[p + 198] != 0 || b[p + 507] != 0 || b[p + 457] >= 2 || (sbyte)b[p + 103] != 0) continue;
+                    string cls = Text(b, p + 200, 32);
+                    var family = CarCapabilities.Classify(new Sample { Class = cls });
+                    if (family == ownFamily || family == CarCapabilities.Family.Unknown) continue;
+                    double pos = F64(b, p + 104);
+                    if (!Finite(pos)) continue;
+                    double gap = SignedGap(own, pos, length);
+                    if (Math.Abs(gap) > 350 || Math.Abs(gap) < 3) continue;
+                    // Discard any stopped or extremely slow car: this is a closing-traffic alert, not a yellow flag.
+                    double vx = F64(b, p + 288), vy = F64(b, p + 296), vz = F64(b, p + 304);
+                    double speed = Math.Sqrt(vx * vx + vy * vy + vz * vz) * 3.6;
+                    if (!Finite(speed) || speed < 50 || speed > 600) continue;
+                    present.Add(id);
+                    if (!histories.TryGetValue(id, out var q)) histories[id] = q = new Queue<History>();
+                    if (q.Count > 0 && (q.Peek().cls != cls || Math.Sign(q.Peek().gap) != Math.Sign(gap))) q.Clear();
+                    q.Enqueue(new History { time = et, gap = gap, cls = cls });
+                    while (q.Count > 1 && et - q.Peek().time > 3) q.Dequeue();
+                    var old = q.Peek(); var eta = Catch(old.gap, gap, et - old.time);
+                    if (!eta.HasValue || q.Count < 4) continue;
+                    // Both halves of the observation must be closing: reject transient braking/oscillation.
+                    var mid = q.ElementAt(q.Count / 2);
+                    if (Math.Abs(old.gap) <= Math.Abs(mid.gap) || Math.Abs(mid.gap) <= Math.Abs(gap)) continue;
+                    var (badge, color) = BlackBoxPages.Badge(cls);
+                    var alert = new Alert { id = id, badge = badge, color = color, name = BlackBoxPages.Short(Text(b, p + 4, 32)), seconds = eta.Value, metres = Math.Round(Math.Abs(gap)) };
+                    (gap > 0 ? front : rear).Add(alert);
+                }
+                foreach (int id in histories.Keys.Where(id => !present.Contains(id)).ToArray()) histories.Remove(id);
+                return last = new Frame { at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), track = s.Track, session = s.Session, car = s.Car,
+                    front = front.OrderBy(a => a.seconds).Take(2).ToArray(), rear = rear.OrderBy(a => a.seconds).Take(2).ToArray() };
+            }
         }
 
         // Lightweight local traffic only; no room calculations, no network sharing.

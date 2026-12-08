@@ -5,10 +5,10 @@ import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 const { chromium }=createRequire(import.meta.url)('playwright');
 const pageHtml=readFileSync(new URL('../src/ecran/dash-lab.html',import.meta.url));
-let fixture=null, fastOverride=null, slowRequests=0, fastRequests=0;
+let fixture=null, trafficFixture=null, fastOverride=null, slowRequests=0, fastRequests=0;
 const server=createServer((req,res)=>{
  if(req.url.startsWith('/ecran/dash-fast')){fastRequests++;res.setHeader('content-type','application/json');return res.end(JSON.stringify(fixture?{at:Date.now(),session:fixture.SessionCode,track:fixture.Track,car:fixture.Model,speed:fixture.Speed,gear:fixture.Gear,rpm:fixture.EngineRpm,rpmMax:fixture.EngineRpmMax,delta:fixture.DashDelta,power:fixture.Dash?.motorPower,...fastOverride}:null))}
- if(req.url.startsWith('/ecran/dash-vue')){slowRequests++;res.setHeader('content-type','application/json');return res.end(JSON.stringify({vue:fixture?{...fixture,UpdatedAt:Date.now()}:null}))}
+ if(req.url.startsWith('/ecran/dash-vue')){slowRequests++;res.setHeader('content-type','application/json');return res.end(JSON.stringify({vue:fixture?{...fixture,UpdatedAt:Date.now()}:null,traffic:trafficFixture?{...trafficFixture,at:Date.now()}:null}))}
  res.setHeader('content-type','text/html');res.end(pageHtml)
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -48,7 +48,12 @@ try{
  assert.match(await widget('speed').textContent(),/263/);
  assert.equal(await page.evaluate(()=>window.speedNode===document.querySelector('[data-id="speed"] svg')&&window.tyreNode===document.querySelector('[data-id="vehicle"] svg')),true);
  fastOverride={at:Date.now()-1000};await page.waitForFunction(()=>document.querySelector('[data-id="speed"]')?.textContent.includes('—'));
- fastOverride=null;fixture=null;
+ fastOverride=null;
+ trafficFixture={session:10,front:[{id:2,badge:'HY',color:'#FFE4002B',name:'A Driver',seconds:4.7,metres:70}],rear:[{id:3,badge:'P2',color:'#FF0057B8',name:'B Driver',seconds:3.1,metres:50}]};
+ await page.waitForFunction(()=>document.querySelector('[data-id="front"]')?.textContent.includes('4.7 s')&&document.querySelector('[data-id="rear"]')?.textContent.includes('3.1 s'));
+ assert.match(await widget('front').textContent(),/DEVANT/);assert.match(await widget('rear').textContent(),/DERRIÈRE/);
+ trafficFixture=null;await page.waitForFunction(()=>!document.querySelector('[data-id="front"]')&&!document.querySelector('[data-id="rear"]'));
+ fixture=null;
  await page.waitForFunction(()=>document.getElementById('liveTag').textContent.includes('ATTENTE'));
  assert.match(await widget('gear').textContent(),/—/);
  assert.doesNotMatch(await widget('vehicle').textContent(),/87%|91%/);

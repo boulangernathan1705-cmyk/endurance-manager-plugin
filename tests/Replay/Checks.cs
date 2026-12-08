@@ -236,9 +236,23 @@ namespace EnduranceManager.SimHub.Replay
             return ok;
         }
 
+        static bool DashTrafficChecks()
+        {
+            var a = LiveShare.DashTrafficTracker.Catch(100, 70, 2);
+            var b = LiveShare.DashTrafficTracker.Catch(-100, -70, 2);
+            bool ok = a == 4.7 && b == 4.7 && LiveShare.DashTrafficTracker.Catch(70, 100, 2) == null
+                && LiveShare.DashTrafficTracker.Catch(100, -10, 2) == null
+                && LiveShare.DashTrafficTracker.Catch(100, 90, .2) == null
+                && LiveShare.DashTrafficTracker.Catch(100, 99, 2) == null
+                && LiveShare.DashTrafficTracker.SignedGap(990, 10, 1000) == 20
+                && LiveShare.DashTrafficTracker.SignedGap(10, 990, 1000) == -20;
+            Console.WriteLine(ok ? "OK estimation trafic : rapprochement, passage ligne, pas de fausse alerte" : "ÉCHEC estimation trafic");
+            return ok;
+        }
+
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = MixedTyreCatalogue() & CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & BlackBoxReferenceChecks.Run() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitCaptureChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run() & MigrationChecks.Run() & IndependenceChecks.Run() & LmuGuardChecks.Run();
+            bool allOk = DashTrafficChecks() & MixedTyreCatalogue() & CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & BlackBoxReferenceChecks.Run() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitCaptureChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run() & MigrationChecks.Run() & IndependenceChecks.Run() & LmuGuardChecks.Run();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);

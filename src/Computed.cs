@@ -21,7 +21,7 @@ namespace EnduranceManager.SimHub
         // One car's pit lane, as seen ten times a second.
         public class CarPit
         {
-            public double EnterET = -1, StopStart = -1, StopEnd = -1;
+            public double EnterET = -1, StopStart = -1, StopEnd = -1, ExitET = -1;
             public bool InLane, Stopped;
             // The last stop done: lane time and time stopped in the box (s), the laps the car had when it left the lane.
             public double? Lane, Box;
@@ -31,6 +31,7 @@ namespace EnduranceManager.SimHub
         readonly Dictionary<int, CarPit> cars = new Dictionary<int, CarPit>();
         double lastET = -1;
         int session = -1;
+        string pitTrack;
 
         // Ours: game time of the last impact counted, impacts this stint, lockups this lap and last lap.
         double impactET;
@@ -62,6 +63,8 @@ namespace EnduranceManager.SimHub
 
         // Laps since the car left the pits (null: never stopped this session), its last lane and box times.
         public int? OutLaps(int id, int laps) => cars.TryGetValue(id, out var car) && car.ExitLaps >= 0 && !car.InLane ? laps - car.ExitLaps : (int?)null;
+        // Only a pit exit actually observed since attachment is a known stint start.
+        public double? StintSeconds(int id) => cars.TryGetValue(id, out var car) && !car.InLane && car.ExitET >= 0 && lastET >= car.ExitET ? Math.Round(lastET - car.ExitET, 1) : (double?)null;
         public CarPit Pit(int id) => cars.TryGetValue(id, out var car) ? car : null;
         // A car in the pit lane now (entered from the track): time in the lane so far and stopped so far (s).
         public double? LaneNow(int id) => cars.TryGetValue(id, out var car) && car.InLane && car.EnterET >= 0 && lastET >= car.EnterET ? Math.Round(lastET - car.EnterET, 1) : (double?)null;
@@ -78,7 +81,7 @@ namespace EnduranceManager.SimHub
             double et = F64(b, ScoringInfo + 68);
             // A new session or the clock going back (restart): everything starts over.
             if (s.Session != session || et + 5 < lastET || s.Track + s.Car != microKey) { microKey = s.Track + s.Car; microBest = new double[Micro]; microAt = -1; MicroDelta = new double?[Micro]; MicroOptimal = null; }
-            if (s.Session != session || et + 5 < lastET) { cars.Clear(); session = s.Session; Impacts = 0; impactET = s.ImpactET; lockupsLap = 0; LockupsLastLap = 0; lapsDone = s.LapsDone; }
+            if (s.Session != session || s.Track != pitTrack || et + 5 < lastET) { cars.Clear(); session = s.Session; pitTrack = s.Track; Impacts = 0; impactET = s.ImpactET; lockupsLap = 0; LockupsLastLap = 0; lapsDone = s.LapsDone; }
             lastET = et;
             int count = Math.Min(I32(b, ScoringInfo + 104), MaxVehicles);
             for (int i = 0; i < count; i++)
@@ -96,7 +99,7 @@ namespace EnduranceManager.SimHub
                 else if (car.InLane)
                 {
                     car.InLane = false;
-                    car.ExitLaps = I16(b, at + 100);
+                    car.ExitLaps = I16(b, at + 100); car.ExitET = et;
                     // A lane entered from the track and a stop in it: its times (leaving the garage is not a stop).
                     if (car.EnterET >= 0 && et - car.EnterET < 600) { car.LastEntryLap = car.EntryLap; car.Lane = Math.Round(et - car.EnterET, 1); car.Box = car.Stopped ? Math.Round(car.StopEnd - car.StopStart, 1) : 0; }
                 }

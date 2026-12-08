@@ -170,6 +170,8 @@ namespace EnduranceManager.SimHub
         Standings standings;
         volatile object wallTraffic;
         volatile object dashFastFrame;
+        volatile LiveShare.DashTrafficTracker.Frame dashTrafficFrame;
+        readonly LiveShare.DashTrafficTracker dashTrafficTracker = new LiveShare.DashTrafficTracker();
         readonly Watched dashFastSeen = new Watched();
         readonly LiveShare.TrafficFieldCache trafficField = new LiveShare.TrafficFieldCache();
         readonly PenaltyTracker penalties = new PenaltyTracker();
@@ -605,7 +607,7 @@ namespace EnduranceManager.SimHub
                 if (Settings.MurX == x && Settings.MurY == y && Settings.MurW == w && Settings.MurH == h) return;
                 Settings.MurX = x; Settings.MurY = y; Settings.MurW = w; Settings.MurH = h;
                 this.SaveCommonSettings("GeneralSettings", Settings);
-            }, query => screenApi.State(query), body => screenApi.Act(body), () => { wallSeen.Seen(); return wallTraffic; }, () => { dashSeen.Seen(); return new { vue = wall.LastError == null ? wall.View : null }; }, () => { dashSeen.Seen(); dashFastSeen.Seen(); return dashFastFrame; }) { Key = Settings.WallKey };
+            }, query => screenApi.State(query), body => screenApi.Act(body), () => { wallSeen.Seen(); return wallTraffic; }, () => { dashSeen.Seen(); return new { vue = wall.LastError == null ? wall.View : null, traffic = dashTrafficFrame }; }, () => { dashSeen.Seen(); dashFastSeen.Seen(); return dashFastFrame; }) { Key = Settings.WallKey };
         }
 
         // The profiles' popup on screen now, or null.
@@ -1022,6 +1024,8 @@ namespace EnduranceManager.SimHub
                             // Once a second, the race figures for the dashboards; the pit menu every 2 s, read aside.
                             // Once a second, the mur des stands on this PC (solo, Wall.cs), while it is shown: our own
                             // snapshot, nothing sent.
+                            if (BuildEdition.Developer && driving && dashSeen.Now) dashTrafficFrame = dashTrafficTracker.Update(buffer, sample);
+                            else if (dashTrafficFrame != null) { dashTrafficFrame = null; dashTrafficTracker.Clear(); }
                             if (driving && murLocal) wallTraffic = LiveShare.LocalTraffic(buffer, sample, Course.View?.PitEntryDist, BlackBoxPages.WallRelativeFast,trafficField);
                             else if (wallTraffic != null) {wallTraffic = null;trafficField.Clear();}
                             if (driving && murLocal && tick % 10 == 0)
@@ -1119,6 +1123,7 @@ namespace EnduranceManager.SimHub
         void Stale()
         {
             dashFastFrame = null;
+            dashTrafficFrame = null; dashTrafficTracker.Clear();
             latest = null;
             deckPitScoring = -1;
             Practice.Hide();

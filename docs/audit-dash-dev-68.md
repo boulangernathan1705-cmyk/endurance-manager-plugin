@@ -27,3 +27,7 @@ Ne pas confondre : tiret avant le premier tour valide = absence normale ; tiret 
 ## Réactivité : correction DEV
 
 La page complète était lue toutes les 250 ms (~4 Hz). Flux local `/ecran/dash-fast` compact séparé, cible nominale jusqu’à 60 lectures/s uniquement si le dash le demande. Le mur partagé conserve sa fréquence et les calculs lents leur cadence. Vitesse/rapport/RPM modifient seulement le texte SVG ; delta, puissance et LEDs ne sont redessinés qu’en cas de changement. Aucun lissage ni extrapolation ; échantillon de plus de 350 ms refusé. Mesurer fréquence réelle, latence et coût CPU en LMU/WebView2 avant validation. La feuille de route des cadres incomplets est approuvée ; priorité réactivité puis raccordements vérifiables, sans valeurs fictives.
+
+## Trafic et durée du relais — étape DEV
+
+Le calcul utilise les positions scoring déjà lues, écart signé circulaire, observation 1,2 à 3 s, rapprochement dans les deux moitiés de la fenêtre, seuil 2 m/s, maximum 250 m et ETA 12 s. Filtre catégories différentes, garages, stands, faible vitesse, jaune pilote et arrivée. Alerte ponctuelle devant/derrière, deux véhicules au plus, ETA estimée (pas une promesse de dépassement). Pas de lissage de vitesse pilote, pas d’appel réseau supplémentaire. Les seuils restent à valider sur plusieurs circuits. Front peut remplacer le cadre hybride s’ils se chevauchent ; arrière compact sous le delta. Durée de relais calculée uniquement depuis une sortie de stands observée. Distance physique box, progression par opération et stratégie anticipée restent ouvertes.
