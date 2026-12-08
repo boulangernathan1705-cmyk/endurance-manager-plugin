@@ -2,13 +2,16 @@ using System;
 namespace EnduranceManager.SimHub
 {
     // Eight in-game references, 04/12/2026; the setup range is not proof of live adjustability.
-    // Innovative (LMU 1.5, 08/12/2026, Chevrolet Camaro ZL1 Garage 56): only recognised by its class name, which is still
-    // to be read in game (hypothesis: it contains « Innov » or « Garage 56 »). Nothing is known of its settings: it is
-    // treated like an unknown car (nothing forbidden), never like a GTE or a GT3. Added last: the other values keep theirs.
+    // Innovative (LMU 1.5, 08/12/2026, Chevrolet Camaro ZL1 Garage 56): our car by LMU's class number (confirmed in the
+    // game's header); other cars by their class name, still to be read in game (« Innov », « Garage 56 » or « IC », the
+    // prefix of its livery template). Nothing is known of its settings: treated like an unknown car (nothing forbidden, the
+    // game's maxima decide), never like a GTE or a GT3. Added last: the other values keep theirs.
     public static class CarCapabilities
     {
         public enum Family { Unknown, Hypercar, Lmp2, Lmp3, Gte, Gt3, Innovative }
-        public static Family Classify(Sample s) => Classify(s.Class);
+        // IP_VehicleClass 7 = Innovative (InternalsPlugin.hpp of LMU 1.5.0.0). The other families stay recognised by name.
+        public const byte InnovativeId = 7;
+        public static Family Classify(Sample s) => s.ClassId == InnovativeId ? Family.Innovative : Classify(s.Class);
         public static Family Classify(string name)
         {
             string c = name ?? "";
@@ -18,7 +21,7 @@ namespace EnduranceManager.SimHub
             if (Has("GT3")) return Family.Gt3;
             if (Has("GTE")) return Family.Gte;
             if (Has("HYPER") || Has("LMH") || Has("LMDH")) return Family.Hypercar;
-            if (Has("INNOV") || Has("GARAGE 56") || Has("GARAGE56") || Has("G56")) return Family.Innovative;
+            if (Has("INNOV") || Has("GARAGE 56") || Has("GARAGE56") || Has("G56") || c.Trim().Equals("IC", StringComparison.OrdinalIgnoreCase)) return Family.Innovative;
             return Family.Unknown;
         }
         public static bool Allows(Sample s, string key)

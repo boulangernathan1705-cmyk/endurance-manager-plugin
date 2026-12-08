@@ -117,6 +117,7 @@ NAMES = {
     ('TelemInfoV01', 780): 'mTimeGapCarAhead',
     ('TelemInfoV01', 784): 'mTimeGapCarBehind',
     ('TelemInfoV01', 796): 'mVehicleModel',
+    ('TelemInfoV01', 826): 'mVehicleClass',
     ('TelemWheelV01', 0): 'mSuspensionDeflection',
     ('TelemWheelV01', 8): 'mRideHeight',
     ('TelemWheelV01', 24): 'mBrakeTemp',
@@ -256,7 +257,7 @@ def main():
         problems.append('TelemWheelV01=%d' % w_size)
 
     pat = re.compile(r'(?:F64|F32|I32|I16|D|I|Text|BitConverter\.To\w+)\(\s*b\s*,\s*([A-Za-z.]+)\s*\+\s*(\d+)|b\[\s*([A-Za-z.]+)\s*\+\s*(\d+)\s*\]')
-    tables = {'ScoringInfo': S, 'SI': S, 't': T, 'w': W, 'at': V, 'me': V, 'v': V, 'p': V, 'player': V,
+    tables = {'ScoringInfo': S, 'SI': S, 't': T, 'w': W, 'at': V, 'me': V, 'v': V, 'p': V, 'player': V, 'mine': V,
               'TelemetryOff': {0: ('activeVehicles', ''), 1: ('playerVehicleIdx', ''), 2: ('playerHasVehicle', '')}}
     seen = 0
     read = set()

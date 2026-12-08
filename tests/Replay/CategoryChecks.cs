@@ -22,6 +22,12 @@ namespace EnduranceManager.SimHub.Replay
                 Is(CarCapabilities.Classify(name) == CarCapabilities.Family.Innovative && CarCapabilities.DashCategory(S(name)) == "inn", "Innovative : " + name);
             foreach (var key in new[] { "TC", "TCSlip", "ABS", "MotorMap", "FrontARB", "Migration", "Regen" })
                 Is(CarCapabilities.Allows(S("Innovative"), key), "Innovative n'interdit rien : " + key);
+            // Our car: LMU's class number 7 (InternalsPlugin.hpp of 1.5.0.0) is Innovative whatever its name; 0xFF = by name.
+            Is(CarCapabilities.Classify(new Sample { Class = "Whatever", ClassId = 7 }) == CarCapabilities.Family.Innovative
+                && CarCapabilities.Classify(new Sample { Class = "LMGT3", ClassId = 5 }) == CarCapabilities.Family.Gt3
+                && CarCapabilities.Classify(new Sample { Class = "LMGT3" }) == CarCapabilities.Family.Gt3
+                && new Sample().ClassId == 0xFF && CarCapabilities.Classify("IC") == CarCapabilities.Family.Innovative
+                && CarCapabilities.Classify("Hypercar") == CarCapabilities.Family.Hypercar, "numéro de classe LMU");
             Is(CarCapabilities.DashCategory(S("Mystery")) == "auto" && CarCapabilities.DashCategory(S("")) == null && CarCapabilities.DashCategory(S(null)) == null, "classe inconnue");
             // Same category: known families by family, unknown ones by name.
             Is(CarCapabilities.SameCategory("LMGT3", "GT3") && !CarCapabilities.SameCategory("LMGT3", "GTE") && !CarCapabilities.SameCategory("Innovative", "LMGT3")
