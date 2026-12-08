@@ -46,6 +46,12 @@ try{
    fixture.Tyres=fixture.Tyres.map((t,i)=>i===1?{...t,Off:true}:t);
    await page.waitForFunction(()=>{const t=[...document.querySelectorAll('[data-id="vehicle"] svg text')].map(n=>n.textContent);return !t.includes('M')&&!t.includes('86%')&&!t.includes('401°')});
    fixture.Tyres=originalTyres;
+   fixture.DamageKnown=true;fixture.Dents=[0,1,2,-1,255,0,0,0];fixture.WingKnown=true;fixture.WingOff=true;
+   fixture.SuspensionDamage=[0,.2,null,.4];
+   await page.waitForFunction(()=>{const root=document.querySelector('[data-id="vehicle"]');const c=i=>root?.querySelector('[data-dent="'+i+'"]')?.getAttribute('stroke');return c(0)==='#95a7bb'&&c(1)==='#ff7f00'&&c(2)==='#ef4444'&&c(3)==='#343a4c'&&c(4)==='#343a4c'&&root?.querySelector('[data-wing]')?.getAttribute('fill')==='#ff5964'});
+   fixture.WingKnown=false;await page.waitForFunction(()=>document.querySelector('[data-id="vehicle"] [data-wing]')?.getAttribute('fill')==='#343a4c');
+   fixture.DamageKnown=false;await page.waitForFunction(()=>document.querySelector('[data-id="vehicle"] [data-dent="1"]')?.getAttribute('stroke')==='#343a4c');
+
    await page.waitForFunction(()=>document.querySelector('[data-id="vehicle"]')?.textContent.includes('86%'));
 
   assert.match(await widget('speed').textContent(),/187/);
