@@ -450,8 +450,7 @@ namespace EnduranceManager.SimHub
                     // Map of LMU (PitMap.cs): every car seen places the map on the lap and shows the limiter lines;
                     // a car on the pit line is drawn from its real place on it.
                     double x=F64(b,at+264),y=F64(b,at+272),z=F64(b,at+280);bool inPits=b[at+198]!=0;
-                    seen.Add(id);route.Observe(id,et,d,x,y,z,inPits);
-                    spatialRoute=route.TryProject(x,y,z,d,out display,inPits);
+                    seen.Add(id);spatialRoute=route.Observe(id,et,d,x,y,z,inPits,b[at+457],out display);
                 }
 #endif
                 if (id == s.Id) own = d;

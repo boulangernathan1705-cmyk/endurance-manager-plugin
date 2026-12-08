@@ -50,7 +50,7 @@ namespace EnduranceManager.SimHub
         public const string MapUrl = "http://localhost:6397/rest/watch/trackmap";
         // Corridor that defines a slip (the pit line more than 8 m from the track), calibration window around each slip,
         // agreement of two limiter observations.
-        internal const double Corridor = 8, Window = 300, Agree = 8;
+        internal const double Corridor = 8, Fork = 2.5, Window = 300, Agree = 8;
         internal const int CalibrationSamples = 8;
         static readonly HttpClient Client = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
 
@@ -160,12 +160,16 @@ namespace EnduranceManager.SimHub
             }
             int first = Find(true), lastIndex = Find(false);
             if (first < 0 || lastIndex <= first) return null;
+            // The 8 m departure only proves a real branch. The slip itself is where the pit line leaves the track's line
+            // (Fork): a pit exit that runs beside the track, a few metres away, is part of the pit line up to there.
+            while (first > 0 && gap[first] > Fork) first--;
+            while (lastIndex < pit.Length - 2 && gap[lastIndex + 1] > Fork) lastIndex++;
             lane = Segments(pit, false);
             var segments = lane;
             double Cross(int i)
             {
                 double den = gap[i + 1] - gap[i];
-                double f = Math.Abs(den) < .001 ? .5 : Math.Max(0, Math.Min(1, (Corridor - gap[i]) / den));
+                double f = Math.Abs(den) < .001 ? .5 : Math.Max(0, Math.Min(1, (Fork - gap[i]) / den));
                 var a = pit[i]; var b = pit[i + 1];
                 var at = new Point(a.X + f * (b.X - a.X), a.Y + f * (b.Y - a.Y), a.Z + f * (b.Z - a.Z));
                 Nearest(segments, at, out double along); return along;
@@ -228,27 +232,37 @@ namespace EnduranceManager.SimHub
 
         // Each car on each scoring update (5 Hz): cars on the track near a slip place the map on the lap; cars in the pit
         // line show the limiter lines. inPits: mInPits of the scoring (LMU's own « in the pits »).
-        public void Observe(int id, double et, double d, double x, double y, double z, bool inPits)
+        public void Observe(int id, double et, double d, double x, double y, double z, bool inPits) => Observe(id, et, d, x, y, z, inPits, 0, out _);
+        // pitState: mPitState of the scoring (2 entering, 4 leaving). display: the car's distance along the lap to draw,
+        // from its place on the pit line when it is on it (returns true), otherwise d.
+        public bool Observe(int id, double et, double d, double x, double y, double z, bool inPits, int pitState, out double display)
         {
-            if (!Finite(et) || !Finite(d) || d < 0 || d > length) { last.Remove(id); return; }
+            display = d;
+            if (!Finite(et) || !Finite(d) || d < 0 || d > length) { last.Remove(id); return false; }
             var p = new Point(x, y, z);
-            bool onLane = Locate(p, out double along, out double laneDistance) && (inPits || Separate(p, laneDistance));
-            if ((split == null || join == null) && !inPits && !onLane) Calibrate(p, d);
             last.TryGetValue(id, out var before);
+            // On the pit line: LMU's in-pits flag, or clearly away from the track, or closer to the pit line than to the
+            // track while entering/leaving the pits or already on the pit line (a pit exit running beside the track).
+            bool onLane = Locate(p, out double along, out double laneDistance) && (inPits || Separate(p, laneDistance)
+                || (pitState == 2 || pitState == 4 || before?.OnLane == true && Finite(before.Et) && et - before.Et <= 2) && Nearest(nearRoad, p, out _) > laneDistance);
+            if ((split == null || join == null) && !inPits && !onLane) Calibrate(p, d);
             last[id] = new Last { Et = et, Pits = inPits, Point = p, Along = along, OnLane = onLane };
-            if (before == null || before.Pits == inPits) return;
+            bool drawn = onLane && split != null && join != null && along >= start && along <= end;
+            if (drawn) display = LapAt(along);
+            if (before == null || before.Pits == inPits) return drawn;
             // A real crossing: same car a moment later, a short continuous move, on the pit line both times. A car sent
             // back to the garage by LMU (AI in practice) jumps and is never a limiter line.
             double dt = et - before.Et;
-            if (!(dt > 0 && dt <= .5) || Dist(before.Point, p) > 100 * dt + 8 || !onLane || !before.OnLane) return;
+            if (!(dt > 0 && dt <= .5) || Dist(before.Point, p) > 100 * dt + 8 || !onLane || !before.OnLane) return drawn;
             double at = (before.Along + along) / 2;
-            if (at < start || at > end) return;
+            if (at < start || at > end) return drawn;
             if (inPits && limitIn == null) limitIn = Confirm(seenIn, at);
             else if (!inPits && limitOut == null) limitOut = Confirm(seenOut, at);
-            else return;
+            else return drawn;
             if (limitIn.HasValue && limitOut.HasValue && (Fraction(limitOut.Value) - Fraction(limitIn.Value)) * (end - start) < 5) { limitIn = limitOut = null; seenIn.Clear(); seenOut.Clear(); }
             if (limitIn.HasValue && limitOut.HasValue) SaveLimits();
             Refresh();
+            return drawn;
         }
         static double? Confirm(List<double> seen, double at)
         {

@@ -89,9 +89,17 @@ namespace EnduranceManager.SimHub.Replay
                 var g=route.Result;
                 ok &= g!=null && g.spatial && g.preview && !g.validated && g.limitEstimate;
                 if(g==null)return false;
-                // Entry and exit slips where the pit line leaves the track (x ≈ 42 and x ≈ 218), whatever the map's direction.
+                // Entry and exit slips where the pit line leaves the track's line (2.5 m: x ≈ 33.75 and x ≈ 226.25), not
+                // where it is 8 m away: a pit exit running beside the track belongs to the pit line.
                 double entrySlip=Mod(g.entry-g.slipIn), exitSlip=Mod(g.entry+g.span+g.slipOut);
-                ok &= Math.Abs(Delta(entrySlip,LapD(42)))<6 && Math.Abs(Delta(exitSlip,LapD(218)))<6;
+                ok &= Math.Abs(Delta(entrySlip,LapD(33.75)))<3 && Math.Abs(Delta(exitSlip,LapD(226.25)))<3;
+                // Leaving the pits beside the track (5 m away, flag off): stays on the pit line until the slip.
+                ok &= route.Observe(500,30,LapD(200),200,0,BranchZ(200),true,4,out _);
+                ok &= route.Observe(500,30.2,LapD(215)+30,215,0,BranchZ(215),false,0,out double leaving) && Math.Abs(Delta(leaving,LapD(215)))<6;
+                ok &= route.Observe(500,30.4,LapD(222),222,0,BranchZ(222),false,0,out _);
+                ok &= !route.Observe(500,30.6,LapD(240),240,0,0,false,0,out _);
+                // A car on the track at the same place, never on the pit line, stays on the track.
+                ok &= !route.Observe(501,30.2,LapD(215),215,0,1.5,false,0,out _);
                 // A car on the pit line is placed by its real position; a car on the track beside it is not.
                 ok &= route.TryProject(130,0,20,LapD(130)+40,out double middle,true) && Math.Abs(Delta(middle,LapD(130)))<6;
                 ok &= route.TryProject(70,0,20,LapD(70)+40,out double early,false) && Math.Abs(Delta(early,LapD(70)))<8;
