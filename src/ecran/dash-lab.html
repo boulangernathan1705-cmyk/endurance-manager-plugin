@@ -102,11 +102,11 @@ const cat=()=>liveMode&&!data?.Dash?.category?'—':CAR().cls; const catColor=()
 function car(mode){
  const d=data?.Dents||[],known=data?.DamageKnown===true,susp=data?.SuspensionDamage||[];
  const panels=['M45 15 H70','M73 15 Q83 15 83 25','M82.5 63 V83','M83 120 V124 Q83 128 78 128','M40 128 H75','M37 128 Q32 128 32 124 V120','M32.5 63 V83','M32 25 Q32 15 42 15'];
- let out=path('M45 15 H70 Q83 15 83 25 L76 63 L76 83 L83 120 Q83 128 75 128 H40 Q32 128 32 120 L39 83 V63 L32 25 Q32 15 45 15Z','#23354b','#8497ad',1.4)+panels.map((p,spot)=>{const i=(8-spot)%8,n=liveMode?d[i]:mode==='damage'&&i===0?1:0;return path(p,'none',liveMode&&!known?'#52657c':n>=2?'#ef4444':n>0?'#ff7f00':'#95a7bb',2,'stroke-linecap="round"')}).join('');
+ let out=path('M45 15 H70 Q83 15 83 25 L76 63 L76 83 L83 120 Q83 128 75 128 H40 Q32 128 32 120 L39 83 V63 L32 25 Q32 15 45 15Z','#23354b','#8497ad',1.4)+panels.map((p,spot)=>{const i=(8-spot)%8,n=liveMode?d[i]:mode==='damage'&&i===0?1:0;return path(p,'none',liveMode&&(!known||![0,1,2].includes(n))?'#343a4c':n===2?'#ef4444':n===1?'#ff7f00':'#95a7bb',2,`data-dent="${i}" stroke-linecap="round"`)}).join('');
  [[18,28],[81,28],[18,87],[81,87]].forEach(([x,y],i)=>{const miss=liveMode?tyre(i).Off===true:mode==='missing'&&i===0,flat=liveMode?tyre(i).Flat===true:mode==='damage'&&i===0;out+=rect(x,y,16,30,miss||flat?C.red:'#4f93cf',`rx="2.5" ${miss||flat?'class="blink"':''}`)});
  [[37,33],[74,33],[37,92],[74,92]].forEach(([x,y])=>out+=rect(x,y,4,20,'#3f7cc0','rx="1.5"'));
  [[45,43,1],[69,43,-1],[45,102,1],[69,102,-1]].forEach(([x,y,dir],i)=>{const n=number(susp[i]),color=!liveMode?'#505061':n===null||n<0||n>1?'#343a4c':n===0?'#505061':n<.15?'#facc15':n<.35?'#ff7f00':'#ef4444';out+=path(`M${x} ${y-6} L${x+dir*8} ${y} L${x} ${y+6}`,'none',color,2.6,'stroke-linecap="round" stroke-linejoin="round"')});
- const wing=liveMode?known&&data?.WingOff:mode==='missing';out+=rect(27,133,61,8,wing?C.red:'#8497ad',wing?'rx="3" class="blink"':'rx="3"');
+ const wingKnown=!liveMode||data?.WingKnown===true,wing=liveMode?wingKnown&&data?.WingOff===true:mode==='missing';out+=rect(27,133,61,8,wing?C.red:wingKnown?'#8497ad':'#343a4c',`data-wing="1" rx="3" ${wing?'class="blink"':''}`);
  return '<g transform="translate(0 43) scale(3.6 3.94)">'+out+'</g>';
 }
 const opts=(...a)=>Object.fromEntries(a.map(([k,label,value])=>[k,{label,value}]));
