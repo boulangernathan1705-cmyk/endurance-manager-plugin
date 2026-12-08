@@ -96,7 +96,7 @@ for(const k of Object.values(CARS))if(k.auto)Object.defineProperties(k,{
  hybrid:{get:()=>Number.isFinite(data?.Dash?.motorPower)},
  ve:{get:()=>data?.EnergyLabel==='ÉNERGIE VIRTUELLE'},
  rot:{get:()=>['tc','tccut','tcslip','abs','bb','map'].filter(id=>id==='bb'||Number(data?.Dash?.[rotaryMax[id]])>0).map(id=>id==='map'&&k.hybrid?'hy':id)}});
-const capabilities=()=>CAR().auto?[CAR().rot.join(','),CAR().ve,CAR().hybrid].join('|'):'';let shownCapabilities='';
+const capabilities=()=>[carId,rotariesFor(carId).join(','),CAR().ve,CAR().hybrid].join('|');let shownCapabilities='';
 let carId='hyh';const CAR=()=>CARS[carId];
 const cat=()=>liveMode&&!data?.Dash?.category?'—':CAR().cls; const catColor=()=>liveMode&&!data?.Dash?.category?C.muted:CAR().color;
 function car(mode){
@@ -174,11 +174,43 @@ const p=planned(),energy=CAR().ve?data?.Energy:data?.Fuel,requested=CAR().ve?p.e
 };
 function traffic(rear,o,w=352,h=60){if(liveMode)return fitted(w,h,36,W=>{const list=alerts(rear),a=list[0];if(!a)return text(W/2,24,'TRAFIC · AUCUN RATTRAPAGE',10,C.muted,'middle');const R=W-8,color=/^#FF[0-9a-f]{6}$/i.test(a.color||'')?'#'+a.color.slice(3):C.muted,row=data?.FullStanding?.find(r=>String(r.Id)===String(a.id)),num=present(row?.Num)?row.Num:display(a.name).slice(0,13);return rect(1,1,4,34,rear?C.red:C.green)+rect(8,7,44,21,color,'rx="3"')+text(30,21,display(a.badge),10,C.white,'middle')+text(59,12,rear?'DERRIÈRE · RATTRAPAGE':'DEVANT · RATTRAPAGE',9,C.muted)+text(59,27,num+' · '+N(a.metres,0,' m'),12,C.white)+text(R,21,'~'+N(a.seconds,1,' s'),17,rear?C.red:C.green,'end')+(o.multiple&&list[1]?text(R,32,'+ '+display(list[1].badge)+' ~'+N(list[1].seconds,1,' s'),8,C.muted,'end'):'')});let c=rear?'#b92d42':'#247c50';return frame(352,78,rect(1,1,337,19,'#273a50')+text(10,14,rear?'▼ DERRIÈRE — ON TE RATTRAPE':'▲ DEVANT — TU RATTRAPES',11)+path('M1 20 H95 L87 77 H1Z',c)+text(44,32,rear?'HYPERCAR':'LMGT3',8,C.white,'middle')+text(44,53,rear?'#15':'#46',24,C.white,'middle',900,true)+text(44,66,'BMW',9,C.white,'middle')+text(106,33,'RATTRAPAGE DANS',9,C.muted)+text(339,61,rear?'1.8 s':'3.4 s',32,C.white,'end',900,true)+(o.multiple?text(339,73,rear?'+ #7 TOYOTA · 2.4 s':'+ #27 ASTON · 4.1 s',9,C.muted,'end'):''));}
 defs.front.options=defs.rear.options=opts(['multiple','Afficher plusieurs voitures',true]);
-[['tc','TC','4',.4],['tccut','TC CUT','3',.3],['tcslip','TC SLIP','5',.5],['abs','ABS','6',.55],['bb','BB','52.5',.55],['map','MAP','2',.2],['hy','HY','120',.6],['mig','MIG','3',.4]].forEach(([id,n,v,p])=>defs[id]={label:n,box:[12,508,69,80],hidden:true,options:opts(['panel','Fond de cadre',true]),render:(o,w=80,h=86)=>fitted(w,h,83,W=>{const cx=W/2,cy=48,r=Math.min(27,Math.max(8,W/2-5)),pt=a=>[cx+r*Math.cos(a*Math.PI/180),cy+r*Math.sin(a*Math.PI/180)],arc=(f,c)=>{const [x1,y1]=pt(135),[x2,y2]=pt(135+270*f);return path(`M${x1} ${y1} A${r} ${r} 0 ${270*f>180?1:0} 1 ${x2} ${y2}`,'none',c,4,'stroke-linecap="round"')};return text(cx,13,n,Math.min(10,Math.max(7,(W-8)/(n.length*.65))),C.muted,'middle',700)+`<circle cx="${cx}" cy="${cy}" r="${r-5}" fill="${C.dark}"/>`+arc(1,C.line)+arc(liveMode?rotaryFraction(id):p,C.gold)+(n==='HY'?text(cx,cy+3,liveMode?rotaryValue(id):v,Math.min(17,Math.max(8,(2*r-8)/(Math.max(1,String(liveMode?rotaryValue(id):v).length)*.61))),C.white,'middle',900,true)+text(cx,cy+14,'kW',8,C.muted,'middle',700):text(cx,cy+(n==='BB'?6:9),liveMode?rotaryValue(id):v,Math.min(n==='BB'?15:22,Math.max(8,(2*r-8)/(Math.max(1,String(liveMode?rotaryValue(id):v).length)*.61))),C.white,'middle',900,true))},!o.panel)});
+[['tc','TC','4',.4],['tccut','TC CUT','3',.3],['tcslip','TC SLIP','5',.5],['abs','ABS','6',.55],['bb','BB','52.5',.55],['map','MAP','2',.2],['hy','HY','120',.6],['mig','MIG','3',.4]].forEach(([id,n,v,p])=>defs[id]={label:n,box:[12,508,69,80],hidden:true,options:opts(['panel','Fond de cadre',true]),render:(o,w=80,h=86)=>fitted(w,h,83,W=>{const cx=W/2,cy=48,r=Math.min(27,Math.max(8,W/2-5)),pt=a=>[cx+r*Math.cos(a*Math.PI/180),cy+r*Math.sin(a*Math.PI/180)],arc=(f,c)=>{const [x1,y1]=pt(135),[x2,y2]=pt(135+270*f);return path(`M${x1} ${y1} A${r} ${r} 0 ${270*f>180?1:0} 1 ${x2} ${y2}`,'none',c,4,'stroke-linecap="round"')};return text(cx,13,n,Math.min(10,Math.max(7,(W-8)/(n.length*.65))),C.muted,'middle',700)+`<circle cx="${cx}" cy="${cy}" r="${r-5}" fill="${C.dark}"/>`+arc(1,C.line)+((liveMode?rotaryFraction(id):p)>0?arc(liveMode?rotaryFraction(id):p,C.gold):'')+(n==='HY'?text(cx,cy+3,liveMode?rotaryValue(id):v,Math.min(17,Math.max(8,(2*r-8)/(Math.max(1,String(liveMode?rotaryValue(id):v).length)*.61))),C.white,'middle',900,true)+text(cx,cy+14,'kW',8,C.muted,'middle',700):text(cx,cy+(n==='BB'?6:9),liveMode?rotaryValue(id):v,Math.min(n==='BB'?15:22,Math.max(8,(2*r-8)/(Math.max(1,String(liveMode?rotaryValue(id):v).length)*.61))),C.white,'middle',900,true))},!o.panel)});
 const rotaryKey={tc:'TC',tccut:'TCCut',tcslip:'TCSlip',abs:'ABS',bb:'Bias',map:'Map',hy:'Map',mig:'Migration'};
 const rotaryMax={tc:'tcMax',tccut:'cutMax',tcslip:'slipMax',abs:'absMax',map:'mapMax',hy:'mapMax',mig:'migrationMax'};
-function rotaryValue(id){if(id==='hy'||id==='map'){const m=display(data?.Dash?.map);return id==='hy'?m.replace(/\s*kW$/i,''):m}return display(data?.[rotaryKey[id]])}
-function rotaryFraction(id){return id==='bb'?frac(data?.Bias,100):frac(id==='map'||id==='hy'?data?.Dash?.mapLevel:data?.[rotaryKey[id]],data?.Dash?.[rotaryMax[id]])}
+function rotaryAvailable(id,c=carId){
+ if(id==='bb'||!liveMode||!data?.Dash||data.Dash.category!==c)return true;
+ const max=number(data.Dash[rotaryMax[id]]);
+ if(max!==null&&(!Number.isInteger(max)||max<=0))return false;
+ if((id==='map'||id==='hy')&&typeof data.Dash.hybridMap==='boolean')return id==='hy'?data.Dash.hybridMap:!data.Dash.hybridMap;
+ return true;
+}
+function rotariesFor(c){
+ const preset=CARS[c].rot;
+ if(!liveMode||!data?.Dash||data.Dash.category!==c)return preset;
+ const dash=data.Dash,ids=['tc','tccut','tcslip','abs','bb','map'];
+ const hybrid=typeof dash.hybridMap==='boolean'?dash.hybridMap:(preset.includes('hy'));
+ return ids.map(id=>id==='map'&&hybrid?'hy':id).filter(id=>{
+   if(id==='bb')return true;
+   const max=number(dash[rotaryMax[id]]);
+   return max===null?preset.includes(id):rotaryAvailable(id,c);
+ });
+}
+function rotaryLevel(id){
+ const level=number(id==='map'||id==='hy'?data?.Dash?.mapLevel:data?.[rotaryKey[id]]),max=number(data?.Dash?.[rotaryMax[id]]);
+ return max!==null&&max>0&&Number.isInteger(level)&&level>=0&&level<=max?level:null;
+}
+function rotaryValue(id){
+ if(id==='bb'){const n=number(data?.Bias);return n!==null&&n>0&&n<100?n.toFixed(1):'—'}
+ if(!rotaryAvailable(id)||rotaryLevel(id)===null)return '—';
+ if(id==='hy'||id==='map'){const m=display(data?.Dash?.map);return id==='hy'?(/^[0-9]+\s*kW$/i.test(m)?m.replace(/\s*kW$/i,''):'—'):m}
+ if(id==='mig')return display(data?.Dash?.migrationText??rotaryLevel(id));
+ return String(rotaryLevel(id));
+}
+function rotaryFraction(id){
+ // No invented BB range: keep the exact number and a neutral ring until real min/max are known.
+ if(id==='bb')return 0;
+ const level=rotaryLevel(id);return level===null?0:frac(level,data?.Dash?.[rotaryMax[id]]);
+}
 // A movable, optional container is not needed for individual rotary controls.
 const ROTARY_IDS=new Set(Object.keys(rotaryKey));
 const KEY0='em-dash-lab-v3';let KEY=KEY0+'-'+carId; const stage=document.getElementById('stage'),shell=document.getElementById('shell');let scenario='race',editing=false,selected=null,scale=1,drag=null,items=[];
@@ -190,8 +222,8 @@ function legacyLayoutFor(c){const k=CARS[c],L={};const n=k.rot.length,rw=(300-(n
  return L}
 // Wide default layout: side columns 36.2% each; centre 23.2%. Geometry stays in the original 1000 x 600 export space.
 function layoutFor(c){
- const k=CARS[c],L={},n=k.rot.length,rw=(362-(n-1)*4)/Math.max(1,n);
- k.rot.forEach((id,i)=>L[id]=[12+i*(rw+4),506,rw,84,true]);
+ const k=CARS[c],L={},rot=rotariesFor(c),n=rot.length,rw=(362-(n-1)*4)/Math.max(1,n);
+ rot.forEach((id,i)=>L[id]=[12+i*(rw+4),506,rw,84,true]);
  Object.assign(L,{
  race:[12,12,362,100,true],vehicle:[12,122,362,262,true],motor:[12,394,122,104,true],sectors:[144,394,230,104,true],
  weather:[626,12,362,118,true],timing:[626,140,362,100,true],finish:[626,250,362,100,true],window:[626,360,362,122,true],
@@ -219,7 +251,7 @@ function validate(raw){if(!raw||raw.schema!=='em.dash.layout'||raw.version!==1||
 const payload=()=>({schema:'em.dash.layout',version:1,canvas:{width:1000,height:600},widgets:items});
 function notify(msg){document.getElementById('status').textContent=msg}function save(){try{localStorage.setItem(KEY,JSON.stringify(payload()));return true}catch{notify('Stockage local indisponible : exporter le JSON pour conserver les réglages.');return false}}
 function load(){KEY=KEY0+'-'+carId;try{items=validate(JSON.parse(localStorage.getItem(KEY)))}catch{items=defaults()}}load();
-function active(item){let d=defs[item.type];const yellow=data?.Yellow===true||data?.SectorFlags?.some(f=>f===1);if(liveMode){if(item.type==='front'||item.type==='rear')return !['pit','service'].includes(scenario)&&!yellow&&alerts(item.type==='rear').length>0;if(item.type==='shifts'&&(number(F('rpmMax'))===null||yellow||alerts(false).length>0))return false;if(item.type==='flag')return !['pit','service'].includes(scenario)&&(data?.Yellow===true||data?.SectorFlags?.some(f=>f===1));if(item.type==='pit')return data?.Dash?.garage!==true&&data?.Dash?.pitState!==3&&(data?.Dash?.pitLimiter===true||data?.Dash?.pitState===2);if(item.type==='service')return data?.Dash?.garage!==true&&data?.Dash?.pitState===3;}if(!liveMode&&item.type==='shifts'&&['flag','traffic'].includes(scenario))return false;if(d.context&&!d.context.includes(scenario))return false;if(['gear','speed','rpm','shifts','front','rear'].includes(item.type)&&['pit','service'].includes(scenario))return false;if(item.type==='delta'&&['traffic','pit','service'].includes(scenario))return false;if(item.type==='hybrid'&&(!CAR().hybrid||(liveMode&&!data?.Yellow&&!['pit','service'].includes(scenario)&&alerts(false).length>0&&items.some(a=>a.type==='front'&&a.visible&&a.x<item.x+item.w&&a.x+a.w>item.x&&a.y<item.y+item.h&&a.y+a.h>item.y))))return false;if(item.type==='window'&&scenario==='qual')return false;return true}
+function active(item){let d=defs[item.type];const yellow=data?.Yellow===true||data?.SectorFlags?.some(f=>f===1);if(liveMode){if(ROTARY_IDS.has(item.type)&&!rotaryAvailable(item.type))return false;if(item.type==='front'||item.type==='rear')return !['pit','service'].includes(scenario)&&!yellow&&alerts(item.type==='rear').length>0;if(item.type==='shifts'&&(number(F('rpmMax'))===null||yellow||alerts(false).length>0))return false;if(item.type==='flag')return !['pit','service'].includes(scenario)&&(data?.Yellow===true||data?.SectorFlags?.some(f=>f===1));if(item.type==='pit')return data?.Dash?.garage!==true&&data?.Dash?.pitState!==3&&(data?.Dash?.pitLimiter===true||data?.Dash?.pitState===2);if(item.type==='service')return data?.Dash?.garage!==true&&data?.Dash?.pitState===3;}if(!liveMode&&item.type==='shifts'&&['flag','traffic'].includes(scenario))return false;if(d.context&&!d.context.includes(scenario))return false;if(['gear','speed','rpm','shifts','front','rear'].includes(item.type)&&['pit','service'].includes(scenario))return false;if(item.type==='delta'&&['traffic','pit','service'].includes(scenario))return false;if(item.type==='hybrid'&&(!CAR().hybrid||(liveMode&&!data?.Yellow&&!['pit','service'].includes(scenario)&&alerts(false).length>0&&items.some(a=>a.type==='front'&&a.visible&&a.x<item.x+item.w&&a.x+a.w>item.x&&a.y<item.y+item.h&&a.y+a.h>item.y))))return false;if(item.type==='window'&&scenario==='qual')return false;return true}
 function fit(){scale=Math.min(shell.clientWidth/CANVAS_W,shell.clientHeight/600);stage.style.transform=`scale(${scale})`;stage.style.left=(shell.clientWidth-CANVAS_W*scale)/2+'px';stage.style.top=(shell.clientHeight-600*scale)/2+'px'}
 new ResizeObserver(fit).observe(shell);
 function position(el,a){Object.assign(el.style,{left:a.x*WIDE+'px',top:a.y+'px',width:a.w*WIDE+'px',height:a.h+'px'})}
@@ -259,8 +291,8 @@ function applyLive(next,traffic=null,state=null){if(!liveMode)return;compatibili
  const newScenario=data?.Dash?.garage!==true&&data?.Dash?.pitState===3?'service':data?.Dash?.garage!==true&&(data?.Dash?.pitLimiter||data?.Dash?.pitState===2)?'pit':data?.SessionCode>=5&&data?.SessionCode<=8?'qual':data?.SessionCode>=10&&data?.SessionCode<=13?'race':data?'practice':'race';
  const sceneChanged=newScenario!==scenario;scenario=newScenario;document.getElementById('scenario').value=scenario;
  if(carChanged){carId=target;document.getElementById('car').value=carId;selected=null;load()}
- // inn/auto: the default layout follows what the game gives for this car; a layout the driver saved is kept.
- const reshaped=CAR().auto&&capabilities()!==shownCapabilities;if(reshaped){shownCapabilities=capabilities();if(!localStorage.getItem(KEY))items=defaults()}
+ // All default rotary rows follow this car's native maxima. Never replace a saved or actively edited layout.
+ const reshaped=!!data&&!editing&&!drag&&capabilities()!==shownCapabilities;if(reshaped){shownCapabilities=capabilities();if(!localStorage.getItem(KEY))items=defaults()}
  statusTag();if(drag)return;
  const expected=items.filter(a=>a.visible&&(active(a)||(editing&&a.id===selected))).map(a=>a.id).join('|'),actual=[...stage.querySelectorAll('.widget')].map(e=>e.dataset.id).join('|');
  if(carChanged||reshaped||sceneChanged||!!old!==!!data||expected!==actual){render();return}
