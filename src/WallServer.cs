@@ -350,7 +350,10 @@ namespace EnduranceManager.SimHub
                         }
                         if (path == "ecran/dash-vue" && DashRoutes && dash != null)
                         {
-                            Send(stream, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(dash())));
+                            long perfDash = Perf.Begin();
+                            var body = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(dash()));
+                            Send(stream, 200, "application/json; charset=utf-8", body);
+                            Perf.End("Dash · vue lente", perfDash); Perf.Count("Dash · octets vue lente", body.Length);
                             return;
                         }
                         if (path == "ecran/") path = "ecran/index.html";
