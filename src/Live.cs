@@ -572,6 +572,7 @@ namespace EnduranceManager.SimHub
             {
                 session = new LiveSession { At = new DateTimeOffset(now()).ToUnixTimeMilliseconds(), Track = s.Track, Car = s.Car, Class = s.Class, Driver = s.Driver, Session = s.Session };
                 lap = new LapState { Start = s, EnergyComplete = EnergyMath.AtLine(s) };
+                last = default;
                 expert = new ExpertState();
             }
             if (!verified) { session.Unverified = true; lap.EnergyComplete = false; }
@@ -618,8 +619,8 @@ namespace EnduranceManager.SimHub
                 output.Wet = Round(lap.WetSum / lap.TrackCount, 2);
             }
             // Used during the lap; nothing when a stop refilled or changed it.
-            if (start.Fuel - s.Fuel > 0 && !lap.Pit) output.Fuel = Round(start.Fuel - s.Fuel, 3);
-            if (start.Energy - s.Energy > 0 && !lap.Pit) output.Energy = Round(start.Energy - s.Energy, 3);
+            if (start.FuelCapacity > 0 && s.FuelCapacity > 0 && Math.Abs(start.FuelCapacity - s.FuelCapacity) <= .1 && start.Fuel >= 0 && start.Fuel <= start.FuelCapacity + .05 && s.Fuel >= 0 && s.Fuel <= s.FuelCapacity + .05 && start.Fuel - s.Fuel > 0 && !lap.Pit) output.Fuel = Round(start.Fuel - s.Fuel, 3);
+            if (start.Energy >= 0 && start.Energy <= 100 && s.Energy >= 0 && s.Energy <= 100 && start.Energy - s.Energy > 0 && !lap.Pit) output.Energy = Round(start.Energy - s.Energy, 3);
             for (int i = 0; i < 4; i++)
             {
                 double used = start.Wheels[i].Wear - s.Wheels[i].Wear;
