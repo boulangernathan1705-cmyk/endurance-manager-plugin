@@ -521,7 +521,8 @@ namespace EnduranceManager.SimHub
 
             // ----- Energy and fuel -----
             double? ve = D(me["ve"]), fuel = D(me["fuel"]);
-            var energyModel = v.Dash?["energyModel"] as JObject;
+            var energyModel = v.Dash?["energyModel"] as JObject ?? me["energyModel"] as JObject;
+            if ((int?)energyModel?["version"] != 1) energyModel = null;
             bool hasVe = energyModel != null ? (bool?)energyModel["hasVe"] == true : ve.HasValue;
             double? ve5 = energyModel != null ? D(energyModel["veAvg"]) : D(ours["ve5"]);
             double? fuel5 = energyModel != null ? D(energyModel["fuelAvg"]) : D(ours["fuel5"]);
@@ -538,12 +539,12 @@ namespace EnduranceManager.SimHub
             v.EnergyAlert = lapsLeft.HasValue && lapsLeft < 2;
             v.Fuel = U(fuel, 1, "L"); v.FuelLast = U(fuelLast, 2, "L"); v.FuelAvg5 = U(fuel5, 2, "L"); v.FuelStint = U(D(ours["stintFuel"]), 2, "L");
             v.FuelLapsLeft = N(energyModel != null ? D(energyModel["fuelLaps"]) : fuel5 > 0 ? fuel / fuel5 : null, 1);
-            v.Ratio = ve5 > 0 && fuel5 > 0 ? N(fuel5 / ve5, 3) : "—";
+            v.Ratio = energyModel != null ? N(D(energyModel["ratio"]), 3) : ve5 > 0 && fuel5 > 0 ? N(fuel5 / ve5, 3) : "—";
             v.RatioSamples = (int)(D(energyModel != null ? energyModel["ratioSamples"] : ours["ratioSamples"]) ?? 0);
             v.RatioOptimal = hasVe && v.RatioSamples >= 2 ? SuggestedRatio(D(energyModel != null ? energyModel["ratio"] : ours["ratioPaired"])) : null;
 
             // ----- Pace -----
-            v.LastLap = Lap(D(V(mine, "last"))); v.BestLap = Lap(D(V(mine, "best"))); v.Avg5 = Lap(D(ours["avg5"]));
+            v.LastLap = Lap(D(V(mine, "last"))); v.BestLap = Lap(D(V(mine, "best"))); v.Avg5 = Lap(energyModel != null ? D(energyModel["pacePerformance"]) : D(ours["avg5"]));
             double? delta = D(me["delta"]);
             var dashDelta = D(v.Dash?["rawDelta"]);
             v.DashDelta = D(V(mine,"best")) > 0 && v.Dash?["inPits"]?.Value<bool>() != true && dashDelta.HasValue && Math.Abs(dashDelta.Value) < 60 ? dashDelta : null;
@@ -556,11 +557,11 @@ namespace EnduranceManager.SimHub
             for (int k = 0; k < 3; k++) { v.LastSectors[k] = N(D(lastSectors?[k]), 3); v.BestSectors[k] = N(D(bestSectors?[k]), 3); }
             v.StintLaps = D(cars[myId.ToString()]?["sinceStop"]) is double st ? st.ToString(Fr) : "—";
             v.Stops = N(D(V(mine, "stops")), 0);
-            double? lapsToGo = race && mine != null ? LapsLeft(snap, rows, mine, pace) : null;
+            double? lapsToGo = race && mine != null ? energyModel != null ? D(energyModel["raceLapsLeft"]) : LapsLeft(snap, rows, mine, pace) : null;
             v.LapsLeft = N(lapsToGo, 1);
             if (!race && mine != null) v.LapsToStart = LapsToStart(snap, mine, pace);
-            v.VeNeeded = ve.HasValue && ve5 > 0 && lapsToGo.HasValue ? lapsToGo * ve5 : null;
-            v.FuelNeeded = fuel5 > 0 && lapsToGo.HasValue ? lapsToGo * fuel5 : null;
+            v.VeNeeded = hasVe && lapsToGo == 0 ? 0 : ve.HasValue && ve5 > 0 && lapsToGo.HasValue ? lapsToGo * ve5 : null;
+            v.FuelNeeded = lapsToGo == 0 ? 0 : fuel5 > 0 && lapsToGo.HasValue ? lapsToGo * fuel5 : null;
             v.FuelCapacity = D(me["capacity"]);
             double? safeVe = ve.HasValue && ve5 > 0 ? Math.Max(0, ve.Value - 2) / ve5 : null;
             double? safeFuel = fuel.HasValue && fuel5 > 0 ? Math.Max(0, fuel.Value - 1) / fuel5 : null;
