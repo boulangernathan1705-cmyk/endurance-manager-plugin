@@ -273,26 +273,30 @@ namespace EnduranceManager.SimHub
             var fuelUses = EnergyMath.Recent(laps, EnergyMath.Fuel);
             var veUses = EnergyMath.Recent(laps, EnergyMath.Ve);
             double? fuelUse = EnergyMath.Average(fuelUses), veUse = EnergyMath.Average(veUses);
+            var strategicFuel = EnergyMath.StrategicRecent(laps,EnergyMath.Fuel);
+            var strategicVe = EnergyMath.StrategicRecent(laps,EnergyMath.Ve);
+            double? fuelPlan = EnergyMath.Average(strategicFuel), vePlan = EnergyMath.Average(strategicVe);
             double? ratio = EnergyMath.Ratio(laps, out int ratioSamples);
             var nativeForecast = api.ForecastFor(s);
             double? fuelNow = s.Fuel >= 0 && s.FuelCapacity > 0 && s.Fuel <= s.FuelCapacity ? (double?)s.Fuel : null;
             var family = CarCapabilities.Classify(s);
             bool hasVe = veKnown || family == CarCapabilities.Family.Hypercar || family == CarCapabilities.Family.Gt3 || nativeForecast?.Energy > 0;
             double? veNow = veKnown && s.Energy >= 0 && s.Energy <= 100 ? (double?)s.Energy : null;
-            double? safe = EnergyMath.SafeRange(fuelNow, fuelUse, hasVe, veNow, veUse);
+            double? safe = EnergyMath.SafeRange(fuelNow, fuelPlan, hasVe, veNow, vePlan);
             double? pace = EnergyMath.Pace(laps, false);
             double? raceLaps = Course.ProjectRaceLaps(b, s, pace);
             return JObject.FromObject(new {
                 version = 1, fuelAvg = fuelUse, veAvg = veUse, fuelLast = EnergyMath.Latest(fuelUses), veLast = EnergyMath.Latest(veUses),
                 ratio, ratioSamples, hasVe, fuelSamples = fuelUses.Length, veSamples = veUses.Length,
+                fuelStrategic = fuelPlan, veStrategic = vePlan, fuelStrategicSamples = strategicFuel.Length, veStrategicSamples = strategicVe.Length,
                 // Both are estimates until the exact HUD fields are identified. The game's own expectedUsage is the startup fallback.
                 fuelLaps = EnergyMath.Range(fuelNow, fuelUse ?? nativeForecast?.Fuel),
                 veLaps = EnergyMath.Range(veNow, veUse ?? nativeForecast?.Energy),
                 fuelLapsSource = fuelUse.HasValue ? "EM" : nativeForecast?.Fuel > 0 ? "LMU_EXPECTED_USAGE" : null,
                 veLapsSource = veUse.HasValue ? "EM" : nativeForecast?.Energy > 0 ? "LMU_EXPECTED_USAGE" : null,
                 safeLaps = safe, pacePerformance = EnergyMath.Pace(laps, true), paceStrategic = pace,
-                raceLapsLeft = raceLaps, fuelNeeded = EnergyMath.Needed(raceLaps, fuelUse), veNeeded = hasVe ? EnergyMath.Needed(raceLaps,veUse) : null,
-                remainingStops = EnergyMath.RequiredStops(raceLaps, fuelNow, s.FuelCapacity, fuelUse, hasVe, veNow, veUse)
+                raceLapsLeft = raceLaps, fuelNeeded = EnergyMath.Needed(raceLaps, fuelPlan), veNeeded = hasVe ? EnergyMath.Needed(raceLaps,vePlan) : null,
+                remainingStops = EnergyMath.RequiredStops(raceLaps, fuelNow, s.FuelCapacity, fuelPlan, hasVe, veNow, vePlan)
             });
         }
 
