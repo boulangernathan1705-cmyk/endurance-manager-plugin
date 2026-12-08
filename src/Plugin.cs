@@ -199,13 +199,13 @@ namespace EnduranceManager.SimHub
         volatile int deckPitScoring = -1;
         public string Status => !Settings.Enabled ? "En pause" : uploader?.Status ?? "";
         // The game is read while one module at least needs it.
-        bool Reading => (BuildEdition.Developer && Settings.PitCollect) || Settings.Enabled || Settings.Share || Settings.Overlays || Settings.Wall || Settings.Profiles || Settings.CommandsOn || Settings.Displays?.Any(a => a.AutoTrack && !string.IsNullOrEmpty(a.Monitor)) == true;
+        bool Reading => (BuildEdition.Developer && Settings.PitCollect) || Settings.Enabled || Settings.Share || Settings.Overlays || Settings.Wall || Settings.Profiles || Settings.CommandsOn || Settings.Displays?.Any(a => a.AutoTrack && !string.IsNullOrEmpty(a.Monitor)) == true || dashSeen.Now;
         public bool CockpitOnTrack => GameState == "track" && latest is Sample s && !s.Garage;
         // The race figures for the dashs (Course.cs): no switch of their own, they run for the overlay and the mur des stands.
         public bool CourseOn => Settings.Overlays || Settings.Wall;
         // The screens open now (Watched.cs): what nobody shows is not worked out. The race figures, the wheel's black
         // box, the mur des stands on this PC.
-        readonly Watched courseSeen = new Watched(), blackBoxSeen = new Watched(), wallSeen = new Watched(), deckRegenSeen = new Watched();
+        readonly Watched courseSeen = new Watched(), blackBoxSeen = new Watched(), wallSeen = new Watched(), deckRegenSeen = new Watched(), dashSeen = new Watched();
         // The race figures are wanted now (a dash reads them, or the black box's pages): set by the reading thread.
         volatile bool courseWanted;
         Actions actions;
@@ -455,7 +455,7 @@ namespace EnduranceManager.SimHub
             foreach (var (name, get) in Course.Properties) this.AttachDelegate(name, () => { courseSeen.Seen(); return get(Course.View); });
             foreach (var (name, get) in BlackBoxPages.Properties()) this.AttachDelegate(name, blackBoxSeen.Wrap(get));
             // Which screens read the plugin now, to check in SimHub's property list that a closed one costs nothing.
-            AttachNamedProperty("Ecrans", () => string.Join(", ", new[] { courseSeen.Now ? "chiffres" : null, blackBoxSeen.Now ? "black box" : null, wallSeen.Now ? "mur" : null }.Where(x => x != null)));
+            AttachNamedProperty("Ecrans", () => string.Join(", ", new[] { courseSeen.Now ? "chiffres" : null, blackBoxSeen.Now ? "black box" : null, wallSeen.Now ? "mur" : null, dashSeen.Now ? "dash EM" : null }.Where(x => x != null)));
             // What LMU Drive reads of the car and the session (Telemetry.cs, plugin 2.5), from the last reading.
             foreach (var (name, get) in Telemetry.Properties) this.AttachDelegate(name, () => latest is Sample s ? get(s) : null);
             foreach (var (name, get) in SessionReview.Properties) this.AttachDelegate(name, () => latest is Sample ? get(review.View) : null);
@@ -589,7 +589,7 @@ namespace EnduranceManager.SimHub
                 if (Settings.MurX == x && Settings.MurY == y && Settings.MurW == w && Settings.MurH == h) return;
                 Settings.MurX = x; Settings.MurY = y; Settings.MurW = w; Settings.MurH = h;
                 this.SaveCommonSettings("GeneralSettings", Settings);
-            }, query => screenApi.State(query), body => screenApi.Act(body), () => { wallSeen.Seen(); return wallTraffic; }) { Key = Settings.WallKey };
+            }, query => screenApi.State(query), body => screenApi.Act(body), () => { wallSeen.Seen(); return wallTraffic; }) { Key = Settings.WallKey, Dash = () => { dashSeen.Seen(); return DashFeed.Build(latest, Course.View, recorder.Current); } };
         }
 
         // The profiles' popup on screen now, or null.
@@ -916,7 +916,7 @@ namespace EnduranceManager.SimHub
                             bool blackBox = Settings.CommandsOn && blackBoxSeen.Now;
                             bool standsShown = blackBox && BlackBoxPages.Page == BlackBoxPages.Stands;
                             bool murLocal = Settings.Wall && wallSeen.Now;
-                            bool course = (CourseOn && courseSeen.Now) || blackBox || murLocal;
+                            bool course = (CourseOn && courseSeen.Now) || blackBox || murLocal || dashSeen.Now;
                             courseWanted = course;
                             if (tick % 10 == 0) linked = Settings.Share && Link != null;
                             long perfTick = Perf.Begin(), perfPart = perfTick;

@@ -33,7 +33,7 @@ Méthode : `python3 tools/lmu/verifier-offsets.py <dossier>` compile les en-têt
    (relu à la main : `mVirtualEnergy` à 776, `mFuel` à 524, `mTireCarcassTemperature` à 204 de la roue, `mPitState` à 457,
    `mTimeGapCarAhead` à 780, `mVehicleModel` à 796…).
 
-Le script garde la liste des 148 champs lus avec leur nom officiel : si une mise à jour de LMU déplace un champ, il le
+Le script garde la liste des 150 champs lus avec leur nom officiel : si une mise à jour de LMU déplace un champ, il le
 dit par son nom. Essai fait en élargissant un champ dans une copie de l'en-tête : écart trouvé. Le relancer à chaque mise à jour
 de LMU qui change `SharedMemoryInterface.hpp` (pas dans la CI, puisque l'en-tête ne peut pas être dans le dépôt).
 

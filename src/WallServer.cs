@@ -292,6 +292,8 @@ namespace EnduranceManager.SimHub
                     {
                         if (!local) { Send(stream, 403, "text/plain", Encoding.UTF8.GetBytes("Interdit")); return; }
                         if (path == "ecran/") path = "ecran/index.html";
+                        // The EM dash's figures (DashFeed.cs), ten times a second while the dash is open.
+                        if (path == "ecran/dash" && Dash != null) { Send(stream, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(Dash()))); return; }
                         if (Files.TryGetValue(path, out var page)) Send(stream, 200, Type(path), page);
                         else Send(stream, 404, "text/plain", Encoding.UTF8.GetBytes("Introuvable"));
                         return;
@@ -446,6 +448,8 @@ namespace EnduranceManager.SimHub
         // ── Addresses ───────────────────────────────────────────────────────────────────────────────────────────────
         public string LocalUrl => "http://localhost:" + Port + "/";
         public string ScreenUrl => "http://localhost:" + Port + "/ecran/";
+        public Func<object> Dash;
+        public string DashUrl => ScreenUrl + "dash-lab.html?live=1";
 
         // The address a tablet on the same network types: this PC's address on its wifi or cable.
         public string NetworkUrl

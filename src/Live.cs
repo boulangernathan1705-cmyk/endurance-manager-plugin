@@ -91,6 +91,9 @@ namespace EnduranceManager.SimHub
         public int[] SectorFlags;
         public int StartLight, RedLights, TrackGrip, Clouds, LimitsPerPenalty, LimitsPerPoint;
         public double TimeOfDay, WetAverage, Wind, SessionLeft;
+        // The engine's revs and its limit (mEngineRPM, mEngineMaxRPM), this lap's sector ends and the best ones
+        // (mCurSector1/2, mBestSector1/2: from the line, 0 or -1 when not done) and the best lap, for the dash.
+        public double EngineRpm, EngineMaxRpm, CurSector1, CurSector2, BestSector1, BestSector2, BestLap;
     }
 
     public static class LmuMemory
@@ -210,6 +213,8 @@ namespace EnduranceManager.SimHub
             double wx = F64(b, ScoringInfo + 244), wy = F64(b, ScoringInfo + 252), wz = F64(b, ScoringInfo + 260);
             s.Wind = Math.Sqrt(wx * wx + wy * wy + wz * wz);
             s.PitLapDist = F32(b, v + 524); s.Sector = (sbyte)b[v + 102];
+            s.EngineRpm = F64(b, t + 356); s.EngineMaxRpm = F64(b, t + 532);
+            s.CurSector1 = F64(b, v + 176); s.CurSector2 = F64(b, v + 184); s.BestSector1 = F64(b, v + 128); s.BestSector2 = F64(b, v + 136); s.BestLap = F64(b, v + 144);
             string model = Text(b, t + 796, 30);
             if (model != "") s.Car = model;
             if (s.Car != radiusCar) { radiusCar = s.Car; radius = new double[4]; }

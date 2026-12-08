@@ -44,6 +44,8 @@ namespace EnduranceManager.SimHub
         bool Enabled(string tool)
         {
             if (tool == "wall") return plugin.Settings.Wall && plugin.WallServer?.Running == true;
+            // The EM dash (src/ecran/dash-lab.html): in the test build only while it is checked in game.
+            if (tool == "dash") return BuildEdition.Developer && plugin.WallServer?.Running == true;
             int n = plugin.Settings.Rotaries?.Length ?? 0;
             return tool == "rotary" ? n > 0 : tool.StartsWith("rotary") && int.TryParse(tool.Substring(6), out int slot) && slot >= 1 && slot <= n;
         }
@@ -136,7 +138,7 @@ namespace EnduranceManager.SimHub
             dispatcher.Invoke(() => {
                 if (stopped) return;
                 var a=Validate(new[]{input})[0];
-                if(a.Tool=="wall")throw new ArgumentException("Aperçu réservé aux rotaries.");
+                if(a.Tool=="wall"||a.Tool=="dash")throw new ArgumentException("Aperçu réservé aux rotaries.");
                 Scan();
                 var s=screens.FirstOrDefault(m=>m.DeviceName==a.Monitor);
                 if(s==null)throw new InvalidOperationException("Écran absent.");
@@ -215,15 +217,16 @@ namespace EnduranceManager.SimHub
                     if (screen==null) { CloseWindow(key); errors[key]="Écran absent · en attente"; continue; }
                     errors.Remove(key);
                     try {
-                        if (key=="wall") {
+                        if (key=="wall" || key=="dash") {
                             if (!windows.TryGetValue(key,out var w)) {
                                 NativeWindow created=null;
-                                var view=WebScreen.Make(plugin.WallServer.LocalUrl, ()=>dispatcher.BeginInvoke(new Action(()=> {
+                                string missing=key=="dash"?"WebView2 indisponible · ouvre le dash dans Affichages":"WebView2 indisponible · ouvre le mur dans Affichages > Mur des stands pilote";
+                                var view=WebScreen.Make(key=="dash"?plugin.WallServer.DashUrl:plugin.WallServer.LocalUrl, ()=>dispatcher.BeginInvoke(new Action(()=> {
                                     if(created!=null && windows.TryGetValue(key,out var current) && ReferenceEquals(current,created))
-                                        Failed(key,"WebView2 indisponible · ouvre le mur dans Affichages > Mur des stands pilote");
+                                        Failed(key,missing);
                                 })));
-                                if (view==null) { Failed(key,"WebView2 indisponible · ouvre le mur dans Affichages > Mur des stands pilote"); continue; }
-                                w=created=new NativeWindow("Endurance Manager · Mur",view);
+                                if (view==null) { Failed(key,missing); continue; }
+                                w=created=new NativeWindow(key=="dash"?"Endurance Manager · Dash":"Endurance Manager · Mur",view);
                                 windows[key]=w;
                             }
                             w.ShowAt(screen,a.Corner,true,1);

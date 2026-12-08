@@ -27,3 +27,19 @@ Sélecteur « Voiture » : Hypercar hybride, Hypercar non hybride, LMP2, LMP3, G
 - Rotaries réglables en roulant, d'après `CarCapabilities.Allows` : TC, TC cut et BB partout ; TC slip en Hypercar, GTE et LMGT3 ; ABS en LMGT3 seulement ; carto moteur partout sauf en LMP3 ; carto hybride (kW) en Hypercar hybride. La migration de freinage (Hypercar) existe dans la liste, masquée.
 - Même disposition validée pour toutes les catégories. Sans hybride, le cadre batterie disparaît. Sans VE, la barre fuel prend aussi la place de la barre VE.
 - Énergie : VE en Hypercar et LMGT3, litres en LMP2, LMP3 et GTE (cadre conso et fin de course compris).
+
+## En direct, dash par défaut (08/12)
+
+- Affichages › « Dash EM » (version DEV) ouvre `/ecran/dash-lab.html?live=1` en plein écran sur l'écran choisi.
+  La carte « Dash EM » a aussi un bouton « En direct » pour l'ouvrir dans la fenêtre du plugin.
+- Les chiffres viennent de `/ecran/dash` (ce PC seulement, `src/DashFeed.cs`), demandé 10 fois par seconde :
+  la dernière lecture de LMU (10 Hz) et les chiffres de course (1 Hz, calculés tant que le dash est ouvert).
+- La disposition se charge selon la voiture (`CarCapabilities.Classify`, hybride si LMU donne un état du moteur
+  électrique), avec la disposition de cette catégorie enregistrée dans le laboratoire sur ce PC.
+- La situation suit la voiture : voie des stands ou limiteur, drapeau jaune ou bleu, qualifications.
+- Une valeur que LMU ne donne pas reste « — », jamais 0. Lus en plus pour le dash : régime et régime maxi du moteur
+  (mEngineRPM, mEngineMaxRPM), secteurs du tour en cours et meilleurs secteurs.
+- Calculés (moyenne des 5 derniers tours) : conso par tour, tours d'autonomie, carburant ou VE pour finir et la
+  fenêtre d'arrêt (fin de relais = dernier tour atteint ; arrêt anticipé = premier tour où s'arrêter n'ajoute
+  pas d'arrêt). Sans moyenne, rien n'est affiché.
+- Pas encore en direct : trafic devant et derrière, positionnement au box, interventions (restent dans le labo).
