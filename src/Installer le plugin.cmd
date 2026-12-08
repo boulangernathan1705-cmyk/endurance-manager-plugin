@@ -6,6 +6,7 @@ rem journalisée : coupée n'importe où, elle est défaite au lancement suivant
 rem et vérifiés) ; rien n'est relancé tant que l'état n'est pas vérifié. La partie PowerShell est en bas du fichier.
 set "EM_SELF=%~f0"
 set "EM_MODE=%~1"
+set "EM_CTX=%~2"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "iex ((Get-Content -LiteralPath $env:EM_SELF -Raw -Encoding UTF8) -split '#\s*POWERSHELL\s*#')[1]"
 exit /b
 
@@ -14,27 +15,192 @@ exit /b
 # The site this file came from: written in by the site's « Espace pilote » page when it hands the file out.
 $site = '@@SITE@@'
 $dll = Join-Path (Split-Path $env:EM_SELF) 'EnduranceManager.SimHub.dll'
-$simhub = (Get-ItemProperty 'HKCU:\Software\SimHub' -ErrorAction SilentlyContinue).InstallDirectory
+# Run again as administrator: 'eleve' does the whole install (SimHub runs with more rights than this window, or Windows
+# refuses to write some of its files), 'copie' installs the DLL, 'restaurer' puts the previous one back. The account that
+# started the installer stays the one whose files are read and written: its folders come in a context file (EM_CTX),
+# never from the administrator's own profile (another account may have given the rights).
+$mode = $env:EM_MODE
+$ctx = $null
+if ($env:EM_CTX) {
+    try { $ctx = Get-Content -LiteralPath $env:EM_CTX -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
+    catch { Write-Host "Contexte de l'installeur illisible ($($env:EM_CTX)) : rien n'est fait."; exit 1 }
+}
+$local = if ($ctx) { $ctx.local } else { $env:LOCALAPPDATA }
+$roaming = if ($ctx) { $ctx.roaming } else { $env:APPDATA }
+$simhub = if ($ctx) { $ctx.simhub } else { (Get-ItemProperty 'HKCU:\Software\SimHub' -ErrorAction SilentlyContinue).InstallDirectory }
 if (-not $simhub) { $simhub = 'C:\Program Files (x86)\SimHub' }
 $target = Join-Path $simhub 'EnduranceManager.SimHub.dll'
 $alone = Join-Path $simhub 'FMTCompanion.dll'
-$aside = Join-Path $env:LOCALAPPDATA 'EnduranceManager\Ancien moteur'
+$aside = Join-Path $local 'EnduranceManager\Ancien moteur'
 # The install journal: written before anything changes (names or DLL), removed once the whole install is verified, or
 # once it is undone and verified. Its presence at the next run means an install was cut: it is finished if everything is
 # checked in place, otherwise undone (previous DLL, former standalone engine, former names) before anything else.
-$state = Join-Path $env:LOCALAPPDATA 'EnduranceManager\Installation'
+$state = Join-Path $local 'EnduranceManager\Installation'
 $journal = Join-Path $state 'en-cours.json'
-# Run again as administrator, only for the SimHub folder: 'copie' installs, 'restaurer' puts the previous DLL back.
-$mode = $env:EM_MODE
 $elevated = $mode -eq 'copie' -or $mode -eq 'restaurer'
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 # CI only (EM_NONINTERACTIF=1): no question asked, the answer is always « fermer sans rien faire ». EM_TEST_COUPURE (CI
-# only, with EM_NONINTERACTIF) stops the installer dead at one step, as a power cut would.
+# only, with EM_NONINTERACTIF) stops the installer dead at one step, as a power cut would. EM_TEST_ELEVATION=1 plays the
+# administrator run without Windows' prompt (same window); EM_TEST_REFUS=<process> plays « accès refusé » on it.
 $quiet = $env:EM_NONINTERACTIF -eq '1'
+if ($quiet -and $env:EM_TEST_ELEVATION -eq '1' -and $mode -ne 'eleve') { $isAdmin = $false }
 function Cut($step) { if ($quiet -and $env:EM_TEST_COUPURE -eq $step) { Write-Host "[test] coupure : $step"; [Environment]::Exit(9) } }
 # CI only: EM_TEST_ETAT=absent|<état> makes the migration's state answer missing or unknown during an undo.
 
 function Sha($path) { if (Test-Path -LiteralPath $path) { (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash } else { $null } }
-function Done($text) { Write-Host ''; Write-Host $text; if (-not $elevated -and -not $quiet) { Read-Host 'Appuie sur Entrée pour fermer' | Out-Null } }
+# What the administrator run hands back to the window that started it: the last words, and what to start again (SimHub
+# and Stream Deck are started by that window, with the pilot's own rights, never as administrator).
+$script:restartSimHub = $false
+$script:restartDeck = $null
+function Save-Result($text) {
+    if (-not $ctx) { return }
+    $data = [ordered]@{ text = $text; restartSimHub = $script:restartSimHub; deckPath = $script:restartDeck }
+    try { Set-Content -LiteralPath $ctx.result -Value ($data | ConvertTo-Json) -Encoding UTF8 -ErrorAction Stop } catch { Write-Host "($($_.Exception.Message))" }
+}
+function Done($text) {
+    Write-Host ''; Write-Host $text
+    if ($mode -eq 'eleve') { Save-Result $text; if (-not $quiet) { Start-Sleep -Seconds 3 }; return }
+    if (-not $elevated -and -not $quiet) { Read-Host 'Appuie sur Entrée pour fermer' | Out-Null }
+}
+# SimHub and Stream Deck started again with the pilot's rights: directly from a normal window; through Windows' shell
+# (explorer) from an administrator window; by the window that asked for the rights after an administrator run.
+function Start-User($exe) {
+    if ($isAdmin -and -not $quiet) { Start-Process explorer.exe -ArgumentList ('"' + $exe + '"') -ErrorAction SilentlyContinue }
+    else { Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -ErrorAction SilentlyContinue }
+}
+function Start-SimHub {
+    if ($mode -eq 'eleve') { $script:restartSimHub = $true; return }
+    if ($quiet -and $env:EM_TEST_PAS_DE_RELANCE) { Write-Host '[test] SimHub serait relancé'; return }
+    Start-User (Join-Path $simhub 'SimHubWPF.exe')
+}
+
+# Every process of one program closed, politely then by force, each step bounded and checked: never a loop without end.
+# Returns 'ok', 'droits' (Windows refuses: the program runs with more rights than this window), 'session' (it runs in
+# another Windows session: not ours to stop), 'revient' (it starts again by itself) or 'bloque'; the detail, with PIDs,
+# sessions and Windows' answers, is in $script:closeDetail for the pilot and the support.
+function Describe-Procs($procs) {
+    ($procs | ForEach-Object {
+        $path = $null; try { $path = $_.Path } catch { }
+        "PID $($_.Id) session $($_.SessionId)" + $(if ($path) { '' } else { ' (droits supérieurs)' })
+    }) -join ', '
+}
+function Parent-Of($procs) {
+    $names = @()
+    foreach ($p in $procs) {
+        try {
+            $parent = (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)" -ErrorAction Stop).ParentProcessId
+            $names += (Get-Process -Id $parent -ErrorAction Stop).ProcessName
+        } catch { }
+    }
+    if ($names) { ' ; relancé par : ' + (($names | Select-Object -Unique) -join ', ') } else { '' }
+}
+function Wait-Gone($ids, $seconds) {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    while ($clock.Elapsed.TotalSeconds -lt $seconds) {
+        if (@(Get-Process -Id $ids -ErrorAction SilentlyContinue).Count -eq 0) { return $true }
+        Start-Sleep -Milliseconds 500
+    }
+    return @(Get-Process -Id $ids -ErrorAction SilentlyContinue).Count -eq 0
+}
+function Close-App($name, $label) {
+    $script:closeDetail = $null
+    $procs = @(Get-Process -Name $name -ErrorAction SilentlyContinue)
+    if ($procs.Count -eq 0) { return 'ok' }
+    $me = (Get-Process -Id $PID).SessionId
+    Write-Host "Fermeture de $label ($(Describe-Procs $procs))..."
+    $others = @($procs | Where-Object { $_.SessionId -ne $me })
+    if ($others.Count -gt 0) { $script:closeDetail = "$label est ouvert dans une autre session Windows ($(Describe-Procs $others))."; return 'session' }
+    $ids = @($procs | ForEach-Object { $_.Id })
+    foreach ($p in $procs) { try { $null = $p.CloseMainWindow() } catch { } }
+    if (-not (Wait-Gone $ids 15)) {
+        Write-Host "$label ne se ferme pas tout seul : arrêt forcé."
+        $refused = @()
+        foreach ($id in $ids) {
+            if ($quiet -and $env:EM_TEST_REFUS -eq $name -and $mode -ne 'eleve') { $refused += "PID $id : accès refusé (simulé)"; continue }
+            try { Stop-Process -Id $id -Force -ErrorAction Stop }
+            catch {
+                $inner = $_.Exception.InnerException
+                $code = if ($inner -is [ComponentModel.Win32Exception]) { $inner.NativeErrorCode } else { 0 }
+                if (Get-Process -Id $id -ErrorAction SilentlyContinue) { $refused += "PID $id : $($_.Exception.Message)$(if ($code) { " (code Windows $code)" })" }
+            }
+        }
+        if (-not (Wait-Gone $ids 10)) {
+            $left = @(Get-Process -Id $ids -ErrorAction SilentlyContinue)
+            $script:closeDetail = "$label ($(Describe-Procs $left)) ne s'arrête pas" + $(if ($refused) { ' : ' + ($refused -join ' ; ') } else { '' }) + '.'
+            if (-not $isAdmin) { return 'droits' }
+            return 'bloque'
+        }
+    }
+    # A program that starts again by itself (a watchdog, a scheduled task): seen within a few seconds, never fought.
+    Start-Sleep -Seconds 4
+    $back = @(Get-Process -Name $name -ErrorAction SilentlyContinue)
+    if ($back.Count -gt 0) { $script:closeDetail = "$label s'est relancé tout seul ($(Describe-Procs $back)$(Parent-Of $back))."; return 'revient' }
+    Write-Host "$label fermé."
+    return 'ok'
+}
+
+# The context handed to an administrator window: this account's folders, the DLL's fingerprint, where to answer.
+function New-Context {
+    $dir = Join-Path $state ('eleve-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+    New-Item -ItemType Directory -Force $dir -ErrorAction Stop | Out-Null
+    $file = Join-Path $dir 'contexte.json'
+    [ordered]@{ local = $local; roaming = $roaming; simhub = $simhub; expected = $expected; user = [Environment]::UserName
+                result = (Join-Path $dir 'resultat.json'); log = (Join-Path $dir 'fenetre.txt') } | ConvertTo-Json | Set-Content -LiteralPath $file -Encoding UTF8 -ErrorAction Stop
+    return $file
+}
+# Asks Windows for administrator rights and runs the whole install again in that window, on this account's files.
+# $true: it ran (this window then reports its result and starts SimHub and Stream Deck again with the pilot's rights);
+# $false: not possible here (already administrator).
+function Elevate($why) {
+    if ($isAdmin -or $mode -eq 'eleve') { return $false }
+    Write-Host ''
+    Write-Host $why
+    Write-Host 'Windows va demander les droits administrateur : accepte sa fenêtre, l''installation continue dans une autre fenêtre.'
+    try { $file = New-Context; $c = Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json }
+    catch { Done "Préparation des droits administrateur impossible ($($_.Exception.Message)) : rien n'a été modifié."; return $true }
+    if ($script:installLock) { $script:installLock.Dispose(); $script:installLock = $null }
+    $p = $null
+    try {
+        if ($quiet -and $env:EM_TEST_ELEVATION -eq '1') { $p = Start-Process cmd.exe -ArgumentList '/c', ('""' + $env:EM_SELF + '" eleve "' + $file + '""') -Wait -NoNewWindow -PassThru }
+        else { $p = Start-Process -FilePath $env:EM_SELF -ArgumentList 'eleve', ('"' + $file + '"') -Verb RunAs -Wait -PassThru }
+    } catch { Done "Droits administrateur refusés : rien n'a été modifié, ton plugin actuel reste en place. Relance l'installeur et accepte la fenêtre de Windows."; return $true }
+    if (Test-Path -LiteralPath $c.log) {
+        $lines = @(Get-Content -LiteralPath $c.log -Encoding UTF8)
+        $marks = @(for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^\*{10,}') { $i } })
+        if ($marks.Count -ge 2) { $lines = $lines[($marks[1] + 1)..($(if ($marks.Count -ge 3) { $marks[2] - 1 } else { $lines.Count - 1 }))] }
+        Write-Host '--- fenêtre administrateur ---'; $lines | ForEach-Object { Write-Host $_ }; Write-Host '------------------------------'
+    }
+    $r = $null
+    try { $r = Get-Content -LiteralPath $c.result -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json } catch { }
+    if (-not $r) { Done "La fenêtre administrateur s'est fermée sans résultat$(if ($p) { " (code $($p.ExitCode))" }). Ne lance pas SimHub : relance cet installeur, il vérifie et reprend où il en était."; return $true }
+    if ($r.deckPath -and -not (Get-Process StreamDeck -ErrorAction SilentlyContinue)) { Start-User $r.deckPath }
+    if ($r.restartSimHub) { Start-SimHub; if ($site -match '^https://') { Start-Process "$site/simhub.html#installer" } }
+    Done $r.text
+    return $true
+}
+# SimHub or Stream Deck closed before anything changes, or a clear stop. Asks the pilot at most twice, never loops.
+# $true: closed, go on. $false: stopped (said why) or handed to the administrator window (which did the rest).
+function Close-Or-Stop($name, $label) {
+    for ($try = 1; $try -le 3; $try++) {
+        $r = Close-App $name $label
+        if ($r -eq 'ok') { return $true }
+        Write-Host $script:closeDetail
+        if ($r -eq 'droits' -and (Elevate "$label tourne avec plus de droits que cette fenêtre : Windows refuse de l'arrêter d'ici.")) { return $false }
+        if ($quiet -or $try -eq 3) { break }
+        $hint = switch ($r) {
+            'session' { "Ferme $label dans l'autre session Windows (ou redémarre le PC)" }
+            'revient' { "Un autre programme relance $label : quitte-le, puis quitte $label (icône près de l'horloge › Quitter)" }
+            default { "Quitte $label (icône près de l'horloge › Quitter)" }
+        }
+        Read-Host "$hint, puis appuie sur Entrée pour réessayer ($try/2)" | Out-Null
+    }
+    Done "$label n'a pas pu être fermé. $script:closeDetail Rien n'a été modifié ; ton plugin actuel reste en place. Redémarre le PC puis relance cet installeur ; si cela recommence, envoie une capture de cette fenêtre au support."
+    return $false
+}
+function Can-Write($folder) {
+    $probe = Join-Path $folder ('.em-essai-' + [guid]::NewGuid().ToString('N') + '.tmp')
+    try { [IO.File]::WriteAllText($probe, ''); Remove-Item -LiteralPath $probe -Force -ErrorAction Stop; return $true } catch { return $false }
+}
 function Read-Journal { Get-Content -LiteralPath $journal -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
 # Every step stops on any error (full disk, refused access, PowerShell error), then the journal is read back and must
 # say exactly what was meant: otherwise it throws, and the caller changes nothing more.
@@ -90,7 +256,7 @@ function Restore-Dll {
 function In-SimHub($action, $elevatedMode) {
     try { & $action; return }
     catch { Write-Host "($($_.Exception.Message))"; Write-Host "Le dossier de SimHub demande les droits administrateur : accepte la fenêtre de Windows." }
-    try { Start-Process $env:EM_SELF -ArgumentList $elevatedMode -Verb RunAs -Wait -WindowStyle Hidden } catch { Write-Host "(droits administrateur refusés)" }
+    try { $file = New-Context; Start-Process $env:EM_SELF -ArgumentList $elevatedMode, ('"' + $file + '"') -Verb RunAs -Wait -WindowStyle Hidden } catch { Write-Host "(droits administrateur refusés)" }
 }
 function Installed-Ok { $j = Read-Journal; (Sha $target) -eq $j.expected -and -not (Test-Path -LiteralPath $alone) }
 function Dll-Back { $j = Read-Journal; if ($j.previous) { (Sha $target) -eq $j.previousSha } else { -not (Test-Path -LiteralPath $target) } }
@@ -99,13 +265,20 @@ function Previous-Ok { $j = Read-Journal; (Dll-Back) -and (-not $j.aloneSha -or 
 if ($mode -eq 'copie') { Copy-Plugin; return }
 if ($mode -eq 'restaurer') { Restore-Dll; return }
 
+# The administrator window writes everything it shows for the window that started it (and the support).
+if ($mode -eq 'eleve') {
+    try { $Host.UI.RawUI.WindowTitle = 'Endurance Manager · installation (administrateur)' } catch { }
+    try { Start-Transcript -LiteralPath $ctx.log -Force | Out-Null } catch { }
+    Write-Host "Installation en administrateur pour le compte Windows « $($ctx.user) » (ses dossiers : $local)."
+}
+
 # One installer at a time: a second one waits for nothing and changes nothing.
 New-Item -ItemType Directory -Force $state | Out-Null
-try { $installLock = [IO.File]::Open((Join-Path $state 'verrou'), 'OpenOrCreate', 'ReadWrite', 'None') }
+try { $script:installLock = [IO.File]::Open((Join-Path $state 'verrou'), 'OpenOrCreate', 'ReadWrite', 'None') }
 catch { Done "Un autre installeur Endurance Manager est déjà en cours. Attends qu'il finisse, puis relance celui-ci si besoin."; return }
 
 # The latest build from the site, checked against the size and fingerprint the site gives, next to this file.
-if ($site -match '^https://') {
+if ($site -match '^https://' -and $mode -ne 'eleve') {
     Write-Host "Téléchargement du plugin depuis $site..."
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -122,30 +295,20 @@ if ($site -match '^https://') {
 if (-not (Test-Path $dll)) { Done "Le fichier EnduranceManager.SimHub.dll doit être dans le même dossier que cet installeur."; return }
 if (-not (Test-Path (Join-Path $simhub 'SimHubWPF.exe'))) { Done "SimHub est introuvable ($simhub). Installe SimHub, lance-le une fois, puis relance cet installeur."; return }
 $expected = Sha $dll
+if ($ctx -and $ctx.expected -and $expected -ne $ctx.expected) { Done "Le fichier du plugin a changé entre les deux fenêtres : rien n'a été modifié. Relance cet installeur."; return }
 
 Write-Host 'Installation du plugin Endurance Manager dans SimHub'
-$running = Get-Process SimHubWPF -ErrorAction SilentlyContinue
-if ($running) {
-    # Asked politely first; SimHub can stay in the tray or wait on a question, so after 15 s it is stopped: its settings
-    # are saved as it goes.
-    Write-Host 'Fermeture de SimHub...'
-    $running | ForEach-Object { $null = $_.CloseMainWindow() }
-    $running | ForEach-Object { $null = $_.WaitForExit(15000) }
-    if (Get-Process SimHubWPF -ErrorAction SilentlyContinue) {
-        Write-Host 'SimHub ne se ferme pas tout seul : arrêt forcé.'
-        Get-Process SimHubWPF -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-        Start-Sleep 2
-    }
-    while (-not $quiet -and (Get-Process SimHubWPF -ErrorAction SilentlyContinue)) { Read-Host 'SimHub est encore ouvert : ferme-le, puis appuie sur Entrée' | Out-Null }
-}
+# SimHub keeps Control Mapper's settings in memory and writes them on exit: closed (and checked closed) before anything.
+if (-not (Close-Or-Stop 'SimHubWPF' 'SimHub')) { return }
 
 # The one migration of the commands' names (docs/identite-em.md), with the engine carried by the DLL being installed.
 # Exit codes of Migrator.Cli: 0 done or nothing to do, 1 blocked before any change, 2 cancelled and restored (checked),
 # 3 restore incomplete, 4 state uncertain. Only 0, 1 and 2 leave files SimHub and Stream Deck can open.
-$tool = Join-Path $env:LOCALAPPDATA 'EnduranceManager\migration\outil'
-$migrationRoot = Join-Path $env:LOCALAPPDATA 'EnduranceManager\Migration'
-$deckData = Join-Path $env:APPDATA 'Elgato\StreamDeck'
-$names = @("simhub=$simhub", "deck=$deckData")
+$tool = Join-Path $local 'EnduranceManager\migration\outil'
+$migrationRoot = Join-Path $local 'EnduranceManager\Migration'
+$deckData = Join-Path $roaming 'Elgato\StreamDeck'
+# The account's own folders always given to the migration (an administrator window must not use its own profile).
+$names = @("simhub=$simhub", "deck=$deckData", "backup-root=$migrationRoot")
 $deckPath = $null
 function Migration-Tool {
     New-Item -ItemType Directory -Force $tool | Out-Null
@@ -178,14 +341,17 @@ $mapperFile = Join-Path $simhub 'PluginsData\Common\ControlMapperPlugin.GeneralS
 function Backups { if (Test-Path -LiteralPath $migrationRoot) { @(Get-ChildItem -LiteralPath $migrationRoot -Directory | Where-Object { $_.Name -match '^\d{8}-\d{6}-\d{3}$' } | ForEach-Object { $_.Name }) } else { @() } }
 # Only when every file is checked: Stream Deck was closed by this installer, it comes back. Never after codes 3 and 4 or
 # an undo that did not finish.
-function Restart-Deck { if ($deckPath -and -not (Get-Process StreamDeck -ErrorAction SilentlyContinue)) { Start-Process -FilePath $deckPath -ErrorAction SilentlyContinue } }
+function Restart-Deck {
+    if (-not $deckPath -or (Get-Process StreamDeck -ErrorAction SilentlyContinue)) { return }
+    if ($mode -eq 'eleve') { $script:restartDeck = $deckPath } else { Start-User $deckPath }
+}
 # After codes 3 and 4: nothing is started again. The pilot can ask for the files saved before to be put back.
 function Repair($what) {
     Write-Host ''
     Write-Host "$what Ne relance pas SimHub ni Stream Deck pour l'instant."
     while ($true) {
         if ($quiet -or (Read-Host 'R = remettre les fichiers sauvegardés maintenant, Entrée = fermer sans rien faire') -notmatch '^[rR]') {
-            Done "Rien n'a été relancé. Relance cet installeur plus tard (il reprend), ou envoie une capture de cette fenêtre au support ; sauvegardes dans %LOCALAPPDATA%\EnduranceManager."
+            Done "Rien n'a été relancé. Relance cet installeur plus tard (il reprend), ou envoie une capture de cette fenêtre au support ; sauvegardes dans $local\EnduranceManager."
             return
         }
         if (Get-Process SimHubWPF, StreamDeck -ErrorAction SilentlyContinue) { Write-Host "SimHub ou Stream Deck est ouvert : quitte-les d'abord."; continue }
@@ -243,14 +409,18 @@ if (Test-Path -LiteralPath $journal) {
     }
 }
 
-Write-Host 'Vérification des noms des commandes...'
+Write-Host 'Vérification des noms des commandes et des droits sur les fichiers...'
 $null = Migration (@('status') + $names)
+# Windows refuses to write some files (SimHub under Program Files, files made by an administrator SimHub): the whole
+# install goes on in an administrator window, for this account. Rights are never changed, nothing is forced.
+$rights = [bool]($script:migrationLines | Where-Object { $_ -match 'DROITS=0' })
+if ($rights -or -not (Can-Write $simhub) -or ($quiet -and $env:EM_TEST_ELEVATION -eq '1')) {
+    if (Elevate 'Windows demande les droits administrateur pour modifier les fichiers de SimHub.') { return }
+}
 if (($script:migrationLines | Where-Object { $_ -match 'DECK=1' }) -and (Get-Process StreamDeck -ErrorAction SilentlyContinue)) {
-    $deckPath = (Get-Process StreamDeck | Select-Object -First 1).Path
-    Write-Host 'Stream Deck doit être fermé (ses pages changent) : fermeture...'
-    Get-Process StreamDeck -ErrorAction SilentlyContinue | ForEach-Object { try { $null = $_.CloseMainWindow() } catch { } }
-    Start-Sleep 3
-    while (Get-Process StreamDeck -ErrorAction SilentlyContinue) { Read-Host 'Quitte Stream Deck (icône près de l''horloge › Quitter), puis appuie sur Entrée' | Out-Null }
+    try { $deckPath = (Get-Process StreamDeck | Select-Object -First 1).Path } catch { }
+    Write-Host 'Stream Deck doit être fermé (ses pages changent).'
+    if (-not (Close-Or-Stop 'StreamDeck' 'Stream Deck')) { return }
 }
 
 # Before anything changes: the version in place saved and checked, the journal written. A failure here changes nothing.
@@ -326,7 +496,7 @@ try { Drop-Journal } catch { Done "Plugin installé et vérifié, mais journal i
 Restart-Deck
 
 Write-Host 'Plugin installé et vérifié, SimHub redémarre.'
-Start-Process (Join-Path $simhub 'SimHubWPF.exe') -WorkingDirectory $simhub
+Start-SimHub
 # The site's « Espace pilote » page opens, to link the plugin to the team (optional: the plugin works without the site).
-if ($site -match '^https://') { Start-Process "$site/simhub.html#installer" }
+if ($site -match '^https://' -and $mode -ne 'eleve') { Start-Process "$site/simhub.html#installer" }
 Done "C'est fait. Dans SimHub, accepte le plugin « Endurance Manager » s'il te le demande. Pour le relier à ton équipe (facultatif) : sur le site, Espace pilote → « Crée ton code », puis ouvre Endurance Manager dans SimHub : il trouve le code tout seul."

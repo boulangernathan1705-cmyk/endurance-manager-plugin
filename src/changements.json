@@ -1,6 +1,16 @@
 {
-  "version": "0.4.16",
+  "version": "0.4.17",
   "changes": [
+    {
+      "type": "corrige",
+      "text": "Installation : SimHub et Stream Deck sont fermés proprement, sans boucle. S'ils tournent en administrateur, l'installeur demande les droits et garde ton compte Windows.",
+      "page": "relais"
+    },
+    {
+      "type": "corrige",
+      "text": "Passage aux noms Endurance Manager : vérifié avant toute modification, réessayé si Windows bloque un instant, et noms des touches Stream Deck renommés aussi.",
+      "page": "relais"
+    },
     {
       "type": "corrige",
       "text": "LMU 1.5 reconnu : la mémo, le partage avec l'équipe et la collecte des stands reprennent (mémoire du jeu vérifiée, rien d'autre ne change).",

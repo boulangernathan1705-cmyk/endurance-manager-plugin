@@ -64,14 +64,32 @@ Code C# du moteur, lancé hors de SimHub (SimHub garde le Control Mapper en mém
 4. **Conflits** : deux boutons de sortie qui deviendraient le même rôle, ou les deux fichiers de réglages présents → bloqué
    avant toute écriture (code 1).
 5. **Plan** : pour chaque fichier, le contenu final calculé en mémoire (JSON strict, indentation et BOM gardés).
-6. **Appliquer** : journal « en cours » d'abord, puis écritures atomiques (fichier temporaire + remplacement) avec
-   contrôle que le fichier n'a pas changé depuis la lecture.
-7. **Vérifier** : empreintes, mêmes boutons et mêmes numéros dans le Control Mapper (seul le nom du rôle change), même
+6. **Contrôle préalable** (0.4.17, `FileWriter.cs`) : chaque fichier à changer ouvert en écriture (partagé), ses
+   attributs lus, le droit de le supprimer (nécessaire à `File.Replace`) et de créer un fichier à côté testés ; l'ancien
+   fichier de réglages doit pouvoir être supprimé, les dossiers des nouveaux fichiers écrits. Un refus (droits, fichier
+   tenu par un autre programme, nommé par le Restart Manager de Windows) bloque avant toute écriture (code 1), raison
+   dite au pilote ; `status` l'écrit aussi (`ECRITURE=0/1 DROITS=0/1`) pour que l'installeur demande les droits.
+7. **Appliquer** : journal « en cours » d'abord, puis pour chaque fichier : copie complète à côté puis `File.Replace`
+   avec un nom de côté (l'original reste en place ou revient, quels que soient les codes 1175/1176/1177 de Windows) ;
+   refus passagers (antivirus, indexation) réessayés 6 fois sur ~5 s, chaque fois après avoir revérifié que SimHub et
+   Stream Deck sont fermés et que le fichier est toujours celui sauvegardé ; si le remplacement reste refusé mais que le
+   fichier peut être ouvert seul (aucun autre programme), il est écrit sur place par ce handle exclusif puis relu. Un
+   original n'est jamais supprimé pour contourner un remplacement refusé. Lecture seule : levée le temps de l'écriture,
+   puis remise et vérifiée (gardée aussi par la restauration).
+8. **Vérifier** : empreintes, mêmes boutons et mêmes numéros dans le Control Mapper (seul le nom du rôle change), même
    liste de rôles, plus aucun ancien rôle, réglages du moteur complets (préparations, réutilisations, raccourcis).
-8. **Valider les associations** : le numéro de bouton de sortie (celui que LMU écoute) ne change jamais.
-9. **Succès enregistré en dernier** : le repère `EnduranceManager.Identity.json` n'est écrit qu'après la vérification.
-10. **Restaurer en cas d'échec** : tout fichier remis à l'octet, repère retiré, journal « annulée » (code 2 ; code 3 si
-    la restauration elle-même échoue).
+9. **Valider les associations** : le numéro de bouton de sortie (celui que LMU écoute) ne change jamais.
+10. **Succès enregistré en dernier** : le repère `EnduranceManager.Identity.json` n'est écrit qu'après la vérification.
+11. **Restaurer en cas d'échec** : tout fichier remis à l'octet, repère retiré, journal « annulée » (code 2 ; code 3 si
+    la restauration elle-même échoue). Le rapport (`rapport.json`, `dernier-rapport.json`) dit alors précisément : fichier,
+    opération, exception, HRESULT et code Windows, attributs, chaque tentative, processus SimHub/Stream Deck (PID, session),
+    programmes qui tiennent le fichier, résultat de la restauration ; plus un journal technique horodaté (`Trace`).
+
+Noms descriptifs des touches Stream Deck (0.4.17) : le champ `Name` d'une touche faite par le plugin SimHub de Stream
+Deck colle ce que fait la touche (« <rôle><libellé> », « <libellé>FMTCompanionPlugin.Deck.X »). Ce n'est pas une
+référence, mais il est renommé aussi : seulement les anciens rôles que cette touche déclenche elle-même dans ses réglages
+(du plus long au plus court) et l'espace de noms du moteur ; un rôle personnel ou un rôle que la touche ne déclenche pas
+reste tel quel et est signalé. Config réelle du deuxième pilote (08/12) : 134 noms, plus aucun ancien nom ensuite.
 
 Propriétés : une installation neuve ne migre rien (repère seul). Une configuration migrée ne remigre pas (deuxième
 passage : aucune écriture). Une migration interrompue (coupure) est d'abord restaurée puis refaite. Un saut direct
@@ -98,6 +116,18 @@ repère d'identité tel qu'il était avant la migration.
 Une seule opération journalisée, défaite si elle est coupée :
 
 1. Un installeur à la fois (`Installation\verrou`) ; un second s'arrête sans rien toucher.
+1b. **Fermeture de SimHub puis de Stream Deck** (0.4.17) : chaque processus listé (PID, session), fermeture polie
+   (15 s), arrêt forcé de chaque PID avec la réponse de Windows notée, attente bornée (10 s), puis 4 s pour voir s'il se
+   relance tout seul. Résultats : fermé ; **droits** (Windows refuse d'ici : SimHub tourne en administrateur) → toute
+   l'installation repart dans une fenêtre administrateur ; **autre session Windows**, **relancé tout seul** ou **bloqué**
+   → au plus deux demandes au pilote, puis arrêt propre « rien n'a été modifié » avec le détail. Jamais de boucle.
+1c. **Droits administrateur** : demandés une fois, pour toute l'installation (dossier de SimHub non inscriptible,
+   `DROITS=0` du contrôle préalable, ou SimHub plus élevé que l'installeur). La fenêtre administrateur reçoit le contexte
+   du compte qui a lancé l'installeur (`Installation\eleve-<date>\contexte.json` : ses dossiers LOCALAPPDATA et APPDATA,
+   le dossier SimHub, l'empreinte de la DLL) : jamais le profil de l'administrateur, même si un autre compte a donné les
+   droits. La migration reçoit toujours `deck=` et `backup-root=` explicites. La fenêtre d'origine affiche ce qu'a fait la
+   fenêtre administrateur et relance SimHub et Stream Deck **avec les droits du pilote** (lancé en administrateur
+   directement : relance par l'explorateur Windows). Les droits Windows ne sont jamais modifiés.
 2. Une installation coupée avant (journal `Installation\en-cours.json` présent) : gardée si tout est en place et vérifié
    (DLL attendue, ancien moteur mis de côté, noms migrés), sinon défaite (étape 7) avant toute autre chose.
 3. **Avant tout changement** : DLL en place copiée et vérifiée (`Installation\<date>`), journal écrit (empreintes, place
@@ -119,7 +149,10 @@ avant toute migration ; sinon rien n'est lancé. Retour vérifié : même état 
 journal) et même fichier Control Mapper à l'octet ; une réponse absente, un état inconnu, Mixed ou différent, ou deux
 sauvegardes possibles gardent le journal. La sauvegarde de migration de l'opération est notée dans le journal.
 
-Tests (CI Windows PowerShell 5.1, `EM_TEST_COUPURE`, `EM_TEST_ETAT`) : DLL verrouillée, coupure avant la migration,
+Tests (CI Windows PowerShell 5.1, `EM_TEST_COUPURE`, `EM_TEST_ETAT`, `EM_TEST_ELEVATION`, `EM_TEST_REFUS`) : deux
+processus SimHub sans fenêtre, SimHub qui se relance tout seul, arrêt refusé puis fenêtre administrateur (contexte du
+compte gardé), Stream Deck ouvert avec une page à migrer, Control Mapper verrouillé, Control Mapper en lecture seule,
+installation complète en fenêtre administrateur puis deuxième passage, DLL verrouillée, coupure avant la migration,
 après la migration, pendant le retour, juste après la nouvelle DLL, après la copie (gardée), DLL abîmée après la copie
 (ancien moteur remis), deux installeurs en même temps, journal impossible à écrire, état absent ou inconnu, vrai état
 Mixed, deux sauvegardes possibles. Mise à jour automatique depuis la 0.4.7 : `essai-maj-auto-0.4.7.md`.
@@ -179,6 +212,11 @@ site (`connectors/simhub-plugin/v0/installer.cmd`), mise à jour par la PR « pl
   sont ceux observés pour l'ancien moteur ; à confirmer dans le vrai SimHub (protocole ci-dessous).
 - Dashs et overlays d'autres auteurs : seules les références exactes au moteur sont réécrites ; un JSON illisible est laissé.
 - Stream Deck doit être fermé si une de ses pages change (l'outil le ferme, ou demande de le quitter).
+- Incident du 08/12/2026 (deuxième pilote, 0.4.16) : `File.Replace` a répondu 1175 « Impossible de supprimer le fichier à
+  remplacer ». Le rapport d'alors ne disait pas quel fichier ni quel programme ; la cause exacte (antivirus, autre
+  programme qui tenait le fichier, droits sur un fichier créé par un SimHub administrateur) n'est donc pas prouvée. La
+  0.4.17 traite ces trois cas et, si cela recommence, son rapport le dira. L'élévation réelle (fenêtre UAC) et un vrai
+  antivirus ne se testent pas dans la CI : seulement chez un pilote.
 
 ## Essais manuels dans SimHub (avant toute validation)
 

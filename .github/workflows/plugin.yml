@@ -412,7 +412,88 @@ jobs:
           Remove-Item $fake -Recurse -Force
           Install
           Final-Ok 'Sauvegarde ambiguë puis reprise'
-          'Installeur : échec de copie, installation, reprise, coupures, journal, états non vérifiables et verrou OK'
+          # ── 0.4.17 : fermeture des programmes, droits administrateur, fichiers verrouillés ou en lecture seule ──────
+          # Fake SimHub / Stream Deck processes: a copy of ping.exe under their name (no window: the polite close fails,
+          # the forced stop is what is tested). Windows PowerShell reads this script as ANSI: patterns stay accent-free.
+          $fakes = Join-Path $root 'faux'; New-Item -ItemType Directory -Force $fakes | Out-Null
+          Copy-Item "$env:WINDIR\System32\PING.EXE" (Join-Path $fakes 'SimHubWPF.exe')
+          Copy-Item "$env:WINDIR\System32\PING.EXE" (Join-Path $fakes 'StreamDeck.exe')
+          function Start-Fake($name) { Start-Process (Join-Path $fakes "$name.exe") -ArgumentList '-n', '900', '127.0.0.1' -WindowStyle Hidden -PassThru }
+          function Stop-Fakes { Get-Process SimHubWPF, StreamDeck -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$fakes*" } | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 1 }
+          $env:EM_TEST_PAS_DE_RELANCE = '1'
+
+          "== 14. Deux processus SimHub sans fenêtre : arret force de chacun, puis installation"
+          Reset-Old
+          $a = Start-Fake 'SimHubWPF'; $b = Start-Fake 'SimHubWPF'; Start-Sleep 1
+          Install
+          if ($out -notmatch "PID $($a.Id)" -or $out -notmatch "PID $($b.Id)" -or $out -notmatch 'arr.t forc') { throw 'Deux SimHub : PID ou arret force non signales.' }
+          if (Get-Process -Id $a.Id, $b.Id -ErrorAction SilentlyContinue) { throw 'Deux SimHub : un processus reste.' }
+          Final-Ok 'Deux SimHub'
+
+          "== 15. SimHub qui se relance tout seul : arret propre, rien de modifie, pas de boucle"
+          Reset-Old
+          $watch = Start-Job -ArgumentList (Join-Path $fakes 'SimHubWPF.exe') -ScriptBlock { param($exe) $end = (Get-Date).AddSeconds(150); while ((Get-Date) -lt $end) { if (-not (Get-Process SimHubWPF -ErrorAction SilentlyContinue)) { Start-Process $exe -ArgumentList '-n', '900', '127.0.0.1' -WindowStyle Hidden }; Start-Sleep -Milliseconds 300 } }
+          Start-Sleep 2
+          $clock = [Diagnostics.Stopwatch]::StartNew()
+          try { Install } finally { Stop-Job $watch; Remove-Job $watch -Force; Stop-Fakes }
+          if ($clock.Elapsed.TotalSeconds -gt 120) { throw 'SimHub relance : installeur trop long (boucle ?).' }
+          if ($out -notmatch 'relanc. tout seul' -or $out -notmatch 'Rien n.a .t. modifi') { throw 'SimHub relance : arret non explique.' }
+          if ((Get-FileHash $target).Hash -ne $oldSha -or -not (Names $false) -or (Test-Path $journal)) { throw 'SimHub relance : quelque chose a change.' }
+
+          "== 16. Arret refuse par Windows (simule) : la suite passe en fenetre administrateur, contexte du compte garde"
+          Reset-Old
+          $c = Start-Fake 'SimHubWPF'; Start-Sleep 1
+          $env:EM_TEST_REFUS = 'SimHubWPF'; $env:EM_TEST_ELEVATION = '1'
+          try { Install } finally { $env:EM_TEST_REFUS = ''; $env:EM_TEST_ELEVATION = ''; Stop-Fakes }
+          if ($out -notmatch 'plus de droits' -or $out -notmatch 'administrateur pour le compte') { throw 'Refus : passage administrateur non vu.' }
+          if (Get-Process -Id $c.Id -ErrorAction SilentlyContinue) { throw 'Refus : SimHub pas arrete par la fenetre administrateur.' }
+          Final-Ok 'Refus puis administrateur'
+          $ctxFile = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'EnduranceManager\Installation') -Recurse -Filter 'contexte.json' | Sort-Object LastWriteTime | Select-Object -Last 1
+          $ctxData = Get-Content $ctxFile.FullName -Raw | ConvertFrom-Json
+          if ($ctxData.local -ne $env:LOCALAPPDATA -or $ctxData.roaming -ne $env:APPDATA -or $ctxData.simhub -ne $simhub) { throw 'Refus : contexte du compte perdu.' }
+          $res = Get-Content (Join-Path $ctxFile.DirectoryName 'resultat.json') -Raw | ConvertFrom-Json
+          if (-not $res.restartSimHub) { throw 'Refus : la fenetre d origine ne relancerait pas SimHub.' }
+
+          "== 17. Stream Deck ouvert avec une page a migrer : ferme, page migree, relance demandee"
+          Reset-Old
+          $page = Join-Path $env:APPDATA 'Elgato\StreamDeck\ProfilesV3\T.sdProfile\Profiles\P\manifest.json'
+          New-Item -ItemType Directory -Force (Split-Path $page) | Out-Null
+          [IO.File]::WriteAllText($page, '{"Controllers":[{"Actions":{"0,0":{"Name":"' + $old + 'PHARES","UUID":"com.wotever.simhubdynamicbutton","Settings":{"StreamDeckButtonSetting":{"States":[{"OnPress":{"ControlMapperRoleName":"' + $old + '"}}]}}}}}]}')
+          $d = Start-Fake 'StreamDeck'; Start-Sleep 1
+          try { Install } finally { Stop-Fakes }
+          if ($out -notmatch 'Stream Deck doit .tre ferm' -or (Get-Process -Id $d.Id -ErrorAction SilentlyContinue)) { throw 'Stream Deck : non ferme.' }
+          $pageText = Get-Content $page -Raw -Encoding UTF8
+          if ($pageText.Contains($old) -or -not $pageText.Contains('EM - Voiture - PharesPHARES')) { throw 'Stream Deck : role ou nom descriptif non migre.' }
+          Final-Ok 'Stream Deck'
+          Remove-Item (Join-Path $env:APPDATA 'Elgato\StreamDeck\ProfilesV3\T.sdProfile') -Recurse -Force
+
+          "== 18. Control Mapper verrouille par un autre programme : bloque avant toute modification, programme nomme"
+          Reset-Old
+          $before = (Get-FileHash $mapper).Hash
+          $held = [IO.File]::Open($mapper, 'Open', 'Read', 'Read')
+          try { Install } finally { $held.Dispose() }
+          if ($out -notmatch 'Fichier occup' -or $out -notmatch 'bloqu') { throw 'Verrou : blocage non explique.' }
+          if ((Get-FileHash $mapper).Hash -ne $before -or (Get-FileHash $target).Hash -ne $oldSha -or (Test-Path $journal)) { throw 'Verrou : quelque chose a change.' }
+
+          "== 19. Control Mapper en lecture seule : migre, attribut remis"
+          Reset-Old
+          Set-ItemProperty $mapper -Name IsReadOnly -Value $true
+          Install
+          if (-not (Get-Item $mapper).IsReadOnly) { throw 'Lecture seule : attribut perdu.' }
+          Final-Ok 'Lecture seule'
+          Set-ItemProperty $mapper -Name IsReadOnly -Value $false
+
+          "== 20. Installation complete en fenetre administrateur (simulee) puis relance : rien a refaire"
+          Reset-Old
+          $env:EM_TEST_ELEVATION = '1'; try { Install } finally { $env:EM_TEST_ELEVATION = '' }
+          if ($out -notmatch 'fen.tre administrateur') { throw 'Administrateur : fenetre non vue.' }
+          Final-Ok 'Administrateur'
+          $snap = (Get-FileHash $mapper).Hash
+          Install
+          if ((Get-FileHash $mapper).Hash -ne $snap -or $out -notmatch 'rien . changer|rien . migrer|D.j. migr') { throw 'Deuxieme passage : quelque chose a change.' }
+          Final-Ok 'Deuxieme passage'
+          $env:EM_TEST_PAS_DE_RELANCE = ''
+          'Installeur : échec de copie, installation, reprise, coupures, journal, états non vérifiables, verrou, processus, droits et lecture seule OK'
 
       - name: Préparer le zip
         id: zip
