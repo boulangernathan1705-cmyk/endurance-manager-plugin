@@ -119,6 +119,13 @@ namespace EnduranceManager.SimHub
         public bool Quick(byte[] b, Sample s)
             => Trusted && s.Realtime && b.Length >= VersionAt + 4 && BitConverter.ToInt32(b, VersionAt) == Version && Structure(b) == null && Values(b, s) == null;
 
+        // Local display may use a proven but not yet officially verified game version, exactly as the slow reader does.
+        // Quick remains strictly verified for the network/team stream; never relax that path.
+        internal bool QuickLocal(byte[] b, Sample s)
+            => (State == LmuState.Compatible || State == LmuState.Unconfirmed) && s.Realtime &&
+                b.Length >= VersionAt + 4 && BitConverter.ToInt32(b, VersionAt) == Version && Structure(b) == null &&
+                Values(b, s) == null && (VersionKnown || Layout(b, s) == null);
+
         static double F64(byte[] b, int at) => BitConverter.ToDouble(b, at);
         static int I32(byte[] b, int at) => BitConverter.ToInt32(b, at);
         static bool Bad(double v) => double.IsNaN(v) || double.IsInfinity(v);

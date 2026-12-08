@@ -607,7 +607,7 @@ namespace EnduranceManager.SimHub
                 if (Settings.MurX == x && Settings.MurY == y && Settings.MurW == w && Settings.MurH == h) return;
                 Settings.MurX = x; Settings.MurY = y; Settings.MurW = w; Settings.MurH = h;
                 this.SaveCommonSettings("GeneralSettings", Settings);
-            }, query => screenApi.State(query), body => screenApi.Act(body), () => { wallSeen.Seen(); return wallTraffic; }, () => { dashSeen.Seen(); return new { vue = wall.LastError == null ? wall.View : null, traffic = dashTrafficFrame }; }, () => { dashSeen.Seen(); dashFastSeen.Seen(); return dashFastFrame; }) { Key = Settings.WallKey };
+            }, query => screenApi.State(query), body => screenApi.Act(body), () => { wallSeen.Seen(); return wallTraffic; }, () => { dashSeen.Seen(); return new { vue = wall.LastError == null ? wall.View : null, traffic = dashTrafficFrame, compatibility = Lmu.State.ToString() }; }, () => { dashSeen.Seen(); dashFastSeen.Seen(); return dashFastFrame; }) { Key = Settings.WallKey };
         }
 
         // The profiles' popup on screen now, or null.
@@ -962,7 +962,7 @@ namespace EnduranceManager.SimHub
                             // The game's clock stopped (paused, crashed or closed while on track): not driving. After a
                             // minute the memory is let go and the session written, so nothing is lost on a crash.
                             bool driving = clock.Driving(ok, sample, out bool stale);
-                            if (dashFast && driving && Lmu.Trusted && !sample.Garage) { dashFastFrame = LiveShare.DashFast(sample, buffer, Course.View); Perf.Count("Dash · échantillons rapides acceptés"); }
+                            if (dashFast && driving && !sample.Garage) { dashFastFrame = LiveShare.DashFast(sample, buffer, Course.View); Perf.Count("Dash · échantillons rapides acceptés"); }
                             else if (dashFastFrame != null) dashFastFrame = null;
                             long pitPerf = Perf.Begin();
 #if EM_DEV
@@ -1100,10 +1100,11 @@ namespace EnduranceManager.SimHub
                                 bool shareFrame = driving && share && live.Watching && (extras == 2 || extra == 1 || extra == 3);
                                 bool dashFrame = driving && dashFast && dashFastSeen.Now;
                                 if (!shareFrame && !dashFrame) continue;
-                                if (Copy(view, buffer) && LmuMemory.Read(buffer, out var between) && Lmu.Quick(buffer, between))
+                                if (Copy(view, buffer) && LmuMemory.Read(buffer, out var between))
                                 {
-                                    if (shareFrame) live.Frame(between);
-                                    if (dashFrame && !between.Garage) { dashFastFrame = LiveShare.DashFast(between, buffer, Course.View); Perf.Count("Dash · échantillons rapides acceptés"); }
+                                    bool sharedOk = shareFrame && Lmu.Quick(buffer, between);
+                                    if (sharedOk) live.Frame(between);
+                                    if (dashFrame && !between.Garage && (sharedOk || Lmu.QuickLocal(buffer, between))) { dashFastFrame = LiveShare.DashFast(between, buffer, Course.View); Perf.Count("Dash · échantillons rapides acceptés"); }
                                 }
                                 Perf.Extra();
                             }

@@ -7,8 +7,8 @@ const { chromium }=createRequire(import.meta.url)('playwright');
 const pageHtml=readFileSync(new URL('../src/ecran/dash-lab.html',import.meta.url));
 let fixture=null, trafficFixture=null, fastOverride=null, slowRequests=0, fastRequests=0;
 const server=createServer((req,res)=>{
- if(req.url.startsWith('/ecran/dash-fast')){fastRequests++;res.setHeader('content-type','application/json');return res.end(JSON.stringify(fixture?{at:Date.now(),session:fixture.SessionCode,track:fixture.Track,car:fixture.Model,speed:fixture.Speed,gear:fixture.Gear,rpm:fixture.EngineRpm,rpmMax:fixture.EngineRpmMax,delta:fixture.DashDelta,power:fixture.Dash?.motorPower,...fastOverride}:null))}
- if(req.url.startsWith('/ecran/dash-vue')){slowRequests++;res.setHeader('content-type','application/json');return res.end(JSON.stringify({vue:fixture?{...fixture,UpdatedAt:Date.now()}:null,traffic:trafficFixture?{...trafficFixture,at:Date.now()}:null}))}
+ if(req.url.startsWith('/ecran/dash-fast')){fastRequests++;res.setHeader('content-type','application/json');return res.end(JSON.stringify(fixture?{at:Date.now(),session:fixture.SessionCode,track:fixture.Track,car:fixture.Model,speed:fixture.Speed,gear:fixture.Gear,rpm:fixture.EngineRpm,rpmMax:fixture.EngineRpmMax,delta:fixture.DashDelta,power:fixture.Dash?.motorPower,lapTime:fixture.Dash?.lapTime,...fastOverride}:null))}
+ if(req.url.startsWith('/ecran/dash-vue')){slowRequests++;res.setHeader('content-type','application/json');return res.end(JSON.stringify({vue:fixture?{...fixture,UpdatedAt:Date.now(),InputAt:fixture.InputAt??Date.now()}:null,traffic:trafficFixture?{...trafficFixture,at:Date.now()}:null}))}
  res.setHeader('content-type','text/html');res.end(pageHtml)
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -23,7 +23,7 @@ try{
  assert.doesNotMatch(await widget('vehicle').textContent(),/91%|482°/);
  for(const category of ['hyh','hy','lmp2','lmp3','gte','gt3']){
   const ve=['hyh','hy','gt3'].includes(category);
-  fixture={Live:true,SessionCode:10,Place:'P8 / 16',PlaceShort:'P8',Gear:'3',Speed:'187',EngineRpm:6721,EngineRpmMax:8500,DashDelta:-.217,BestLap:'2:01.123',LastSectors:['32.456','40.123','48.544'],BestSectors:['32.400','40.123','48.500'],Tyres:['S','M','H','W'].map((GameCompound,i)=>({GameCompound,LeftValue:87-i,GameTemp:80+i,GameBrake:400+i})),Fuel:'31.2 L',FuelLapsLeft:'9.3',Energy:ve?'31 %':'31.2 L',EnergyLabel:ve?'ÉNERGIE VIRTUELLE':'CARBURANT',EnergyFill:.31,EnergyLapsLeft:'7.2',RatioOptimal:ve?.75:null,Dash:{category,pitPlan:{ratio:.8},rejoinLoss:62.1,rejoinPlace:8,fuelFill:.43,water:92,oil:103,map:'120 kW',wet:12,rain:5,motorPower:80,motorPowerScale:200,forecast:[{current:true,sky:'Partiellement nuageux',rain:'0%'},{seconds:45,sky:'Rain',rain:'50%'}]}};
+  fixture={Live:true,SessionCode:10,Place:'P8 / 16',PlaceShort:'P8',Gear:'3',Speed:'187',EngineRpm:6721,EngineRpmMax:8500,DashDelta:-.217,BestLap:'2:01.123',LastSectors:['32.456','40.123','48.544'],BestSectors:['32.400','40.123','48.500'],Tyres:['S','M','H','W'].map((GameCompound,i)=>({GameCompound,LeftValue:87-i,GameTemp:80+i,GameBrake:400+i})),Fuel:'31.2 L',FuelLapsLeft:'9.3',Energy:ve?'31 %':'31.2 L',EnergyLabel:ve?'ÉNERGIE VIRTUELLE':'CARBURANT',EnergyFill:.31,EnergyLapsLeft:'7.2',RatioOptimal:ve?.75:null,Dash:{category,pitPlan:{ratio:.8},rejoinLoss:62.1,rejoinPlace:8,fuelFill:.43,water:92,oil:103,map:'120 kW',lapTime:38.627,wet:12,rain:5,motorPower:80,motorPowerScale:200,forecast:[{current:true,sky:'Partiellement nuageux',rain:'0%'},{seconds:45,sky:'Rain',rain:'50%'}]}};
   await page.waitForFunction(c=>document.getElementById('car').value===c&&document.querySelector('[data-id="gear"]')?.textContent.includes('3'),category);
   const tyres=await widget('vehicle').locator('svg text').allTextContents();
   assert.deepEqual(tyres,['87%','S','80°','400°','86%','M','81°','401°','85%','H','82°','402°','84%','W','83°','403°']);
@@ -33,7 +33,7 @@ try{
   assert.match(await widget('weather').textContent(),/ACTUEL/);
   assert.match(await widget('weather').textContent(),/\+45 s/);
   assert.doesNotMatch(await widget('weather').textContent(),/Partiellement/);
-  assert.match(await widget('fuel').textContent(),/31.2 L/);
+  assert.match(await widget('fuel').textContent(),/31.2 L/);assert.match(await widget('fuel').textContent(),/~9.3 T/);if(ve)assert.match(await widget('ve').textContent(),/~7.2 T/);
   assert.equal(await widget('ve').count(),ve?1:0);
   const ratio=widget('finish').locator('[data-ratio="optimal"] text');assert.equal(await ratio.count(),ve?1:0);
   if(ve){assert.equal(await ratio.textContent(),'RATIO 0,75');assert.equal(await ratio.getAttribute('font-size'),'9');assert.equal(await ratio.getAttribute('y'),'18');}
@@ -44,15 +44,16 @@ try{
  }
  // The fast path must not rebuild the speed SVG or touch slow frames. A slower response must not overwrite it.
  await page.evaluate(()=>{window.speedNode=document.querySelector('[data-id="speed"] svg');window.deltaNode=document.querySelector('[data-id="delta"] svg');window.tyreNode=document.querySelector('[data-id="vehicle"] svg')});
- fastOverride={speed:263,gear:'6',rpm:8110,delta:.123};
+ fastOverride={speed:263,gear:'6',rpm:8110,delta:.123,lapTime:40.125};
  await page.waitForFunction(()=>document.querySelector('[data-id="speed"]')?.textContent.includes('263'));
- assert.match(await widget('gear').textContent(),/6/);
+ assert.match(await widget('gear').textContent(),/6/);assert.match(await widget('timing').textContent(),/0:40.125/);
  assert.match(await widget('delta').textContent(),/\+0,123/);
  const a=fastRequests,b=slowRequests;await page.waitForTimeout(600);
  assert.ok(fastRequests-a>8 && fastRequests-a>slowRequests-b,'fast requests more frequent than slow requests');
  assert.match(await widget('speed').textContent(),/263/);
  assert.equal(await page.evaluate(()=>window.speedNode===document.querySelector('[data-id="speed"] svg')&&window.deltaNode===document.querySelector('[data-id="delta"] svg')&&window.tyreNode===document.querySelector('[data-id="vehicle"] svg')),true);
- fastOverride={at:Date.now()-1000};await page.waitForFunction(()=>document.querySelector('[data-id="speed"]')?.textContent.includes('—'));
+ fastOverride={at:Date.now()-1000};await page.waitForFunction(()=>document.querySelector('[data-id="speed"]')?.textContent.includes('187'));assert.match(await widget('gear').textContent(),/3/);
+ fixture.InputAt=Date.now()-2000;await page.waitForFunction(()=>document.querySelector('[data-id="speed"]')?.textContent.includes('—'));delete fixture.InputAt;
  fastOverride=null;
  trafficFixture={session:10,front:[{id:2,badge:'HY',color:'#FFE4002B',name:'A Driver',seconds:4.7,metres:70}],rear:[{id:3,badge:'P2',color:'#FF0057B8',name:'B Driver',seconds:3.1,metres:50}]};
  await page.waitForFunction(()=>document.querySelector('[data-id="front"]')?.textContent.includes('4.7 s')&&document.querySelector('[data-id="rear"]')?.textContent.includes('3.1 s'));
@@ -74,6 +75,7 @@ try{
  assert.equal(await pilot.locator('aside').isVisible(),false);
  assert.equal(await pilot.locator('#simulation').isChecked(),false);
  assert.equal(await pilot.locator('#stage').isVisible(),true);
+ const bounds=await pilot.locator('#shell').boundingBox();assert.ok(bounds.width>=1279&&bounds.height>=719,JSON.stringify(bounds));
  assert.equal(await pilot.evaluate(()=>document.documentElement.scrollHeight<=innerHeight&&document.documentElement.scrollWidth<=innerWidth),true);
  await pilot.keyboard.press('Escape');
  assert.equal(await pilot.locator('header').isVisible(),false);
@@ -86,7 +88,7 @@ try{
  assert.match(await widget('service').textContent(),/\+12.3 %/);
  assert.match(await widget('service').textContent(),/2\/4 RENOUVELLEMENTS OBSERVÉS/);
  assert.match(await widget('service').textContent(),/RÉDUCTION DÉGÂTS OBSERVÉE/);
- assert.equal(await widget('gear').count(),0);
+ assert.equal(await widget('gear').count(),0);assert.equal(await widget('delta').count(),0);
  fixture={...fixture,Dash:{...fixture.Dash,garage:true}};
  await page.waitForFunction(()=>!document.querySelector('[data-id="service"]'));
  assert.deepEqual(errors,[]);

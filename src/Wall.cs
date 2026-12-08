@@ -21,7 +21,7 @@ namespace EnduranceManager.SimHub
     public class WallView
     {
         public bool Live;
-        public long UpdatedAt;
+        public long UpdatedAt, InputAt;
         public JObject Dash;
         public double? EngineRpm, EngineRpmMax, DashDelta;
         public Row[] FullStanding = new Row[0];
@@ -139,6 +139,7 @@ namespace EnduranceManager.SimHub
         {
             var v = View;
             if (!v.Live) return;
+            v.InputAt = Tape.NowMs;
             v.EngineRpm = rpm;
             v.DashDelta = v.Dash != null && !string.IsNullOrEmpty(v.BestLap) && v.BestLap != "—" && delta.HasValue && Math.Abs(delta.Value) < 60 ? delta : null;
             v.Speed = Math.Round(speed).ToString(CultureInfo.InvariantCulture); v.Throttle = Math.Round(throttle); v.Brake = Math.Round(brake); v.Steer = Math.Round(steer);
@@ -569,6 +570,7 @@ namespace EnduranceManager.SimHub
             var frame = lastFrames?.LastOrDefault() as JArray;
             if (frame != null && frame.Count >= 6)
             {
+                v.InputAt = now;
                 v.Speed = N(D(frame[1]), 0); v.Throttle = D(frame[2]) ?? 0; v.Brake = D(frame[3]) ?? 0; v.Steer = D(frame[4]) ?? 0;
                 int gear = (int)(D(frame[5]) ?? 0);
                 v.Gear = gear < 0 ? "R" : gear == 0 ? "N" : gear.ToString();

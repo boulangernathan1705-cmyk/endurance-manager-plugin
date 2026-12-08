@@ -264,7 +264,7 @@ namespace EnduranceManager.SimHub
             bool rpmKnown = s.EngineRpmMax >= 1000 && s.EngineRpmMax <= 30000 && s.EngineRpm >= 0 && s.EngineRpm <= s.EngineRpmMax * 1.2;
             double? boxGap = memory != null && course != null && !course.Empty && course.Track == s.Track && course.Car == s.Car && course.SessionCode == s.Session && s.InPits && !s.Garage && s.PitStateScoring == 2 ? PitBoxLongitudinal(s.LapDist, s.PitLapDist, F64(memory, ScoringInfo + 88), course.PitEntryDist) : null;
             return new {
-                boxGap, at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), et = R(s.ET, 6), track = s.Track, session = s.Session, car = s.Car,
+                boxGap, lapTime = s.IntoLap >= 0 ? R(s.IntoLap, 3) : null, at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), et = R(s.ET, 6), track = s.Track, session = s.Session, car = s.Car,
                 speed = s.Speed >= 0 && s.Speed <= 600 ? R(s.Speed, 0) : null,
                 gear = s.Gear >= -1 && s.Gear <= 12 ? (s.Gear < 0 ? "R" : s.Gear == 0 ? "N" : s.Gear.ToString(System.Globalization.CultureInfo.InvariantCulture)) : null,
                 rpm = rpmKnown ? R(s.EngineRpm, 0) : null, rpmMax = rpmKnown ? R(s.EngineRpmMax, 0) : null,
