@@ -318,6 +318,31 @@ namespace EnduranceManager.SimHub
             double? f = Range(fuel, fuelUse, 1), e = Range(ve, veUse, 2);
             return !hasVe ? f : f.HasValue && e.HasValue ? Math.Min(f.Value,e.Value) : (double?)null;
         }
+        internal static double? Pace(IEnumerable<LiveLap> laps, bool validOnly)
+            => Average(Recent((laps ?? Enumerable.Empty<LiveLap>()).Where(l => !validOnly || !l.Invalid), l => l.Time));
+        // Estimate the distance our car still drives, not the leader's number of remaining laps.
+        // The flag is shown when the overall leader reaches the line after time / distance expires.
+        internal static double? RaceRange(double ourFraction, int ourFinish, double? ourPace,
+            int leaderLaps, double leaderFraction, int leaderFinish, double? leaderPace, int maxLaps, double? seconds, bool weLead)
+        {
+            if (ourFinish == 1) return 0;
+            if (ourFinish != 0 || !(ourFraction >= 0 && ourFraction < 1) || leaderLaps < 0 ||
+                !(leaderFraction >= 0 && leaderFraction < 1) || leaderFinish < 0 || leaderFinish > 1) return null;
+            double rest = 1 - ourFraction;
+            if (leaderFinish == 1) return rest;
+            bool byLaps = maxLaps > 0 && maxLaps < 10000;
+            if (byLaps && weLead) return Math.Max(0, maxLaps - leaderLaps - ourFraction);
+            if (!(leaderPace > 0 && leaderPace < 3600 && ourPace > 0 && ourPace < 3600)) return null;
+            double untilFlag;
+            if (byLaps) untilFlag = Math.Max(0, maxLaps - leaderLaps - leaderFraction) * leaderPace.Value;
+            else
+            {
+                if (!(seconds >= 0 && seconds < 1e6)) return null;
+                double leaderRest = (1 - leaderFraction) * leaderPace.Value;
+                untilFlag = leaderRest + Math.Max(0, Math.Ceiling((seconds.Value - leaderRest) / leaderPace.Value - 1e-9)) * leaderPace.Value;
+            }
+            return rest + Math.Max(0, Math.Ceiling((untilFlag - rest * ourPace.Value) / ourPace.Value - 1e-9));
+        }
         // Longitudinal estimate only. A future validated pit geometry supplies the actual route to the box.
         internal static int? LastEntry(int lap, double position, double length, double? entry, double? safeRange)
         {
@@ -605,7 +630,7 @@ namespace EnduranceManager.SimHub
                 lap.Trace.Time = output.Time;
                 session.Trace = lap.Trace;
             }
-            lap = new LapState { Start = s, EnergyComplete = true };
+            lap = new LapState { Start = s, EnergyComplete = s.LapsDone == start.LapsDone + 1 && s.ET - last.ET <= 2 && EnergyMath.AtLine(s) };
         }
 
         // A stop: from the pit lane entry to its exit, with the time stopped in the box and what changed meanwhile.
