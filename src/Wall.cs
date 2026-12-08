@@ -521,21 +521,26 @@ namespace EnduranceManager.SimHub
 
             // ----- Energy and fuel -----
             double? ve = D(me["ve"]), fuel = D(me["fuel"]);
-            double? ve5 = D(ours["ve5"]), fuel5 = D(ours["fuel5"]);
-            v.EnergyLabel = ve.HasValue ? "ÉNERGIE VIRTUELLE" : "CARBURANT";
-            v.Energy = ve.HasValue ? U(ve, 1, "%") : U(fuel, 1, "L");
-            v.EnergyFill = ve.HasValue ? ve / 100 : fuel.HasValue && D(me["capacity"]) > 0 ? fuel / D(me["capacity"]) : null;
-            v.EnergyLast = ve.HasValue ? U(D(ours["lastVe"]), 2, "%") : U(D(ours["lastFuel"]), 2, "L");
-            v.EnergyAvg5 = ve.HasValue ? U(ve5, 2, "%") : U(fuel5, 2, "L");
-            v.EnergyStint = ve.HasValue ? U(D(ours["stintVe"]), 2, "%") : U(D(ours["stintFuel"]), 2, "L");
-            double? lapsLeft = ve.HasValue && ve5 > 0 ? ve / ve5 : !ve.HasValue && fuel5 > 0 ? fuel / fuel5 : null;
+            var energyModel = v.Dash?["energyModel"] as JObject;
+            bool hasVe = energyModel != null ? (bool?)energyModel["hasVe"] == true : ve.HasValue;
+            double? ve5 = energyModel != null ? D(energyModel["veAvg"]) : D(ours["ve5"]);
+            double? fuel5 = energyModel != null ? D(energyModel["fuelAvg"]) : D(ours["fuel5"]);
+            double? veLast = energyModel != null ? D(energyModel["veLast"]) : D(ours["lastVe"]);
+            double? fuelLast = energyModel != null ? D(energyModel["fuelLast"]) : D(ours["lastFuel"]);
+            v.EnergyLabel = hasVe ? "ÉNERGIE VIRTUELLE" : "CARBURANT";
+            v.Energy = hasVe ? U(ve, 1, "%") : U(fuel, 1, "L");
+            v.EnergyFill = hasVe ? ve / 100 : fuel.HasValue && D(me["capacity"]) > 0 ? fuel / D(me["capacity"]) : null;
+            v.EnergyLast = hasVe ? U(veLast, 2, "%") : U(fuelLast, 2, "L");
+            v.EnergyAvg5 = hasVe ? U(ve5, 2, "%") : U(fuel5, 2, "L");
+            v.EnergyStint = hasVe ? U(D(ours["stintVe"]), 2, "%") : U(D(ours["stintFuel"]), 2, "L");
+            double? lapsLeft = energyModel != null ? D(energyModel[hasVe ? "veLaps" : "fuelLaps"]) : hasVe && ve5 > 0 ? ve / ve5 : !hasVe && fuel5 > 0 ? fuel / fuel5 : null;
             v.EnergyLapsLeft = N(lapsLeft, 1);
             v.EnergyAlert = lapsLeft.HasValue && lapsLeft < 2;
-            v.Fuel = U(fuel, 1, "L"); v.FuelLast = U(D(ours["lastFuel"]), 2, "L"); v.FuelAvg5 = U(fuel5, 2, "L"); v.FuelStint = U(D(ours["stintFuel"]), 2, "L");
-            v.FuelLapsLeft = N(fuel5 > 0 ? fuel / fuel5 : null, 1);
+            v.Fuel = U(fuel, 1, "L"); v.FuelLast = U(fuelLast, 2, "L"); v.FuelAvg5 = U(fuel5, 2, "L"); v.FuelStint = U(D(ours["stintFuel"]), 2, "L");
+            v.FuelLapsLeft = N(energyModel != null ? D(energyModel["fuelLaps"]) : fuel5 > 0 ? fuel / fuel5 : null, 1);
             v.Ratio = ve5 > 0 && fuel5 > 0 ? N(fuel5 / ve5, 3) : "—";
-            v.RatioSamples = (int)(D(ours["ratioSamples"]) ?? 0);
-            v.RatioOptimal = ve.HasValue && v.RatioSamples >= 2 ? SuggestedRatio(D(ours["ratioPaired"])) : null;
+            v.RatioSamples = (int)(D(energyModel != null ? energyModel["ratioSamples"] : ours["ratioSamples"]) ?? 0);
+            v.RatioOptimal = hasVe && v.RatioSamples >= 2 ? SuggestedRatio(D(energyModel != null ? energyModel["ratio"] : ours["ratioPaired"])) : null;
 
             // ----- Pace -----
             v.LastLap = Lap(D(V(mine, "last"))); v.BestLap = Lap(D(V(mine, "best"))); v.Avg5 = Lap(D(ours["avg5"]));
@@ -559,7 +564,7 @@ namespace EnduranceManager.SimHub
             v.FuelCapacity = D(me["capacity"]);
             double? safeVe = ve.HasValue && ve5 > 0 ? Math.Max(0, ve.Value - 2) / ve5 : null;
             double? safeFuel = fuel.HasValue && fuel5 > 0 ? Math.Max(0, fuel.Value - 1) / fuel5 : null;
-            v.SafeLaps = safeVe.HasValue && safeFuel.HasValue ? Math.Min(safeVe.Value, safeFuel.Value) : safeVe ?? safeFuel;
+            v.SafeLaps = energyModel != null ? D(energyModel["safeLaps"]) : safeVe.HasValue && safeFuel.HasValue ? Math.Min(safeVe.Value, safeFuel.Value) : safeVe ?? safeFuel;
             var service = me["service"] as JObject;
             v.EnergyRate = D(service?["energyRate"]); v.FuelRate = D(service?["fuelRate"]); v.ConnectTime = D(service?["connect"]); v.TyresTime = D(service?["tyres4"]);
             v.TyresAlong = service?["tyresAlong"]?.Type == JTokenType.Boolean && (bool)service["tyresAlong"];
