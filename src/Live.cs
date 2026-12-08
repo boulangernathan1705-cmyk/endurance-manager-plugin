@@ -54,11 +54,13 @@ namespace EnduranceManager.SimHub
         public bool Detached;
         public bool Invalid;
         public string FrontCompound, RearCompound;
+        public string[] WheelCompounds;
         public Wheel[] Wheels;
         // Where the car is (metres, seen from above: x and z), the pedals and the wheel (0 to 1, -1 to 1), the gear and
         // the ride height front and rear (metres).
         public double X, Z, Throttle, BrakePedal, Steer, RideFront, RideRear;
         public int Gear;
+        public double EngineRpm, EngineRpmMax;
         // How far into the lap (metres from the line, mLapDist): lines two laps up point by point.
         public double LapDist;
         public double Water, Oil;
@@ -182,7 +184,7 @@ namespace EnduranceManager.SimHub
                 Wheels = new Wheel[4],
                 // mPos, the driver's unfiltered inputs and mGear (rF2 telemetry layout, as above).
                 X = F64(b, t + 160), Z = F64(b, t + 176), Throttle = F64(b, t + 388), BrakePedal = F64(b, t + 396), Steer = F64(b, t + 404),
-                Gear = I32(b, t + 352),
+                Gear = I32(b, t + 352), EngineRpm = F64(b, t + 356), EngineRpmMax = F64(b, t + 532),
                 Water = F64(b, t + 364), Oil = F64(b, t + 372), LapDist = F64(b, v + 104),
                 Id = I32(b, v), Vehicle = Text(b, v + 36, 64), Control = (sbyte)b[v + 197], IntoLap = F64(b, v + 464), Garage = b[v + 507] != 0
             };

@@ -1,0 +1,45 @@
+// Fixture transport only: the production page must never use demo data in live mode.
+import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
+const { chromium }=createRequire(import.meta.url)('playwright');
+const pageHtml=readFileSync(new URL('../src/ecran/dash-lab.html',import.meta.url));
+let fixture=null;
+const server=createServer((req,res)=>{
+ if(req.url.startsWith('/ecran/dash-vue')){res.setHeader('content-type','application/json');return res.end(JSON.stringify({vue:fixture?{...fixture,UpdatedAt:Date.now()}:null}))}
+ res.setHeader('content-type','text/html');res.end(pageHtml)
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const browser=await chromium.launch({headless:true});
+const page=await browser.newPage({viewport:{width:1280,height:820}});
+const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+try{
+ await page.goto('http://127.0.0.1:'+server.address().port+'/ecran/dash-lab.html');
+ const widget=id=>page.locator('[data-id="'+id+'"]');
+ assert.equal(await page.locator('#simulation').isChecked(),false);
+ assert.match(await widget('gear').textContent(),/—/);
+ assert.doesNotMatch(await widget('vehicle').textContent(),/91%|482°/);
+ for(const category of ['hyh','hy','lmp2','lmp3','gte','gt3']){
+  const ve=['hyh','hy','gt3'].includes(category);
+  fixture={Live:true,SessionCode:10,Place:'P8 / 16',PlaceShort:'P8',Gear:'3',Speed:'187',EngineRpm:6721,EngineRpmMax:8500,Tyres:['S','M','H','W'].map((GameCompound,i)=>({GameCompound,LeftValue:87-i,GameTemp:80+i,GameBrake:400+i})),Fuel:'31.2 L',FuelLapsLeft:'9.3',Energy:ve?'31 %':'31.2 L',EnergyLabel:ve?'ÉNERGIE VIRTUELLE':'CARBURANT',EnergyFill:.31,EnergyLapsLeft:'7.2',Dash:{category,fuelFill:.43,water:92,oil:103,map:'120 kW'}};
+  await page.waitForFunction(c=>document.getElementById('car').value===c&&document.querySelector('[data-id="gear"]')?.textContent.includes('3'),category);
+  const tyres=await widget('vehicle').locator('svg text').allTextContents();
+  assert.deepEqual(tyres,['87%','S','80°','400°','86%','M','81°','401°','85%','H','82°','402°','84%','W','83°','403°']);
+  assert.match(await widget('speed').textContent(),/187/);
+  assert.match(await widget('fuel').textContent(),/31.2 L/);
+  assert.equal(await widget('ve').count(),ve?1:0);
+  assert.equal(await widget('hybrid').count(),category==='hyh'?1:0);
+ }
+ fixture=null;
+ await page.waitForFunction(()=>document.getElementById('liveTag').textContent.includes('ATTENTE'));
+ assert.match(await widget('gear').textContent(),/—/);
+ assert.doesNotMatch(await widget('vehicle').textContent(),/87%|91%/);
+ await page.locator('#simulation').check();
+ assert.match(await page.locator('#liveTag').textContent(),/SIMULATION/);
+ assert.match(await widget('gear').textContent(),/5/);
+ await page.locator('#simulation').uncheck();
+ assert.match(await widget('gear').textContent(),/—/);
+ assert.deepEqual(errors,[]);
+ console.log('OK six dashs : catégories, gommes par roue, valeurs live, perte de données et simulation séparée');
+}finally{await browser.close();await new Promise(r=>server.close(r))}

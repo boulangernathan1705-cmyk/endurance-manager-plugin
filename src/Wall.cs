@@ -23,6 +23,7 @@ namespace EnduranceManager.SimHub
         public bool Live;
         public long UpdatedAt;
         public JObject Dash;
+        public double? EngineRpm, EngineRpmMax;
         public Row[] FullStanding = new Row[0];
         public double? TrackLength, VeNeeded, FuelNeeded, SafeLaps, FuelCapacity, EnergyRate, FuelRate, ConnectTime, TyresTime, PitDriveLoss;
         public bool TyresAlong;
@@ -132,10 +133,11 @@ namespace EnduranceManager.SimHub
         public void Clear() { View = new WallView(); Status = "Coupé"; }
 
         // Our car's pedals, steering, gear and speed now, for the mur's page between two full updates.
-        public void Inputs(double speed, double throttle, double brake, double steer, int gear)
+        public void Inputs(double speed, double throttle, double brake, double steer, int gear, double? rpm = null)
         {
             var v = View;
             if (!v.Live) return;
+            v.EngineRpm = rpm;
             v.Speed = Math.Round(speed).ToString(CultureInfo.InvariantCulture); v.Throttle = Math.Round(throttle); v.Brake = Math.Round(brake); v.Steer = Math.Round(steer);
             v.Gear = gear < 0 ? "R" : gear == 0 ? "N" : gear.ToString(CultureInfo.InvariantCulture);
         }
@@ -266,6 +268,7 @@ namespace EnduranceManager.SimHub
             v.UpdatedAt = (long)(D(feed["updated"]) ?? 0);
             v.Live = now - v.UpdatedAt < 20000;
             v.Dash = snap["wallDash"] as JObject;
+            v.EngineRpm = D(v.Dash?["rpm"]); v.EngineRpmMax = D(v.Dash?["rpmMax"]);
             v.Status = v.Live ? "" : "Plus de données depuis " + Clock((now - (D(feed["updated"]) ?? now)) / 1000.0);
             int myId = (int)(D(me["id"]) ?? -1);
             var mine = rows.FirstOrDefault(r => (int)(D(V(r, "id")) ?? -2) == myId);

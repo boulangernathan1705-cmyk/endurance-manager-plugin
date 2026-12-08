@@ -90,6 +90,7 @@ namespace EnduranceManager.SimHub
     {
         // Nothing computed in it: the figures are unknown (LMU gave nothing for a while, Plugin.Stale), never zero.
         public bool Empty { get; internal set; } = true;
+        public int SessionCode;
         public double? VeCurrent, VeLastLap, VeAvg5, VeLapsLeft, VeNeeded, VeToRefill, VeToRefillSafe;
         public double? FuelCurrent, FuelMax, FuelLastLap, FuelAvg5, FuelLapsLeft, FuelNeeded, FuelToRefill, FuelToRefillSafe;
         public double? RatioLastLap, RatioAvg5;
@@ -504,7 +505,7 @@ namespace EnduranceManager.SimHub
         {
             var view = new CourseView
             {
-                Car = s.Car, Class = s.Class, Track = s.Track, Driver = s.Driver, InPits = s.InPits, InGarage = s.Garage,
+                Car = s.Car, Class = s.Class, Track = s.Track, Driver = s.Driver, SessionCode = s.Session, InPits = s.InPits, InGarage = s.Garage,
                 VeCurrent = R(s.Energy, 2), FuelCurrent = R(s.Fuel, 2), FuelMax = R(s.FuelCapacity, 1),
                 Damage = R(s.Damage / 16.0 * 100, 0), Water = R(s.Water, 1), Oil = R(s.Oil, 1),
                 AirTemp = R(s.AirTemp, 1), TrackTemp = R(s.TrackTemp, 1), Rain = R(s.Rain * 100, 0),
@@ -513,7 +514,7 @@ namespace EnduranceManager.SimHub
             for (int i = 0; i < 4; i++)
             {
                 var w = s.Wheels[i];
-                view.Compound[i] = i < 2 ? s.FrontCompound : (string.IsNullOrEmpty(s.RearCompound) ? s.FrontCompound : s.RearCompound);
+                view.Compound[i] = s.WheelCompounds != null ? s.WheelCompounds[i] : LmuApi.AxleCompound(s, i);
                 view.Pressure[i] = R(w.Pressure, 1);
                 view.TyreTemp[i] = R(w.Temp, 0);
                 view.TyreLeft[i] = R(w.Wear * 100, 1);

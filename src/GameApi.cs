@@ -39,6 +39,8 @@ namespace EnduranceManager.SimHub
         }
         // Once per session: forecast, session settings, car and track, tyres (optimal temperatures, inventory).
         public volatile JObject Weather, Settings, Loading, Tyres;
+        volatile Tuple<string, JObject> tyreReading;
+        public JObject TyresFor(string key) { var reading = tyreReading; return reading != null && reading.Item1 == key ? reading.Item2 : null; }
         // The setup screen (about 45 KB), once per session with the car standing in the pits or the garage.
         public volatile JObject Setup;
         string setupKey;
@@ -111,6 +113,7 @@ namespace EnduranceManager.SimHub
         {
             State = Estimate = Condition = Info = null;
             freshCondition = null;
+            tyreReading = null; Tyres = null; staticAt = DateTime.MinValue;
             stateOk = estimateOk = conditionOk = infoOk = DateTime.MinValue;
         }
 
@@ -122,7 +125,7 @@ namespace EnduranceManager.SimHub
 
         // Once a second while driving: what is due, one read after the other. standing: the car stands in the pits, the
         // setup screen can be read. Never throws: it runs on a pool thread.
-        public void Read(bool standing = false)
+        public void Read(bool standing = false, string carKey = null)
         {
             if (System.Threading.Interlocked.Exchange(ref busy, 1) == 1) return;
             try
@@ -147,17 +150,18 @@ namespace EnduranceManager.SimHub
                     Info = Fresh(Get("rest/watch/sessionInfo"), Info, ref infoOk, now);
                 }
                 // A new session, or what failed, again 30 s later: the answers that do not change during it.
-                string key = Info != null ? (string)Info["session"] + "|" + (string)Info["trackName"] : null;
+                string key = Info != null ? (string)Info["session"] + "|" + (string)Info["trackName"] + "|" + carKey : null;
                 bool missing = Weather == null || Settings == null || Loading == null || Tyres == null;
                 if (key != null && (key != sessionKey || (missing && now - staticAt >= TimeSpan.FromSeconds(30))))
                 {
-                    if (key != sessionKey) Weather = Settings = Loading = Tyres = null;
+                    if (key != sessionKey) { tyreReading = null; Weather = Settings = Loading = Tyres = null; }
                     sessionKey = key;
                     staticAt = now;
                     Weather = Weather ?? Get("rest/sessions/weather");
                     Settings = Settings ?? Get("rest/sessions");
                     Loading = Loading ?? Get("navigation/GetLoadingScreen");
                     Tyres = Tyres ?? Get("rest/garage/UIScreen/TireManagement");
+                    if (Tyres != null && carKey != null) tyreReading = Tuple.Create(carKey, Tyres);
                 }
                 if (standing && key != null && key != setupKey)
                 {

@@ -213,9 +213,32 @@ namespace EnduranceManager.SimHub.Replay
             return ok;
         }
 
+        static bool MixedTyreCatalogue()
+        {
+            string[] names = { "Soft", "Medium", "Hard", "Wet" };
+            string[] corners = { "FL TIRE:", "FR TIRE:", "RL TIRE:", "RR TIRE:" };
+            var menu = new JArray(corners.Select(name => new JObject { ["name"] = name, ["settings"] = new JArray(names.Select(n => new JObject { ["type"] = n, ["isUsed"] = false })) }));
+            var options = new JArray(corners.Select(_ => new JArray(Enumerable.Range(0,4).Select(i => new JObject { ["index"] = i, ["compoundIndex"] = 10 + i, ["isUsed"] = false }))));
+            var answer = new JObject { ["pitMenu"] = new JObject { ["pitMenu"] = menu.ToString() }, ["tireInvGarageOptions"] = new JObject { ["tireOptions"] = options } };
+            var api = new LmuApi();
+            var sample = new Sample { Car = "Test", Vehicle = "Test #1", Track = "Test", Session = 10, FrontCompound = "Medium", RearCompound = "Hard", Wheels = Enumerable.Range(0,4).Select(i => new Wheel { CompoundIndex = 10+i }).ToArray() };
+            var key = LmuApi.TyreKey(sample);
+            bool ok = api.WheelCompounds(sample).All(x => x == null);
+            api.RememberTyreCatalogue(key, answer);
+            ok &= api.WheelCompounds(sample).SequenceEqual(names);
+            sample.Wheels[1].CompoundIndex = 99;
+            ok &= api.WheelCompounds(sample)[1] == null;
+            sample.Wheels[2].Off = true;
+            ok &= api.WheelCompounds(sample)[2] == null;
+            sample.Car = "Another car";
+            ok &= api.WheelCompounds(sample).All(x => x == null);
+            Console.WriteLine(ok ? "OK gommes montées mixtes par indice et voiture" : "ÉCHEC gommes montées mixtes");
+            return ok;
+        }
+
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & BlackBoxReferenceChecks.Run() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitCaptureChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run() & MigrationChecks.Run() & IndependenceChecks.Run() & LmuGuardChecks.Run();
+            bool allOk = MixedTyreCatalogue() & CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & BlackBoxReferenceChecks.Run() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitCaptureChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run() & MigrationChecks.Run() & IndependenceChecks.Run() & LmuGuardChecks.Run();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);

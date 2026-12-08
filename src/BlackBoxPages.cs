@@ -645,7 +645,7 @@ namespace EnduranceManager.SimHub
             switch (what)
             {
                 case "Usure": return w.Off ? "—" : Math.Round(w.Wear * 100).ToString("0", Inv) + "%";
-                case "Gomme": string c = i < 2 ? s.FrontCompound : s.RearCompound; return w.Off || string.IsNullOrEmpty(c) ? "" : c.Substring(0, 1).ToUpperInvariant();
+                case "Gomme": string c = s.WheelCompounds != null ? s.WheelCompounds[i] : LmuApi.AxleCompound(s, i); return w.Off || string.IsNullOrEmpty(c) ? "" : c.Substring(0, 1).ToUpperInvariant();
                 case "Pression": return w.Off ? "-" : w.Pressure.ToString("0.0", Inv) + "kPa";
                 // Nathan's captures (23/11): the carcass read 2 °C under the game, the inner layer 3 °C over it; the tread's
                 // three temperatures in between: their mean, to check.
@@ -658,8 +658,8 @@ namespace EnduranceManager.SimHub
                 // The compound's colour, as the game's circles (Nathan's capture): soft white, medium yellow, hard red, wet
                 // light blue.
                 case "GommeCouleur":
-                    string g = ((i < 2 ? s.FrontCompound : s.RearCompound) ?? "").ToLowerInvariant();
-                    return g.StartsWith("s") ? "#FFFFFFFF" : g.StartsWith("h") ? "#FFE4002B" : g.StartsWith("w") || g.StartsWith("r") ? "#FF3EC6E8" : g.StartsWith("i") ? "#FF1FA046" : "#FFFFD400";
+                    string g = ((s.WheelCompounds != null ? s.WheelCompounds[i] : LmuApi.AxleCompound(s, i)) ?? "").ToLowerInvariant();
+                    return g.StartsWith("s") ? "#FFFFFFFF" : g.StartsWith("h") ? "#FFE4002B" : g.StartsWith("w") || g.StartsWith("r") ? "#FF3EC6E8" : g.StartsWith("i") ? "#FF1FA046" : g.StartsWith("m") ? "#FFFFD400" : "#FF9DAEC2";
                 case "Frein": return w.Brake.ToString("0.0", Inv) + "°C";
                 case "Etat": return state;
                 // The ring: white, red when the tyre is gone (worn out, flat or lost).
