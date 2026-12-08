@@ -159,16 +159,6 @@ namespace EnduranceManager.SimHub
                 dev = !s.Report ? "Module coupé : rien n'est noté." : "Journal en cours, écrit à la fin de chaque séance." + (files > 0 ? $" {files} fichier{(files > 1 ? "s" : "")} en attente." : "") + (Report.LastSent is string at ? $" Dernier envoi à {at}." : ""),
                 recording = Tape.Recording,
                 record = Tape.Status,
-#if EM_DEV
-                pitEnabled = s.PitCollect,
-                pitProgress = query.Contains("pit=1") ? PitCapture.Progress : null,
-                pitLayouts = query.Contains("pit=1") ? PitCapture.LayoutProgress : null,
-                pitCalibration = query.Contains("pit=1") ? PitCalibration.State : null,
-                pitReferences = query.Contains("pit=1") ? PitReferenceCatalog.All : null,
-                pitAliases = query.Contains("pit=1") ? PitCapture.ResolveAliases(s.PitAliases) : null,
-                pitRecording = PitCapture.Recording,
-                pitRecord = query.Contains("pit=1") ? PitCapture.Status : null,
-#endif
                 profiles,
             };
             Perf.End("8q · assemblage de la réponse (états des modules, mise à jour, mur)", perfAnswer);
@@ -350,26 +340,6 @@ namespace EnduranceManager.SimHub
                         }
                     case "folder": System.IO.Directory.CreateDirectory(Report.Folder); Process.Start(new ProcessStartInfo(Report.Folder) { UseShellExecute = true }); return Ok();
                     case "record": plugin.SetRecording(on); return Ok();
-#if EM_DEV
-                    case "pitAnalyze":
-                    {
-                        bool ok=PitCalibration.Start((string)a["key"],()=>plugin.GameState=="track"||PitCapture.Recording,out string message);
-                        return new {ok,message};
-                    }
-                    case "pitRetain":
-                    {
-                        if(plugin.GameState=="track"||PitCapture.Recording)return new {ok=false,message="Quitter la piste avant de retenir une proposition."};
-                        bool ok=PitCalibration.Retain((string)a["key"],out string message);
-                        return new {ok,message};
-                    }
-                    case "pitAnalysisFolder":
-                        System.IO.Directory.CreateDirectory(PitCalibration.Folder);
-                        Process.Start(new ProcessStartInfo(PitCalibration.Folder){UseShellExecute=true});return Ok();
-                    case "pitAlias":
-                        plugin.SavePitAlias((string)a["key"],(string)a["id"]); return Ok("Association de référence enregistrée.");
-                    case "pitrecord": plugin.SetModule(x => x.PitCollect = on); if (!on) PitCapture.Suspend(); return Ok(on ? "Collecte automatique activée." : "Collecte désactivée.");
-                    case "pitfolder": System.IO.Directory.CreateDirectory(PitCapture.Folder); Process.Start(new ProcessStartInfo(PitCapture.Folder) { UseShellExecute = true }); return Ok();
-#endif
                     case "guideDone": plugin.SetModule(x => x.GuideDone = true); return Ok();
                     case "guideLater": guideLater = true; return Ok();
                     case "setup": return Mark((string)a["key"], on);

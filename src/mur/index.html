@@ -684,7 +684,7 @@ const sectorBands=[];for(let i=0;i<6;i++){const el=document.createElement('div')
 const wrap=(x,l)=>((x+l/2)%l+l)%l-l/2, mod=(x,l)=>((x%l)+l)%l;
 function clearTraffic(){set('classLanes','');$('pitUnmapped').hidden=true;for(const x of trafficNodes.values())x.el.remove();trafficNodes.clear();for(const x of markerNodes.values())x.remove();markerNodes.clear();histories.clear();traffic=null;lastEt=null;boundaries=[];hazards=[];ownSamples=[];playEt=null;frameAt=0;sectorSamples.clear();sectorEdges[2].length=sectorEdges[3].length=0;for(const el of sectorBands)el.hidden=true;$('currentSector').hidden=true;for(const id of ['pitRoad0','pitRoad1'])$(id).hidden=true;inputHistory=[];$('yellowNotice').textContent='';$('yellowBand').hidden=true;}
 // Positions absolues rendues sur la même horloge de jeu. Aucun saut au bouclage.
-function appendSample(samples,et,d,pit,state=null,spatialEntry=false,display=null,spatialRoute=false){samples.push({et,d:Number.isFinite(display)?display:d,rawD:d,pit:!!pit,state:Number.isInteger(state)&&state>=0&&state<=4?state:null,spatialEntry:spatialEntry===true,spatialRoute:spatialRoute===true});while(samples.length>2&&et-samples[0].et>1.5)samples.shift();}
+function appendSample(samples,et,d,pit,state=null,_unused=false,display=null,spatialRoute=false){samples.push({et,d:Number.isFinite(display)?display:d,rawD:d,pit:!!pit,state:Number.isInteger(state)&&state>=0&&state<=4?state:null,spatialRoute:spatialRoute===true});while(samples.length>2&&et-samples[0].et>1.5)samples.shift();}
 const rawSample=s=>s&&s.rawD!==s.d?{...s,d:s.rawD}:s;
 function sampleAt(samples,t,l,extrapolate=false){
  if(!samples.length)return null;
@@ -757,10 +757,13 @@ function renderPitRoad(l,ownDist,extent,px,pit=pitSpan(l)){
  for(let i=0;i<2;i++){const el=$('pitRoad'+i),part=parts[i];if(el.hidden===!!part)el.hidden=!part;if(part){el.style.left=px(part[0]).toFixed(2)+'px';el.style.width=Math.max(1,px(part[1])-px(part[0])).toFixed(2)+'px';}}
  for(let i=0;i<2;i++){const el=$('pitRoad'+i);el.classList.toggle('official',!!pit?.official);el.classList.toggle('provisional',!!pit?.provisional);}
  const spatialStatus=traffic?.spatialStatus;
- $('pitUnmapped').textContent=pit?.spatial?'STANDS · GÉOMÉTRIE SPATIALE DEV · NON VALIDÉE':spatialStatus?('STANDS · DEV · '+(spatialStatus==='unavailable'?'CARTE NON EXPLOITABLE · SECOURS':spatialStatus==='learning'?'2 PASSAGES CONCORDANTS REQUIS':spatialStatus==='active'?'CANDIDAT EN COURS':'CARTE EN COURS')):pit?.preview?('STANDS · IMOLA DEV · '+(traffic?.entrySpatial==='active'?'ENTRÉE SPATIALE ACTIVE':traffic?.entrySpatial==='unavailable'?'CARTE NON CONFORME / INDISPONIBLE':'CARTE EN COURS')):'STANDS · MESURE EN COURS';
- $('pitUnmapped').hidden=!!pit&&!pit.preview&&!spatialStatus;
+ // Carte LMU (DEV) : bretelles tirées de la carte ; tant que les deux lignes du limiteur ne sont pas vues deux fois,
+ // la zone limitée est estimée et ses traits sont en pointillés.
+ const label=pit?.spatial?(pit.limitEstimate?'STANDS · CARTE LMU · LIMITEUR EN APPRENTISSAGE':''):spatialStatus==='learning'?'STANDS · CALAGE SUR LA CARTE LMU':spatialStatus==='unavailable'?'STANDS · CARTE LMU INDISPONIBLE':spatialStatus==='loading'?'STANDS · LECTURE DE LA CARTE LMU':!pit?'STANDS · MESURE EN COURS':'';
+ if($('pitUnmapped').textContent!==label)$('pitUnmapped').textContent=label;
+ $('pitUnmapped').hidden=!label;
  const lanes=[];if(pit){const start=wrap(pit.entry-ownDist,l)-S;for(const shift of [-l,0,l]){const a=start+shift,b=a+pit.span+S+E;if(b>-extent&&a<extent)lanes.push({xa:px(a),xl0:px(a+S),xl1:px(a+S+pit.span),xb:px(b)});}}
- return drawPitLane(lanes,!!pit?.provisional);
+ return drawPitLane(lanes,!!pit?.provisional||!!pit?.limitEstimate);
 }
 // Voie des stands (validée le 01/12/2026) : bretelles de largeur constante qui sortent de la piste et y reviennent,
 // zone limitée bordée d'un trait blanc fin entre deux traits droits (le jaune faisait drapeau jaune). Longueurs à l'échelle du circuit : la voie (entrée -> sortie)
@@ -825,10 +828,10 @@ function pitPathAt(o,absolute,l,pit,t){
  if(off < -startSlip || off > end+endSlip)return {path:false,pit:false};
  const nearFuture=n&&continuousPitSample(s,n,l)&&n.et-t<=.5;
  const spatial=pit.spatial===true&&(s.spatialRoute||nearFuture&&n.spatialRoute);
- const confirmedEntry=s.pit||s.state===2||nearFuture&&(n.pit||n.state===2)||pit.preview&&(s.spatialEntry||nearFuture&&n.spatialEntry)||spatial;
+ const confirmedEntry=s.pit||s.state===2||nearFuture&&(n.pit||n.state===2)||spatial;
  if(off<0)return {path:!!confirmedEntry,pit:s.pit};
  // Within the limiter: a genuine entry/stop/exit state or a confirmed pit flag.
- if(off<=end)return {path:!!(s.pit||s.state===2||s.state===3||s.state===4||pit.preview&&s.spatialEntry||spatial),pit:s.pit};
+ if(off<=end)return {path:!!(s.pit||s.state===2||s.state===3||s.state===4||spatial),pit:s.pit};
  // On the exit slip, retain a coherent observed exit even after mInPits is cleared.
  // The spatial gate follows the circuit's drawn slip, not a fixed number of metres/seconds.
  const e=o.pitExit,exitOffset=e?pitOffset(e.d,pit,l)-end:Infinity;
@@ -934,12 +937,12 @@ if(!Number.isFinite(f.et)||lastEt!=null&&f.et<=lastEt)return;trafficAt=performan
 appendSample(ownSamples,f.et,f.dist,false,null,false,f.displayDist);if(playEt==null)playEt=f.et-RENDER_DELAY;lastEt=f.et;traffic=f;
 if(last?.vue&&fastRelative(last.vue)&&view==='race')renderRelative(f.relative);
 const l=f.length, meta=new Map((last?.vue?.FullStanding||[]).map(r=>[String(r.Id),r])), seenIds=new Set(), now=performance.now(), candidates=[], ownClass=classGroup(last?.vue?.Class||[...meta.values()].find(x=>x.Us)?.ClassName), fastest=classLayout(last?.vue)[0];
-for(const [id,d,pit,yellow,sector,gameSpeed,pitState,spatialEntry,displayDist,spatialRoute] of f.cars||[]){
+for(const [id,d,pit,yellow,sector,gameSpeed,pitState,,displayDist,spatialRoute] of f.cars||[]){
 if(!Number.isFinite(d))continue;const sid=String(id),r=meta.get(sid);observeSector(sid,f.et,d,pit,sector,l);if(!r&&id!==f.me)continue;seenIds.add(sid);
 const own=id===f.me,target=own?0:wrap(d-f.dist,l);
 let o=trafficNodes.get(sid);
 if(!o){const el=document.createElement('div');el.className='trafficItem';el.dataset.id=sid;el.innerHTML='<span class="tag"></span><span class="distance"></span>';$('lane').append(el);o={el,tag:el.firstChild,distanceEl:el.lastChild,samples:[],own,pit,id};trafficNodes.set(sid,o);}
-const prior=o.samples[o.samples.length-1];appendSample(o.samples,f.et,d,pit,pitState,spatialEntry,displayDist,spatialRoute);const newest=o.samples[o.samples.length-1];observePitEdge(rawSample(prior),rawSample(newest),l);rememberPitExit(o,rawSample(prior),rawSample(newest),l);
+const prior=o.samples[o.samples.length-1];appendSample(o.samples,f.et,d,pit,pitState,false,displayDist,spatialRoute);const newest=o.samples[o.samples.length-1];observePitEdge(rawSample(prior),rawSample(newest),l);rememberPitExit(o,rawSample(prior),rawSample(newest),l);
 o.own=own;o.pit=!!pit;o.category=classGroup(r?.ClassName|| (own?last?.vue?.Class:null));const position=String(r?.Pos??(own?last?.vue?.Place:null)??"").match(/^P?\s*(\d+)$/i)?.[1];o.other=!own&&o.category!==ownClass;o.leader=o.other&&o.category===fastest&&position==="1";const color=css(r?.ClassColor||(own?[...meta.values()].find(x=>x.Us)?.ClassColor:null)),tag=o.other?(o.leader?"1":""):(pit?"P ":"")+(position||"—");
 if(o.color!==color){o.color=color;o.el.style.setProperty('--cat',color);}if(o.tag.textContent!==tag)o.tag.textContent=tag;o.tagWidth=o.other?(o.leader?26:20):own?26:pit?Math.max(28,10+tag.length*8):23;
 let history=histories.get(sid)||[];history.push([f.et,d]);while(history.length>1&&f.et-history[0][0]>1.4)history.shift();histories.set(sid,history);

@@ -70,8 +70,6 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - name: Vérifier l’extraction hors ligne des captures
-        run: python3 tests/pit-capture-evidence.py --self-test
       - name: Outils du test navigateur (hors dépôt)
         run: |
           mkdir -p "$RUNNER_TEMP/outils" && cd "$RUNNER_TEMP/outils"
@@ -448,8 +446,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $public = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Resolve-Path 'zip/EnduranceManager.SimHub.dll').Path))
           $dev = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Resolve-Path 'dev-build/EnduranceManager.SimHub.dll').Path))
-          if ($public.GetType('EnduranceManager.SimHub.PitCapture') -or $public.GetType('EnduranceManager.SimHub.GuidedBenchmark') -or $public.GetType('EnduranceManager.SimHub.PitCalibration')) { throw 'Outils DEV présents dans PUBLIC' }
-          if (-not $dev.GetType('EnduranceManager.SimHub.PitCapture') -or -not $dev.GetType('EnduranceManager.SimHub.GuidedBenchmark')) { throw 'Outils absents de DEV' }
+          if ($public.GetType('EnduranceManager.SimHub.PitSpatialRoute') -or $public.GetType('EnduranceManager.SimHub.GuidedBenchmark')) { throw 'Outils DEV présents dans PUBLIC' }
+          if (-not $dev.GetType('EnduranceManager.SimHub.PitSpatialRoute') -or -not $dev.GetType('EnduranceManager.SimHub.GuidedBenchmark')) { throw 'Outils absents de DEV' }
           if ($dev.GetType('EnduranceManager.SimHub.BuildEdition').GetField('Name').GetRawConstantValue() -ne 'DEV') { throw 'Édition DEV incorrecte' }
           if ($public.GetName().Name -ne $dev.GetName().Name) { throw 'Identité SimHub modifiée' }
           $version = '${{ steps.zip.outputs.version }}'

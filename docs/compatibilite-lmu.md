@@ -11,7 +11,7 @@ copie (`buffer`), lue par `LmuMemory.Read`, sert à tout ; aucun module n'ouvre 
 | Donnée | Lecteur | Consommateurs |
 | --- | --- | --- |
 | Voiture du joueur (`Sample`) | `LmuMemory.Read` | Télémétrie, relais, profils, Stream Deck, mémo (`Recorder`), bilan |
-| Copie entière | `Computed`, `Course`, `BlackBoxPages`, `LiveShare`, `PitCapture` (DEV), `DeckPitScoring` | Stands, chiffres de course, relatif, murs, partage, collecte |
+| Copie entière | `Computed`, `Course`, `BlackBoxPages`, `LiveShare`, `DeckPitScoring` | Stands, chiffres de course, relatif, murs, partage |
 | API 6397, lecture | `GameApi`, `LmuApi`, `LiveShare`, `PitMenu`, `ApiSamples` | Arrêt, météo, réglage, numéros, menu des stands |
 | API 6397, écriture | `LmuTransport`, `Profiles`, `BlackBox`, `LmuOptionsClient` | Commandes : indépendantes de la mémoire |
 | WebSocket 6398 | `Standings` | Pénalités, niveaux du plateau |

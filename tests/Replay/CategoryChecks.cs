@@ -34,8 +34,6 @@ namespace EnduranceManager.SimHub.Replay
                 && CarCapabilities.SameCategory("Mystery", "mystery ") && !CarCapabilities.SameCategory("Mystery", "Other") && !CarCapabilities.SameCategory("Mystery", "Hyper"), "même catégorie");
             // Badge: unknown classes keep the neutral grey; known badges unchanged.
             Is(BlackBoxPages.Badge("Hyper").badge == "HY" && BlackBoxPages.Badge("LMGT3").badge == "GT3" && BlackBoxPages.Badge("Innovative").color == "#FF8A909C", "badges");
-            // Pit passages: the four collection families unchanged, another class is not counted (no fifth family).
-            Is(PitCapture.PassageCounter.Family("Innovative") == -1 && PitCapture.PassageCounter.Family("LMGT3") == 3, "familles de la collecte");
             errors += Traffic() ? 0 : 1;
             return errors == 0;
         }

@@ -4,7 +4,6 @@ using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -66,35 +65,6 @@ namespace EnduranceManager.SimHub
         public static void Load()
         {
             try { if(File.Exists(FilePath))Replace(JsonConvert.DeserializeObject<Snapshot>(File.ReadAllText(FilePath))); } catch (Exception failure) { Report.Error("PitCatalog.Load", failure); }
-        }
-        // Only files created with a single, explicit layout in their header qualify.
-        // Old/malformed/mixed captures are deliberately retained for manual audit.
-        public static int CleanupValidated(string folder)
-        {
-            int removed=0;
-            if(!Directory.Exists(folder))return 0;
-            foreach(string path in Directory.EnumerateFiles(folder,"stands-*.jsonl.gz"))
-            {
-                try
-                {
-                    bool discard=false;
-                    using(var input=File.OpenRead(path))
-                    using(var gzip=new GZipStream(input,CompressionMode.Decompress))
-                    using(var reader=new StreamReader(gzip))
-                    {
-                        string line=reader.ReadLine();
-                        if(line==null||line.Length>8192)continue;
-                        var h=JObject.Parse(line);
-                        string track=(string)h["track"];
-                        double? length=(double?)h["length"];
-                        discard=(string)h["kind"]=="header"&&(int?)h["format"]==1&&(bool?)h["singleLayout"]==true
-                            &&!string.IsNullOrWhiteSpace(track)&&length.HasValue&&Finite(length.Value)&&Get(track,length.Value)!=null;
-                    }
-                    if(discard){File.Delete(path);removed++;}
-                }
-                catch { } // active files, malformed files, access denied: retain
-            }
-            return removed;
         }
     }
 }

@@ -1,5 +1,7 @@
 # Géométrie spatiale commune — essai DEV 0.5
 
+> **Retiré le 08/12/2026** : méthode remplacée par [stands-carte-lmu.md](stands-carte-lmu.md). Document gardé pour l’historique.
+
 ## Périmètre
 
 Mur pilote uniquement. Le code est indépendant des noms de circuit et s'applique à toutes les variantes disponibles si la carte native type 0/type 1 permet d'identifier une séparation et une jonction. Le catalogue publié est inchangé et reste le secours. Dans cette seule compilation DEV, un candidat peut temporairement remplacer l'affichage même sur un tracé déjà calibré afin de tester toutes les variantes. La méthode Imola existante est conservée pendant la phase d'observation. Aucun changement de la mémoire, des calculs de course, de la collecte existante ou du site.

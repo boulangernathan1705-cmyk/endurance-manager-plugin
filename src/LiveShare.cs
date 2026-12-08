@@ -427,11 +427,8 @@ namespace EnduranceManager.SimHub
             if(experimental&&(!cached&&(cache.Spatial==null||!cache.Spatial.Matches(s.Track,length,s.Session)||et<cache.Et)))
                 cache.Spatial=new PitSpatialRoute(s.Track,length,s.Session);
             var route=experimental&&!cached?cache.Spatial.GetOrLoad():null;
-            var spatialGeometry=experimental?(cached?cache.SpatialGeometry:route?.Result):null;
-            var learning=route!=null&&spatialGeometry==null;
-            var seen=learning?new HashSet<int>():null;
+            var seen=route!=null?new HashSet<int>():null;
             double? displayOwn=experimental&&cached?cache.DisplayOwn:null;
-            var entryMap=!cached&&spatialGeometry==null&&PitPreview.Matches(s.Track,length)&&PitCatalog.Get(s.Track,length)==null?PitEntrySpatial.GetOrLoad():null;
 #endif
             if(!cached)for (int i = 0; i < count; i++)
             {
@@ -446,19 +443,15 @@ namespace EnduranceManager.SimHub
                 double vx = F64(b, at + 288), vy = F64(b, at + 296), vz = F64(b, at + 304), v = Math.Sqrt(vx * vx + vy * vy + vz * vz) * 3.6;
                 int id = I32(b, at);
 #if EM_DEV
-                bool spatialEntry=false;
                 double display=d;
                 bool spatialRoute=false;
                 if(route!=null)
                 {
-                    double x=F64(b,at+264),y=F64(b,at+272),z=F64(b,at+280);
-                    if(learning){seen.Add(id);route.Observe(id,et,d,x,y,z,b[at+198]!=0);}
-                    if(spatialGeometry!=null)spatialRoute=route.TryProject(x,y,z,d,out display);
-                }
-                if(entryMap!=null && b[at+457]!=4 && d>=PitPreview.Separation-150 && d<=PitPreview.Entry+45)
-                {
-                    if(entryMap.TryProject(F64(b,at+264),F64(b,at+272),F64(b,at+280),d,out double corrected))
-                    { d=corrected; spatialEntry=true; }
+                    // Map of LMU (PitMap.cs): every car seen places the map on the lap and shows the limiter lines;
+                    // a car on the pit line is drawn from its real place on it.
+                    double x=F64(b,at+264),y=F64(b,at+272),z=F64(b,at+280);bool inPits=b[at+198]!=0;
+                    seen.Add(id);route.Observe(id,et,d,x,y,z,inPits);
+                    spatialRoute=route.TryProject(x,y,z,d,out display,inPits);
                 }
 #endif
                 if (id == s.Id) own = d;
@@ -469,13 +462,13 @@ namespace EnduranceManager.SimHub
                 // Append it to the local wall only; the existing six fields retain their indices.
 #if EM_DEV
                 if(spatialRoute) cars.Add(new object[] { id, R(d, 1), b[at + 198] != 0, b[at + 505] == 1, (sbyte)b[at + 102], double.IsNaN(v) || double.IsInfinity(v) ? (double?)null : R(v, 1), b[at + 457], false, R(display,1), true });
-                else if(spatialEntry) cars.Add(new object[] { id, R(d, 1), b[at + 198] != 0, b[at + 505] == 1, (sbyte)b[at + 102], double.IsNaN(v) || double.IsInfinity(v) ? (double?)null : R(v, 1), b[at + 457], true });
                 else
 #endif
                 cars.Add(new object[] { id, R(d, 1), b[at + 198] != 0, b[at + 505] == 1, (sbyte)b[at + 102], double.IsNaN(v) || double.IsInfinity(v) ? (double?)null : R(v, 1), b[at + 457] });
             }
  #if EM_DEV
-            if(learning)route.Retain(seen);
+            if(route!=null)route.Retain(seen);
+            var spatialGeometry=experimental?(cached?cache.SpatialGeometry:route?.Result):null;
             if(!cached&&cache!=null){cache.SpatialGeometry=spatialGeometry;cache.DisplayOwn=displayOwn;}
 #endif
             // Positions come from the scoring block (5 Hz): they carry its clock mCurrentET, never the 100 Hz telemetry
@@ -484,7 +477,6 @@ namespace EnduranceManager.SimHub
             if(!cached && cache!=null){cache.Track=s.Track;cache.Session=s.Session;cache.Player=s.Id;cache.Length=length;cache.Et=et;cache.Entry=pitEntry;cache.Own=own;cache.Cars=cars;cache.Pit=pit;}
             return new { track = s.Track, session = s.Session, et = R(et, 3), length, me = s.Id, dist = R(own ?? s.LapDist, 1), pit,
 #if EM_DEV
-                entrySpatial = PitPreview.Matches(s.Track,length)&&PitCatalog.Get(s.Track,length)==null?PitEntrySpatial.Status:null,
                 spatialPit=spatialGeometry, spatialStatus=experimental?cache.Spatial?.Status:null, displayDist=displayOwn.HasValue?R(displayOwn.Value,1):(double?)null,
 #endif
                 yellow = s.UnderYellow == 1, sectors = s.SectorFlags, cars, relative, inputs = new[] { R(s.Throttle * 100, 1), R(s.BrakePedal * 100, 1), R(s.Steer * 100, 1), R(s.Speed, 1) } };

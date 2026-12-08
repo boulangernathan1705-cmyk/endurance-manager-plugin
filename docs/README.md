@@ -13,7 +13,7 @@
 | [identite-em.md](identite-em.md) | Noms Endurance Manager / EM, migration unique des anciens noms, retour arrière, essais manuels |
 | [reglages-voiture.md](reglages-voiture.md) | Module Réglages voiture en course (profils de black box) et Black box sur boutons (moteur de commandes) |
 | [pit-wall-foundation.md](pit-wall-foundation.md) | Référence V9.1, registre des données, laboratoire visuel et validation des murs |
-| [collecte-stands.md](collecte-stands.md) | Capture locale et plan de calibration communautaire des bretelles |
+| [stands-carte-lmu.md](stands-carte-lmu.md) | Stands du mur pilote par la carte LMU (bretelles, calage, limiteur appris) ; remplace la collecte |
 | [mur-des-stands.md](mur-des-stands.md) | Le mur des stands : dans SimHub (solo) et sur le site (équipage) |
 | [lien-avec-le-site.md](lien-avec-le-site.md) | Ce que le plugin échange avec le site : code de liaison, routes, formats, mise à jour |
 | [tests-et-ci.md](tests-et-ci.md) | Compiler sans SimHub, façade, ApiCheck, enregistreur, rejeu, photos de l'écran |
