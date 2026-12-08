@@ -238,6 +238,36 @@ namespace EnduranceManager.SimHub.Replay
 
         // Fast dash figures: the running lap from the telemetry clock, and the pushed stream (one connection, each new
         // frame sent once as soon as it is published, nothing cut by the 5 s request deadline, null when the data go).
+        static bool EnergyStintChecks()
+        {
+            var room = new LocalRoom();
+            long at = 100000;
+            double et = 0;
+            int? Step(int laps, int pit, double? ve, double? fuel, int stops = 0, string track = "Spa")
+            {
+                var row = new JArray(Wall.Field.Select(_ => (JToken)JValue.CreateNull()));
+                void Set(string name, JToken value) { int i = Array.IndexOf(Wall.Field, name); if (i >= 0) row[i] = value; }
+                Set("id", 1); Set("laps", laps); Set("pit", pit); Set("stops", stops); Set("cls", "Hyper"); Set("place", 1);
+                var snap = new JObject { ["track"] = track, ["session"] = 10, ["et"] = et += 1, ["end"] = 3600,
+                    ["field"] = new JArray { row }, ["me"] = new JObject { ["id"] = 1, ["vehicle"] = "GR010", ["driver"] = "A",
+                    ["pit"] = pit, ["ve"] = ve, ["fuel"] = fuel, ["capacity"] = 100 } };
+                var result = room.Add(snap, at += 1000);
+                return (int?)result["ours"]?["energyStintLaps"];
+            }
+            bool ok = Step(0,0,100,80) == 0 && Step(5,0,80,65) == 5
+                && Step(5,1,79,64) == 5 && Step(6,0,78,63,1) == 6 // drive through
+                && Step(6,1,77,62,1) == 6 && Step(6,1,77,62,1) == 6 && Step(7,0,76,61,2) == 7 // stop and go
+                && Step(7,1,75,60,2) == 7 && Step(7,1,75,85,2) == 7 && Step(7,0,74,84,3) == 7 // VE car: fuel-only addition
+                && Step(7,1,73,83,3) == 7 && Step(7,1,99,83,3) == 7 && Step(8,0,98,82,4) == 0
+                && Step(9,0,94,79,4) == 1
+                && Step(10,0,null,40,1,"Monza") == null // mid-stint attachment
+                && Step(10,1,null,39,1,"Monza") == null && Step(10,1,null,80,1,"Monza") == null
+                && Step(11,0,null,79,2,"Monza") == 0 && Step(12,0,null,76,2,"Monza") == 1
+                && Step(12,2,null,90,2,"Monza") == null;
+            Console.WriteLine("Relais énergétique : " + (ok ? "OK" : "ECHEC"));
+            return ok;
+        }
+
         static bool DashFastChecks()
         {
             bool ok = LiveShare.DashLapTime(new Sample { ET = 125.5, LapStartET = 40.25, IntoLap = 80 }) == 85.25
@@ -339,7 +369,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = DashTrafficChecks() & DashFastChecks() & MixedTyreCatalogue() & CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & BlackBoxReferenceChecks.Run() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitMapChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run() & MigrationChecks.Run() & IndependenceChecks.Run() & LmuGuardChecks.Run() & CategoryChecks.Run();
+            bool allOk = EnergyStintChecks() & DashTrafficChecks() & DashFastChecks() & MixedTyreCatalogue() & CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & BlackBoxReferenceChecks.Run() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitMapChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run() & MigrationChecks.Run() & IndependenceChecks.Run() & LmuGuardChecks.Run() & CategoryChecks.Run();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);
