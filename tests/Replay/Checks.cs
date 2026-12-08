@@ -72,7 +72,14 @@ namespace EnduranceManager.SimHub.Replay
                 && EnduranceManager.SimHub.Wall.OpponentLevel(.8, null, null, out _, livePercent: true) == .8
                 && EnduranceManager.SimHub.Wall.OpponentLevel(null, .8, null, out _) == 80
                 && EnduranceManager.SimHub.Wall.Percentages(new double?[] { .8, 45, null }) && !EnduranceManager.SimHub.Wall.Percentages(new double?[] { .8, .45, 1 })
-                && EnduranceManager.SimHub.Wall.SuspensionFraction(.296) == .296 && EnduranceManager.SimHub.Wall.SuspensionFraction(2) == null && EnduranceManager.SimHub.Wall.SuspensionFraction(null) == null;
+                && EnduranceManager.SimHub.Wall.SuspensionFraction(.296) == .296 && EnduranceManager.SimHub.Wall.SuspensionFraction(2) == null && EnduranceManager.SimHub.Wall.SuspensionFraction(null) == null
+                && EnduranceManager.SimHub.Wall.DentLevel(null) == -1 && EnduranceManager.SimHub.Wall.DentLevel(255) == -1
+                && EnduranceManager.SimHub.Wall.DentLevel(1.5) == -1 && EnduranceManager.SimHub.Wall.DentLevel(0) == 0
+                && EnduranceManager.SimHub.Wall.DentLevel(1) == 1 && EnduranceManager.SimHub.Wall.DentLevel(2) == 2
+                && !GameApi.ConditionRefreshDue(TimeSpan.FromMilliseconds(999), true)
+                && GameApi.ConditionRefreshDue(TimeSpan.FromSeconds(1), true)
+                && !GameApi.ConditionRefreshDue(TimeSpan.FromSeconds(4), false)
+                && GameApi.ConditionRefreshDue(TimeSpan.FromSeconds(5), false);
             // Stands gardés d'une séance à l'autre : relus depuis le fichier, refusés quand ils sortent du tour.
             string pits = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "em-stands-" + Guid.NewGuid().ToString("N") + ".json");
             EnduranceManager.SimHub.PitMemory.FileOverride = pits;
