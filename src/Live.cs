@@ -374,6 +374,46 @@ namespace EnduranceManager.SimHub
             }
             return rest + Math.Max(0, Math.Ceiling((untilFlag - rest * ourPace.Value) / ourPace.Value - 1e-9));
         }
+        // Pit Window B2: five candidate entry laps ending at the last reachable entry.
+        // Each candidate preserves the current minimum stop count, with remaining stints balanced by distance.
+        // Targets are levels AFTER service (not additions); reserve stays inside the calculation.
+        internal sealed class PitOption
+        {
+            public int lap;
+            public double? veTarget, fuelTarget, veAdd, fuelAdd;
+            public bool feasible;
+        }
+        internal static PitOption[] PitOptions(int lap, double position, double length, double? entry,
+            double? remaining, int? stops, double? safeRange, double? fuel, double? capacity,
+            double? fuelUse, bool hasVe, double? ve, double? veUse)
+        {
+            int? end = LastEntry(lap,position,length,entry,safeRange);
+            if (!end.HasValue || !(remaining > 0 && remaining < 10000 && stops > 0 && stops < 10000 &&
+                fuel >= 0 && capacity > 1 && fuel <= capacity && fuelUse > 0) ||
+                hasVe && !(ve >= 0 && ve <= 100 && veUse > 0)) return new PitOption[0];
+            int first = lap + (position > entry.Value ? 1 : 0);
+            double distance = (entry.Value-position+length)%length/length;
+            var options = new List<PitOption>();
+            for(int t=Math.Max(first,end.Value-4);t<=end.Value;t++)
+            {
+                double before = distance + t-first;
+                if (before >= remaining.Value) continue; // no stop after the projected finish
+                double after = (remaining.Value-before)/stops.Value;
+                double fAt = Math.Max(0,fuel.Value-before*fuelUse.Value);
+                double fTarget = Math.Max(fAt,after*fuelUse.Value+1);
+                double? vAt = hasVe ? (double?)Math.Max(0,ve.Value-before*veUse.Value) : null;
+                double? vTarget = hasVe ? (double?)Math.Max(vAt.Value,after*veUse.Value+2) : null;
+                bool feasible = fTarget <= capacity.Value+1e-8 && (!hasVe || vTarget <= 100+1e-8);
+                // round up to avoid suggesting an insufficient integer target
+                double? f = feasible ? (double?)Math.Min(capacity.Value,Math.Ceiling(fTarget*10-1e-8)/10) : null;
+                double? v = feasible && hasVe ? (double?)Math.Min(100,Math.Ceiling(vTarget.Value-1e-8)) : null;
+                options.Add(new PitOption {lap=t,feasible=feasible,fuelTarget=f,veTarget=v,
+                    fuelAdd=f.HasValue?Math.Max(0,f.Value-fAt):(double?)null,
+                    veAdd=v.HasValue?Math.Max(0,v.Value-vAt.Value):(double?)null});
+            }
+            return options.ToArray();
+        }
+
         // Longitudinal estimate only. A future validated pit geometry supplies the actual route to the box.
         internal static int? LastEntry(int lap, double position, double length, double? entry, double? safeRange)
         {
