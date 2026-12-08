@@ -245,8 +245,8 @@ namespace EnduranceManager.SimHub.Replay
             double et = 0;
             int? Step(int laps, int pit, double? ve, double? fuel, int stops = 0, string track = "Spa")
             {
-                var row = new JArray(Wall.Field.Select(_ => (JToken)JValue.CreateNull()));
-                void Set(string name, JToken value) { int i = Array.IndexOf(Wall.Field, name); if (i >= 0) row[i] = value; }
+                var row = new JArray(EnduranceManager.SimHub.Wall.Field.Select(_ => (JToken)JValue.CreateNull()));
+                void Set(string name, JToken value) { int i = Array.IndexOf(EnduranceManager.SimHub.Wall.Field, name); if (i >= 0) row[i] = value; }
                 Set("id", 1); Set("laps", laps); Set("pit", pit); Set("stops", stops); Set("cls", "Hyper"); Set("place", 1);
                 var snap = new JObject { ["track"] = track, ["session"] = 10, ["et"] = et += 1, ["end"] = 3600,
                     ["field"] = new JArray { row }, ["me"] = new JObject { ["id"] = 1, ["vehicle"] = "GR010", ["driver"] = "A",
