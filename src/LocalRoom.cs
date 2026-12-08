@@ -38,25 +38,26 @@ namespace EnduranceManager.SimHub
         int? energyStartLap;
         int energyPit = -1;
         double? energyBefore, fuelBefore, energyPeak, fuelPeak;
-        bool energySeen, fuelSeen, visitKnown;
+        bool veKnown, visitKnown;
         void ResetEnergyStint()
         {
             energyStartLap = null; energyPit = -1;
             energyBefore = fuelBefore = energyPeak = fuelPeak = null;
-            energySeen = fuelSeen = visitKnown = false;
+            veKnown = visitKnown = false;
         }
         void ObserveEnergyStint(JObject me, JArray mine)
         {
-            int laps = I(mine, "laps"), pit = (int)(D(me["pit"]) ?? -1);
+            int laps = (int)(D(V(mine, "laps")) ?? -1), pit = (int)(D(me["pit"]) ?? -1);
             double? ve = D(me["ve"]), fuel = D(me["fuel"]), capacity = D(me["capacity"]);
             if (!(ve >= 0 && ve <= 100)) ve = null;
+            if (ve.HasValue) veKnown = true;
             if (!(fuel >= 0) || (capacity > 0 && fuel > capacity + 0.1)) fuel = null;
             if (pit < 0 || pit > 2 || laps < 0) { ResetEnergyStint(); return; }
             if (energyPit < 0 && laps == 0 && D(V(mine, "stops")) == 0 && pit == 0)
                 energyStartLap = 0;
             if (pit == 2) // Return to garage can change the tank without an observed stop.
             {
-                energyStartLap = null; visitKnown = false; energySeen = fuelSeen = false;
+                energyStartLap = null; visitKnown = false;
                 energyBefore = fuelBefore = energyPeak = fuelPeak = null;
             }
             else if (pit == 1)
@@ -65,11 +66,9 @@ namespace EnduranceManager.SimHub
                 {
                     visitKnown = energyPit == 0;
                     energyPeak = energyBefore; fuelPeak = fuelBefore;
-                    energySeen = energyBefore.HasValue || ve.HasValue;
-                    fuelSeen = fuelBefore.HasValue || fuel.HasValue;
                 }
-                if (ve.HasValue) { energySeen = true; energyPeak = Math.Max(energyPeak ?? ve.Value, ve.Value); }
-                if (fuel.HasValue) { fuelSeen = true; fuelPeak = Math.Max(fuelPeak ?? fuel.Value, fuel.Value); }
+                if (ve.HasValue) energyPeak = Math.Max(energyPeak ?? ve.Value, ve.Value);
+                if (fuel.HasValue) fuelPeak = Math.Max(fuelPeak ?? fuel.Value, fuel.Value);
             }
             else
             {
@@ -77,10 +76,10 @@ namespace EnduranceManager.SimHub
                 {
                     // Ignore noise (0.2 percentage points VE / 0.1 litre fuel). Use VE when observed,
                     // never let a fuel-only change reset a known VE stint.
-                    double? baseline = energySeen || ve.HasValue ? energyBefore : fuelBefore;
-                    double? peak = energySeen || ve.HasValue ? energyPeak : fuelPeak;
-                    double? after = energySeen || ve.HasValue ? ve : fuel;
-                    double tolerance = energySeen || ve.HasValue ? .2 : .1;
+                    double? baseline = veKnown ? energyBefore : fuelBefore;
+                    double? peak = veKnown ? energyPeak : fuelPeak;
+                    double? after = veKnown ? ve : fuel;
+                    double tolerance = veKnown ? .2 : .1;
                     if (visitKnown && baseline.HasValue && peak.HasValue && after.HasValue)
                     {
                         if (Math.Max(peak.Value, after.Value) - baseline.Value >= tolerance) energyStartLap = laps;
@@ -92,7 +91,6 @@ namespace EnduranceManager.SimHub
                     energyStartLap = laps == 0 ? 0 : (int?)null;
                 energyBefore = ve; fuelBefore = fuel;
                 energyPeak = fuelPeak = null;
-                energySeen = fuelSeen = false;
             }
             if (energyStartLap.HasValue && laps < energyStartLap.Value) energyStartLap = null;
             energyPit = pit;
