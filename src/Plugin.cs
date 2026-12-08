@@ -65,6 +65,7 @@ namespace EnduranceManager.SimHub
         public int? MurH { get; set; }
         // Mur des stands (Wall.cs): our car on the mur page (WallServer.cs), from this PC alone. Off by default.
         public bool Wall { get; set; } = false;
+        public bool PitCollect { get; set; } = true;
         // Black box sur boutons: the command engine run by this plugin (CommandEngine.cs). Not chosen yet: on when its DLL
         // is already in our folder (the module ran before); off for a new pilot, who turns it on. Takes effect at SimHub's next start.
         public bool? Commands { get; set; }
@@ -222,7 +223,7 @@ namespace EnduranceManager.SimHub
         volatile int deckPitScoring = -1;
         public string Status => !Settings.Enabled ? "En pause" : uploader?.Status ?? "";
         // The game is read while one module at least needs it.
-        bool Reading => (BuildEdition.Developer && dashSeen.Now) || Settings.Enabled || Settings.Share || Settings.Overlays || Settings.Wall || Settings.Profiles || Settings.CommandsOn || Settings.Displays?.Any(a => a.AutoTrack && !string.IsNullOrEmpty(a.Monitor)) == true;
+        bool Reading => (BuildEdition.Developer && (dashSeen.Now || Settings.PitCollect)) || Settings.Enabled || Settings.Share || Settings.Overlays || Settings.Wall || Settings.Profiles || Settings.CommandsOn || Settings.Displays?.Any(a => a.AutoTrack && !string.IsNullOrEmpty(a.Monitor)) == true;
         public bool CockpitOnTrack => GameState == "track" && latest is Sample s && !s.Garage;
         // The race figures for the dashs (Course.cs): no switch of their own, they run for the overlay and the mur des stands.
         public bool CourseOn => Settings.Overlays || Settings.Wall;
@@ -1015,8 +1016,14 @@ namespace EnduranceManager.SimHub
                             // snapshot, nothing sent.
                             if (BuildEdition.Developer && driving && dashSeen.Now) dashTrafficFrame = dashTrafficTracker.Update(buffer, sample);
                             else if (dashTrafficFrame != null) { dashTrafficFrame = null; dashTrafficTracker.Clear(); }
-                            if (driving && murLocal) wallTraffic = LiveShare.LocalTraffic(buffer, sample, Course.View?.PitEntryDist, BlackBoxPages.WallRelativeFast,trafficField);
-                            else if (wallTraffic != null) {wallTraffic = null;trafficField.Clear();}
+                            bool pitTrusted = Lmu.Trusted && recorder.Current?.Unverified != true;
+                            bool pitCollect = BuildEdition.Developer && Settings.PitCollect && driving && pitTrusted && LiveShare.NeedsPitCollection(buffer, sample, trafficField);
+                            if (driving && (murLocal || pitCollect))
+                            {
+                                var traffic = LiveShare.LocalTraffic(buffer, sample, Course.View?.PitEntryDist, murLocal ? BlackBoxPages.WallRelativeFast : null, trafficField, pitTrusted && Settings.PitCollect);
+                                wallTraffic = murLocal ? traffic : null;
+                            }
+                            else if (wallTraffic != null || trafficField.Cars != null) {wallTraffic = null;trafficField.Clear();}
                             if (driving && murLocal && tick % 10 == 0)
                                 try { var snap = live.LocalShared(buffer, sample, recorder, api, Computed,true,sharedFrame,Course.View); if (snap != null) { var field = standings?.FreshWallField(); if (field != null) snap["wallLiveLevels"] = field; var suspension = Game.FreshSuspension(); if (suspension != null) snap["wallSuspension"] = suspension; snap["wallRelative"] = Newtonsoft.Json.Linq.JArray.FromObject(BlackBoxPages.WallRelative()); snap["wallSettings"] = Newtonsoft.Json.Linq.JArray.FromObject(BlackBoxPages.Settings(sample, Course.View)); snap["wallMenu"] = Newtonsoft.Json.Linq.JArray.FromObject(Menu.Items); snap["wallPitEstimate"] = Course.View.EstimateTotal.HasValue ? new Newtonsoft.Json.Linq.JValue(Course.View.EstimateTotal.Value) : Newtonsoft.Json.Linq.JValue.CreateNull(); snap["wallLimitThreshold"] = sample.LimitsPerPoint > 0 && sample.LimitsPerPenalty > 0 ? new Newtonsoft.Json.Linq.JValue((double)sample.LimitsPerPenalty / sample.LimitsPerPoint) : Newtonsoft.Json.Linq.JValue.CreateNull(); var pitLaps = new Newtonsoft.Json.Linq.JObject(); var pitElapsed = new Newtonsoft.Json.Linq.JObject(); foreach (var car in (Newtonsoft.Json.Linq.JArray)snap["field"]) { int id = (int)car[0]; var pit = Computed.Pit(id); if (pit != null && pit.LastEntryLap >= 0) pitLaps[id.ToString()] = pit.LastEntryLap; if (pit != null && pit.InLane && pit.EnterET >= 0 && sample.ET >= pit.EnterET) pitElapsed[id.ToString()] = Math.Round(sample.ET - pit.EnterET,1); } snap["wallPitLaps"] = pitLaps; snap["wallPitElapsed"] = pitElapsed; wall.Local(snap, new object[] { Math.Round(sample.LapDist), Math.Round(sample.Speed, 1), Math.Round(sample.Throttle * 100), Math.Round(sample.BrakePedal * 100), Math.Round(sample.Steer * 100), sample.Gear }); } }
                                 catch (Exception e) { EnduranceManager.SimHub.Report.Error("Mur", e); }
@@ -1123,7 +1130,7 @@ namespace EnduranceManager.SimHub
             Practice.Hide();
             if (!Course.View.Empty) Course.View = new CourseView();
             BlackBoxPages?.Stale();
-            if (wallTraffic != null) { wallTraffic = null; trafficField.Clear(); }
+            if (wallTraffic != null || trafficField.Cars != null) { wallTraffic = null; trafficField.Clear(); }
             if (Settings.Wall) wall?.Pause();
             Game.Forget();
         }
