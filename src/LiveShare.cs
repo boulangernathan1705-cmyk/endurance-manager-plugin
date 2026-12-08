@@ -257,6 +257,21 @@ namespace EnduranceManager.SimHub
             return all;
         }
 
+        // Immutable, small local snapshot: no standings, strategy or wheel calculations.
+        // UTC stamp is the read time, ET is the game's own clock. Never interpolate gear or speed.
+        internal static object DashFast(Sample s)
+        {
+            bool rpmKnown = s.EngineRpmMax >= 1000 && s.EngineRpmMax <= 30000 && s.EngineRpm >= 0 && s.EngineRpm <= s.EngineRpmMax * 1.2;
+            return new {
+                at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), et = R(s.ET, 6), track = s.Track, session = s.Session, car = s.Car,
+                speed = s.Speed >= 0 && s.Speed <= 600 ? R(s.Speed, 0) : null,
+                gear = s.Gear >= -1 && s.Gear <= 12 ? (s.Gear < 0 ? "R" : s.Gear == 0 ? "N" : s.Gear.ToString(System.Globalization.CultureInfo.InvariantCulture)) : null,
+                rpm = rpmKnown ? R(s.EngineRpm, 0) : null, rpmMax = rpmKnown ? R(s.EngineRpmMax, 0) : null,
+                delta = !s.InPits && Math.Abs(s.DeltaBest) < 60 ? R(s.DeltaBest, 3) : null,
+                power = s.MotorState > 0 ? R(s.MotorTorque * s.MotorRpm * Math.PI / 30000, 1) : null
+            };
+        }
+
         // Lightweight local traffic only; no room calculations, no network sharing.
         // pitEntry: the game's official start of the pit lane (REST GetGameState.PitEntryDist), null when unknown.
         public sealed class TrafficFieldCache

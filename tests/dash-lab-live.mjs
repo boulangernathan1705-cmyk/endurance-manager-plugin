@@ -5,9 +5,10 @@ import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 const { chromium }=createRequire(import.meta.url)('playwright');
 const pageHtml=readFileSync(new URL('../src/ecran/dash-lab.html',import.meta.url));
-let fixture=null;
+let fixture=null, fastOverride=null, slowRequests=0, fastRequests=0;
 const server=createServer((req,res)=>{
- if(req.url.startsWith('/ecran/dash-vue')){res.setHeader('content-type','application/json');return res.end(JSON.stringify({vue:fixture?{...fixture,UpdatedAt:Date.now()}:null}))}
+ if(req.url.startsWith('/ecran/dash-fast')){fastRequests++;res.setHeader('content-type','application/json');return res.end(JSON.stringify(fixture?{at:Date.now(),session:fixture.SessionCode,track:fixture.Track,car:fixture.Model,speed:fixture.Speed,gear:fixture.Gear,rpm:fixture.EngineRpm,rpmMax:fixture.EngineRpmMax,delta:fixture.DashDelta,power:fixture.Dash?.motorPower,...fastOverride}:null))}
+ if(req.url.startsWith('/ecran/dash-vue')){slowRequests++;res.setHeader('content-type','application/json');return res.end(JSON.stringify({vue:fixture?{...fixture,UpdatedAt:Date.now()}:null}))}
  res.setHeader('content-type','text/html');res.end(pageHtml)
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -36,7 +37,18 @@ try{
   assert.equal(await widget('ve').count(),ve?1:0);
   assert.equal(await widget('hybrid').count(),category==='hyh'?1:0);
  }
- fixture=null;
+ // The fast path must not rebuild the speed SVG or touch slow frames. A slower response must not overwrite it.
+ await page.evaluate(()=>{window.speedNode=document.querySelector('[data-id="speed"] svg');window.tyreNode=document.querySelector('[data-id="vehicle"] svg')});
+ fastOverride={speed:263,gear:'6',rpm:8110,delta:.123};
+ await page.waitForFunction(()=>document.querySelector('[data-id="speed"]')?.textContent.includes('263'));
+ assert.match(await widget('gear').textContent(),/6/);
+ assert.match(await widget('delta').textContent(),/\+0,123/);
+ const a=fastRequests,b=slowRequests;await page.waitForTimeout(600);
+ assert.ok(fastRequests-a>8 && fastRequests-a>slowRequests-b,'fast requests more frequent than slow requests');
+ assert.match(await widget('speed').textContent(),/263/);
+ assert.equal(await page.evaluate(()=>window.speedNode===document.querySelector('[data-id="speed"] svg')&&window.tyreNode===document.querySelector('[data-id="vehicle"] svg')),true);
+ fastOverride={at:Date.now()-1000};await page.waitForFunction(()=>document.querySelector('[data-id="speed"]')?.textContent.includes('—'));
+ fastOverride=null;fixture=null;
  await page.waitForFunction(()=>document.getElementById('liveTag').textContent.includes('ATTENTE'));
  assert.match(await widget('gear').textContent(),/—/);
  assert.doesNotMatch(await widget('vehicle').textContent(),/87%|91%/);

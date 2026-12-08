@@ -26,6 +26,7 @@ namespace EnduranceManager.SimHub
         public const int FirstPort = 8686;
         readonly Func<object> view;
         readonly Func<object> dash;
+        readonly Func<object> dashFast;
         readonly Func<object> traffic;
         readonly Action<int, int, int, int> placed;
         readonly Func<string, object> state;
@@ -48,10 +49,11 @@ namespace EnduranceManager.SimHub
 
         // view: what /vue answers (the wall and the active profile); placed: the window's place and size, from this PC.
         // state, act: the plugin's screen (ScreenApi), on this PC only; state gets the query (« bb=1 »: the page of the command engine).
-        public WallServer(Func<object> view, Action<int, int, int, int> placed, Func<string, object> state = null, Func<string, object> act = null, Func<object> traffic = null, Func<object> dash = null)
+        public WallServer(Func<object> view, Action<int, int, int, int> placed, Func<string, object> state = null, Func<string, object> act = null, Func<object> traffic = null, Func<object> dash = null, Func<object> dashFast = null)
         {
             this.view = view;
             this.dash = dash;
+            this.dashFast = dashFast;
             this.traffic = traffic;
             this.placed = placed;
             this.state = state;
@@ -293,6 +295,14 @@ namespace EnduranceManager.SimHub
                     if (path.StartsWith("ecran/"))
                     {
                         if (!local) { Send(stream, 403, "text/plain", Encoding.UTF8.GetBytes("Interdit")); return; }
+                        if (path == "ecran/dash-fast" && BuildEdition.Developer && dashFast != null)
+                        {
+                            long perf = Perf.Begin();
+                            var body = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(dashFast()));
+                            Send(stream, 200, "application/json; charset=utf-8", body);
+                            Perf.End("Dash · flux rapide", perf); Perf.Count("Dash · octets rapides", body.Length);
+                            return;
+                        }
                         if (path == "ecran/dash-vue" && BuildEdition.Developer && dash != null)
                         {
                             Send(stream, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(dash())));

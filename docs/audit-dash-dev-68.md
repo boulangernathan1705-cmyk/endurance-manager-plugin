@@ -23,3 +23,7 @@ Objectif : conserver les six dispositions et le moteur partagé du mur. Aucune v
 | Performances | Même WallView, rafraîchissement des SVG uniquement modifiés, lookup DOM par ID | Mesure WebView2 en jeu et coexistence mur+dash, latence vitesse/régime |
 
 Ne pas confondre : tiret avant le premier tour valide = absence normale ; tiret sur champ raccordé = source manquante ; champ non raccordé = travail DEV restant. Les tests navigateur sont des fixtures, pas une preuve de conformité LMU. Ne pas publier en PUBLIC.
+
+## Réactivité : correction DEV
+
+La page complète était lue toutes les 250 ms (~4 Hz). Flux local `/ecran/dash-fast` compact séparé, cible nominale jusqu’à 60 lectures/s uniquement si le dash le demande. Le mur partagé conserve sa fréquence et les calculs lents leur cadence. Vitesse/rapport/RPM modifient seulement le texte SVG ; delta, puissance et LEDs ne sont redessinés qu’en cas de changement. Aucun lissage ni extrapolation ; échantillon de plus de 350 ms refusé. Mesurer fréquence réelle, latence et coût CPU en LMU/WebView2 avant validation. La feuille de route des cadres incomplets est approuvée ; priorité réactivité puis raccordements vérifiables, sans valeurs fictives.
