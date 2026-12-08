@@ -306,10 +306,10 @@ namespace EnduranceManager.SimHub.Replay
             var profile=Enumerable.Range(0,101).Select(i=>(double)i).ToArray();
             var stops=new[]{new LiveStop{EntryDist=900,ExitDist=100,Lane=50,Stationary=20},
                             new LiveStop{EntryDist=900,ExitDist=100,Lane=90,Stationary=50}};
-            ok &= Computed.PlannedPitLoss(stops,profile,1000,30)==45
-                && Computed.PlannedPitLoss(stops,profile,1000,0)==15
-                && Computed.PlannedPitLoss(stops,profile,1000,null)==null
-                && Computed.PlannedPitLoss(new LiveStop[0],profile,1000,30)==null;
+            ok &= EnduranceManager.SimHub.Computed.PlannedPitLoss(stops,profile,1000,30)==45
+                && EnduranceManager.SimHub.Computed.PlannedPitLoss(stops,profile,1000,0)==15
+                && EnduranceManager.SimHub.Computed.PlannedPitLoss(stops,profile,1000,null)==null
+                && EnduranceManager.SimHub.Computed.PlannedPitLoss(new LiveStop[0],profile,1000,30)==null;
             Console.WriteLine(ok?"OK moteur énergie : données natives, tours incomplets, limites, drapeau et secteurs":"ÉCHEC moteur énergie");
             return ok;
         }
