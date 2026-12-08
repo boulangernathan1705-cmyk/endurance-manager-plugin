@@ -105,6 +105,20 @@ namespace EnduranceManager.SimHub
             try { tyreCatalogue = new TyreCatalogue { Key = key, Source = answer, Wheels = ParseTyreCatalogue(answer) }; }
             catch (Exception failure) { tyreCatalogue = null; Report.Error("LmuApi.RememberTyreCatalogue", failure); }
         }
+        // Use the already acquired, vehicle/session-scoped native estimates. They are NOT the HUD's lap count.
+        internal GameForecast ForecastFor(Sample s)
+        {
+            var current = tyreCatalogue;
+            if (current == null || current.Key != TyreKey(s)) return null;
+            var usage = current.Source?["expectedUsage"];
+            var fuel = Number(usage?["fuelConsumption"]);
+            var fraction = Number(usage?["virtualEnergyFractionPerLap"]);
+            return new GameForecast {
+                Fuel = fuel > 0 && fuel <= s.FuelCapacity ? fuel : null,
+                Energy = fraction > 0 && fraction <= 1 ? fraction * 100 : null
+            };
+        }
+
         internal static string AxleCompound(Sample s, int i)
         {
             if (s.Wheels == null || s.Wheels.Length != 4) return null;
