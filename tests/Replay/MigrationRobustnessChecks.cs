@@ -295,7 +295,7 @@ namespace EnduranceManager.SimHub.Replay
             {
                 var before = s.Snapshot();
                 Icacls(dir, "/deny", "*S-1-1-0:(DC)");
-                Icacls(s.Page, "/deny", "*S-1-1-0:(D)");
+                Icacls(s.Page, "/deny", "*S-1-1-0:(DE)");
                 bool? canDelete = FileWriter.CanDelete(s.Page, out int code);
                 var r = Migrator.Apply(s.Options());
                 var page = r.Files.First(f => f.Path == s.Page);
