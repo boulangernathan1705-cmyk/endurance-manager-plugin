@@ -36,6 +36,8 @@ namespace EnduranceManager.SimHub
         readonly PitDelivery delivery = new PitDelivery();
         internal double? FuelDelivered => delivery.Fuel;
         internal double? VeDelivered => delivery.Ve;
+        internal bool?[] TyresRenewed => delivery.Tyres;
+        internal bool? RepairObserved => delivery.Repair;
         // Ours: game time of the last impact counted, impacts this stint, lockups this lap and last lap.
         double impactET;
         bool locking;
@@ -83,14 +85,21 @@ namespace EnduranceManager.SimHub
             double last = -1;
             bool approach, active;
             double? startFuel, startVe;
+            double?[] wear = new double?[4];
+            int[] compounds = new int[4];
+            int[] dents = null;
+            bool detached;
             internal double? Fuel, Ve;
+            internal bool?[] Tyres = new bool?[4];
+            internal bool? Repair;
+            void ResetEvidence() { Array.Clear(wear, 0, wear.Length); Array.Clear(compounds, 0, compounds.Length); dents = null; detached = false; Array.Clear(Tyres, 0, Tyres.Length); Repair = null; }
             static double? Valid(double n, double max) => n >= 0 && n <= max && !double.IsInfinity(n) ? n : (double?)null;
             internal void Update(Sample s, double et)
             {
                 string k = s.Track + "|" + s.Session + "|" + s.Id + "|" + s.Car;
-                if (k != key || et < last || et - last > 2 || s.Garage || !s.InPits)
+                if (k != key || et < last || et - last > 2 || ((approach || active) && (s.Garage || !s.InPits)))
                 {
-                    key = k; approach = active = false; startFuel = startVe = Fuel = Ve = null;
+                    key = k; approach = active = false; startFuel = startVe = Fuel = Ve = null; ResetEvidence();
                 }
                 last = et;
                 if (s.Garage || !s.InPits) return;
@@ -99,6 +108,9 @@ namespace EnduranceManager.SimHub
                 if (s.PitStateScoring == 2)
                 {
                     approach = true; active = false; startFuel = fuel; startVe = ve; Fuel = Ve = null;
+                    ResetEvidence();
+                    if (s.Wheels != null && s.Wheels.Length == 4) for (int i = 0; i < 4; i++) { var w = s.Wheels[i]; if (!w.Off) { wear[i] = Valid(w.Wear, 1); compounds[i] = w.CompoundIndex; } }
+                    if (s.Dents != null && s.Dents.Length == 8 && s.Dents.All(d => d >= 0 && d <= 2)) { dents = (int[])s.Dents.Clone(); detached = s.Detached; }
                 }
                 else if (s.PitStateScoring == 3)
                 {
@@ -106,8 +118,15 @@ namespace EnduranceManager.SimHub
                     if (!active) return;
                     Fuel = fuel.HasValue && startFuel.HasValue ? Math.Round(fuel.Value - startFuel.Value, 1) : (double?)null;
                     Ve = ve.HasValue && startVe.HasValue ? Math.Round(ve.Value - startVe.Value, 1) : (double?)null;
+                    // Evidence only: same compound/new-to-new cannot be determined. Do not equate no evidence with no change.
+                    if (s.Wheels != null && s.Wheels.Length == 4) for (int i = 0; i < 4; i++)
+                    {
+                        var w = s.Wheels[i]; var now = Valid(w.Wear, 1);
+                        if (wear[i].HasValue && now.HasValue && !w.Off && (now.Value - wear[i].Value >= .02 || w.CompoundIndex != compounds[i])) Tyres[i] = true;
+                    }
+                    if (dents != null && s.Dents != null && s.Dents.Length == 8 && s.Dents.All(d => d >= 0 && d <= 2) && (Enumerable.Range(0, 8).Any(i => s.Dents[i] < dents[i]) || (detached && !s.Detached))) Repair = true;
                 }
-                else { approach = active = false; startFuel = startVe = Fuel = Ve = null; }
+                else { approach = active = false; startFuel = startVe = Fuel = Ve = null; ResetEvidence(); }
             }
         }
 

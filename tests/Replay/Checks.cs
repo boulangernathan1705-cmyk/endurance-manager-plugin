@@ -286,6 +286,11 @@ namespace EnduranceManager.SimHub.Replay
             delivery.Update(pit, 1); ok &= delivery.Fuel == null;
             pit.PitStateScoring = 2; delivery.Update(pit, 2); pit.PitStateScoring = 3; pit.Fuel = 30; pit.Energy = 60; delivery.Update(pit, 3); ok &= delivery.Fuel == 20 && delivery.Ve == 40;
             pit.Garage = true; delivery.Update(pit, 4); ok &= delivery.Fuel == null && delivery.Ve == null;
+            pit.Garage = false; pit.PitStateScoring = 2; pit.Wheels = new Wheel[4]; pit.Dents = new[] { 1, 0, 0, 0, 0, 0, 0, 0 };
+            for (int i=0;i<4;i++) pit.Wheels[i].Wear = .80;
+            delivery.Update(pit, 5); pit.PitStateScoring = 3; pit.Wheels[0].Wear = .99; pit.Wheels[2].CompoundIndex = 1; pit.Dents[0] = 0;
+            delivery.Update(pit, 6); ok &= delivery.Tyres[0] == true && delivery.Tyres[1] == null && delivery.Tyres[2] == true && delivery.Tyres[3] == null && delivery.Repair == true;
+            pit.InPits = false; delivery.Update(pit, 7); ok &= delivery.Tyres.All(x => x == null) && delivery.Repair == null;
             Console.WriteLine(ok ? "OK estimation trafic : rapprochement, passage ligne, filtrage catégorie/stands, cible consommation" : "ÉCHEC estimation trafic/cible");
             return ok;
         }

@@ -43,7 +43,7 @@ try{
   assert.equal(await widget('hybrid').count(),category==='hyh'?1:0);
  }
  // The fast path must not rebuild the speed SVG or touch slow frames. A slower response must not overwrite it.
- await page.evaluate(()=>{window.speedNode=document.querySelector('[data-id="speed"] svg');window.tyreNode=document.querySelector('[data-id="vehicle"] svg')});
+ await page.evaluate(()=>{window.speedNode=document.querySelector('[data-id="speed"] svg');window.deltaNode=document.querySelector('[data-id="delta"] svg');window.tyreNode=document.querySelector('[data-id="vehicle"] svg')});
  fastOverride={speed:263,gear:'6',rpm:8110,delta:.123};
  await page.waitForFunction(()=>document.querySelector('[data-id="speed"]')?.textContent.includes('263'));
  assert.match(await widget('gear').textContent(),/6/);
@@ -51,7 +51,7 @@ try{
  const a=fastRequests,b=slowRequests;await page.waitForTimeout(600);
  assert.ok(fastRequests-a>8 && fastRequests-a>slowRequests-b,'fast requests more frequent than slow requests');
  assert.match(await widget('speed').textContent(),/263/);
- assert.equal(await page.evaluate(()=>window.speedNode===document.querySelector('[data-id="speed"] svg')&&window.tyreNode===document.querySelector('[data-id="vehicle"] svg')),true);
+ assert.equal(await page.evaluate(()=>window.speedNode===document.querySelector('[data-id="speed"] svg')&&window.deltaNode===document.querySelector('[data-id="delta"] svg')&&window.tyreNode===document.querySelector('[data-id="vehicle"] svg')),true);
  fastOverride={at:Date.now()-1000};await page.waitForFunction(()=>document.querySelector('[data-id="speed"]')?.textContent.includes('—'));
  fastOverride=null;
  trafficFixture={session:10,front:[{id:2,badge:'HY',color:'#FFE4002B',name:'A Driver',seconds:4.7,metres:70}],rear:[{id:3,badge:'P2',color:'#FF0057B8',name:'B Driver',seconds:3.1,metres:50}]};
@@ -79,11 +79,13 @@ try{
  assert.equal(await pilot.locator('header').isVisible(),false);
  await pilot.close();
  // Partial data is honest: a service timer and planned tyres are not actual service progress.
- fixture={...fixture,Live:true,SessionCode:10,Dash:{category:'gt3',pitState:3,garage:false,boxElapsed:7.2,veDelivered:12.3,pitPlan:{fuel:'25 L',energy:'80%',tyres:['Soft','NoChange','Wet',null],estimate:42,repairTime:2}}};
+ fixture={...fixture,Live:true,SessionCode:10,Dash:{category:'gt3',pitState:3,garage:false,boxElapsed:7.2,veDelivered:12.3,tyresRenewed:[true,null,true,null],repairObserved:true,pitPlan:{fuel:'25 L',energy:'80%',tyres:['Soft','NoChange','Wet',null],estimate:42,repairTime:2}}};
  await page.waitForFunction(()=>document.querySelector('[data-id="service"]')?.textContent.includes('7.2 s'));
  assert.match(await widget('service').textContent(),/S \/ = \/ W \/ —/);
  assert.match(await widget('service').textContent(),/PROGRESSION DES INTERVENTIONS NON FOURNIE/);
  assert.match(await widget('service').textContent(),/\+12.3 %/);
+ assert.match(await widget('service').textContent(),/2\/4 RENOUVELLEMENTS OBSERVÉS/);
+ assert.match(await widget('service').textContent(),/RÉDUCTION DÉGÂTS OBSERVÉE/);
  assert.equal(await widget('gear').count(),0);
  fixture={...fixture,Dash:{...fixture.Dash,garage:true}};
  await page.waitForFunction(()=>!document.querySelector('[data-id="service"]'));

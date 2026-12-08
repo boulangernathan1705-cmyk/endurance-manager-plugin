@@ -939,6 +939,7 @@ namespace EnduranceManager.SimHub
                             bool dashFast = BuildEdition.Developer && dashFastSeen.Now;
                             courseWanted = course;
                             if (tick % 10 == 0) linked = Settings.Share && Link != null;
+                            long dashCycleStart = dashFast ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                             long perfTick = Perf.Begin(), perfPart = perfTick;
                             if (perfTick != 0) Perf.NameThread("lecture du jeu");
                             // A copy the game kept writing into is never read: skipped like a refused reading.
@@ -961,7 +962,7 @@ namespace EnduranceManager.SimHub
                             // The game's clock stopped (paused, crashed or closed while on track): not driving. After a
                             // minute the memory is let go and the session written, so nothing is lost on a crash.
                             bool driving = clock.Driving(ok, sample, out bool stale);
-                            if (dashFast && driving && Lmu.Trusted && !sample.Garage) dashFastFrame = LiveShare.DashFast(sample, buffer, Course.View);
+                            if (dashFast && driving && Lmu.Trusted && !sample.Garage) { dashFastFrame = LiveShare.DashFast(sample, buffer, Course.View); Perf.Count("Dash · échantillons rapides acceptés"); }
                             else if (dashFastFrame != null) dashFastFrame = null;
                             long pitPerf = Perf.Begin();
 #if EM_DEV
@@ -1087,20 +1088,27 @@ namespace EnduranceManager.SimHub
                             // Only the active DEV dash requests the finer local samples. Keep the existing
                             // shared-wall stream cadence and expensive main-loop calculations unchanged.
                             int extras = dashFast && driving ? 5 : 2;
+                            // Aim at a 100 ms main-loop period, including the work already done. Never run catch-up bursts.
+                            long extraStart = extras == 5 ? dashCycleStart : System.Diagnostics.Stopwatch.GetTimestamp();
+                            double extraMs = 100.0 / (extras + 1);
                             for (int extra = 0; extra < extras; extra++)
                             {
-                                Thread.Sleep(extras == 5 ? (extra % 2 == 0 ? 17 : 16) : 33);
+                                double elapsed = (System.Diagnostics.Stopwatch.GetTimestamp() - extraStart) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                                double wait = (extra + 1) * extraMs - elapsed;
+                                if (extras == 5 && wait < 0) continue; // a missed slot is discarded, never replayed in a burst
+                                Thread.Sleep(extras == 5 ? Math.Max(1, (int)Math.Ceiling(wait)) : 33);
                                 bool shareFrame = driving && share && live.Watching && (extras == 2 || extra == 1 || extra == 3);
                                 bool dashFrame = driving && dashFast && dashFastSeen.Now;
                                 if (!shareFrame && !dashFrame) continue;
                                 if (Copy(view, buffer) && LmuMemory.Read(buffer, out var between) && Lmu.Quick(buffer, between))
                                 {
                                     if (shareFrame) live.Frame(between);
-                                    if (dashFrame && !between.Garage) dashFastFrame = LiveShare.DashFast(between, buffer, Course.View);
+                                    if (dashFrame && !between.Garage) { dashFastFrame = LiveShare.DashFast(between, buffer, Course.View); Perf.Count("Dash · échantillons rapides acceptés"); }
                                 }
                                 Perf.Extra();
                             }
-                            Thread.Sleep(extras == 5 ? 15 : 34);
+                            double rest = 100 - (System.Diagnostics.Stopwatch.GetTimestamp() - extraStart) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                            Thread.Sleep(extras == 5 ? Math.Max(1, (int)Math.Ceiling(rest)) : 34);
                         }
                     }
                 }
