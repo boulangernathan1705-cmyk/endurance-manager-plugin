@@ -23,7 +23,7 @@ try{
  assert.doesNotMatch(await widget('vehicle').textContent(),/91%|482°/);
  for(const category of ['hyh','hy','lmp2','lmp3','gte','gt3']){
   const ve=['hyh','hy','gt3'].includes(category);
-  fixture={Live:true,SessionCode:10,Place:'P8 / 16',PlaceShort:'P8',Gear:'3',Speed:'187',EngineRpm:6721,EngineRpmMax:8500,DashDelta:-.217,BestLap:'2:01.123',LastSectors:['32.456','40.123','48.544'],BestSectors:['32.400','40.123','48.500'],Tyres:['S','M','H','W'].map((GameCompound,i)=>({GameCompound,LeftValue:87-i,GameTemp:80+i,GameBrake:400+i})),Fuel:'31.2 L',FuelLapsLeft:'9.3',Energy:ve?'31 %':'31.2 L',EnergyLabel:ve?'ÉNERGIE VIRTUELLE':'CARBURANT',EnergyFill:.31,EnergyLapsLeft:'7.2',Dash:{category,fuelFill:.43,water:92,oil:103,map:'120 kW',wet:12,rain:5,motorPower:80,motorPowerScale:200,forecast:[{current:true,sky:'Partiellement nuageux',rain:'0%'},{seconds:45,sky:'Rain',rain:'50%'}]}};
+  fixture={Live:true,SessionCode:10,Place:'P8 / 16',PlaceShort:'P8',Gear:'3',Speed:'187',EngineRpm:6721,EngineRpmMax:8500,DashDelta:-.217,BestLap:'2:01.123',LastSectors:['32.456','40.123','48.544'],BestSectors:['32.400','40.123','48.500'],Tyres:['S','M','H','W'].map((GameCompound,i)=>({GameCompound,LeftValue:87-i,GameTemp:80+i,GameBrake:400+i})),Fuel:'31.2 L',FuelLapsLeft:'9.3',Energy:ve?'31 %':'31.2 L',EnergyLabel:ve?'ÉNERGIE VIRTUELLE':'CARBURANT',EnergyFill:.31,EnergyLapsLeft:'7.2',RatioOptimal:ve?.75:null,Dash:{category,pitPlan:{ratio:.8},rejoinLoss:62.1,rejoinPlace:8,fuelFill:.43,water:92,oil:103,map:'120 kW',wet:12,rain:5,motorPower:80,motorPowerScale:200,forecast:[{current:true,sky:'Partiellement nuageux',rain:'0%'},{seconds:45,sky:'Rain',rain:'50%'}]}};
   await page.waitForFunction(c=>document.getElementById('car').value===c&&document.querySelector('[data-id="gear"]')?.textContent.includes('3'),category);
   const tyres=await widget('vehicle').locator('svg text').allTextContents();
   assert.deepEqual(tyres,['87%','S','80°','400°','86%','M','81°','401°','85%','H','82°','402°','84%','W','83°','403°']);
@@ -35,6 +35,8 @@ try{
   assert.doesNotMatch(await widget('weather').textContent(),/Partiellement/);
   assert.match(await widget('fuel').textContent(),/31.2 L/);
   assert.equal(await widget('ve').count(),ve?1:0);
+  const finish=await widget('finish').textContent();assert.equal(finish.includes('RATIO OPT. EST.'),ve);if(ve){assert.match(finish,/0.75/);assert.match(finish,/0.80/)}
+  assert.match(await widget('window').textContent(),/P8 · ~62.1 s/);
   assert.equal(await widget('hybrid').count(),category==='hyh'?1:0);
  }
  // The fast path must not rebuild the speed SVG or touch slow frames. A slower response must not overwrite it.

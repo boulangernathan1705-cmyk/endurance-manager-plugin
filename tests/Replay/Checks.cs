@@ -274,10 +274,13 @@ namespace EnduranceManager.SimHub.Replay
             result = tracker.Update(raw, own);
             ok &= result?.front.Length == 0;
             own.InPits = true; ok &= tracker.Update(raw, own) == null;
-            ok &= Wall.ConsumptionTarget(42, 75, 1, 25, 1) == 4.6
-                && Wall.ConsumptionTarget(50, 100, 2, 20, 0) == 2.4
-                && Wall.ConsumptionTarget(null, 75, 1, 25, 1) == null
-                && Wall.ConsumptionTarget(42, 75, 1, 0, 1) == null;
+            ok &= EnduranceManager.SimHub.Wall.ConsumptionTarget(42, 75, 1, 25, 1) == 4.6
+                && EnduranceManager.SimHub.Wall.ConsumptionTarget(50, 100, 2, 20, 0) == 2.4
+                && EnduranceManager.SimHub.Wall.ConsumptionTarget(null, 75, 1, 25, 1) == null
+                && EnduranceManager.SimHub.Wall.ConsumptionTarget(42, 75, 1, 0, 1) == null
+                && EnduranceManager.SimHub.Wall.SuggestedRatio(3.12 / 4.20) == .75
+                && EnduranceManager.SimHub.Wall.SuggestedRatio(.8) == .8
+                && EnduranceManager.SimHub.Wall.SuggestedRatio(null) == null;
             Console.WriteLine(ok ? "OK estimation trafic : rapprochement, passage ligne, filtrage catégorie/stands, cible consommation" : "ÉCHEC estimation trafic/cible");
             return ok;
         }

@@ -12,7 +12,7 @@ const make = (session=10, cls='Hypercar', ve=true) => ({ setup:'Spa_Endurance_V3
   WallSettings:['TC','TC Power cut','TC Slip','Répartition des freins','Migration','Cartographie moteur','Niveau de recharge','ARB avant','ARB arrière'].map((Name,i)=>({Key:String(i),Name,Value:String(i+1)})),
   WallMenu:['VIRTUAL ENERGY','FUEL RATIO','FL TIRE','FR TIRE','RL TIRE','RR TIRE','DAMAGE','R WING','GRILLE','F BRAKE DUCT','R BRAKE DUCT','REPLACE BRAKES','DRIVER'].map(Name=>({Name,Text:Name==='RL TIRE'||Name==='RR TIRE'?'Hard':'Medium'})), WallPitEstimate:41.2,
   Tyres:Array.from({length:4},()=>({LeftValue:87,GameTemp:89.2,GameBrake:480,GameCompound:'M',Wear5:'1.2 %'})), Dents:[0,1,0,0,0,0,0,0],DamageKnown:true,
-  EnergyLabel:ve?'ÉNERGIE VIRTUELLE':'CARBURANT',Energy:ve?'24.8 %':'18.4 L',EnergyLast:ve?'4.12 %':'3.08 L',EnergyAvg5:ve?'4.20 %':'3.12 L',EnergyStint:ve?'4.18 %':'3.10 L',EnergyLapsLeft:ve?'5.9':'5.9',FuelLapsLeft:'5.9',Fuel:'18.4 L',FuelLast:'3.08 L',FuelAvg5:'3.12 L',FuelStint:'3.10 L',FuelCapacity:75,VeNeeded:207,FuelNeeded:153,RemainingStops:2,SafeLaps:5,LapsLeft:'50',LimitThreshold:3,BestLap:'2:04.123',Avg5:'2:04.500',Speed:'246',Gear:'6',Throttle:87,Brake:0,Steer:-12
+  EnergyLabel:ve?'ÉNERGIE VIRTUELLE':'CARBURANT',Energy:ve?'24.8 %':'18.4 L',EnergyLast:ve?'4.12 %':'3.08 L',EnergyAvg5:ve?'4.20 %':'3.12 L',EnergyStint:ve?'4.18 %':'3.10 L',EnergyLapsLeft:ve?'5.9':'5.9',FuelLapsLeft:'5.9',Fuel:'18.4 L',FuelLast:'3.08 L',FuelAvg5:'3.12 L',FuelStint:'3.10 L',FuelCapacity:75,VeNeeded:207,FuelNeeded:153,RemainingStops:2,TargetStops:1,TargetFuel:1.828,TargetVe:2.416,SafeLaps:5,LapsLeft:'50',LimitThreshold:3,BestLap:'2:04.123',Avg5:'2:04.500',Speed:'246',Gear:'6',Throttle:87,Brake:0,Steer:-12
 }});
 let current=make(), traffic=null, et=0;
 const browser=await chromium.launch({headless:true});
@@ -78,11 +78,11 @@ try {
  assert.equal(await rowN(1).locator('.finishFlag').count(),0);assert.equal(await rowN(2).locator('.finishFlag').count(),0);
  assert.match(await rowN(2).locator('.carline').textContent(),/Oreca 07/);
  // En-tête : arrivée de notre voiture, abandon, disqualification, chrono à zéro ; « Détails » ajoute puis retire les colonnes.
- const headerFor=async patch=>{await page.evaluate(p=>{const d=structuredClone(last);Object.assign(d.vue,p);render(d);},patch);return page.locator('#remainingBox').textContent();};
+ const headerFor=async patch=>{current=structuredClone(current);Object.assign(current.vue,patch);return page.evaluate(d=>{render(d);return document.querySelector('#remainingBox').textContent;},current);};
  assert.match(await headerFor({}),/Temps de course restant/);
  // Nouvelle séance (autre code de course) : aucun damier ne passe d'une séance à l'autre.
  const fresh=await page.evaluate(()=>last.vue.FullStanding.map(r=>({...r,Finish:0})));
- assert.match(await headerFor({SessionCode:11,SecondsLeft:-3,FlagOut:false,FullStanding:fresh}),/Temps écoulé.*0:00:00/);assert.equal(await page.locator('#board .finishFlag').count(),0);
+ assert.match(await headerFor({SessionCode:11,SecondsLeft:-3,FlagOut:false,FullStanding:fresh}),/Temps écoulé.*0:00:00/);await page.waitForFunction(()=>last.vue.SessionCode===11&&document.querySelectorAll('#board .finishFlag').length===0);
  assert.match(await headerFor({SecondsLeft:-3,FlagOut:true}),/Dernier tour/);
  assert.match(await headerFor({Finish:2}),/Abandon/);assert.match(await headerFor({Finish:3}),/Disqualifié/);
  assert.match(await headerFor({Finish:1}),/Course terminée/);

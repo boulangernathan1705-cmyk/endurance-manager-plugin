@@ -234,7 +234,7 @@ namespace EnduranceManager.SimHub
                 object W(string k) => course.Weather.TryGetValue("Weather." + k, out var value) ? value : null;
                 var nodes = new[] { "START", "NODE_25", "NODE_50", "NODE_75", "FINISH" };
                 int current = Array.IndexOf(nodes, W("CurrentNodeName") as string);
-                pitPlan = new { fuel = course.MenuFuel, energy = course.MenuVe, tyres = course.MenuTyreType, repairs = course.MenuRepair, estimate = course.EstimateTotal, repairTime = course.EstimateDamage };
+                pitPlan = new { fuel = course.MenuFuel, energy = course.MenuVe, ratio = course.MenuRatioNumber, tyres = course.MenuTyreType, repairs = course.MenuRepair, estimate = course.EstimateTotal, repairTime = course.EstimateDamage };
                 forecast = nodes.Select((node, i) => new {
                     phase = new[] { "DÉBUT", "25%", "50%", "75%", "FIN" }[i],
                     current = i == current, index = i, seconds = W("TimeUntilSeconds_" + node),
@@ -242,7 +242,7 @@ namespace EnduranceManager.SimHub
                 }).Where(n => current < 0 || n.index >= current).ToArray();
             }
             all["wallDash"] = JObject.FromObject(new {
-                category = dashClass, wet = s.Wet >= 0 && s.Wet <= 1 ? R(s.Wet * 100, 1) : null, maxLaps = snap.Top.TryGetValue("maxLaps", out var ml) ? ml : null, rawDelta = R(s.DeltaBest, 3), inPits = s.InPits, garage = s.Garage, pitPlan, stintSeconds = computed?.StintSeconds(s.Id), boxElapsed = s.PitStateScoring == 3 && !s.Garage ? computed?.BoxNow(s.Id) : null, rpm = rpmKnown ? R(s.EngineRpm, 0) : null, rpmMax = rpmKnown ? R(s.EngineRpmMax, 0) : null, forecast, water = R(s.Water, 1), oil = R(s.Oil, 1), rain = s.Rain >= 0 && s.Rain <= 1 ? R(s.Rain * 100, 1) : null,
+                category = dashClass, rejoinLoss = !s.InPits && s.Session >= 10 && s.Session <= 13 ? computed?.RejoinLoss : null, rejoinPlace = !s.InPits && s.Session >= 10 && s.Session <= 13 ? computed?.RejoinPlace : null, wet = s.Wet >= 0 && s.Wet <= 1 ? R(s.Wet * 100, 1) : null, maxLaps = snap.Top.TryGetValue("maxLaps", out var ml) ? ml : null, rawDelta = R(s.DeltaBest, 3), inPits = s.InPits, garage = s.Garage, pitPlan, stintSeconds = computed?.StintSeconds(s.Id), boxElapsed = s.PitStateScoring == 3 && !s.Garage ? computed?.BoxNow(s.Id) : null, rpm = rpmKnown ? R(s.EngineRpm, 0) : null, rpmMax = rpmKnown ? R(s.EngineRpmMax, 0) : null, forecast, water = R(s.Water, 1), oil = R(s.Oil, 1), rain = s.Rain >= 0 && s.Rain <= 1 ? R(s.Rain * 100, 1) : null,
                 timeOfDay = s.TimeOfDay >= 0 && s.TimeOfDay < 86400 ? R(s.TimeOfDay, 0) : null,
                 lapTime = s.IntoLap >= 0 ? R(s.IntoLap, 3) : null, fuelFill = s.FuelCapacity > 0 ? R(s.Fuel / s.FuelCapacity, 4) : null,
                 pitLimiter = s.PitLimiter, pitState = s.PitStateScoring, map = CarCapabilities.MapText(s),

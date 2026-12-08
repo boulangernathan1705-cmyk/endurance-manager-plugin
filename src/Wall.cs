@@ -33,7 +33,8 @@ namespace EnduranceManager.SimHub
         public double?[] SuspensionDamage = new double?[4];
         public double[][] MapOutline = new double[0][];
         public int? CurrentLap, RemainingStops, SessionCode, PredictedPlace, LapsToStart, TargetStops;
-        public double? TargetFuel, TargetVe;
+        public double? TargetFuel, TargetVe, RatioOptimal;
+        public int RatioSamples;
         public string Model, Pole, GapP1;
         public bool Yellow;
         public int[] SectorFlags = new int[0];
@@ -510,6 +511,8 @@ namespace EnduranceManager.SimHub
             v.Fuel = U(fuel, 1, "L"); v.FuelLast = U(D(ours["lastFuel"]), 2, "L"); v.FuelAvg5 = U(fuel5, 2, "L"); v.FuelStint = U(D(ours["stintFuel"]), 2, "L");
             v.FuelLapsLeft = N(fuel5 > 0 ? fuel / fuel5 : null, 1);
             v.Ratio = ve5 > 0 && fuel5 > 0 ? N(fuel5 / ve5, 3) : "—";
+            v.RatioSamples = (int)(D(ours["ratioSamples"]) ?? 0);
+            v.RatioOptimal = ve.HasValue && v.RatioSamples >= 2 ? SuggestedRatio(D(ours["ratioPaired"])) : null;
 
             // ----- Pace -----
             v.LastLap = Lap(D(V(mine, "last"))); v.BestLap = Lap(D(V(mine, "best"))); v.Avg5 = Lap(D(ours["avg5"]));
@@ -576,6 +579,13 @@ namespace EnduranceManager.SimHub
 
         // Theoretical resource budget to finish with N full refills and a reserve at each stop.
         // Fuel and virtual energy are independent constraints; no promise that a lower target is achievable.
+        // Rounded upward to the hundredth of a litre per VE point, not a game-provided optimal setting.
+        internal static double? SuggestedRatio(double? measured)
+        {
+            if (!(measured > 0) || double.IsInfinity(measured.Value)) return null;
+            return Math.Ceiling(measured.Value * 100 - 1e-10) / 100;
+        }
+
         internal static double? ConsumptionTarget(double? current, double? capacity, double reserve, double? laps, int? stops)
         {
             if (!current.HasValue || !capacity.HasValue || !laps.HasValue || !stops.HasValue ||

@@ -227,6 +227,9 @@ namespace EnduranceManager.SimHub
             var clean = ours.Where(l => l.T.HasValue && !l.Pit).ToList();
             var lastFive = clean.Last5().ToList();
             var recent = ours.Last5().ToList();
+            // Paired samples only: never divide fuel and VE averages from different sets of laps.
+            var ratioLaps = ours.Where(l => !l.Pit && l.Ve > 0 && l.Fuel > 0).Last5().ToList();
+            double? ratio = ratioLaps.Count >= 2 ? ratioLaps.Sum(l => l.Fuel.Value) / ratioLaps.Sum(l => l.Ve.Value) : (double?)null;
             var stint = stints.LastOrDefault();
             var stintLaps = stint == null ? new List<Lap>() : ours.Where(l => l.N > stint.From).ToList();
             double? Avg(IEnumerable<Lap> list, Func<Lap, double?> pick) => Round(Mean(list.Select(pick).Where(x => x > 0).Select(x => x.Value)));
@@ -234,6 +237,7 @@ namespace EnduranceManager.SimHub
             {
                 ["avg5"] = Avg(lastFive, l => l.T), ["sd5"] = Round(Spread(lastFive.Select(l => l.T.Value).ToList())),
                 ["ve5"] = Avg(recent, l => l.Ve), ["fuel5"] = Avg(recent, l => l.Fuel),
+                ["ratioPaired"] = ratio, ["ratioSamples"] = ratioLaps.Count,
                 ["wear5"] = JArray.FromObject(Enumerable.Range(0, 4).Select(i => Avg(recent, l => l.Wear?[i])).ToArray()),
                 ["lastVe"] = ours.LastOrDefault()?.Ve, ["lastFuel"] = ours.LastOrDefault()?.Fuel,
                 ["stintVe"] = Avg(stintLaps, l => l.Ve), ["stintFuel"] = Avg(stintLaps, l => l.Fuel),
