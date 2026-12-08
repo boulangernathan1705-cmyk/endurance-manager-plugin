@@ -62,6 +62,29 @@ namespace EnduranceManager.SimHub
             if (fa != Family.Unknown || fb != Family.Unknown) return fa == fb;
             return string.Equals((a ?? "").Trim(), (b ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
         }
+        // A verified deployment range only. Other hybrid maps remain raw levels, not invented kW.
+        public static bool DashHybridMap(Sample s) => s.MotorState > 0 && (s.MotorMapMax == 5 || s.MotorMapMax == 10);
+        public static string DashMapText(Sample s)
+        {
+            if (s.MotorMapMax <= 0 || s.MotorMap < 0 || s.MotorMap > s.MotorMapMax) return "—";
+            if (DashHybridMap(s)) return (s.MotorMap * (s.MotorMapMax == 5 ? 10 : 20)).ToString(System.Globalization.CultureInfo.InvariantCulture) + "kW";
+            if (s.MotorState > 0 || Classify(s) == Family.Unknown || Classify(s) == Family.Innovative)
+                return s.MotorMap.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return MapText(s);
+        }
+        // Confirmed on the Peugeot 9X8, 5 steps. Do not extend the conversion to other cars without evidence.
+        public static string DashMigrationText(Sample s)
+        {
+            if (s.MigrationMax <= 0 || s.Migration < 0 || s.Migration > s.MigrationMax) return "—";
+            bool peugeot = (s.Car ?? "").IndexOf("9X8", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                           (s.Vehicle ?? "").IndexOf("9X8", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (peugeot && s.MigrationMax == 5)
+            {
+                double percent = (s.MigrationMax - s.Migration) * 0.5;
+                return percent > 0 ? percent.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "% F" : "OFF";
+            }
+            return s.Migration.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
         public static string MapText(Sample s)
         {
             if (s.MotorMapMax <= 0 || s.MotorMap < 0 || s.MotorMap > s.MotorMapMax) return "—";
