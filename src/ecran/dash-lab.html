@@ -75,7 +75,12 @@ const autonomy=(key,legacy)=>{const a=data?.Dash?.energyModel;if(!a)return prese
 const pitPhase=()=>data?.Dash?.garage!==true&&(data?.Dash?.pitState===2||data?.Dash?.pitState===4||data?.Dash?.inPits===true||data?.Dash?.pitLimiter===true);
 const localYellow=()=>data?.Yellow===true;
 const anyYellow=()=>localYellow()||data?.SectorFlags?.some(f=>f===1);
-const sectorRows=()=>liveMode?Array.from({length:3},(_,i)=>{const last=number(data?.LastSectors?.[i]),best=number(data?.BestSectors?.[i]),d=last>0&&best>0?last-best:null;return ['S'+(i+1),last>0?last.toFixed(3).replace('.',','):'—',signed(d),d===null?C.muted:d>.0005?C.red:C.green]}):[['S1','35.482','−0.124',C.green],['S2','52.108','−0.286',C.purple],['S3','—','',C.muted]];
+const sectorRows=()=>liveMode?Array.from({length:3},(_,i)=>{
+ const current=data?.Dash?.sectorLive?.[i],modern=Array.isArray(data?.Dash?.sectorLive);
+ const last=number(modern?current?.time:data?.LastSectors?.[i]),best=number(modern?current?.reference:data?.BestSectors?.[i]),d=last>0&&best>0?last-best:null;
+ const c=!(last>0)?C.muted:current?.invalid===true?C.red:d===null||Math.abs(d)<.0005?C.muted:d>0?C.red:C.green;
+ return ['S'+(i+1),last>0?last.toFixed(3).replace('.',','):'—',signed(d),c]
+}):[['S1','35.482','−0.124',C.green],['S2','52.108','−0.286',C.purple],['S3','—','',C.muted]];
 const power=()=>number(F('power'));
 const powerBar=(x,y,w)=>{const p=liveMode?power():130,max=liveMode?number(data?.Dash?.motorPowerScale):200,fill=p===null||!(max>0)?0:w/2*Math.min(1,Math.abs(p)/max);return rect(x,y,w,6,C.line)+rect(p<0?x+w/2-fill:x+w/2,y,fill,6,p<0?C.cyan:C.gold)+line(x+w/2,y-3,x+w/2,y+9,C.white)};
 const weatherTime=n=>{const sec=number(n?.seconds);if(n?.current)return 'ACTUEL';if(sec===null)return display(n?.phase);const t=Math.max(0,Math.ceil(sec)),m=Math.floor(t/60);return '+'+(t<60?t+' s':m<60?m+'m'+String(t%60).padStart(2,'0'):Math.floor(m/60)+'h'+String(m%60).padStart(2,'0'))};
