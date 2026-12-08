@@ -77,10 +77,22 @@ try{
    await page.waitForFunction(()=>{const t=document.querySelector('[data-id="race"]')?.textContent||'';return !t.includes('23 / 76')&&t.includes('23')&&t.includes('—')});
 
  }
+ // Same known category, different native capabilities: adapt the stock row, not the driver's saved coordinates.
+ fixture={...fixture,Class:'LMP2',TC:'4',TCCut:'2',TCSlip:'3',ABS:'1',Bias:'52.5',Dash:{...fixture.Dash,category:'lmp2',tcMax:8,cutMax:0,slipMax:6,absMax:0,mapMax:1,mapLevel:1,map:'Course',hybridMap:false,motorPower:undefined}};
+ await page.waitForFunction(()=>document.querySelector('[data-id="tc"]')?.textContent.includes('4')&&document.querySelector('[data-id="tcslip"]')&&!document.querySelector('[data-id="tccut"]'));
+ assert.match(await widget('bb').textContent(),/52.5/);
+ assert.equal(await widget('bb').locator('path[stroke="#d4ad60"]').count(),0);
+ assert.match(await widget('map').textContent(),/Course/);await checkGeometry(page);
+ fixture.TC='99';fixture.Dash.tcMax=6;
+ await page.waitForFunction(()=>document.querySelector('[data-id="tc"]')?.textContent.includes('—'));
+ fixture={...fixture,Class:'Hypercar',TC:'4',Dash:{...fixture.Dash,category:'hyh',tcMax:10,cutMax:6,slipMax:6,absMax:0,mapMax:5,mapLevel:3,map:'30kW',hybridMap:true,motorPower:60}};
+ await page.waitForFunction(()=>document.querySelector('[data-id="hy"]')?.textContent.includes('30')&&!document.querySelector('[data-id="map"]'));await checkGeometry(page);
+ fixture.Dash.mapMax=10;fixture.Dash.map='60kW';
+ await page.waitForFunction(()=>document.querySelector('[data-id="hy"]')?.textContent.includes('60'));
  // LMU 1.5 Innovative / unknown class: validated layout, only what the game gives (maxima, VE, battery). Nothing invented.
  for(const [category,dash,ve,expected] of [
-  ['inn',{tcMax:10,cutMax:0,slipMax:0,absMax:4,mapMax:0},false,['tc','abs','bb']],
-  ['auto',{tcMax:6,cutMax:6,slipMax:0,absMax:0,mapMax:5,motorPower:60},true,['tc','tccut','bb','hy']]]){
+  ['inn',{tcMax:10,cutMax:0,slipMax:0,absMax:4,mapMax:0,hybridMap:false},false,['tc','abs','bb']],
+  ['auto',{tcMax:6,cutMax:6,slipMax:0,absMax:0,mapMax:5,motorPower:60,hybridMap:true},true,['tc','tccut','bb','hy']]]){
   fixture={...fixture,Class:'Mystery',Energy:ve?'40 %':'50.0 L',EnergyLabel:ve?'ÉNERGIE VIRTUELLE':'CARBURANT',Dash:{...fixture.Dash,category,motorPower:undefined,...dash}};
   await page.waitForFunction(c=>document.getElementById('car').value===c,category);
   for(const id of ['tc','tccut','tcslip','abs','bb','map','hy'])assert.equal(await widget(id).count(),expected.includes(id)?1:0,category+' '+id);
