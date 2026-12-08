@@ -38,7 +38,7 @@ namespace EnduranceManager.SimHub
     {
         public double ET;
         public bool Realtime;
-        public int Session;
+        public int Session, GamePhase;
         public string Track, Car, Class, Driver;
         // LMU's own class number (TelemInfoV01 mVehicleClass, IP_VehicleClass): 7 = Innovative since LMU 1.5. Only meaningful
         // when ClassIdRead (a Sample built elsewhere, a test or a replay, leaves both at their default: not read).
@@ -174,7 +174,7 @@ namespace EnduranceManager.SimHub
             double vx = F64(b, t + 184), vy = F64(b, t + 192), vz = F64(b, t + 200);
             s = new Sample
             {
-                ET = F64(b, t + 12), LapStartET = F64(b, t + 24), Realtime = b[ScoringInfo + 115] != 0, Session = I32(b, ScoringInfo + 64),
+                ET = F64(b, t + 12), LapStartET = F64(b, t + 24), Realtime = b[ScoringInfo + 115] != 0, Session = I32(b, ScoringInfo + 64), GamePhase = b[ScoringInfo + 108],
                 Track = Text(b, ScoringInfo, 64), Driver = Text(b, v + 4, 32), Car = Text(b, v + 36, 64), Class = Text(b, v + 200, 32),
                 TrackTemp = F64(b, ScoringInfo + 236), AirTemp = F64(b, ScoringInfo + 228), Rain = F64(b, ScoringInfo + 220),
                 // How wet the racing line is, between its driest and wettest point (mMinPathWetness, mMaxPathWetness,
@@ -283,6 +283,9 @@ namespace EnduranceManager.SimHub
         [JsonProperty("energyComplete", NullValueHandling = NullValueHandling.Ignore)] public bool? EnergyComplete;
         [JsonProperty("fuelMeasured", NullValueHandling = NullValueHandling.Ignore)] public bool? FuelMeasured;
         [JsonProperty("veMeasured", NullValueHandling = NullValueHandling.Ignore)] public bool? VeMeasured;
+        // Green phase (5) versus any observed non-green race phase. Null if unavailable/legacy.
+        [JsonProperty("nonGreen", NullValueHandling = NullValueHandling.Ignore)] public bool? NonGreen;
+        [JsonProperty("nativeWetMean", NullValueHandling = NullValueHandling.Ignore)] public double? NativeWetMean;
         // The setup the game had loaded when the lap ended (LMU's garage), when known.
         [JsonProperty("setup", NullValueHandling = NullValueHandling.Ignore)] public string Setup;
         // Daylight when the lap ended (0 night, 1 full day), when the game told it in the last minutes.
@@ -305,6 +308,16 @@ namespace EnduranceManager.SimHub
         {
             var values = (laps ?? Enumerable.Empty<LiveLap>()).Where(Usable).Select(pick).Where(Positive).ToList();
             return values.Skip(Math.Max(0, values.Count - 5)).ToArray();
+        }
+        // Keep real consumption history intact. Predict a return to racing speed, never extend a neutralized lap into
+        // a full green stint. Unknown/legacy phases remain usable; no assumed FCY/SC distinction.
+        internal static double[] StrategicRecent(IEnumerable<LiveLap> laps, Func<LiveLap,double> pick)
+            => Recent((laps ?? Enumerable.Empty<LiveLap>()).Where(l=>l.NonGreen != true),pick);
+        // Candidate for replay comparison only, not a production weather model.
+        internal static double[] WeatherCandidate(IEnumerable<LiveLap> laps, Func<LiveLap,double> pick, double wet)
+        {
+            if (!(wet >= 0 && wet <= 1)) return new double[0];
+            return StrategicRecent((laps ?? Enumerable.Empty<LiveLap>()).Where(l=>l.NativeWetMean.HasValue && Math.Abs(l.NativeWetMean.Value-wet)<=.1),pick);
         }
         internal static double? Average(double[] values) => values.Length == 0 ? (double?)null : values.Average();
         internal static double? Latest(double[] values) => values.Length == 0 ? (double?)null : values.Last();
@@ -337,7 +350,7 @@ namespace EnduranceManager.SimHub
             return !hasVe ? f : f.HasValue && e.HasValue ? Math.Max(f.Value,e.Value) : (int?)null;
         }
         internal static double? Pace(IEnumerable<LiveLap> laps, bool validOnly)
-            => Average(Recent((laps ?? Enumerable.Empty<LiveLap>()).Where(l => !validOnly || !l.Invalid), l => l.Time));
+            => Average(StrategicRecent((laps ?? Enumerable.Empty<LiveLap>()).Where(l => !validOnly || !l.Invalid), l => l.Time));
         // Estimate the distance our car still drives, not the leader's number of remaining laps.
         // The flag is shown when the overall leader reaches the line after time / distance expires.
         internal static double? RaceRange(double ourFraction, int ourFinish, double? ourPace,
@@ -524,6 +537,9 @@ namespace EnduranceManager.SimHub
             public double[] Temps = new double[4], Brakes = new double[4];
             public int Count, TrackCount;
             public bool Pit, EnergyComplete;
+            public bool PhaseSeen, NonGreen;
+            public int WetCount;
+            public double NativeWetSum;
             public LapTrace Trace = new LapTrace();
         }
 
@@ -581,6 +597,8 @@ namespace EnduranceManager.SimHub
             }
             if (!verified) { session.Unverified = true; lap.EnergyComplete = false; }
             if (last.Realtime && (s.ET - last.ET > 2 || s.LapsDone < last.LapsDone || s.LapsDone > last.LapsDone + 1)) lap.EnergyComplete = false;
+            if (s.Session >= 10 && s.Session <= 13 && s.GamePhase >= 1 && s.GamePhase <= 8) { lap.PhaseSeen = true; if(s.GamePhase != 5) lap.NonGreen = true; }
+            if (s.WetAverage >= 0 && s.WetAverage <= 1) { lap.WetCount++; lap.NativeWetSum += s.WetAverage; }
             session.FuelCapacity = s.FuelCapacity;
             if (s.Speed > lap.Top && !s.InPits) lap.Top = s.Speed;
             if (s.InPits) lap.Pit = true;
@@ -609,6 +627,8 @@ namespace EnduranceManager.SimHub
                 N = s.LapsDone, Time = Round(s.LastLap, 3), Top = Round(lap.Top, 1), Compound = s.FrontCompound, Rain = Round(s.Rain, 2),
                 AirTemp = Round(s.AirTemp, 1), Invalid = s.Invalid, Pit = lap.Pit, EnergyComplete = lap.EnergyComplete && s.LapsDone == start.LapsDone + 1, Setup = setup?.Invoke(), Light = light?.Invoke()
             };
+            output.NonGreen = lap.PhaseSeen ? (bool?)lap.NonGreen : null;
+            output.NativeWetMean = lap.WetCount > 0 ? (double?)Round(lap.NativeWetSum/lap.WetCount,3) : null;
             // The three sectors, only when the game gave all of them for this lap.
             if (s.LastSector1 > 0 && s.LastSector2 > s.LastSector1 && s.LastLap > s.LastSector2)
             {
