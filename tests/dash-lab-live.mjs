@@ -40,6 +40,17 @@ try{
  assert.match(await widget('gear').textContent(),/5/);
  await page.locator('#simulation').uncheck();
  assert.match(await widget('gear').textContent(),/—/);
+ const pilot=await browser.newPage({viewport:{width:1280,height:720}});
+ pilot.on('pageerror',e=>errors.push(String(e)));
+ await pilot.goto('http://127.0.0.1:'+server.address().port+'/ecran/dash-lab.html?pilot=1');
+ assert.equal(await pilot.locator('header').isVisible(),false);
+ assert.equal(await pilot.locator('aside').isVisible(),false);
+ assert.equal(await pilot.locator('#simulation').isChecked(),false);
+ assert.equal(await pilot.locator('#stage').isVisible(),true);
+ assert.equal(await pilot.evaluate(()=>document.documentElement.scrollHeight<=innerHeight&&document.documentElement.scrollWidth<=innerWidth),true);
+ await pilot.keyboard.press('Escape');
+ assert.equal(await pilot.locator('header').isVisible(),false);
+ await pilot.close();
  assert.deepEqual(errors,[]);
  console.log('OK six dashs : catégories, gommes par roue, valeurs live, perte de données et simulation séparée');
 }finally{await browser.close();await new Promise(r=>server.close(r))}
