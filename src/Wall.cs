@@ -584,6 +584,16 @@ namespace EnduranceManager.SimHub
                 }
             }
 
+            if (energyModel != null)
+            {
+                v.VeNeeded = D(energyModel["veNeeded"]);
+                v.FuelNeeded = D(energyModel["fuelNeeded"]);
+                v.RemainingStops = (int?)D(energyModel["remainingStops"]);
+                v.TargetStops = v.RemainingStops.HasValue && lapsToGo > 0 ? (int?)Math.Max(0,v.RemainingStops.Value-1) : null;
+                v.TargetFuel = ConsumptionTarget(fuel,v.FuelCapacity,1,lapsToGo,v.TargetStops);
+                v.TargetVe = hasVe ? ConsumptionTarget(ve,100,2,lapsToGo,v.TargetStops) : null;
+            }
+
             // ----- Settings -----
             var control = me["control"] as JObject;
             v.TC = N(D(control?["tc"]), 0); v.TCCut = N(D(control?["cut"]), 0); v.TCSlip = N(D(control?["slip"]), 0); v.ABS = N(D(control?["abs"]), 0);
