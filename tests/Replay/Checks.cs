@@ -664,6 +664,12 @@ namespace EnduranceManager.SimHub.Replay
             Is((string)PV("BlackBox.2.Valeur") == "+5 Tours  ▴▾", "Carburant : +5 tours au plus, comme le jeu");
             System.Threading.Thread.Sleep(300);
             pages.Turn(-1);
+            // With a lost neighbour and no catalogue, the surviving wheel's compound is not proved.
+            Is((string)PV("BlackBox.Pneus.AVG.Gomme") == "" && (string)PV("BlackBox.Pneus.AVG.GommeCouleur") == "#FF9DAEC2",
+                "Pneus : gomme inconnue et couleur neutre sans correspondance fiable");
+            // Explicit per-wheel identification (catalogue): the surviving wheel still has its own medium compound.
+            car.WheelCompounds = new[] { "Medium", null, "Medium", "Medium" };
+            pages.Update(null, car, cv);
             Is((string)PV("BlackBox.Pneus.AVG.Usure") == "99%" && (string)PV("BlackBox.Pneus.AVG.Gomme") == "M" && (string)PV("BlackBox.Pneus.AVG.Pression") == "122.7kPa"
                 && (string)PV("BlackBox.Pneus.AVG.Temp") == "31.8°C" && (string)PV("BlackBox.Pneus.Jeux") == "∞ Pneus", "Pneus : usure, gomme, pression, température, jeux");
             Is((double)PV("BlackBox.Pneus.AVG.Reste") == 99.0 && (string)PV("BlackBox.Pneus.AVG.GommeCouleur") == "#FFFFD400", "Pneus : anneau qui s'use, medium en jaune");
