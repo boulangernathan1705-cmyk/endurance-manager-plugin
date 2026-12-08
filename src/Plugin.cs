@@ -659,6 +659,9 @@ namespace EnduranceManager.SimHub
             Tape.Stop();
             // Let the reader finish before draining the dedicated capture worker.
             reader?.Join(3000);
+#if EM_DEV
+            PitSpatialRoute.FlushProgress();
+#endif
         }
 
         // SimHub calls this sixty times a second; the plugin reads the game on its own thread, ten times a second (our car
