@@ -281,6 +281,8 @@ namespace EnduranceManager.SimHub
         [JsonProperty("pit")] public bool Pit;
         // null on legacy recordings; false when attachment, a skipped lap or a telemetry gap made this lap incomplete.
         [JsonProperty("energyComplete", NullValueHandling = NullValueHandling.Ignore)] public bool? EnergyComplete;
+        [JsonProperty("fuelMeasured", NullValueHandling = NullValueHandling.Ignore)] public bool? FuelMeasured;
+        [JsonProperty("veMeasured", NullValueHandling = NullValueHandling.Ignore)] public bool? VeMeasured;
         // The setup the game had loaded when the lap ended (LMU's garage), when known.
         [JsonProperty("setup", NullValueHandling = NullValueHandling.Ignore)] public string Setup;
         // Daylight when the lap ended (0 night, 1 full day), when the game told it in the last minutes.
@@ -297,6 +299,8 @@ namespace EnduranceManager.SimHub
         }
         internal static bool Positive(double value) => value > 0 && !double.IsInfinity(value);
         internal static bool Usable(LiveLap l) => l != null && !l.Pit && l.EnergyComplete != false;
+        internal static double Fuel(LiveLap l) => l.FuelMeasured == false ? 0 : l.Fuel;
+        internal static double Ve(LiveLap l) => l.VeMeasured == false ? 0 : l.Energy;
         internal static double[] Recent(IEnumerable<LiveLap> laps, Func<LiveLap,double> pick)
         {
             var values = (laps ?? Enumerable.Empty<LiveLap>()).Where(Usable).Select(pick).Where(Positive).ToList();
@@ -306,7 +310,7 @@ namespace EnduranceManager.SimHub
         internal static double? Latest(double[] values) => values.Length == 0 ? (double?)null : values.Last();
         internal static double? Ratio(IEnumerable<LiveLap> laps, out int samples)
         {
-            var pairs = (laps ?? Enumerable.Empty<LiveLap>()).Where(l => Usable(l) && Positive(l.Fuel) && Positive(l.Energy)).ToList();
+            var pairs = (laps ?? Enumerable.Empty<LiveLap>()).Where(l => Usable(l) && Positive(Fuel(l)) && Positive(Ve(l))).ToList();
             pairs = pairs.Skip(Math.Max(0,pairs.Count - 5)).ToList(); samples = pairs.Count;
             return samples < 2 ? (double?)null : pairs.Sum(l => l.Fuel) / pairs.Sum(l => l.Energy);
         }
@@ -619,8 +623,11 @@ namespace EnduranceManager.SimHub
                 output.Wet = Round(lap.WetSum / lap.TrackCount, 2);
             }
             // Used during the lap; nothing when a stop refilled or changed it.
-            if (start.FuelCapacity > 0 && s.FuelCapacity > 0 && Math.Abs(start.FuelCapacity - s.FuelCapacity) <= .1 && start.Fuel >= 0 && start.Fuel <= start.FuelCapacity + .05 && s.Fuel >= 0 && s.Fuel <= s.FuelCapacity + .05 && start.Fuel - s.Fuel > 0 && !lap.Pit) output.Fuel = Round(start.Fuel - s.Fuel, 3);
-            if (start.Energy >= 0 && start.Energy <= 100 && s.Energy >= 0 && s.Energy <= 100 && start.Energy - s.Energy > 0 && !lap.Pit) output.Energy = Round(start.Energy - s.Energy, 3);
+            output.FuelMeasured = start.FuelCapacity > 0 && s.FuelCapacity > 0 && Math.Abs(start.FuelCapacity - s.FuelCapacity) <= .1 && start.Fuel >= 0 && start.Fuel <= start.FuelCapacity + .05 && s.Fuel >= 0 && s.Fuel <= s.FuelCapacity + .05;
+            // Keep historical recordings intact; the DEV calculation uses the quality metadata above.
+            if (start.Fuel - s.Fuel > 0 && !lap.Pit) output.Fuel = Round(start.Fuel - s.Fuel, 3);
+            output.VeMeasured = start.Energy >= 0 && start.Energy <= 100 && s.Energy >= 0 && s.Energy <= 100;
+            if (start.Energy - s.Energy > 0 && !lap.Pit) output.Energy = Round(start.Energy - s.Energy, 3);
             for (int i = 0; i < 4; i++)
             {
                 double used = start.Wheels[i].Wear - s.Wheels[i].Wear;
