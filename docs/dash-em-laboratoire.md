@@ -25,5 +25,5 @@ Vérifier en CI les éditions DEV et PUBLIC, présence de la ressource DEV uniqu
 Sélecteur « Voiture » : Hypercar hybride, Hypercar non hybride, LMP2, LMP3, GTE, LMGT3. Chaque catégorie a sa disposition enregistrée à part (`em-dash-lab-v3-<catégorie>`). Plus tard, le dash choisira la disposition d'après la catégorie de la voiture (`CarCapabilities.Classify`).
 
 - Rotaries réglables en roulant, d'après `CarCapabilities.Allows` : TC, TC cut et BB partout ; TC slip en Hypercar, GTE et LMGT3 ; ABS en LMGT3 seulement ; carto moteur partout sauf en LMP3 ; carto hybride (kW) en Hypercar hybride. La migration de freinage (Hypercar) existe dans la liste, masquée.
-- Hybride : cadre batterie en haut au centre. Sans hybride : les barres fuel (et VE quand la voiture en a) prennent cette place, et « Prochain arrêt » occupe le bas de la colonne de droite.
+- Même disposition validée pour toutes les catégories. Sans hybride, le cadre batterie disparaît. Sans VE, la barre fuel prend aussi la place de la barre VE.
 - Énergie : VE en Hypercar et LMGT3, litres en LMP2, LMP3 et GTE (cadre conso et fin de course compris).
