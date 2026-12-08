@@ -52,7 +52,7 @@
   <!-- Les tests et la façade ont leurs propres projets : pas compilés dans la DLL du plugin. -->
   <ItemGroup>
     <Compile Remove="bin\**;obj\**" />
-    <Compile Remove="PitFingerprint.cs;PitMap.cs;GuidedBenchmark.cs" Condition="'$(EmEdition)' != 'DEV'" />
+    <Compile Remove="PitFingerprint.cs;PitMap.cs;PitReferenceCatalog.cs;GuidedBenchmark.cs" Condition="'$(EmEdition)' != 'DEV'" />
     <!-- The command engine has its own project (commands/EnduranceManager.Commands.csproj): not compiled into this DLL. -->
     <Compile Remove="commands\**" />
     <None Remove="commands\**" />
