@@ -242,7 +242,7 @@ namespace EnduranceManager.SimHub
                 }).Where(n => current < 0 || n.index >= current).ToArray();
             }
             all["wallDash"] = JObject.FromObject(new {
-                category = dashClass, rejoinLoss = !s.InPits && s.Session >= 10 && s.Session <= 13 ? computed?.RejoinLoss : null, rejoinPlace = !s.InPits && s.Session >= 10 && s.Session <= 13 ? computed?.RejoinPlace : null, wet = s.Wet >= 0 && s.Wet <= 1 ? R(s.Wet * 100, 1) : null, maxLaps = snap.Top.TryGetValue("maxLaps", out var ml) ? ml : null, rawDelta = R(s.DeltaBest, 3), inPits = s.InPits, garage = s.Garage, pitPlan, stintSeconds = computed?.StintSeconds(s.Id), boxElapsed = s.PitStateScoring == 3 && !s.Garage ? computed?.BoxNow(s.Id) : null, rpm = rpmKnown ? R(s.EngineRpm, 0) : null, rpmMax = rpmKnown ? R(s.EngineRpmMax, 0) : null, forecast, water = R(s.Water, 1), oil = R(s.Oil, 1), rain = s.Rain >= 0 && s.Rain <= 1 ? R(s.Rain * 100, 1) : null,
+                category = dashClass, rejoinLoss = !s.InPits && s.Session >= 10 && s.Session <= 13 ? computed?.RejoinLoss : null, rejoinPlace = !s.InPits && s.Session >= 10 && s.Session <= 13 ? computed?.RejoinPlace : null, wet = s.Wet >= 0 && s.Wet <= 1 ? R(s.Wet * 100, 1) : null, maxLaps = snap.Top.TryGetValue("maxLaps", out var ml) ? ml : null, rawDelta = R(s.DeltaBest, 3), inPits = s.InPits, garage = s.Garage, pitPlan, fuelDelivered = computed?.FuelDelivered, veDelivered = snap.Me.TryGetValue("ve", out var energyKnown) && energyKnown != null ? computed?.VeDelivered : null, stintSeconds = computed?.StintSeconds(s.Id), boxElapsed = s.PitStateScoring == 3 && !s.Garage ? computed?.BoxNow(s.Id) : null, rpm = rpmKnown ? R(s.EngineRpm, 0) : null, rpmMax = rpmKnown ? R(s.EngineRpmMax, 0) : null, forecast, water = R(s.Water, 1), oil = R(s.Oil, 1), rain = s.Rain >= 0 && s.Rain <= 1 ? R(s.Rain * 100, 1) : null,
                 timeOfDay = s.TimeOfDay >= 0 && s.TimeOfDay < 86400 ? R(s.TimeOfDay, 0) : null,
                 lapTime = s.IntoLap >= 0 ? R(s.IntoLap, 3) : null, fuelFill = s.FuelCapacity > 0 ? R(s.Fuel / s.FuelCapacity, 4) : null,
                 pitLimiter = s.PitLimiter, pitState = s.PitStateScoring, map = CarCapabilities.MapText(s),
@@ -259,17 +259,29 @@ namespace EnduranceManager.SimHub
 
         // Immutable, small local snapshot: no standings, strategy or wheel calculations.
         // UTC stamp is the read time, ET is the game's own clock. Never interpolate gear or speed.
-        internal static object DashFast(Sample s)
+        internal static object DashFast(Sample s, byte[] memory = null, CourseView course = null)
         {
             bool rpmKnown = s.EngineRpmMax >= 1000 && s.EngineRpmMax <= 30000 && s.EngineRpm >= 0 && s.EngineRpm <= s.EngineRpmMax * 1.2;
+            double? boxGap = memory != null && course != null && !course.Empty && course.Track == s.Track && course.Car == s.Car && course.SessionCode == s.Session && s.InPits && !s.Garage && s.PitStateScoring == 2 ? PitBoxLongitudinal(s.LapDist, s.PitLapDist, F64(memory, ScoringInfo + 88), course.PitEntryDist) : null;
             return new {
-                at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), et = R(s.ET, 6), track = s.Track, session = s.Session, car = s.Car,
+                boxGap, at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), et = R(s.ET, 6), track = s.Track, session = s.Session, car = s.Car,
                 speed = s.Speed >= 0 && s.Speed <= 600 ? R(s.Speed, 0) : null,
                 gear = s.Gear >= -1 && s.Gear <= 12 ? (s.Gear < 0 ? "R" : s.Gear == 0 ? "N" : s.Gear.ToString(System.Globalization.CultureInfo.InvariantCulture)) : null,
                 rpm = rpmKnown ? R(s.EngineRpm, 0) : null, rpmMax = rpmKnown ? R(s.EngineRpmMax, 0) : null,
                 delta = !s.InPits && Math.Abs(s.DeltaBest) < 60 ? R(s.DeltaBest, 3) : null,
                 power = s.MotorState > 0 ? R(s.MotorTorque * s.MotorRpm * Math.PI / 30000, 1) : null
             };
+        }
+
+        // Native scoring coordinates are longitudinal track references, NOT the physical pit-lane path.
+        // Require an official entry reference and plausible positions in the same forward half-lap.
+        internal static double? PitBoxLongitudinal(double position, double box, double length, double? entry)
+        {
+            if (!(length > 100 && length < 100000 && entry >= 0 && entry < length && box > 0 && box < length && position >= 0 && position < length)) return null;
+            double FromEntry(double p) => (p - entry.Value + length) % length;
+            double target = FromEntry(box), current = FromEntry(position);
+            if (!(target > 0 && target < Math.Min(length / 2, 1500) && current < Math.Min(length / 2, 1700))) return null;
+            return R(target - current, 0);
         }
 
         // Dash-only catch alerts. Use scoring clock and measured change of signed distance,

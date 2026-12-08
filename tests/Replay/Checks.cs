@@ -281,6 +281,11 @@ namespace EnduranceManager.SimHub.Replay
                 && EnduranceManager.SimHub.Wall.SuggestedRatio(3.12 / 4.20) == .75
                 && EnduranceManager.SimHub.Wall.SuggestedRatio(.8) == .8
                 && EnduranceManager.SimHub.Wall.SuggestedRatio(null) == null;
+            ok &= LiveShare.PitBoxLongitudinal(990, 25, 1000, 900) == 35 && LiveShare.PitBoxLongitudinal(30, 25, 1000, 900) == -5 && LiveShare.PitBoxLongitudinal(500, 25, 1000, 900) == null && LiveShare.PitBoxLongitudinal(990, 25, 1000, null) == null;
+            var delivery = new Computed.PitDelivery(); var pit = new Sample { Track = "test", Car = "test", Session = 10, InPits = true, PitStateScoring = 3, FuelCapacity = 75, Fuel = 10, Energy = 20 };
+            delivery.Update(pit, 1); ok &= delivery.Fuel == null;
+            pit.PitStateScoring = 2; delivery.Update(pit, 2); pit.PitStateScoring = 3; pit.Fuel = 30; pit.Energy = 60; delivery.Update(pit, 3); ok &= delivery.Fuel == 20 && delivery.Ve == 40;
+            pit.Garage = true; delivery.Update(pit, 4); ok &= delivery.Fuel == null && delivery.Ve == null;
             Console.WriteLine(ok ? "OK estimation trafic : rapprochement, passage ligne, filtrage catégorie/stands, cible consommation" : "ÉCHEC estimation trafic/cible");
             return ok;
         }

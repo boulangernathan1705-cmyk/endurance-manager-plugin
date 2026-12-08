@@ -118,6 +118,7 @@ try {
  assert.match(await page.locator('.suspensionMark[data-corner="ARG"] title').textContent(),/indisponible/);
  assert.equal(await page.locator('.damageCar span').count(),0);
  assert.equal(await page.locator('#electronicsBox .line').count(),current.vue.WallSettings.length);assert.ok(await page.locator('#electronicsBox .group').count()>0);assert.equal(await page.locator('#electronicsPanel').evaluate(e=>e.parentElement.className),'right');assert.ok(await page.locator('#pitBox .group').count()>0);
+ await headerFor({SessionCode:10,Finish:0,FlagOut:false,RaceLapsLeft:null});
  traffic={track:'Spa-Francorchamps',session:10,length:7000,me:3,dist:1000,sector:0,sectors:[0,0,0],yellow:false,cars:[[3,1000,0,false,0],[1,1400,0,false,0],[2,900,1,false,0]],inputs:[72,19,-8,220]};
  await page.waitForFunction(()=>document.querySelectorAll('.trafficItem').length===3&&document.querySelector('#pedals').textContent.includes('72'));
  // Fast relative must update without changing the slower vue snapshot, and survive a slow redraw.

@@ -33,6 +33,9 @@ namespace EnduranceManager.SimHub
         int session = -1;
         string pitTrack;
 
+        readonly PitDelivery delivery = new PitDelivery();
+        internal double? FuelDelivered => delivery.Fuel;
+        internal double? VeDelivered => delivery.Ve;
         // Ours: game time of the last impact counted, impacts this stint, lockups this lap and last lap.
         double impactET;
         bool locking;
@@ -72,6 +75,42 @@ namespace EnduranceManager.SimHub
         // The lap of the last stop (the lap the car entered the lane on), null before the first one.
         public int? StopLap(int id) => cars.TryGetValue(id, out var car) && car.LastEntryLap > 0 && car.Lane != null ? car.LastEntryLap : (int?)null;
 
+        // Net increase since the last observed approach sample, not the progress of a pit operation.
+        // If attached at the box, or if the game clock/session changes, no baseline is fabricated.
+        internal sealed class PitDelivery
+        {
+            string key;
+            double last = -1;
+            bool approach, active;
+            double? startFuel, startVe;
+            internal double? Fuel, Ve;
+            static double? Valid(double n, double max) => n >= 0 && n <= max && !double.IsInfinity(n) ? n : (double?)null;
+            internal void Update(Sample s, double et)
+            {
+                string k = s.Track + "|" + s.Session + "|" + s.Id + "|" + s.Car;
+                if (k != key || et < last || et - last > 2 || s.Garage || !s.InPits)
+                {
+                    key = k; approach = active = false; startFuel = startVe = Fuel = Ve = null;
+                }
+                last = et;
+                if (s.Garage || !s.InPits) return;
+                var fuel = s.FuelCapacity > 0 ? Valid(s.Fuel, s.FuelCapacity) : null;
+                var ve = Valid(s.Energy, 100);
+                if (s.PitStateScoring == 2)
+                {
+                    approach = true; active = false; startFuel = fuel; startVe = ve; Fuel = Ve = null;
+                }
+                else if (s.PitStateScoring == 3)
+                {
+                    if (!active) { active = approach; approach = false; }
+                    if (!active) return;
+                    Fuel = fuel.HasValue && startFuel.HasValue ? Math.Round(fuel.Value - startFuel.Value, 1) : (double?)null;
+                    Ve = ve.HasValue && startVe.HasValue ? Math.Round(ve.Value - startVe.Value, 1) : (double?)null;
+                }
+                else { approach = active = false; startFuel = startVe = Fuel = Ve = null; }
+            }
+        }
+
         static double F64(byte[] b, int at) => BitConverter.ToDouble(b, at);
         static int I32(byte[] b, int at) => BitConverter.ToInt32(b, at);
         static short I16(byte[] b, int at) => BitConverter.ToInt16(b, at);
@@ -83,6 +122,7 @@ namespace EnduranceManager.SimHub
             if (s.Session != session || et + 5 < lastET || s.Track + s.Car != microKey) { microKey = s.Track + s.Car; microBest = new double[Micro]; microAt = -1; MicroDelta = new double?[Micro]; MicroOptimal = null; }
             if (s.Session != session || s.Track != pitTrack || et + 5 < lastET) { cars.Clear(); session = s.Session; pitTrack = s.Track; Impacts = 0; impactET = s.ImpactET; lockupsLap = 0; LockupsLastLap = 0; lapsDone = s.LapsDone; }
             lastET = et;
+            delivery.Update(s, et);
             int count = Math.Min(I32(b, ScoringInfo + 104), MaxVehicles);
             for (int i = 0; i < count; i++)
             {

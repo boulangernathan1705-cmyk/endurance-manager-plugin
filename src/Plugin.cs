@@ -961,7 +961,7 @@ namespace EnduranceManager.SimHub
                             // The game's clock stopped (paused, crashed or closed while on track): not driving. After a
                             // minute the memory is let go and the session written, so nothing is lost on a crash.
                             bool driving = clock.Driving(ok, sample, out bool stale);
-                            if (dashFast && driving && Lmu.Trusted && !sample.Garage) dashFastFrame = LiveShare.DashFast(sample);
+                            if (dashFast && driving && Lmu.Trusted && !sample.Garage) dashFastFrame = LiveShare.DashFast(sample, buffer, Course.View);
                             else if (dashFastFrame != null) dashFastFrame = null;
                             long pitPerf = Perf.Begin();
 #if EM_DEV
@@ -1096,7 +1096,7 @@ namespace EnduranceManager.SimHub
                                 if (Copy(view, buffer) && LmuMemory.Read(buffer, out var between) && Lmu.Quick(buffer, between))
                                 {
                                     if (shareFrame) live.Frame(between);
-                                    if (dashFrame && !between.Garage) dashFastFrame = LiveShare.DashFast(between);
+                                    if (dashFrame && !between.Garage) dashFastFrame = LiveShare.DashFast(between, buffer, Course.View);
                                 }
                                 Perf.Extra();
                             }
