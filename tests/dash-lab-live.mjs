@@ -38,6 +38,16 @@ try{
   await page.waitForFunction(c=>document.getElementById('car').value===c&&document.querySelector('[data-id="gear"]')?.textContent.includes('3'),category);
   const tyres=await widget('vehicle').locator('svg text').allTextContents();
   assert.deepEqual(tyres,['87%','S','80°','400°','86%','M','81°','401°','85%','H','82°','402°','84%','W','83°','403°']);
+   // Same displayed temperature, different native optimal values: each wheel has its own colour.
+   const originalTyres=fixture.Tyres;
+   fixture.Tyres=[{...originalTyres[0],GameTemp:80,GameOptimalTemp:110},{...originalTyres[1],GameTemp:80,GameOptimalTemp:80},{...originalTyres[2],GameTemp:80,GameOptimalTemp:50,LeftValue:.4},{...originalTyres[3],GameTemp:80,GameOptimalTemp:null}];
+   await page.waitForFunction(()=>{const t=[...document.querySelectorAll('[data-id="vehicle"] svg text')].filter(n=>n.textContent==='80°');return t.map(n=>n.getAttribute('fill')).join(',')==='#60a5fa,#65d5a1,#f87171,#f3f5f8'});
+   assert.equal(await widget('vehicle').locator('svg text').filter({hasText:/^0%$/}).getAttribute('fill'),'#ff5964');
+   fixture.Tyres=fixture.Tyres.map((t,i)=>i===1?{...t,Off:true}:t);
+   await page.waitForFunction(()=>{const t=[...document.querySelectorAll('[data-id="vehicle"] svg text')].map(n=>n.textContent);return !t.includes('M')&&!t.includes('86%')&&!t.includes('401°')});
+   fixture.Tyres=originalTyres;
+   await page.waitForFunction(()=>document.querySelector('[data-id="vehicle"]')?.textContent.includes('86%'));
+
   assert.match(await widget('speed').textContent(),/187/);
   assert.match(await widget('delta').textContent(),/−0,217/);
   assert.equal(await widget('delta').evaluate(el=>parseFloat(el.style.height)),68);
