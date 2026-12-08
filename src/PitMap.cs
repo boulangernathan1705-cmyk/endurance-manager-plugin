@@ -226,7 +226,7 @@ namespace EnduranceManager.SimHub
                 calMinX = calibration.Min(s => Math.Min(s.A.X, s.B.X)) - 10, calMaxX = calibration.Max(s => Math.Max(s.A.X, s.B.X)) + 10,
                 calMinZ = calibration.Min(s => Math.Min(s.A.Z, s.B.Z)) - 10, calMaxZ = calibration.Max(s => Math.Max(s.A.Z, s.B.Z)) + 10
             };
-            if (track != null) { route.LoadLimits(); if (!route.Complete) route.OpenJournal(map); }
+            if (track != null) { route.LoadLimits(); route.SaveLimits(); if (!route.Complete) route.OpenJournal(map); }
             return route;
         }
 
@@ -478,9 +478,9 @@ namespace EnduranceManager.SimHub
                     if (Pending.TryGetValue(FilePath, out var updates)) foreach (var update in updates) all[update.Key] = update.Value.DeepClone();
                     var layouts = all.Properties().Select(p => p.Value as JObject).Where(p => p != null && p["format"]?.Value<int>() == 3).Select(p => new {
                         fingerprint = (string)p["fingerprint"], track = (string)p["track"], length = (double?)p["length"],
-                        entries = (int?)p["candidate"]?["entries"] ?? 0, exits = (int?)p["candidate"]?["exits"] ?? 0,
-                        entryMeasured = (bool?)p["candidate"]?["entryMeasured"] == true, exitMeasured = (bool?)p["candidate"]?["exitMeasured"] == true,
-                        ready = (bool?)p["candidate"]?["ready"] == true, conflict = (bool?)p["candidate"]?["conflict"] == true,
+                        entries = (int?)(p["candidate"] as JObject)?["entries"] ?? 0, exits = (int?)(p["candidate"] as JObject)?["exits"] ?? 0,
+                        entryMeasured = (bool?)(p["candidate"] as JObject)?["entryMeasured"] == true, exitMeasured = (bool?)(p["candidate"] as JObject)?["exitMeasured"] == true,
+                        ready = (bool?)(p["candidate"] as JObject)?["ready"] == true, conflict = (bool?)(p["candidate"] as JObject)?["conflict"] == true,
                         validated = PitCatalog.Get((string)p["track"], (double?)p["length"] ?? 0) != null,
                         rawEntries = (p["entries"] as JArray)?.Count ?? 0, rawExits = (p["exits"] as JArray)?.Count ?? 0,
                         candidate = p["candidate"], at = (string)p["at"]
