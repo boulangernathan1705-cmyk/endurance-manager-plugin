@@ -76,7 +76,7 @@ try{
  // An older plugin without the stream: the page falls back to polling the same figures.
  noStream=true;fixture={...fixture,Live:true};fastOverride={speed:211};const fallback=await browser.newPage();fallback.on('pageerror',e=>errors.push(String(e)));
  const before=fastRequests;await fallback.goto('http://127.0.0.1:'+server.address().port+'/ecran/dash-lab.html');
- await fallback.waitForFunction(()=>document.querySelector('[data-id="speed"]')?.textContent.includes('211'));assert.ok(fastRequests-before>3,'polling fallback');
+ await fallback.waitForFunction(()=>document.querySelector('[data-id="speed"]')?.textContent.includes('211'));await fallback.waitForTimeout(500);assert.ok(fastRequests-before>5,'polling fallback ('+(fastRequests-before)+' requests)');
  await fallback.close();noStream=false;fastOverride=null;fixture=null;
  const pilot=await browser.newPage({viewport:{width:1280,height:720}});
  pilot.on('pageerror',e=>errors.push(String(e)));
