@@ -278,6 +278,7 @@ namespace EnduranceManager.SimHub
             double? veNow = veKnown && s.Energy >= 0 && s.Energy <= 100 ? (double?)s.Energy : null;
             double? safe = EnergyMath.SafeRange(fuelNow, fuelUse, hasVe, veNow, veUse);
             double? pace = EnergyMath.Pace(laps, false);
+            double? raceLaps = Course.ProjectRaceLaps(b, s, pace);
             return JObject.FromObject(new {
                 version = 1, fuelAvg = fuelUse, veAvg = veUse, fuelLast = EnergyMath.Latest(fuelUses), veLast = EnergyMath.Latest(veUses),
                 ratio, ratioSamples, hasVe, fuelSamples = fuelUses.Length, veSamples = veUses.Length,
@@ -287,7 +288,8 @@ namespace EnduranceManager.SimHub
                 fuelLapsSource = fuelUse.HasValue ? "EM" : nativeForecast?.Fuel > 0 ? "LMU_EXPECTED_USAGE" : null,
                 veLapsSource = veUse.HasValue ? "EM" : nativeForecast?.Energy > 0 ? "LMU_EXPECTED_USAGE" : null,
                 safeLaps = safe, pacePerformance = EnergyMath.Pace(laps, true), paceStrategic = pace,
-                raceLapsLeft = Course.ProjectRaceLaps(b, s, pace)
+                raceLapsLeft = raceLaps, fuelNeeded = EnergyMath.Needed(raceLaps, fuelUse), veNeeded = hasVe ? EnergyMath.Needed(raceLaps,veUse) : null,
+                remainingStops = EnergyMath.RequiredStops(raceLaps, fuelNow, s.FuelCapacity, fuelUse, hasVe, veNow, veUse)
             });
         }
 
