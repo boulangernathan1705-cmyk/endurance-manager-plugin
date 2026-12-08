@@ -95,3 +95,17 @@ Affecter un écran au mur dans Mes affichages, puis associer MurLancer / MurFerm
 ## 04/12/2026 — 0.4.8
 Rôle Control Mapper `EM - Mur pilote - Ouvrir/Fermer` créé indépendamment de la Black Box et des profils. Un appui ouvre, le suivant ferme uniquement la fenêtre native (écran affecté et module actif). Si l'écran est absent, annule aussi l'attente de lancement. Les anciennes actions MurLancer/MurFermer restent ; MurBasculer est également disponible dans Contrôles et événements, ne pas associer les deux voies au même bouton. La page navigateur et la tablette restent indépendantes.
 L'ancien modèle dans le dossier canonique DashTemplates est aussi reconnu par son ID d'origine et ses métadonnées intégrées, même réenregistré par Dash Studio. Archivage des octets avant retrait ; identités inconnues, copies personnalisées sous une autre identité, dossiers enrichis et liens conservés. Une actualisation de Dash Studio peut être nécessaire. Vérifier sur le vrai SimHub.
+
+## 08/12/2026 — lisibilité et logos (mur pilote)
+
+- **Logos** : la marque vient du **modèle** de chaque voiture (`model`, lu par LMU au même endroit que le nôtre,
+  `LiveShare.cs`), jamais du nom d'engagement ni de l'équipe. Cause du logo Porsche sur une Oreca : « Proton Competition »
+  (qui engage des Porsche 963 et des Oreca 07) était rangé comme Porsche. Modèle absent ou marque inconnue : rond neutre.
+- **Classement** : modèle et catégorie sous le nom du pilote ; damier 🏁 (« Course terminée ») seulement quand LMU
+  confirme l'arrivée (`finish` = 1), gardé jusqu'au changement de séance ; rien pour abandon (2) ou disqualification (3).
+  Bouton « Détails » du cadre : dernier tour, meilleur tour (course) et moyenne 5 tours.
+- **En-tête** : libellé du temps restant (« Temps de course restant »), tours restants pour une course aux tours,
+  « 🏁 Course terminée », « Abandon », « Disqualifié », « Temps écoulé » / « Dernier tour » selon LMU.
+- **Énergie** : restant, conso moyenne 5 tours (/T), autonomie en tours, puis dernier tour et moyenne relais ; unités
+  % (énergie virtuelle) et L (carburant) dans les titres.
+- **Commandes** : deux jauges verticales (frein à gauche, accélérateur à droite), volant en barre horizontale.

@@ -322,7 +322,7 @@ namespace EnduranceManager.SimHub
             {
                 int at = VehScoring + i * VehSize, id = I32(b, at);
                 string vehicle = Text(b, at + 36, 64), driver = Text(b, at + 4, 32);
-                string compound = null, wheels = null;
+                string compound = null, wheels = null, model = null;
                 double? damage = null;
                 if (telemetry.TryGetValue(id, out int t))
                 {
@@ -333,6 +333,10 @@ namespace EnduranceManager.SimHub
                     int dents = 0;
                     for (int d = 0; d < 8; d++) dents += b[t + 544 + d];
                     damage = R(dents / 16.0 * 100, 0);
+                    // The car's model as LMU names it (« Oreca 07 »), same place as our own car's (Live.cs), for its logo.
+                    // The entry name above is often the team's: a logo is never taken from it.
+                    string named = Text(b, t + 796, 30);
+                    model = named == "" ? null : named;
                 }
                 field.Add(new object[]
                 {
@@ -350,7 +354,9 @@ namespace EnduranceManager.SimHub
                     // Computed.cs: laps since the car left the pits, its last lane and box times (s).
                     computed?.OutLaps(id, I16(b, at + 100)), computed?.Pit(id)?.Lane, computed?.Pit(id)?.Box,
                     // Plugin mur: lap of the last stop, and while in the lane, lane and box times so far (s).
-                    computed?.StopLap(id), computed?.LaneNow(id), computed?.BoxNow(id)
+                    computed?.StopLap(id), computed?.LaneNow(id), computed?.BoxNow(id),
+                    // Plugin mur and site: the car's model (FIELD « model » of shared/live.mjs, after the three above).
+                    model
                 });
             }
             // A car without virtual energy (LMP2) shows its fuel instead: energy counts once the game gave some.

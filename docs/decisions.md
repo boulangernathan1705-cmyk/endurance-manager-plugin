@@ -138,3 +138,7 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - 04/12/2026 : analyse locale en DEV uniquement, quatre points candidats avec preuves/dispersion et visualisation ; confirmation manuelle d'une proposition de contrôle, pas de publication de géométrie non éprouvée. La validation définitive reste distincte de l'analyse.
 
 - 04/12/2026 : catalogue commun statique côté site (PR #997), synchronisation unique au démarrage PUBLIC/DEV, validation du téléchargement, cache hors ligne et sauvegarde ; pas de polling en course. Aucun circuit déclaré validé sans preuve. Collecte collaborative séparée.
+
+- 08/12/2026 : logos du mur pilote par le modèle de la voiture uniquement (champ `model` ajouté en fin de ligne du
+  classement, contrat `shared/live.mjs` du site mis à jour d'abord) ; jamais d'après l'équipe ou l'engagement, rond neutre
+  si inconnu. Chaque cadre reste autonome : aucune donnée déplacée d'un cadre à l'autre.

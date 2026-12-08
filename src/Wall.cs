@@ -33,6 +33,11 @@ namespace EnduranceManager.SimHub
         public string Model, Pole, GapP1;
         public bool Yellow;
         public int[] SectorFlags = new int[0];
+        // End of our race as LMU reports it (mFinishStatus: 0 racing, 1 flag taken, 2 out, 3 disqualified), seconds left
+        // on the session clock (may be 0 or less), laps left in a race over laps (null otherwise), whether a car has the flag.
+        public int? Finish, RaceLapsLeft;
+        public double? SecondsLeft;
+        public bool FlagOut;
         public string Track, Session, TimeLeft, LapsLeft, Weather, TrackTemp, AirTemp, Driver, Car, Class, ClassColor, Place, Status = "";
         // Ready-made texts for the dash (its formulas only read properties): « P4 », « 4 », « Medium · 7 tours »,
         // « Relais : tour 7 », « Sec · piste 0 %  31° / 22° », « GAZ 100 % », « FREIN 0 % ».
@@ -68,8 +73,9 @@ namespace EnduranceManager.SimHub
             public string Pos, Num, Name, Car, Ahead, Leader, Last, BestLap, Stint, Tyres, Pit, PitColor, Gap, ClassColor;
             public string TankSource, ClassName, OverallPos, OverallGap, OverallAhead, Avg5, S1, S2, S3, Tank, StopCount, Id, TankKind, Completed, BestS1, BestS2, BestS3;
             public double? BestSeconds, Damage, PitLane, PitBox, Limits, PitElapsed, PitBoxNow;
-            public int? PitLap;
-            public string SelfGap, Penalty;
+            public int? PitLap, Finish;
+            // Model: the car's model as LMU names it (« Oreca 07 »), never the entry or the team (Car).
+            public string SelfGap, Penalty, Model;
             public string[] Compounds = new string[4];
             public double? X, Z, TankValue, UsePerLap;
         }
@@ -240,7 +246,7 @@ namespace EnduranceManager.SimHub
 
         internal static readonly string[] Field = { "id", "place", "cls", "driver", "vehicle", "num", "laps", "dist", "pit", "stops", "pen", "last", "best",
             "ls1", "ls2", "bs1", "bs2", "cs1", "cs2", "behind", "lapsBehind", "next", "lapsNext", "finish", "x", "z", "tank", "cmp", "dmg", "veLap",
-            "wcmp", "pst", "flag", "yellow", "outLaps", "lane", "box", "stopLap", "laneNow", "boxNow" };
+            "wcmp", "pst", "flag", "yellow", "outLaps", "lane", "box", "stopLap", "laneNow", "boxNow", "model" };
         static int F(string name) => Array.IndexOf(Field, name);
         static JToken V(JToken row, string name) { int k = F(name); return row is JArray a && k >= 0 && k < a.Count ? a[k] : null; }
 
@@ -279,6 +285,11 @@ namespace EnduranceManager.SimHub
             v.Session = race ? "Course" : session >= 5 && session <= 8 ? "Qualifications" : session == 9 ? "Warm-up" : "Essais";
             double? end = D(snap["end"]);
             v.TimeLeft = end.HasValue && end > et && end < 1e6 ? Clock(end.Value - et) : "—";
+            v.SecondsLeft = end.HasValue && end > 0 && end < 1e6 ? end.Value - et : (double?)null;
+            double maxLaps = D(snap["maxLaps"]) ?? 0;
+            v.RaceLapsLeft = maxLaps > 0 && maxLaps < 10000 && rows.Count > 0 ? (int?)Math.Max(0, maxLaps - rows.Max(r => D(V(r, "laps")) ?? 0)) : null;
+            v.Finish = (int?)D(V(mine, "finish"));
+            v.FlagOut = rows.Any(r => D(V(r, "finish")) == 1);
             v.Driver = S(me["driver"]); v.Car = S(me["vehicle"]); v.Class = S(me["cls"]); v.ClassColor = ClassColor(v.Class);
             double? rain = D(snap["rain"]), wet = D(snap["wet"]);
             v.Weather = (rain > 0.05 ? "Pluie " + U(rain * 100, 0, "%") : "Sec") + (wet.HasValue ? " · piste " + U(wet * 100, 0, "%") : "");
@@ -355,6 +366,7 @@ namespace EnduranceManager.SimHub
                 string OverallGap(string seconds, string laps) => D(V(car, laps)) is double n && n > 0 ? "+" + n + " T" : D(V(car, seconds)) is double t ? "+" + N(t, 3) : "—";
                 string compound = S(V(car, "cmp"));
                 var row = new WallView.Row { Visible = true, Us = id == myId, Pos = "P" + (group.IndexOf(car) + 1), OverallPos = "P" + (overall.IndexOf(car) + 1), Num = "#" + S(V(car, "num")), Name = S(V(car, "driver")), Car = S(V(car, "vehicle")), ClassName = category, ClassColor = ClassColor(category), Leader = race ? (group.IndexOf(car) == 0 ? "Leader" : Gap("lead", "leadLaps")) : "—", Ahead = race ? Gap("ahead", "aheadLaps") : "—", OverallGap = race ? OverallGap("behind", "lapsBehind") : "—", OverallAhead = race ? OverallGap("next", "lapsNext") : "—", Last = Lap(D(V(car,"last"))), BestLap = Lap(D(V(car,"best"))), Avg5 = Lap(D(info["avg5"])), S1 = N(D(sec?[0]),3), S2 = N(D(sec?[1]),3), S3 = N(D(sec?[2]),3), TankValue = D(V(car,"tank")), Tank = U(D(V(car,"tank")),0,"%"), Stint = N(D(info["sinceStop"]),0), StopCount = N(D(V(car,"stops")),0), Tyres = Letter(compound), X = D(V(car,"x")), Z = D(V(car,"z")), UsePerLap = D(V(car,"veLap")) };
+                row.Finish = (int?)D(V(car,"finish")); string model = S(V(car,"model")); row.Model = !string.IsNullOrEmpty(model) ? model : id == myId ? v.Model : null;
                 row.Damage = D(V(car,"dmg")); row.PitLane = D(V(car,"lane")); row.PitBox = D(V(car,"box")); row.PitLap = (int?)D(V(car,"stopLap")); row.PitElapsed = D(V(car,"laneNow")); row.PitBoxNow = D(V(car,"boxNow"));
                 if (race) { string sign = (bool?)info["selfAhead"] == true ? "−" : "+"; row.SelfGap = row.Us ? "—" : D(info["selfLaps"]) is double lapGap && lapGap > 0 ? sign + N(lapGap,0) + "T" : D(info["self"]) is double selfGap ? sign + (selfGap >= 60 ? Math.Floor(selfGap / 60) + ":" + (selfGap % 60).ToString("00.0", Fr) : N(selfGap,1)) : "—"; if (row.Us) row.Limits = D(me["limits"]); if (liveLevels.TryGetValue(id, out var penaltyRow) || levels.TryGetValue(id, out penaltyRow)) { var penalties = penaltyRow["penalties"] as JObject; var parts = new List<string>(); if (D(penalties?["DT"]) > 0) parts.Add("DT"); if (D(penalties?["SG"]) > 0) parts.Add("SG"); if (D(penalties?["TIME"]) > 0) parts.Add("TEMPS"); if (S(penaltyRow["finishStatus"]) == "DQ") parts.Add("DQ"); row.Penalty = string.Join(" / ", parts); } if (string.IsNullOrEmpty(row.Penalty) && D(V(car,"pen")) > 0) row.Penalty = "PÉN."; }
                 row.Id = id.ToString(); row.Completed = N(D(V(car,"laps")),0); row.BestSeconds = D(V(car,"best"));
