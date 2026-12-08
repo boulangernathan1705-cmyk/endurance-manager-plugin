@@ -116,7 +116,8 @@ namespace EnduranceManager.SimHub
             State = Estimate = Condition = Info = null;
             freshCondition = null;
             System.Threading.Interlocked.Exchange(ref conditionRequested, 0);
-            tyreReading = null; Tyres = null; staticAt = DateTime.MinValue;
+            tyreReading = null; Weather = Settings = Loading = Tyres = Setup = null;
+            sessionKey = setupKey = null; staticAt = stateAt = conditionAt = infoAt = DateTime.MinValue;
             stateOk = estimateOk = conditionOk = infoOk = DateTime.MinValue;
         }
 
