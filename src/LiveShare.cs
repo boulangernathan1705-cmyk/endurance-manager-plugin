@@ -227,27 +227,9 @@ namespace EnduranceManager.SimHub
             bool rpmKnown = s.EngineRpmMax >= 1000 && s.EngineRpmMax <= 30000 && s.EngineRpm >= 0 && s.EngineRpm <= s.EngineRpmMax * 1.2;
             object forecast = null, pitPlan = null;
             double? pitEntry = null;
-            var laps = recorder.Current?.Laps;
-            var fuelUses = EnergyMath.Recent(laps, l => l.Fuel);
-            var veUses = EnergyMath.Recent(laps, l => l.Energy);
-            double? fuelUse = EnergyMath.Average(fuelUses), veUse = EnergyMath.Average(veUses);
-            double? ratio = EnergyMath.Ratio(laps, out int ratioSamples);
-            var nativeForecast = api.ForecastFor(s);
-            double? fuelNow = s.Fuel >= 0 && s.FuelCapacity > 0 && s.Fuel <= s.FuelCapacity ? (double?)s.Fuel : null;
-            bool veKnown = snap.Me.TryGetValue("ve", out var veReading) && veReading != null;
-            bool hasVe = veKnown || dashClass == "hyh" || dashClass == "hy" || dashClass == "gt3" || nativeForecast?.Energy > 0;
-            double? veNow = veKnown && s.Energy >= 0 && s.Energy <= 100 ? (double?)s.Energy : null;
-            double? safe = EnergyMath.SafeRange(fuelNow, fuelUse, hasVe, veNow, veUse);
-            var energyModel = new {
-                fuelAvg = fuelUse, veAvg = veUse, fuelLast = EnergyMath.Latest(fuelUses), veLast = EnergyMath.Latest(veUses),
-                ratio, ratioSamples, hasVe, fuelSamples = fuelUses.Length, veSamples = veUses.Length,
-                // Both are estimates until the exact HUD fields are identified. The game's own expectedUsage is the startup fallback.
-                fuelLaps = EnergyMath.Range(fuelNow, fuelUse ?? nativeForecast?.Fuel),
-                veLaps = EnergyMath.Range(veNow, veUse ?? nativeForecast?.Energy),
-                fuelLapsSource = fuelUse.HasValue ? "EM" : nativeForecast?.Fuel > 0 ? "LMU_EXPECTED_USAGE" : null,
-                veLapsSource = veUse.HasValue ? "EM" : nativeForecast?.Energy > 0 ? "LMU_EXPECTED_USAGE" : null,
-                safeLaps = safe
-            };
+            var energyModel = (JObject)snap.Me["energyModel"];
+            double? safe = (double?)energyModel["safeLaps"];
+            var sectorLive = DashSectors(s, snap, recorder.Current);
             if (course != null && !course.Empty && course.Track == s.Track && course.Car == s.Car && course.SessionCode == s.Session)
             {
                 pitEntry = course.PitEntryDist;
@@ -263,7 +245,7 @@ namespace EnduranceManager.SimHub
             }
             int? pitEndLap = !s.InPits && !s.Garage ? EnergyMath.LastEntry(s.LapsDone + 1, s.LapDist, F64(b, ScoringInfo + 88), pitEntry, safe) : null;
             all["wallDash"] = JObject.FromObject(new {
-                energyModel, pitEndLap, invalid = s.Invalid, motorState = s.MotorState,
+                energyModel, pitEndLap, sectorLive, invalid = s.Invalid, motorState = s.MotorState,
                 category = dashClass, rejoinLoss = !s.InPits && s.Session >= 10 && s.Session <= 13 ? computed?.RejoinLoss : null, rejoinPlace = !s.InPits && s.Session >= 10 && s.Session <= 13 ? computed?.RejoinPlace : null, wet = s.WetAverage >= 0 && s.WetAverage <= 1 ? R(s.WetAverage * 100, 1) : null, maxLaps = snap.Top.TryGetValue("maxLaps", out var ml) ? ml : null, rawDelta = R(s.DeltaBest, 3), inPits = s.InPits, garage = s.Garage, pitPlan, tyresRenewed = computed?.TyresRenewed, repairObserved = computed?.RepairObserved, fuelDelivered = computed?.FuelDelivered, veDelivered = snap.Me.TryGetValue("ve", out var energyKnown) && energyKnown != null ? computed?.VeDelivered : null, stintSeconds = computed?.StintSeconds(s.Id), boxElapsed = s.PitStateScoring == 3 && !s.Garage ? computed?.BoxNow(s.Id) : null, rpm = rpmKnown ? R(s.EngineRpm, 0) : null, rpmMax = rpmKnown ? R(s.EngineRpmMax, 0) : null, forecast, water = R(s.Water, 1), oil = R(s.Oil, 1), rain = s.Rain >= 0 && s.Rain <= 1 ? R(s.Rain * 100, 1) : null,
                 timeOfDay = s.TimeOfDay >= 0 && s.TimeOfDay < 86400 ? R(s.TimeOfDay, 0) : null,
                 sessionRemaining = s.SessionLeft >= 0 && s.SessionLeft < 1e6 ? R(s.SessionLeft, 2) : null,
@@ -281,6 +263,63 @@ namespace EnduranceManager.SimHub
         }
 
         // Immutable, small local snapshot: no standings, strategy or wheel calculations.
+        // Versioned payload shared by the DEV dash, local wall and (after site compatibility update) team wall.
+        internal static JObject MakeEnergyModel(byte[] b, Sample s, LiveSession session, LmuApi api, bool veKnown)
+        {
+            var laps = session?.Laps;
+            var fuelUses = EnergyMath.Recent(laps, l => l.Fuel);
+            var veUses = EnergyMath.Recent(laps, l => l.Energy);
+            double? fuelUse = EnergyMath.Average(fuelUses), veUse = EnergyMath.Average(veUses);
+            double? ratio = EnergyMath.Ratio(laps, out int ratioSamples);
+            var nativeForecast = api.ForecastFor(s);
+            double? fuelNow = s.Fuel >= 0 && s.FuelCapacity > 0 && s.Fuel <= s.FuelCapacity ? (double?)s.Fuel : null;
+            var family = CarCapabilities.Classify(s);
+            bool hasVe = veKnown || family == CarCapabilities.Family.Hypercar || family == CarCapabilities.Family.Gt3 || nativeForecast?.Energy > 0;
+            double? veNow = veKnown && s.Energy >= 0 && s.Energy <= 100 ? (double?)s.Energy : null;
+            double? safe = EnergyMath.SafeRange(fuelNow, fuelUse, hasVe, veNow, veUse);
+            double? pace = EnergyMath.Pace(laps, false);
+            return JObject.FromObject(new {
+                version = 1, fuelAvg = fuelUse, veAvg = veUse, fuelLast = EnergyMath.Latest(fuelUses), veLast = EnergyMath.Latest(veUses),
+                ratio, ratioSamples, hasVe, fuelSamples = fuelUses.Length, veSamples = veUses.Length,
+                // Both are estimates until the exact HUD fields are identified. The game's own expectedUsage is the startup fallback.
+                fuelLaps = EnergyMath.Range(fuelNow, fuelUse ?? nativeForecast?.Fuel),
+                veLaps = EnergyMath.Range(veNow, veUse ?? nativeForecast?.Energy),
+                fuelLapsSource = fuelUse.HasValue ? "EM" : nativeForecast?.Fuel > 0 ? "LMU_EXPECTED_USAGE" : null,
+                veLapsSource = veUse.HasValue ? "EM" : nativeForecast?.Energy > 0 ? "LMU_EXPECTED_USAGE" : null,
+                safeLaps = safe, pacePerformance = EnergyMath.Pace(laps, true), paceStrategic = pace,
+                raceLapsLeft = Course.ProjectRaceLaps(b, s, pace)
+            });
+        }
+
+        // Sector times from scoring, against the valid PERSONAL references that existed before this lap.
+        // Leave purple/class-best out until the native sector semantics have been verified.
+        internal static object DashSectors(Sample s, Snapshot snap, LiveSession session)
+        {
+            var laps = session?.Laps ?? new List<LiveLap>();
+            var row = snap.Field.FirstOrDefault(x => Convert.ToInt32(x[0]) == s.Id);
+            var last = laps.LastOrDefault(l => l.N == s.LapsDone && l.S1 > 0 && l.S2 > 0 && l.S3 > 0);
+            double? time = DashLapTime(s);
+            bool showLast = last != null && time >= 0 && time <= 2.5;
+            var current = new double?[3];
+            if (showLast) current = new[] {last.S1,last.S2,last.S3};
+            else if (row != null && row.Length > 18 && (s.Sector == 2 || s.Sector == 0))
+            {
+                double? first = row[17] as double?, second = row[18] as double?;
+                if (first > 0 && first < 3600) current[0] = first;
+                if (s.Sector == 0 && first > 0 && second > first && second < 3600) current[1] = second-first;
+            }
+            int beforeLap = showLast ? s.LapsDone : s.LapsDone+1;
+            var valid = laps.Where(l => l.N < beforeLap && !l.Pit && !l.Invalid).ToList();
+            double? Best(int i)
+            {
+                var values = valid.Select(l => i == 0 ? l.S1 : i == 1 ? l.S2 : l.S3).Where(v => v > 0 && v < 3600).ToArray();
+                return values.Length > 0 ? values.Min() : null;
+            }
+            return Enumerable.Range(0,3).Select(i => new {
+                time = current[i], reference = Best(i), invalid = showLast ? last.Invalid : s.Invalid
+            }).ToArray();
+        }
+
         // UTC stamp is the read time, ET is the game's own clock. Never interpolate gear or speed.
         internal static object DashFast(Sample s, byte[] memory = null, CourseView course = null, object shift = null)
         {
@@ -607,6 +646,9 @@ namespace EnduranceManager.SimHub
             };
             var me = new Dictionary<string, object>
             {
+#if EM_DEV
+                ["energyModel"] = MakeEnergyModel(b, s, session, api, hasEnergy),
+#endif
                 ["id"] = s.Id, ["driver"] = s.Driver, ["car"] = s.Car, ["vehicle"] = s.Vehicle, ["cls"] = s.Class,
                 ["compound"] = string.IsNullOrEmpty(s.RearCompound) || s.RearCompound == s.FrontCompound ? s.FrontCompound : s.FrontCompound + " / " + s.RearCompound,
                 ["cur"] = R(s.IntoLap, 2), ["pit"] = s.Garage ? 2 : s.InPits ? 1 : 0, ["ve"] = hasEnergy ? R(s.Energy, 2) : null,
