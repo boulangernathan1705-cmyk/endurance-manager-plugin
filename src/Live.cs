@@ -279,10 +279,53 @@ namespace EnduranceManager.SimHub
         [JsonProperty("wet")] public double Wet;
         [JsonProperty("invalid")] public bool Invalid;
         [JsonProperty("pit")] public bool Pit;
+        // null on legacy recordings; false when attachment, a skipped lap or a telemetry gap made this lap incomplete.
+        [JsonProperty("energyComplete", NullValueHandling = NullValueHandling.Ignore)] public bool? EnergyComplete;
         // The setup the game had loaded when the lap ended (LMU's garage), when known.
         [JsonProperty("setup", NullValueHandling = NullValueHandling.Ignore)] public string Setup;
         // Daylight when the lap ended (0 night, 1 full day), when the game told it in the last minutes.
         [JsonProperty("light", NullValueHandling = NullValueHandling.Ignore)] public double? Light;
+    }
+
+    // Shared energy math. Legacy recordings are accepted; new records explicitly tag incomplete laps.
+    internal static class EnergyMath
+    {
+        internal static bool AtLine(Sample s)
+        {
+            double elapsed = s.LapStartET > 0 ? s.ET - s.LapStartET : s.IntoLap;
+            return elapsed >= 0 && elapsed <= .5 && !double.IsInfinity(elapsed);
+        }
+        internal static bool Positive(double value) => value > 0 && !double.IsInfinity(value);
+        internal static bool Usable(LiveLap l) => l != null && !l.Pit && l.EnergyComplete != false;
+        internal static double[] Recent(IEnumerable<LiveLap> laps, Func<LiveLap,double> pick)
+        {
+            var values = (laps ?? Enumerable.Empty<LiveLap>()).Where(Usable).Select(pick).Where(Positive).ToList();
+            return values.Skip(Math.Max(0, values.Count - 5)).ToArray();
+        }
+        internal static double? Average(double[] values) => values.Length == 0 ? (double?)null : values.Average();
+        internal static double? Latest(double[] values) => values.Length == 0 ? (double?)null : values.Last();
+        internal static double? Ratio(IEnumerable<LiveLap> laps, out int samples)
+        {
+            var pairs = (laps ?? Enumerable.Empty<LiveLap>()).Where(l => Usable(l) && Positive(l.Fuel) && Positive(l.Energy)).ToList();
+            pairs = pairs.Skip(Math.Max(0,pairs.Count - 5)).ToList(); samples = pairs.Count;
+            return samples < 2 ? (double?)null : pairs.Sum(l => l.Fuel) / pairs.Sum(l => l.Energy);
+        }
+        internal static double? Range(double? quantity, double? usage, double reserve = 0)
+            => quantity >= 0 && usage > 0 && !double.IsInfinity(quantity.Value) && !double.IsInfinity(usage.Value) && reserve >= 0
+                ? Math.Max(0, quantity.Value - reserve) / usage.Value : (double?)null;
+        internal static double? SafeRange(double? fuel, double? fuelUse, bool hasVe, double? ve, double? veUse)
+        {
+            double? f = Range(fuel, fuelUse, 1), e = Range(ve, veUse, 2);
+            return !hasVe ? f : f.HasValue && e.HasValue ? Math.Min(f.Value,e.Value) : (double?)null;
+        }
+        // Longitudinal estimate only. A future validated pit geometry supplies the actual route to the box.
+        internal static int? LastEntry(int lap, double position, double length, double? entry, double? safeRange)
+        {
+            if (!(lap >= 1 && length > 100 && position >= 0 && position < length && entry >= 0 && entry < length && safeRange >= 0 && safeRange < 10000)) return null;
+            double distance = (entry.Value - position + length) % length / length;
+            if (safeRange.Value + 1e-9 < distance) return null;
+            return lap + (position > entry.Value ? 1 : 0) + (int)Math.Floor(safeRange.Value - distance + 1e-9);
+        }
     }
 
     // The best clean lap of the session, point by point (about ten a second), one list per measure: what the lap analysis
@@ -437,7 +480,7 @@ namespace EnduranceManager.SimHub
             public double Top, TrackSum, WetSum;
             public double[] Temps = new double[4], Brakes = new double[4];
             public int Count, TrackCount;
-            public bool Pit;
+            public bool Pit, EnergyComplete;
             public LapTrace Trace = new LapTrace();
         }
 
@@ -489,10 +532,11 @@ namespace EnduranceManager.SimHub
             if (session == null)
             {
                 session = new LiveSession { At = new DateTimeOffset(now()).ToUnixTimeMilliseconds(), Track = s.Track, Car = s.Car, Class = s.Class, Driver = s.Driver, Session = s.Session };
-                lap = new LapState { Start = s };
+                lap = new LapState { Start = s, EnergyComplete = EnergyMath.AtLine(s) };
                 expert = new ExpertState();
             }
-            if (!verified) session.Unverified = true;
+            if (!verified) { session.Unverified = true; lap.EnergyComplete = false; }
+            if (last.Realtime && (s.ET - last.ET > 2 || s.LapsDone < last.LapsDone || s.LapsDone > last.LapsDone + 1)) lap.EnergyComplete = false;
             session.FuelCapacity = s.FuelCapacity;
             if (s.Speed > lap.Top && !s.InPits) lap.Top = s.Speed;
             if (s.InPits) lap.Pit = true;
@@ -519,7 +563,7 @@ namespace EnduranceManager.SimHub
             var output = new LiveLap
             {
                 N = s.LapsDone, Time = Round(s.LastLap, 3), Top = Round(lap.Top, 1), Compound = s.FrontCompound, Rain = Round(s.Rain, 2),
-                AirTemp = Round(s.AirTemp, 1), Invalid = s.Invalid, Pit = lap.Pit, Setup = setup?.Invoke(), Light = light?.Invoke()
+                AirTemp = Round(s.AirTemp, 1), Invalid = s.Invalid, Pit = lap.Pit, EnergyComplete = lap.EnergyComplete && s.LapsDone == start.LapsDone + 1, Setup = setup?.Invoke(), Light = light?.Invoke()
             };
             // The three sectors, only when the game gave all of them for this lap.
             if (s.LastSector1 > 0 && s.LastSector2 > s.LastSector1 && s.LastLap > s.LastSector2)
@@ -561,7 +605,7 @@ namespace EnduranceManager.SimHub
                 lap.Trace.Time = output.Time;
                 session.Trace = lap.Trace;
             }
-            lap = new LapState { Start = s };
+            lap = new LapState { Start = s, EnergyComplete = true };
         }
 
         // A stop: from the pit lane entry to its exit, with the time stopped in the box and what changed meanwhile.
