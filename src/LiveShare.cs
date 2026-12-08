@@ -267,8 +267,8 @@ namespace EnduranceManager.SimHub
         internal static JObject MakeEnergyModel(byte[] b, Sample s, LiveSession session, LmuApi api, bool veKnown)
         {
             var laps = session?.Laps;
-            var fuelUses = EnergyMath.Recent(laps, l => l.Fuel);
-            var veUses = EnergyMath.Recent(laps, l => l.Energy);
+            var fuelUses = EnergyMath.Recent(laps, EnergyMath.Fuel);
+            var veUses = EnergyMath.Recent(laps, EnergyMath.Ve);
             double? fuelUse = EnergyMath.Average(fuelUses), veUse = EnergyMath.Average(veUses);
             double? ratio = EnergyMath.Ratio(laps, out int ratioSamples);
             var nativeForecast = api.ForecastFor(s);
