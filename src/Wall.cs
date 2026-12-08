@@ -32,7 +32,8 @@ namespace EnduranceManager.SimHub
         public bool DamageKnown;
         public double?[] SuspensionDamage = new double?[4];
         public double[][] MapOutline = new double[0][];
-        public int? CurrentLap, RemainingStops, SessionCode, PredictedPlace, LapsToStart;
+        public int? CurrentLap, RemainingStops, SessionCode, PredictedPlace, LapsToStart, TargetStops;
+        public double? TargetFuel, TargetVe;
         public string Model, Pole, GapP1;
         public bool Yellow;
         public int[] SectorFlags = new int[0];
@@ -543,6 +544,12 @@ namespace EnduranceManager.SimHub
                 double? fullFuel = v.FuelCapacity > 1 && fuel5 > 0 ? (v.FuelCapacity - 1) / fuel5 : null;
                 double? full = fullVe.HasValue && fullFuel.HasValue ? Math.Min(fullVe.Value, fullFuel.Value) : fullVe ?? fullFuel;
                 if (full > 0) v.RemainingStops = (int)Math.Ceiling(Math.Max(0, lapsToGo.Value - v.SafeLaps.Value) / full.Value);
+                if (v.RemainingStops.HasValue && lapsToGo > 0)
+                {
+                    v.TargetStops = Math.Max(0, v.RemainingStops.Value - 1);
+                    v.TargetFuel = ConsumptionTarget(fuel, v.FuelCapacity, 1, lapsToGo, v.TargetStops);
+                    v.TargetVe = ConsumptionTarget(ve, 100, 2, lapsToGo, v.TargetStops);
+                }
             }
 
             // ----- Settings -----
@@ -565,6 +572,16 @@ namespace EnduranceManager.SimHub
                 v.ThrottleText = "GAZ " + N(v.Throttle, 0) + " %"; v.BrakeText = "FREIN " + N(v.Brake, 0) + " %";
             }
             return v;
+        }
+
+        // Theoretical resource budget to finish with N full refills and a reserve at each stop.
+        // Fuel and virtual energy are independent constraints; no promise that a lower target is achievable.
+        internal static double? ConsumptionTarget(double? current, double? capacity, double reserve, double? laps, int? stops)
+        {
+            if (!current.HasValue || !capacity.HasValue || !laps.HasValue || !stops.HasValue ||
+                !(current >= 0 && current <= capacity && capacity > reserve && laps > 0 && stops >= 0)) return null;
+            double target = (Math.Max(0, current.Value - reserve) + stops.Value * (capacity.Value - reserve)) / laps.Value;
+            return !double.IsNaN(target) && !double.IsInfinity(target) ? target : (double?)null;
         }
 
         static string PitText(JArray car, out string color)

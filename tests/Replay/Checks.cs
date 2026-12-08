@@ -246,7 +246,39 @@ namespace EnduranceManager.SimHub.Replay
                 && LiveShare.DashTrafficTracker.Catch(100, 99, 2) == null
                 && LiveShare.DashTrafficTracker.SignedGap(990, 10, 1000) == 20
                 && LiveShare.DashTrafficTracker.SignedGap(10, 990, 1000) == -20;
-            Console.WriteLine(ok ? "OK estimation trafic : rapprochement, passage ligne, pas de fausse alerte" : "ÉCHEC estimation trafic");
+            // Exercise the real scoring reader, not just the arithmetic helper.
+            var raw = new byte[LmuMemory.Size];
+            void D(int offset, double value) => BitConverter.GetBytes(value).CopyTo(raw, offset);
+            void I(int offset, int value) => BitConverter.GetBytes(value).CopyTo(raw, offset);
+            void T(int offset, string value) => System.Text.Encoding.UTF8.GetBytes(value).CopyTo(raw, offset);
+            int m = LmuMemory.VehScoring, f = m + LmuMemory.VehSize, r = f + LmuMemory.VehSize, same = r + LmuMemory.VehSize;
+            I(LmuMemory.ScoringInfo + 104, 4); D(LmuMemory.ScoringInfo + 88, 1000);
+            I(m, 1); I(f, 2); I(r, 3); I(same, 4);
+            T(f + 200, "LMGT3"); T(r + 200, "LMP2"); T(same + 200, "Hypercar");
+            D(f + 288, 45); D(r + 288, 65); D(same + 288, 45);
+            var own = new Sample { Id = 1, Track = "fixture", Session = 10, Class = "Hypercar", Car = "fixture", Speed = 200 };
+            var tracker = new LiveShare.DashTrafficTracker();
+            LiveShare.DashTrafficTracker.Frame result = null;
+            for (int i = 0; i <= 10; i++)
+            {
+                double position = (950 + i * 10) % 1000;
+                D(LmuMemory.ScoringInfo + 68, 10 + i * .2);
+                D(m + 104, position);
+                D(f + 104, (position + 100 - i * 3) % 1000);
+                D(r + 104, (position + 1000 - 100 + i * 3) % 1000);
+                D(same + 104, (position + 80 - i * 3) % 1000);
+                result = tracker.Update(raw, own);
+            }
+            ok &= result?.front.Length == 1 && result.front[0].id == 2 && result.rear.Length == 1 && result.rear[0].id == 3;
+            raw[f + 198] = 1; D(LmuMemory.ScoringInfo + 68, 12.2);
+            result = tracker.Update(raw, own);
+            ok &= result?.front.Length == 0;
+            own.InPits = true; ok &= tracker.Update(raw, own) == null;
+            ok &= Wall.ConsumptionTarget(42, 75, 1, 25, 1) == 4.6
+                && Wall.ConsumptionTarget(50, 100, 2, 20, 0) == 2.4
+                && Wall.ConsumptionTarget(null, 75, 1, 25, 1) == null
+                && Wall.ConsumptionTarget(42, 75, 1, 0, 1) == null;
+            Console.WriteLine(ok ? "OK estimation trafic : rapprochement, passage ligne, filtrage catégorie/stands, cible consommation" : "ÉCHEC estimation trafic/cible");
             return ok;
         }
 
