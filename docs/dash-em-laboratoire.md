@@ -19,3 +19,11 @@ Placement fenêtre native sur l'écran physique, Control Mapper, auto-ouverture,
 ## Test et branches
 Branche de test cumulative à partir de la tête #61 (36bde3b), qui intègre #60. Les modifications Dash de #62 sont reportées seules, sans les captures CI, sans écraser les branches Claude. Version 0.4.15 conservée ; ZIP DEV uniquement après CI verte. Ne pas fusionner cette PR cumulative dans main ; après consolidation reprendre les changements propres au laboratoire dans #62. Aucun changement de version ni publication.
 Vérifier en CI les éditions DEV et PUBLIC, présence de la ressource DEV uniquement, accès Affichages, sauvegarde/import, déplacement et redimensionnement, retrait/restauration, duplication, changement de scénario, clignotement et aperçu. Validation réelle WebView2/SimHub à faire. Le laboratoire reste un outil de conception, pas un dash de course utilisable.
+
+## Une disposition par catégorie (08/12)
+
+Sélecteur « Voiture » : Hypercar hybride, Hypercar non hybride, LMP2, LMP3, GTE, LMGT3. Chaque catégorie a sa disposition enregistrée à part (`em-dash-lab-v3-<catégorie>`). Plus tard, le dash choisira la disposition d'après la catégorie de la voiture (`CarCapabilities.Classify`).
+
+- Rotaries réglables en roulant, d'après `CarCapabilities.Allows` : TC, TC cut et BB partout ; TC slip en Hypercar, GTE et LMGT3 ; ABS en LMGT3 seulement ; carto moteur partout sauf en LMP3 ; carto hybride (kW) en Hypercar hybride. La migration de freinage (Hypercar) existe dans la liste, masquée.
+- Hybride : cadre batterie en haut au centre. Sans hybride : les barres fuel (et VE quand la voiture en a) prennent cette place, et « Prochain arrêt » occupe le bas de la colonne de droite.
+- Énergie : VE en Hypercar et LMGT3, litres en LMP2, LMP3 et GTE (cadre conso et fin de course compris).
