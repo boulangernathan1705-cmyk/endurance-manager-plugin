@@ -35,7 +35,10 @@ try{
   assert.doesNotMatch(await widget('weather').textContent(),/Partiellement/);
   assert.match(await widget('fuel').textContent(),/31.2 L/);
   assert.equal(await widget('ve').count(),ve?1:0);
-  const finish=await widget('finish').textContent();assert.equal(finish.includes('RATIO OPT. EST.'),ve);if(ve){assert.match(finish,/0.75/);assert.match(finish,/0.80/)}
+  const ratio=widget('finish').locator('[data-ratio="optimal"] text');assert.equal(await ratio.count(),ve?1:0);
+  if(ve){assert.equal(await ratio.textContent(),'RATIO 0,75');assert.equal(await ratio.getAttribute('font-size'),'9');assert.equal(await ratio.getAttribute('y'),'18');}
+  assert.equal(await widget('finish').locator('svg text').count(),ve?9:8);
+  assert.doesNotMatch(await widget('finish').textContent(),/RATIO MENU LMU/);
   assert.match(await widget('window').textContent(),/P8 · ~62.1 s/);
   assert.equal(await widget('hybrid').count(),category==='hyh'?1:0);
  }
