@@ -1024,7 +1024,7 @@ namespace EnduranceManager.SimHub
                                 catch (Exception e) { EnduranceManager.SimHub.Report.Error("Mur", e); }
                             else if (!driving && (Settings.Wall || (BuildEdition.Developer && dashSeen.Now)) && tick % 10 == 0) wall.Pause();
                             // The mur's inputs at each reading (10 a second), between the full updates.
-                            if (driving && murLocal && tick % 10 != 0) wall.Inputs(sample.Speed, sample.Throttle * 100, sample.BrakePedal * 100, sample.Steer * 100, sample.Gear, sample.EngineRpmMax >= 1000 && sample.EngineRpmMax <= 30000 && sample.EngineRpm >= 0 && sample.EngineRpm <= sample.EngineRpmMax * 1.2 ? (double?)sample.EngineRpm : null);
+                            if (driving && murLocal && tick % 10 != 0) wall.Inputs(sample.Speed, sample.Throttle * 100, sample.BrakePedal * 100, sample.Steer * 100, sample.Gear, sample.EngineRpmMax >= 1000 && sample.EngineRpmMax <= 30000 && sample.EngineRpm >= 0 && sample.EngineRpm <= sample.EngineRpmMax * 1.2 ? (double?)sample.EngineRpm : null, !sample.InPits && !double.IsNaN(sample.DeltaBest) && !double.IsInfinity(sample.DeltaBest) ? (double?)sample.DeltaBest : null);
                             if (driving && murLocal) Perf.End(tick % 10 == 0 ? "5 mur local (complet)" : "5 mur local (entrées)", perfPart);
                             perfPart = Perf.Begin();
                             // The race figures while a dash reads them (with their module on) or the black box shows.

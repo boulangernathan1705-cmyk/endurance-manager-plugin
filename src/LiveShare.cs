@@ -232,19 +232,22 @@ namespace EnduranceManager.SimHub
             if (course != null && !course.Empty && course.Track == s.Track && course.Car == s.Car && course.SessionCode == s.Session)
             {
                 object W(string k) => course.Weather.TryGetValue("Weather." + k, out var value) ? value : null;
-                forecast = new[] { "START", "NODE_25", "NODE_50", "NODE_75", "FINISH" }.Select((node, i) => new {
+                var nodes = new[] { "START", "NODE_25", "NODE_50", "NODE_75", "FINISH" };
+                int current = Array.IndexOf(nodes, W("CurrentNodeName") as string);
+                forecast = nodes.Select((node, i) => new {
                     phase = new[] { "DÉBUT", "25%", "50%", "75%", "FIN" }[i],
-                    time = i == 0 ? null : W("TimeUntil_" + node),
+                    current = i == current, index = i, seconds = W("TimeUntilSeconds_" + node),
                     rain = W(node + "_WNV_RAIN_CHANCEStr"), sky = W(node + "_WNV_SKYStr")
-                }).ToArray();
+                }).Where(n => current < 0 || n.index >= current).ToArray();
             }
             all["wallDash"] = JObject.FromObject(new {
-                category = dashClass, rpm = rpmKnown ? R(s.EngineRpm, 0) : null, rpmMax = rpmKnown ? R(s.EngineRpmMax, 0) : null, forecast, water = R(s.Water, 1), oil = R(s.Oil, 1), rain = s.Rain >= 0 && s.Rain <= 1 ? R(s.Rain * 100, 1) : null,
+                category = dashClass, wet = s.Wet >= 0 && s.Wet <= 1 ? R(s.Wet * 100, 1) : null, maxLaps = snap.Top.TryGetValue("maxLaps", out var ml) ? ml : null, rawDelta = R(s.DeltaBest, 3), inPits = s.InPits, rpm = rpmKnown ? R(s.EngineRpm, 0) : null, rpmMax = rpmKnown ? R(s.EngineRpmMax, 0) : null, forecast, water = R(s.Water, 1), oil = R(s.Oil, 1), rain = s.Rain >= 0 && s.Rain <= 1 ? R(s.Rain * 100, 1) : null,
                 timeOfDay = s.TimeOfDay >= 0 && s.TimeOfDay < 86400 ? R(s.TimeOfDay, 0) : null,
                 lapTime = s.IntoLap >= 0 ? R(s.IntoLap, 3) : null, fuelFill = s.FuelCapacity > 0 ? R(s.Fuel / s.FuelCapacity, 4) : null,
                 pitLimiter = s.PitLimiter, pitState = s.PitStateScoring, map = CarCapabilities.MapText(s),
                 tcMax = s.TCMax, cutMax = s.TCCutMax, slipMax = s.TCSlipMax, absMax = s.ABSMax, mapMax = s.MotorMapMax, migrationMax = s.MigrationMax,
                 mapLevel = s.MotorMapMax > 0 && s.MotorMap >= 0 && s.MotorMap <= s.MotorMapMax ? (int?)s.MotorMap : null,
+                motorPowerScale = s.MotorState > 0 && s.MotorMapMax == 5 ? (int?)50 : s.MotorState > 0 && s.MotorMapMax == 10 ? (int?)200 : null,
                 motorPower = s.MotorState > 0 ? R(s.MotorTorque * s.MotorRpm * Math.PI / 30000, 1) : null
             });
 #endif

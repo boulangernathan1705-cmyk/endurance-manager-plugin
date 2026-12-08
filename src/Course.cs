@@ -778,6 +778,7 @@ namespace EnduranceManager.SimHub
             for (int i = 1; i < Nodes.Length; i++)
             {
                 var left = TimeSpan.FromSeconds(Math.Max(0, length.Value * i / 4 - now.Value));
+                view.Weather["Weather.TimeUntilSeconds_" + Nodes[i]] = left.TotalSeconds;
                 view.Weather["Weather.TimeUntil_" + Nodes[i]] = $"{(int)left.TotalHours:00}:{left.Minutes:00}";
             }
         }

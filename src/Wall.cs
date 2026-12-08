@@ -23,7 +23,7 @@ namespace EnduranceManager.SimHub
         public bool Live;
         public long UpdatedAt;
         public JObject Dash;
-        public double? EngineRpm, EngineRpmMax;
+        public double? EngineRpm, EngineRpmMax, DashDelta;
         public Row[] FullStanding = new Row[0];
         public double? TrackLength, VeNeeded, FuelNeeded, SafeLaps, FuelCapacity, EnergyRate, FuelRate, ConnectTime, TyresTime, PitDriveLoss;
         public bool TyresAlong;
@@ -133,11 +133,12 @@ namespace EnduranceManager.SimHub
         public void Clear() { View = new WallView(); Status = "Coupé"; }
 
         // Our car's pedals, steering, gear and speed now, for the mur's page between two full updates.
-        public void Inputs(double speed, double throttle, double brake, double steer, int gear, double? rpm = null)
+        public void Inputs(double speed, double throttle, double brake, double steer, int gear, double? rpm = null, double? delta = null)
         {
             var v = View;
             if (!v.Live) return;
             v.EngineRpm = rpm;
+            v.DashDelta = v.Dash != null && !string.IsNullOrEmpty(v.BestLap) && v.BestLap != "—" && delta.HasValue && Math.Abs(delta.Value) < 60 ? delta : null;
             v.Speed = Math.Round(speed).ToString(CultureInfo.InvariantCulture); v.Throttle = Math.Round(throttle); v.Brake = Math.Round(brake); v.Steer = Math.Round(steer);
             v.Gear = gear < 0 ? "R" : gear == 0 ? "N" : gear.ToString(CultureInfo.InvariantCulture);
         }
@@ -512,6 +513,8 @@ namespace EnduranceManager.SimHub
             // ----- Pace -----
             v.LastLap = Lap(D(V(mine, "last"))); v.BestLap = Lap(D(V(mine, "best"))); v.Avg5 = Lap(D(ours["avg5"]));
             double? delta = D(me["delta"]);
+            var dashDelta = D(v.Dash?["rawDelta"]);
+            v.DashDelta = D(V(mine,"best")) > 0 && v.Dash?["inPits"]?.Value<bool>() != true && dashDelta.HasValue && Math.Abs(dashDelta.Value) < 60 ? dashDelta : null;
             v.Delta = Signed(delta, 2); v.DeltaColor = delta < 0 ? "#FF00E676" : delta > 0 ? "#FFFF5252" : "#FFFFFFFF";
             v.Optimal = Lap(D(me["optimal"])); v.Predicted = Lap(D(me["predicted"]));
             v.Pole = Lap(classBest > 0 ? (double?)classBest : null); v.GapP1 = v.FullStanding.FirstOrDefault(r=>r.Us)?.Leader;
