@@ -235,8 +235,8 @@ namespace EnduranceManager.SimHub
             // As the game (Nathan's captures on the Peugeot, 23/11): migration 0 is « 2.5% F », each step 0.5 % less, the last
             // « Disabled »; motor map 0 « Off », then 20 kW a step (10 is « 200kW »); regen from the memory, in kW (the garage
             // value was read only in the pits and stayed on 10). To check on other cars.
-            double migration = (s.MigrationMax - s.Migration) * 0.5;
-            Add(s.MigrationMax > 0, "Migration", "Répartition des freins", migration > 0 ? migration.ToString("0.0", Inv) + "% F" : "Disabled", "Migration.Rearward", "Migration.Forward");
+            double? migration = CarCapabilities.MigrationFrontPercent(s);
+            Add(s.MigrationMax > 0, "Migration", "Répartition des freins", !migration.HasValue ? "—" : migration.Value > 0 ? migration.Value.ToString("0.0", Inv) + "% F" : "Disabled", "Migration.Rearward", "Migration.Forward");
             Add(s.MotorMapMax > 0, "MotorMap", "Cartographie moteur", CarCapabilities.MapText(s), "MotorMap.Previous", "MotorMap.Next");
             string regen = s.Regen > 0 ? Math.Round(s.Regen).ToString("0", Inv) + "kW" : v?.RegenLevel is int level ? N(level) : "-";
             Add(s.MotorState != 0, "Regen", "Niveau de recharge", regen, "Regen.Previous", "Regen.Next");
