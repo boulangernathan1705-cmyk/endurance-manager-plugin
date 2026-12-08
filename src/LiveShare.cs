@@ -246,9 +246,16 @@ namespace EnduranceManager.SimHub
                 }).Where(n => current < 0 || n.index >= current).ToArray();
             }
             int? pitEndLap = !s.InPits && !s.Garage ? EnergyMath.LastEntry(s.LapsDone + 1, s.LapDist, F64(b, ScoringInfo + 88), pitEntry, safe) : null;
+            bool hasVe = (bool?)energyModel["hasVe"] == true;
+            var pitOptions = !s.InPits && !s.Garage && s.Session>=10 && s.Session<=13
+                ? EnergyMath.PitOptions(s.LapsDone+1,s.LapDist,F64(b,ScoringInfo+88),pitEntry,
+                    (double?)energyModel["raceLapsLeft"],(int?)energyModel["remainingStops"],safe,
+                    s.Fuel,s.FuelCapacity,(double?)energyModel["fuelStrategic"],hasVe,
+                    snap.Me.TryGetValue("ve",out var pitVeKnown)&&pitVeKnown!=null?(double?)s.Energy:null,
+                    (double?)energyModel["veStrategic"]) : new EnergyMath.PitOption[0];
             var nextStop = Computed.ProjectNextStop(b,s,recorder.Current,plannedService);
             all["wallDash"] = JObject.FromObject(new {
-                energyModel, pitEndLap, sectorLive, invalid = s.Invalid, motorState = s.MotorState,
+                energyModel, pitEndLap, pitOptions, sectorLive, invalid = s.Invalid, motorState = s.MotorState,
                 category = dashClass, rejoinLoss = nextStop.loss, rejoinPlace = nextStop.place, wet = s.WetAverage >= 0 && s.WetAverage <= 1 ? R(s.WetAverage * 100, 1) : null, maxLaps = snap.Top.TryGetValue("maxLaps", out var ml) ? ml : null, rawDelta = R(s.DeltaBest, 3), inPits = s.InPits, garage = s.Garage, pitPlan, tyresRenewed = computed?.TyresRenewed, repairObserved = computed?.RepairObserved, fuelDelivered = computed?.FuelDelivered, veDelivered = snap.Me.TryGetValue("ve", out var energyKnown) && energyKnown != null ? computed?.VeDelivered : null, stintSeconds = computed?.StintSeconds(s.Id), boxElapsed = s.PitStateScoring == 3 && !s.Garage ? computed?.ServiceElapsed : null, rpm = rpmKnown ? R(s.EngineRpm, 0) : null, rpmMax = rpmKnown ? R(s.EngineRpmMax, 0) : null, forecast, water = R(s.Water, 1), oil = R(s.Oil, 1), rain = s.Rain >= 0 && s.Rain <= 1 ? R(s.Rain * 100, 1) : null,
                 timeOfDay = s.TimeOfDay >= 0 && s.TimeOfDay < 86400 ? R(s.TimeOfDay, 0) : null,
                 sessionRemaining = s.SessionLeft >= 0 && s.SessionLeft < 1e6 ? R(s.SessionLeft, 2) : null,
