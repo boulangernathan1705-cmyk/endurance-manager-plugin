@@ -52,3 +52,30 @@ Renouvellement constaté par roue : hausse d'usure restante d'au moins deux poin
 ## Retour réel du 08/12 — correctifs
 
 Le flux rapide local acceptait uniquement une version officiellement référencée alors que le flux lent acceptait aussi les versions ayant passé la preuve locale. QuickLocal conserve les contrôles de structure, version et valeurs, et la preuve de layout si nécessaire ; Quick réseau inchangé. Secours sur données normales fraîches (horodatage des entrées), pas de valeur simulée ni réutilisation d'une donnée périmée. Chrono courant lu dans le flux rapide (la cadence de la source scoring reste la limite). Format 16:9 natif via largeur de rendu 1066,67 pour hauteur 600, coordonnées exportées inchangées ; pas de déformation des polices. Migration des seuls cadres d'origine et réparation des chevauchements dans la rangée de rotaries standard, options et contrôles choisis conservés. Rayon et taille des valeurs adaptatifs. Carrosserie plus lisible, alerte jaune simplifiée, delta masqué aux stands, pit window sans retour estimé hors course, météo m:ss. Voie des stands / approche distinguées sur la base du repère disponible, pas de guidage fictif. Jauges carburant et VE : quantité et autonomie estimée distincte, — T tant que pas de consommation exploitable.
+
+## Contre-audit Claude (08/12, après 2ff89ba)
+
+**Dash de référence : #68.** Il contient le laboratoire validé de #66 (jusqu'à b73c3ae) et tout #67. Les derniers commits de #66 (DashFeed.cs, /ecran/dash à 10 Hz) forment un second moteur pour les mêmes données : à ne pas intégrer. Ses lectures utiles (régime t+356, régime max t+532) sont déjà dans #68.
+
+**Données rapides absentes en piste : cause confirmée.** Jusqu'à c9edba9, toute image rapide exigeait `Lmu.Trusted`, donc une version de LMU référencée (seule 14200). LMU 1.5 (15000) restait « Unconfirmed » : aucune image rapide, ni dans la boucle principale ni entre deux lectures, et la page n'avait pas de repli. 2ff89ba corrige (QuickLocal + repli). PR #69 ajoute 15000 aux versions vérifiées. QuickLocal garde les contrôles de structure, de valeurs, la même version que la lecture validée et la preuve de disposition si la version est inconnue ; il refuse pendant la preuve. Le flux réseau (Quick) exige toujours une version vérifiée.
+
+**Corrigé dans ce contre-audit :**
+
+| Problème | Cause | Correction |
+|---|---|---|
+| Vitesse et rapport saccadés | Page qui interroge 60 fois/s, sans lien avec le moment des lectures, une connexion TCP par réponse (`Connection: close`) : images doublées ou sautées | Flux poussé `/ecran/dash-flux` (Server-Sent Events) : chaque nouvelle lecture part dès sa publication, sur une seule connexion. Repli automatique sur `/ecran/dash-fast` |
+| 60 Hz inatteignable | Windows dort par pas de 15,6 ms : les créneaux de 16,7 ms sont ratés, environ 30 lectures/s | `timeBeginPeriod(1)` uniquement pendant que le dash lit le flux rapide en piste, rendu aussitôt après |
+| Chrono peu réactif | Tour actuel lu dans le classement (mTimeIntoLap, rythme du classement) | mElapsedTime − mLapStartET de la télémétrie ; classement seulement si la télémétrie ne donne pas de départ de tour |
+| Images identiques renvoyées | Lecture rapide plus fréquente que l'écriture de LMU | Une lecture de même horloge télémétrie n'est pas republiée |
+| Fréquence non mesurée | — | Étiquette DEV : « LMU EN DIRECT · N Hz » = images LMU distinctes reçues par seconde ; compteurs de la mesure avancée « Dash · … » |
+| Stands : repère du box affiché en sortie | Même cadre pour toute la voie | Sortie des stands nommée ; repère et avertissement seulement en approche déclarée |
+
+**Vérifié sans changement :** pas d'interpolation ; donnée rapide de plus de 350 ms refusée ; repli sur le flux normal seulement s'il a moins de 750 ms (vitesse, rapport, régime, delta) ou 1,5 s (puissance, chrono) ; même séance, circuit et voiture exigés ; image rapide effacée au garage, hors piste et sur données périmées. Rendu rapide mesuré dans Chromium : 0,5 ms médiane, 1,1 ms au 95e centile par image (environ 3 % d'un cœur à 60 Hz). Cadres lents : recalculés toutes les 250 ms, DOM remplacé seulement s'il change. Mur + dash : boucle principale inchangée à 10 Hz, 5 lectures intermédiaires au lieu de 2 pendant que le dash est ouvert.
+
+**16:9 :** sans débordement ni chevauchement à 1024×600, 800×480, 1280×800, 1920×1080, 1280×480 (5 rotaries HY, 6 GT3). Espaces libres connus : haut de la colonne centrale sans batterie (décision de ne jamais déplacer les cadres) et bande sous le delta réservée au trafic arrière. Rotaries GT3 étroits (≈ 46 px à 1024×600) : lisibilité 7 pouces à confirmer.
+
+**Carburant / VE :** quantité et tours dans chaque jauge, autonomies indépendantes (carburant / conso carburant, VE / conso VE). Écart documenté : le moteur du mur (et du site) moyenne les 5 derniers tours y compris ceux avec passage aux stands ; la Black Box (Course.cs) les exclut. Pendant 5 tours après un arrêt, le dash peut être légèrement plus optimiste que la Black Box. Méthode native de LMU non exposée (aucun champ dans l'API ni la mémoire). Correction recommandée : retirer les tours aux stands dans le salon du site et LocalRoom en même temps (le test de parité l'exige).
+
+**Ratio :** litres par point de VE, unité du FUEL RATIO de LMU (0,05 à 1,10, pas de 0,01). Somme carburant / somme VE sur les 2 à 5 mêmes tours hors stands, arrondi au centième supérieur (marge côté carburant). Tours invalides et neutralisés inclus (consommation réelle). Une valeur hors du domaine du menu s'affiche telle quelle.
+
+**Restent indisponibles ou expérimentaux :** distance physique au box (repère longitudinal seulement ; la géométrie spatiale de la voie des stands, PitEntrySpatial, n'est pas branchée au dash) ; progression des interventions (LMU ne la donne pas) ; undercut (ni rythme ni relais adverses fiables) ; seuils du trafic à valider sur plusieurs circuits ; prévisions météo et cible de rythme à comparer en jeu ; fréquence réelle de LMU (affichée, jamais mesurée sur PC).
