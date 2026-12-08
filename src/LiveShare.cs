@@ -409,7 +409,18 @@ namespace EnduranceManager.SimHub
             }
         }
 
-        public static object LocalTraffic(byte[] b, Sample s, double? pitEntry = null, BlackBoxRow[] relative = null, TrafficFieldCache cache = null)
+        public static bool NeedsPitCollection(byte[] b, Sample s, TrafficFieldCache cache)
+        {
+#if EM_DEV
+            double length = F64(b, ScoringInfo + 88);
+            return length > 100 && !double.IsInfinity(length) && PitCatalog.Get(s.Track, length) == null
+                && (cache.Spatial == null || !cache.Spatial.Matches(s.Track, length, s.Session) || !cache.Spatial.CollectionFinished);
+#else
+            return false;
+#endif
+        }
+
+        public static object LocalTraffic(byte[] b, Sample s, double? pitEntry = null, BlackBoxRow[] relative = null, TrafficFieldCache cache = null, bool allowSpatial = true)
         {
             double length = F64(b, ScoringInfo + 88);
             if (!(length > 0) || double.IsInfinity(length)) return null;
@@ -421,9 +432,9 @@ namespace EnduranceManager.SimHub
             double? own = cached?cache.Own:null, farthestBox = null;
             bool entryKnown = pitEntry >= 0 && pitEntry < length;
 #if EM_DEV
-            // DEV test only: learn on every layout, including those with a published calibration.
-            // The catalogue is never modified; it remains the fallback if no candidate can be measured.
-            bool experimental=cache!=null;
+            // A published layout always wins. Never reopen collection for a validated geometry.
+            bool experimental=allowSpatial&&cache!=null&&PitCatalog.Get(s.Track,length)==null;
+            if(!experimental&&cache!=null&&cache.Spatial!=null){cache.Spatial.ResetPassages();cache.Spatial=null;cache.SpatialGeometry=null;cache.DisplayOwn=null;cached=false;cars=new List<object[]>(count);own=null;}
             if(experimental&&(!cached&&(cache.Spatial==null||!cache.Spatial.Matches(s.Track,length,s.Session)||et<cache.Et)))
                 cache.Spatial=new PitSpatialRoute(s.Track,length,s.Session);
             var route=experimental&&!cached?cache.Spatial.GetOrLoad():null;
@@ -445,7 +456,7 @@ namespace EnduranceManager.SimHub
 #if EM_DEV
                 double display=d;
                 bool spatialRoute=false;
-                if(route!=null)
+                if(route!=null && (sbyte)b[at+197]>=0 && (sbyte)b[at+197]<=2)
                 {
                     // Map of LMU (PitMap.cs): every car seen places the map on the lap and shows the limiter lines;
                     // a car on the pit line is drawn from its real place on it.
