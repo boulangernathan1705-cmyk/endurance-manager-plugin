@@ -166,13 +166,58 @@ namespace EnduranceManager.SimHub
         Standings standings;
         volatile object wallTraffic;
         volatile object dashFastFrame;
+        // SimHub's car/gear-specific settings are advisory, not a native LMU limiter.
+        sealed class DashShiftReading
+        {
+            internal DateTime At;
+            internal string Car, Track;
+            internal int Session, Id, Gear, MaxGear;
+            internal double Threshold, Rpm, Zone1, Zone2;
+        }
+        volatile DashShiftReading dashShiftReading;
+        DateTime dashShiftProbeAt;
+        void ReadDashShift(Func<string, object> get, Sample car, DateTime now)
+        {
+            const string prefix = "DataCorePlugin.GameData.";
+            try
+            {
+                double? Read(string key) => SimHubDiagnostics.Numeric(get(prefix + key));
+                var gear = Read("Gear");
+                var maxGear = Read("CarSettings_MaxGears");
+                var threshold = Read("CarSettings_CurrentGearRedLineRPM");
+                var rpm = Read("Rpms");
+                var maxRpm = Read("MaxRpm");
+                var z1 = Read("CarSettings_RPMShiftLight1");
+                var z2 = Read("CarSettings_RPMShiftLight2");
+                // Do not accept unknown gear count, wrong gear, incompatible RPM or impossible thresholds.
+                if (car.Gear < 1 || gear != car.Gear || !maxGear.HasValue || maxGear < gear || maxGear > 12 ||
+                    maxGear.Value != Math.Truncate(maxGear.Value) || !threshold.HasValue || threshold < 1000 ||
+                    threshold > car.EngineRpmMax * 1.05 || !rpm.HasValue || Math.Abs(rpm.Value - car.EngineRpm) > 800 ||
+                    !maxRpm.HasValue || maxRpm < 1000 || Math.Abs(maxRpm.Value - car.EngineRpmMax) > car.EngineRpmMax * .15)
+                { dashShiftReading = null; return; }
+                dashShiftReading = new DashShiftReading { At = now, Car = car.Car, Track = car.Track, Session = car.Session, Id = car.Id,
+                    Gear = car.Gear, MaxGear = (int)maxGear.Value, Threshold = threshold.Value, Rpm = rpm.Value,
+                    Zone1 = z1.HasValue && z1 >= 0 && z1 <= 1 ? z1.Value : 0,
+                    Zone2 = z2.HasValue && z2 >= 0 && z2 <= 1 ? z2.Value : 0 };
+            }
+            catch { dashShiftReading = null; }
+        }
+        object DashShiftFor(Sample s)
+        {
+            var reading = dashShiftReading;
+            if (reading == null || reading.Car != s.Car || reading.Track != s.Track || reading.Session != s.Session ||
+                reading.Id != s.Id || reading.Gear != s.Gear || (DateTime.UtcNow - reading.At).TotalMilliseconds > 350 ||
+                Math.Abs(reading.Rpm - s.EngineRpm) > 800) return null;
+            return new { source = "simhub", threshold = reading.Threshold, maxGear = reading.MaxGear,
+                zone1 = reading.Zone1, zone2 = reading.Zone2 };
+        }
         // The game's telemetry clock of the last fast frame: a reading LMU has not rewritten yet is not sent again.
         double dashFastEt = double.NaN;
         void DashPublish(Sample s, byte[] memory)
         {
             if (dashFastFrame != null && s.ET == dashFastEt) { Perf.Count("Dash · lecture identique ignorée"); return; }
             dashFastEt = s.ET;
-            dashFastFrame = LiveShare.DashFast(s, memory, Course.View);
+            dashFastFrame = LiveShare.DashFast(s, memory, Course.View, DashShiftFor(s));
             Perf.Count("Dash · échantillons rapides acceptés");
             wallServer?.DashPulse();
         }
@@ -667,6 +712,19 @@ namespace EnduranceManager.SimHub
             long commandsPerf=Perf.Begin();
             Commands.DataUpdate(pluginManager, ref data);
             Perf.End("SimHub · DataUpdate commandes",commandsPerf);
+            if (!BuildEdition.Developer || !dashFastSeen.Now || data == null || !data.GameRunning || data.GameInMenu ||
+                data.GamePaused || !string.Equals(data.GameName, "LMU", StringComparison.OrdinalIgnoreCase) ||
+                !(latest is Sample shiftCar) || shiftCar.Garage || shiftCar.InPits || shiftCar.PitLimiter)
+                dashShiftReading = null;
+            else
+            {
+                var shiftNow = DateTime.UtcNow;
+                if ((shiftNow - dashShiftProbeAt).TotalMilliseconds >= 50)
+                {
+                    dashShiftProbeAt = shiftNow;
+                    ReadDashShift(pluginManager.GetPropertyValue, shiftCar, shiftNow);
+                }
+            }
             // Sample SimHub only during a live LMU hybrid session; at most four times a second.
             if (data == null || !data.GameRunning || data.GameInMenu || data.GamePaused ||
                 !string.Equals(data.GameName, "LMU", StringComparison.OrdinalIgnoreCase) ||
@@ -1119,6 +1177,7 @@ namespace EnduranceManager.SimHub
             dashFastFrame = null; dashFastEt = double.NaN; wallServer?.DashPulse(); FineTimer(false);
             dashTrafficFrame = null; dashTrafficTracker.Clear();
             latest = null;
+            dashShiftReading = null;
             deckPitScoring = -1;
             Practice.Hide();
             if (!Course.View.Empty) Course.View = new CourseView();
