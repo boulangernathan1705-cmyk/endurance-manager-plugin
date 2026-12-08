@@ -34,6 +34,16 @@ namespace EnduranceManager.SimHub.Replay
                 && CarCapabilities.SameCategory("Mystery", "mystery ") && !CarCapabilities.SameCategory("Mystery", "Other") && !CarCapabilities.SameCategory("Mystery", "Hyper"), "même catégorie");
             // Badge: unknown classes keep the neutral grey; known badges unchanged.
             Is(BlackBoxPages.Badge("Hyper").badge == "HY" && BlackBoxPages.Badge("LMGT3").badge == "GT3" && BlackBoxPages.Badge("Innovative").color == "#FF8A909C", "badges");
+            Is(CarCapabilities.DashHybridMap(new Sample { MotorState = 2, MotorMapMax = 5 })
+                && CarCapabilities.DashMapText(new Sample { MotorState = 2, MotorMap = 3, MotorMapMax = 5 }) == "30kW"
+                && CarCapabilities.DashMapText(new Sample { MotorState = 2, MotorMap = 3, MotorMapMax = 10 }) == "60kW"
+                && CarCapabilities.DashMapText(new Sample { MotorState = 2, MotorMap = 3, MotorMapMax = 12 }) == "3"
+                && CarCapabilities.DashMapText(new Sample { MotorState = 0, MotorMap = 3, MotorMapMax = 10 }) == "3"
+                && CarCapabilities.DashMapText(new Sample { MotorState = 2, MotorMap = 6, MotorMapMax = 5 }) == "—", "cartographies dash, unités et maxima");
+            Is(CarCapabilities.DashMigrationText(new Sample { Car = "Peugeot 9X8", Migration = 1, MigrationMax = 5 }) == "2.0% F"
+                && CarCapabilities.DashMigrationText(new Sample { Car = "Peugeot 9X8", Migration = 5, MigrationMax = 5 }) == "OFF"
+                && CarCapabilities.DashMigrationText(new Sample { Car = "BMW", Migration = 1, MigrationMax = 5 }) == "1"
+                && CarCapabilities.DashMigrationText(new Sample { Car = "Peugeot 9X8", Migration = 6, MigrationMax = 5 }) == "—", "migration sans extrapolation");
             errors += Traffic() ? 0 : 1;
             return errors == 0;
         }
