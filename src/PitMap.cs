@@ -47,7 +47,7 @@ namespace EnduranceManager.SimHub
                 return x * x + y * y + z * z;
             }
         }
-        sealed class Last { public double Et; public bool Pits; public Point Point; public double Along; public bool OnLane; }
+        sealed class Last { public double Et, Lap; public bool Pits; public Point Point; public double Along; public bool OnLane, EnteredSlip; public double? PendingExit; }
 
         public const string MapUrl = "http://localhost:6397/rest/watch/trackmap";
         // Corridor that defines a slip (the pit line more than 8 m from the track), calibration window around each slip,
@@ -263,29 +263,64 @@ namespace EnduranceManager.SimHub
             bool onLane = Locate(p, out double along, out double laneDistance) && (inPits || Separate(p, laneDistance)
                 || (pitState == 2 || pitState == 4 || before?.OnLane == true && Finite(before.Et) && et > before.Et && et - before.Et <= 2) && Nearest(nearRoad, p, out _) > laneDistance);
             if ((split == null || join == null) && !inPits && !onLane) Calibrate(p, d);
-            last[id] = new Last { Et = et, Pits = inPits, Point = p, Along = along, OnLane = onLane };
+            var current = new Last { Et = et, Lap = d, Pits = inPits, Point = p, Along = along, OnLane = onLane };
+            last[id] = current;
             bool drawn = onLane && split != null && join != null && along >= start && along <= end;
             if (drawn) display = LapAt(along);
             if (!Complete && journal != null && laneDistance <= 900) Journal(et, id, p, d, inPits, pitState, along, laneDistance, onLane, drawn ? display : (double?)null);
-            if (Complete || split == null || join == null || before == null || before.Pits == inPits) return drawn;
-            // Each direction is independent. A real crossing requires continuous forward movement on the pit lane;
-            // garage returns, duplicate scoring frames, reversals and flag chatter cannot count as new passages.
-            double dt = et - before.Et, advance = laneForward ? along - before.Along : before.Along - along;
-            if (!(dt > 0 && dt <= .5) || Dist(before.Point, p) > 100 * dt + 8 || !onLane || !before.OnLane || advance <= .1 || advance > 100 * dt + 8) return drawn;
-            double at = (before.Along + along) / 2;
-            if (at <= start || at >= end) return drawn;
-            var cooldown = inPits ? lastEntry : lastExit;
-            if (cooldown.TryGetValue(id, out double previous) && et >= previous && et - previous < 15) return drawn;
-            if (inPits ? limitIn.HasValue && Result?.conflict != true : limitOut.HasValue && Result?.conflict != true) return drawn;
+            if (Complete || split == null || join == null || before == null) return drawn;
+            // Do not count a flag transition alone. Independently prove the corresponding branch:
+            // entry: track -> approach -> limiter; exit: limiter -> departure -> track.
+            double dt = et - before.Et;
+            if (dt == 0) { last[id] = before; return drawn; }
+            if (!(dt > 0 && dt <= .5) || Dist(before.Point, p) > 100 * dt + 8) return drawn;
+            double AlongFromStart(double position) => laneForward ? position - start : end - position;
+            bool forward = onLane && before.OnLane && AlongFromStart(along) - AlongFromStart(before.Along) > .1
+                && AlongFromStart(along) - AlongFromStart(before.Along) <= 100 * dt + 8;
+            // A branch must be entered from the main track near the mapped split.
+            if (onLane && !before.OnLane && !before.Pits && !inPits && AlongFromStart(along) >= -15
+                && AlongFromStart(along) <= 30 && Math.Abs(Delta(split.Value, before.Lap, length)) <= 50)
+                current.EnteredSlip = true;
+            if (onLane && before.OnLane)
+            {
+                double advance = AlongFromStart(along) - AlongFromStart(before.Along);
+                if (advance >= -2 && advance <= 100 * dt + 8)
+                { current.EnteredSlip = before.EnteredSlip; current.PendingExit = before.PendingExit; }
+                if (forward && before.Pits != inPits)
+                {
+                    double at = (before.Along + along) / 2;
+                    if (at > start && at < end)
+                    {
+                        if (inPits && current.EnteredSlip) RecordPassage(id, et, true, at);
+                        if (!inPits) current.PendingExit = at;
+                    }
+                    current.EnteredSlip = false;
+                    if (inPits) current.PendingExit = null;
+                }
+            }
+            // An exit is accepted only after the car reaches the main track near the mapped merge.
+            // It need not have entered the lane in this session: a normal AI garage departure can count.
+            if (!onLane && before.OnLane && !inPits && !before.Pits && before.PendingExit.HasValue
+                && (end - start) - AlongFromStart(before.Along) <= 35
+                && Math.Abs(Delta(join.Value, d, length)) <= 50)
+                RecordPassage(id, et, false, before.PendingExit.Value);
+            return drawn;
+        }
+
+        void RecordPassage(int id, double et, bool entering, double at)
+        {
+            if (Complete) return;
+            var cooldown = entering ? lastEntry : lastExit;
+            if (cooldown.TryGetValue(id, out double previous) && et >= previous && et - previous < 15) return;
+            if ((entering ? limitIn.HasValue : limitOut.HasValue) && Result?.conflict != true) return;
             cooldown[id] = et;
-            var observations = inPits ? seenIn : seenOut;
+            var observations = entering ? seenIn : seenOut;
             observations.Add(at);
             if (observations.Count > MaxObservations) observations.RemoveAt(0);
             limitIn = Consensus(seenIn, out _);
             limitOut = Consensus(seenOut, out _);
             Refresh();
             SaveLimits();
-            return drawn;
         }
 
         // Ten distinct passages within +/-5 m of their median, with at least 80% agreement.
@@ -423,6 +458,37 @@ namespace EnduranceManager.SimHub
         internal static string FilePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Endurance Manager", "Stands-collecte-v3.json");
         static readonly object FileGate = new object();
         static readonly Dictionary<string, Dictionary<string, JObject>> Pending = new Dictionary<string, Dictionary<string, JObject>>();
+        static string cachedPath;
+        static JObject cachedProgress;
+        // Called only under FileGate. Read once per process/path, not at every UI poll or scoring update.
+        static JObject AllProgress(string path)
+        {
+            if (cachedProgress != null && cachedPath == path) return cachedProgress;
+            JObject Read(string file) { try { return File.Exists(file) ? JObject.Parse(File.ReadAllText(file)) : null; } catch { return null; } }
+            cachedPath = path;
+            return cachedProgress = Read(path) ?? Read(path + ".bak") ?? new JObject();
+        }
+        public static object Progress
+        {
+            get
+            {
+                lock (FileGate)
+                {
+                    var all = (JObject)AllProgress(FilePath).DeepClone();
+                    if (Pending.TryGetValue(FilePath, out var updates)) foreach (var update in updates) all[update.Key] = update.Value.DeepClone();
+                    var layouts = all.Properties().Select(p => p.Value as JObject).Where(p => p != null && p["format"]?.Value<int>() == 3).Select(p => new {
+                        fingerprint = (string)p["fingerprint"], track = (string)p["track"], length = (double?)p["length"],
+                        entries = (int?)p["candidate"]?["entries"] ?? 0, exits = (int?)p["candidate"]?["exits"] ?? 0,
+                        entryMeasured = (bool?)p["candidate"]?["entryMeasured"] == true, exitMeasured = (bool?)p["candidate"]?["exitMeasured"] == true,
+                        ready = (bool?)p["candidate"]?["ready"] == true, conflict = (bool?)p["candidate"]?["conflict"] == true,
+                        validated = PitCatalog.Get((string)p["track"], (double?)p["length"] ?? 0) != null,
+                        rawEntries = (p["entries"] as JArray)?.Count ?? 0, rawExits = (p["exits"] as JArray)?.Count ?? 0,
+                        candidate = p["candidate"], at = (string)p["at"]
+                    }).OrderBy(p => p.track).ThenBy(p => p.length).ToArray();
+                    return new { target = RequiredPassages, layouts };
+                }
+            }
+        }
         void LoadLimits()
         {
             try
@@ -431,7 +497,7 @@ namespace EnduranceManager.SimHub
                 {
                     JObject kept = null;
                     if (Pending.TryGetValue(FilePath, out var updates)) updates.TryGetValue(key, out kept);
-                    if (kept == null && File.Exists(FilePath)) kept = JObject.Parse(File.ReadAllText(FilePath))[key] as JObject;
+                    if (kept == null) kept = AllProgress(FilePath)[key] as JObject;
                     if (kept == null || kept["format"]?.Value<int>() != 3 || kept["fingerprint"]?.Value<string>() != key) return;
                     void Read(string name, List<double> into)
                     {
@@ -477,11 +543,12 @@ namespace EnduranceManager.SimHub
                 {
                     if (!Pending.TryGetValue(path, out var updates) || updates.Count == 0) return;
                     Directory.CreateDirectory(Path.GetDirectoryName(path));
-                    var all = File.Exists(path) ? JObject.Parse(File.ReadAllText(path)) : new JObject();
-                    foreach (var update in updates) all[update.Key] = update.Value;
+                    var all = (JObject)AllProgress(path).DeepClone();
+                    foreach (var update in updates) all[update.Key] = update.Value.DeepClone();
                     string temp = path + ".tmp";
                     File.WriteAllText(temp, all.ToString(Formatting.Indented));
                     if (File.Exists(path)) File.Replace(temp, path, path + ".bak"); else File.Move(temp, path);
+                    cachedPath = path; cachedProgress = all;
                     Pending.Remove(path);
                 }
             }
