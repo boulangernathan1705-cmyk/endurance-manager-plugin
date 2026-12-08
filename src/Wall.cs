@@ -42,6 +42,8 @@ namespace EnduranceManager.SimHub
         // on the session clock (may be 0 or less), laps left in a race over laps (null otherwise), whether a car has the flag.
         public int? Finish, RaceLapsLeft;
         public double? SecondsLeft;
+        public int? EnergyStintLaps;
+        public string DashTimeLeft;
         public bool FlagOut;
         public string Track, Session, TimeLeft, LapsLeft, Weather, TrackTemp, AirTemp, Driver, Car, Class, ClassColor, Place, Status = "";
         // Ready-made texts for the dash (its formulas only read properties): « P4 », « 4 », « Medium · 7 tours »,
@@ -297,6 +299,13 @@ namespace EnduranceManager.SimHub
             double? end = D(snap["end"]);
             v.TimeLeft = end.HasValue && end > et && end < 1e6 ? Clock(end.Value - et) : "—";
             v.SecondsLeft = end.HasValue && end > 0 && end < 1e6 ? end.Value - et : (double?)null;
+            // Accept the native clock when it agrees with the timed session; older LMU builds may expose zero as a placeholder.
+            double? nativeRemaining = D(v.Dash?["sessionRemaining"]);
+            double? dashRemaining = v.SecondsLeft;
+            if (dashRemaining.HasValue && nativeRemaining >= 0 && Math.Abs(nativeRemaining.Value - Math.Max(0, dashRemaining.Value)) <= 2)
+                dashRemaining = nativeRemaining;
+            v.DashTimeLeft = dashRemaining.HasValue ? (dashRemaining.Value <= 0 ? "00:00" : Clock(dashRemaining.Value)) : "—";
+            v.EnergyStintLaps = (int?)D(ours["energyStintLaps"]);
             double maxLaps = D(snap["maxLaps"]) ?? 0;
             v.RaceLapsLeft = maxLaps > 0 && maxLaps < 10000 && rows.Count > 0 ? (int?)Math.Max(0, maxLaps - rows.Max(r => D(V(r, "laps")) ?? 0)) : null;
             v.Finish = (int?)D(V(mine, "finish"));
