@@ -1027,6 +1027,18 @@ namespace EnduranceManager.SimHub
                                 if (recorder.Current?.Unverified == true) share = false;
                             }
                             review.Update(driving ? (Sample?)sample : null, recorder.Current);
+                            if (driving && course && latest is Sample damageBefore &&
+                                damageBefore.Id == sample.Id && damageBefore.Car == sample.Car && damageBefore.Track == sample.Track &&
+                                damageBefore.Session == sample.Session && sample.ET >= damageBefore.ET)
+                            {
+                                bool impact = sample.ImpactET > damageBefore.ImpactET && sample.ImpactForce > 0;
+                                bool repair = damageBefore.Detached && !sample.Detached ||
+                                    (damageBefore.Dents?.Length == 8 && sample.Dents?.Length == 8 &&
+                                    Enumerable.Range(0, 8).Any(i => damageBefore.Dents[i] >= 0 && damageBefore.Dents[i] <= 2 &&
+                                        sample.Dents[i] >= 0 && sample.Dents[i] < damageBefore.Dents[i]));
+                                bool serviceExit = damageBefore.InPits && !damageBefore.Garage && damageBefore.PitStateScoring == 3 && sample.PitStateScoring != 3;
+                                if (impact || repair || serviceExit) Game.RequestConditionRefresh();
+                            }
                             latest = driving ? (object)sample : null;
                             deckPitScoring = usable ? LmuMemory.DeckPitScoring(buffer) : -1;
                             if (ok && Settings.Profiles) Profiles.Seen(sample);
