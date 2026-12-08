@@ -136,6 +136,14 @@ namespace EnduranceManager.SimHub.Replay
                 var other=PitSpatialRoute.Prepare(Map(reversed),1001,"Autre");
                 Track(other,400);
                 ok &= other.Result!=null && other.Result.limitEstimate && other.Result.entries==0 && other.Result.exits==0;
+                // Exit-only AI departures: no entry quota or full pit passage is required.
+                for(int i=0;i<10;i++) for(int x=160;x<=240;x+=5)
+                    other.Observe(600+i,300+i*20+(x-160)/125.0,LapD(x),x,0,BranchZ(x),x<190);
+                ok &= other.Result.entries==0 && other.Result.exits==10 && other.Result.exitMeasured && !other.Result.ready;
+                // Entry-only human/AI arrivals: no exit is required to count them.
+                for(int i=0;i<10;i++) for(int x=20;x<=100;x+=5)
+                    other.Observe(700+i,600+i*20+(x-20)/125.0,LapD(x),x,0,BranchZ(x),x>=75);
+                ok &= other.Result.entries==10 && other.Result.exits==10 && other.Result.ready && !other.Result.validated;
                 PitSpatialRoute.FlushProgress();
                 var few = Enumerable.Repeat(50.0,9).ToList();
                 ok &= !PitSpatialRoute.Consensus(few,out int accepted).HasValue && accepted==9;
