@@ -221,6 +221,22 @@ namespace EnduranceManager.SimHub
             all["wallTyreTemps"] = JArray.FromObject(s.Wheels.Select(w => w.Off ? (double?)null : R(BlackBoxPages.TyreTemperature(w.Temp, w.InnerIn, w.InnerMid, w.InnerOut), 1)).ToArray());
             all["wallBrakeTemps"] = JArray.FromObject(s.Wheels.Select(w => R(w.Brake, 1)).ToArray());
             all["me"]["underYellow"] = s.UnderYellow;
+            all["wallCompoundNames"] = JArray.FromObject(api.WheelCompounds(s));
+#if EM_DEV
+            var family = CarCapabilities.Classify(s);
+            string dashClass = family == CarCapabilities.Family.Hypercar ? (s.MotorState > 0 ? "hyh" : "hy") :
+                family == CarCapabilities.Family.Lmp2 ? "lmp2" : family == CarCapabilities.Family.Lmp3 ? "lmp3" :
+                family == CarCapabilities.Family.Gte ? "gte" : family == CarCapabilities.Family.Gt3 ? "gt3" : null;
+            all["wallDash"] = JObject.FromObject(new {
+                category = dashClass, water = R(s.Water, 1), oil = R(s.Oil, 1), rain = s.Rain >= 0 && s.Rain <= 1 ? R(s.Rain * 100, 1) : null,
+                timeOfDay = s.TimeOfDay >= 0 && s.TimeOfDay < 86400 ? R(s.TimeOfDay, 0) : null,
+                lapTime = s.IntoLap >= 0 ? R(s.IntoLap, 3) : null, fuelFill = s.FuelCapacity > 0 ? R(s.Fuel / s.FuelCapacity, 4) : null,
+                pitLimiter = s.PitLimiter, pitState = s.PitStateScoring, map = CarCapabilities.MapText(s),
+                tcMax = s.TCMax, cutMax = s.TCCutMax, slipMax = s.TCSlipMax, absMax = s.ABSMax, mapMax = s.MotorMapMax, migrationMax = s.MigrationMax,
+                mapLevel = s.MotorMapMax > 0 && s.MotorMap >= 0 && s.MotorMap <= s.MotorMapMax ? (int?)s.MotorMap : null,
+                motorPower = s.MotorState > 0 ? R(s.MotorTorque * s.MotorRpm * Math.PI / 30000, 1) : null
+            });
+#endif
             var levels = localLevels;
             if (levels != null && levels.Track == s.Track && levels.Session == s.Session && DateTime.UtcNow-levels.At <= TimeSpan.FromSeconds(25)) all["wallLevels"] = levels.Rows.DeepClone();
             return all;

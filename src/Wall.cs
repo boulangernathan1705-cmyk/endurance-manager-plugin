@@ -21,6 +21,8 @@ namespace EnduranceManager.SimHub
     public class WallView
     {
         public bool Live;
+        public long UpdatedAt;
+        public JObject Dash;
         public Row[] FullStanding = new Row[0];
         public double? TrackLength, VeNeeded, FuelNeeded, SafeLaps, FuelCapacity, EnergyRate, FuelRate, ConnectTime, TyresTime, PitDriveLoss;
         public bool TyresAlong;
@@ -261,7 +263,9 @@ namespace EnduranceManager.SimHub
             var rows = (snap?["field"] as JArray)?.OfType<JArray>().ToList();
             if (snap == null || me == null || rows == null) return v;
             long now = Tape.NowMs;
-            v.Live = now - (D(feed["updated"]) ?? 0) < 20000;
+            v.UpdatedAt = (long)(D(feed["updated"]) ?? 0);
+            v.Live = now - v.UpdatedAt < 20000;
+            v.Dash = snap["wallDash"] as JObject;
             v.Status = v.Live ? "" : "Plus de données depuis " + Clock((now - (D(feed["updated"]) ?? now)) / 1000.0);
             int myId = (int)(D(me["id"]) ?? -1);
             var mine = rows.FirstOrDefault(r => (int)(D(V(r, "id")) ?? -2) == myId);
@@ -384,6 +388,8 @@ namespace EnduranceManager.SimHub
                     if (codes[w/2*2] == codes[w/2*2+1] && label != "") row.Compounds[w] = label;
                     else if (codeNames.TryGetValue(key, out var labels) && labels.Count == 1) row.Compounds[w] = labels.First();
                 }
+                if (row.Us && snap["wallCompoundNames"] is JArray ownCompounds && ownCompounds.Count == 4)
+                    for (int w = 0; w < 4; w++) row.Compounds[w] = Letter(S(ownCompounds[w]));
                 string categoryKey = (category ?? "").ToLowerInvariant();
                 bool virtualEnergy = row.Us ? D(me["ve"]).HasValue : categoryKey.Contains("hyper") || categoryKey.Contains("lmh") || categoryKey.Contains("lmdh") || categoryKey.Contains("gt3");
                 row.TankKind = virtualEnergy ? "VE" : "FUEL";
@@ -477,7 +483,8 @@ namespace EnduranceManager.SimHub
                 if (!t.GameTemp.HasValue && !t.Off && D(w["carcass"]) is double carcass && D(inner?[0]) is double ii && D(inner?[1]) is double im && D(inner?[2]) is double io) t.GameTemp = BlackBoxPages.TyreTemperature(carcass,ii,im,io);
                 if (!t.GameBrake.HasValue) t.GameBrake = D(w["brake"]);
                 t.Compound = Letter(compounds.Length > 1 && i >= 2 ? compounds[1] : compounds[0]); // legacy dash contract
-                t.GameCompound = v.FullStanding.FirstOrDefault(r => r.Us)?.Compounds[i] ?? (S(V(mine,"wcmp")) == null ? t.Compound : null);
+                t.GameCompound = snap["wallCompoundNames"] is JArray ownNames && ownNames.Count == 4 ? Letter(S(ownNames[i])) : v.FullStanding.FirstOrDefault(r => r.Us)?.Compounds[i] ?? (S(V(mine,"wcmp")) == null ? t.Compound : null);
+                if (snap["wallCompoundNames"] is JArray) t.Compound = t.GameCompound;
             }
             if (me["dents"] is JArray dents && dents.Count == 8) for (int i = 0; i < 8; i++) v.Dents[i] = (int)(D(dents[i]) ?? 0);
             v.WingOff = me["detached"]?.Type == JTokenType.Boolean && (bool)me["detached"];
