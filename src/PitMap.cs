@@ -205,8 +205,8 @@ namespace EnduranceManager.SimHub
             var local = lane.Where(s => s.Start + s.Length >= start - 20 && s.Start <= end + 20).ToArray();
             Point At(double along) { var s = lane.First(x => x.Start + x.Length >= along); double f = (along - s.Start) / s.Length; return new Point(s.A.X + f * (s.B.X - s.A.X), s.A.Y + f * (s.B.Y - s.A.Y), s.A.Z + f * (s.B.Z - s.A.Z)); }
             Nearest(road, At(start), out double roadSplit); Nearest(road, At(end), out double roadJoin);
-            double minX = local.Min(s => Math.Min(s.A.X, s.B.X)) - 8, maxX = local.Max(s => Math.Max(s.A.X, s.B.X)) + 8;
-            double minZ = local.Min(s => Math.Min(s.A.Z, s.B.Z)) - 8, maxZ = local.Max(s => Math.Max(s.A.Z, s.B.Z)) + 8;
+            double minX = local.Min(s => Math.Min(s.A.X, s.B.X)) - 14, maxX = local.Max(s => Math.Max(s.A.X, s.B.X)) + 14;
+            double minZ = local.Min(s => Math.Min(s.A.Z, s.B.Z)) - 14, maxZ = local.Max(s => Math.Max(s.A.Z, s.B.Z)) + 14;
             var near = road.Where(s => Math.Max(s.A.X, s.B.X) >= minX - 15 && Math.Min(s.A.X, s.B.X) <= maxX + 15 && Math.Max(s.A.Z, s.B.Z) >= minZ - 15 && Math.Min(s.A.Z, s.B.Z) <= maxZ + 15).ToArray();
             // Road around both slips for the calibration (Window metres of track on each side).
             bool AroundSlip(Segment s) => Math.Abs(Delta(roadSplit, s.Start, perimeter)) <= Window + 20 || Math.Abs(Delta(roadJoin, s.Start, perimeter)) <= Window + 20;
@@ -220,7 +220,7 @@ namespace EnduranceManager.SimHub
                 calMinX = calibration.Min(s => Math.Min(s.A.X, s.B.X)) - 10, calMaxX = calibration.Max(s => Math.Max(s.A.X, s.B.X)) + 10,
                 calMinZ = calibration.Min(s => Math.Min(s.A.Z, s.B.Z)) - 10, calMaxZ = calibration.Max(s => Math.Max(s.A.Z, s.B.Z)) + 10
             };
-            if (track != null) route.LoadLimits();
+            if (track != null) { route.LoadLimits(); route.OpenJournal(map); }
             return route;
         }
 
@@ -229,13 +229,14 @@ namespace EnduranceManager.SimHub
             along = 0; distance = double.PositiveInfinity;
             if (!Finite(p.X) || !Finite(p.Y) || !Finite(p.Z) || p.X < minX || p.X > maxX || p.Z < minZ || p.Z > maxZ) return false;
             distance = Nearest(lane, p, out along);
-            return distance <= 36 && along >= start - 15 && along <= end + 15;
+            return distance <= 144 && along >= start - 15 && along <= end + 15;
         }
-        // Clearly on the pit line rather than on the track (7 m from the track, 3 m closer to the lane).
+        // Clearly on the pit line rather than on the track (4 m from the track's line, 2 m closer to the pit line).
+        // The pit line of the map is its centre: a car may drive up to 12 m from it (Locate).
         bool Separate(Point p, double distance)
         {
             double roadDistance = Nearest(nearRoad, p, out _);
-            return roadDistance >= 49 && Math.Sqrt(roadDistance) - Math.Sqrt(distance) >= 3;
+            return roadDistance >= 16 && Math.Sqrt(roadDistance) - Math.Sqrt(distance) >= 2;
         }
         // Distance along the lap of a point of the pit line: in proportion between the two slips.
         double LapAt(double along) => Mod(split.Value + Fraction(along) * Mod(join.Value - split.Value, length), length);
@@ -259,6 +260,7 @@ namespace EnduranceManager.SimHub
             last[id] = new Last { Et = et, Pits = inPits, Point = p, Along = along, OnLane = onLane };
             bool drawn = onLane && split != null && join != null && along >= start && along <= end;
             if (drawn) display = LapAt(along);
+            if (journal != null && laneDistance <= 900) Journal(et, id, p, d, inPits, pitState, along, laneDistance, onLane, drawn ? display : (double?)null);
             if (before == null || before.Pits == inPits) return drawn;
             // A real crossing: same car a moment later, a short continuous move, on the pit line both times. A car sent
             // back to the garage by LMU (AI in practice) jumps and is never a limiter line.
@@ -345,6 +347,49 @@ namespace EnduranceManager.SimHub
         {
             if (last.Count == 0) return;
             foreach (var id in last.Keys.Where(id => !seen.Contains(id)).ToArray()) last.Remove(id);
+        }
+
+        // ----- DEV journal of the cars near the pit line (Documents\Endurance Manager\Stands-journal), to check the method
+        // on a real circuit: first line = the map and the route, then one line per car and scoring update within 30 m.
+        internal static string JournalFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Endurance Manager", "Stands-journal");
+        System.Text.StringBuilder journal;
+        string journalPath;
+        long journalBytes;
+        double journalFlush;
+        JArray journalMap;
+        void OpenJournal(JArray map)
+        {
+            if (track == null) return;
+            try
+            {
+                Directory.CreateDirectory(JournalFolder);
+                string name = new string(track.Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray());
+                journalPath = Path.Combine(JournalFolder, name + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".jsonl");
+                journalMap = map;
+                journal = new System.Text.StringBuilder();
+                journal.Append(new JObject { ["kind"] = "map", ["track"] = track, ["length"] = length, ["start"] = start, ["end"] = end, ["roadSplit"] = roadSplit, ["roadJoin"] = roadJoin, ["perimeter"] = perimeter, ["points"] = map }.ToString(Formatting.None)).Append('\n');
+            }
+            catch (Exception failure) { journal = null; Report.Error("PitSpatialRoute.Journal", failure); }
+        }
+        internal void FlushJournal()
+        {
+            if (journal == null || journal.Length == 0) return;
+            string text = journal.ToString(); journal.Clear(); journalBytes += text.Length;
+            lock (FileGate) File.AppendAllText(journalPath, text);
+        }
+        void Journal(double et, int id, Point p, double d, bool inPits, int pitState, double along, double laneDistance, bool onLane, double? display)
+        {
+            if (journalBytes > 20_000_000) return;
+            string F(double v) => Math.Round(v, 2).ToString(CultureInfo.InvariantCulture);
+            journal.Append("{\"t\":").Append(F(et)).Append(",\"id\":").Append(id).Append(",\"x\":").Append(F(p.X)).Append(",\"y\":").Append(F(p.Y)).Append(",\"z\":").Append(F(p.Z))
+                .Append(",\"d\":").Append(F(d)).Append(",\"pits\":").Append(inPits ? 1 : 0).Append(",\"state\":").Append(pitState).Append(",\"along\":").Append(F(along))
+                .Append(",\"lane\":").Append(F(Math.Sqrt(laneDistance))).Append(",\"road\":").Append(F(Math.Sqrt(Nearest(nearRoad, p, out _)))).Append(",\"on\":").Append(onLane ? 1 : 0)
+                .Append(",\"split\":").Append(split.HasValue ? F(split.Value) : "null").Append(",\"join\":").Append(join.HasValue ? F(join.Value) : "null")
+                .Append(",\"show\":").Append(display.HasValue ? F(display.Value) : "null").Append("}\n");
+            if (journal.Length < 64_000 && et - journalFlush < 10 && et >= journalFlush) return;
+            journalFlush = et;
+            string text = journal.ToString(), path = journalPath; journal.Clear(); journalBytes += text.Length;
+            ThreadPool.QueueUserWorkItem(_ => { try { lock (FileGate) File.AppendAllText(path, text); } catch (Exception failure) { Report.Error("PitSpatialRoute.Journal", failure); } });
         }
 
         // ----- The limiter lines kept for this circuit (Documents\Endurance Manager\Stands-limiteur.json) -----

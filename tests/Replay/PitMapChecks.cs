@@ -76,6 +76,7 @@ namespace EnduranceManager.SimHub.Replay
             string temp=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"em-pit-map-"+Guid.NewGuid().ToString("N"));
             string saved=PitSpatialRoute.FilePath;
             PitSpatialRoute.FilePath=System.IO.Path.Combine(temp,"Stands-limiteur.json");
+            string savedJournal=PitSpatialRoute.JournalFolder;PitSpatialRoute.JournalFolder=System.IO.Path.Combine(temp,"journal");
             try
             {
                 bool ok=true;
@@ -117,6 +118,7 @@ namespace EnduranceManager.SimHub.Replay
                 Pass(route,2,40);
                 g=route.Result;
                 ok &= !g.limitEstimate && Math.Abs(Delta(g.entry,LapD(72.5)))<6 && Math.Abs(g.span-(LapD(187.5)-LapD(72.5)))<8;
+                route.FlushJournal();ok &= System.IO.Directory.GetFiles(PitSpatialRoute.JournalFolder).Length==1;
                 // Kept for the next session: a new route from the same map knows the lines once placed on the lap.
                 ok &= System.IO.File.Exists(PitSpatialRoute.FilePath);
                 var again=PitSpatialRoute.Prepare(Map(reversed),1000,"Test LMU");
@@ -131,7 +133,7 @@ namespace EnduranceManager.SimHub.Replay
             }
             finally
             {
-                PitSpatialRoute.FilePath=saved;
+                PitSpatialRoute.FilePath=saved;PitSpatialRoute.JournalFolder=savedJournal;
                 if(System.IO.Directory.Exists(temp))System.IO.Directory.Delete(temp,true);
             }
         }
