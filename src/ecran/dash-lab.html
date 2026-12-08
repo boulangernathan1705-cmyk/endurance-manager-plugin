@@ -166,7 +166,7 @@ function layoutFor(c){
  flag:[384,12,232,36,true],front:[384,12,232,36,true],hybrid:[384,55,232,84,k.hybrid],
  gear:[389,k.hybrid?146:104,222,k.hybrid?232:264,true],speed:[390,384,220,60,true],rpm:[416,448,168,35,true],
  rear:[384,486,232,32,true],delta:[384,522,232,68,true],
- pit:[384,80,232,430,true],service:[384,80,232,430,true],shifts:[384,12,232,35,false]
+ pit:[384,k.hybrid?148:80,232,k.hybrid?362:430,true],service:[384,k.hybrid?148:80,232,k.hybrid?362:430,true],shifts:[384,12,232,35,false]
  });return L
 }
 const defaults=(c=carId)=>{const L=layoutFor(c);return Object.entries(defs).map(([type,d])=>{const b=L[type]||[...d.box,!d.hidden];return {id:type,type,x:b[0],y:b[1],w:b[2],h:b[3],visible:b[4],options:Object.fromEntries(Object.entries(d.options||{}).map(([k,v])=>[k,v.value]))}})};
