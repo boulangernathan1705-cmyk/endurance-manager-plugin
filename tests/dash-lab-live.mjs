@@ -84,6 +84,14 @@ try{
  assert.equal(await widget('timing').locator('svg text').nth(1).getAttribute('fill'),'#ff5964');
  fixture.Dash.energyModel.veLaps=null;fixture.Dash.pitEndLap=null;fixture.Dash.invalid=false;
  await page.waitForFunction(()=>document.querySelector('[data-id="ve"]')?.textContent.includes('— T')&&document.querySelector('[data-id="window"]')?.textContent.includes('ATTENTE CONSOMMATION'));
+ fixture.CurrentLap=8;fixture.Dash.pitEndLap=12;fixture.Dash.energyModel.remainingStops=1;
+ fixture.Dash.pitOptions=[8,9,10,11,12].map((lap,i)=>({lap,feasible:true,veTarget:100-5*i,fuelTarget:65-3*i}));
+ await page.waitForFunction(()=>{const t=document.querySelector('[data-id="window"]')?.textContent||'';return t.includes('T8')&&t.includes('100%')&&t.includes('T12')&&t.includes('80%')&&t.includes('UNDERCUT')&&t.includes('OVERCUT')});
+ assert.doesNotMatch(await widget('window').textContent(),/AUTONOMIE AVEC MARGE/);
+ await checkGeometry(page);
+ fixture.Dash.pitOptions[0]={lap:8,feasible:false,veTarget:null};
+ await page.waitForFunction(()=>document.querySelector('[data-id="window"]')?.textContent.includes('×'));
+ delete fixture.Dash.pitOptions;
  delete fixture.Dash.energyModel;delete fixture.Dash.pitEndLap;delete fixture.Dash.sectorLive;delete fixture.Dash.invalid;
  // Same known category, different native capabilities: adapt the stock row, not the driver's saved coordinates.
  fixture={...fixture,Class:'LMP2',TC:'4',TCCut:'2',TCSlip:'3',ABS:'1',Bias:'52.5',Dash:{...fixture.Dash,category:'lmp2',tcMax:8,cutMax:0,slipMax:6,absMax:0,mapMax:1,mapLevel:1,map:'Course',hybridMap:false,motorPower:undefined}};
