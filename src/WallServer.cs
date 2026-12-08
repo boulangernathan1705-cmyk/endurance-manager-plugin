@@ -116,6 +116,8 @@ namespace EnduranceManager.SimHub
         readonly Dictionary<string, int> perAddress = new Dictionary<string, int>();
         // The key the tablet needs (QR code and address of the plugin's screen), kept in the plugin's settings.
         public string Key { get; set; }
+        // The dash's routes (DEV edition only); the tests switch them on to check the stream itself.
+        internal bool DashRoutes = BuildEdition.Developer;
 
         void Loop(TcpListener active)
         {
@@ -171,7 +173,7 @@ namespace EnduranceManager.SimHub
                     }
                     request=requests.Dequeue();
                 }
-                try {Serve(request.Client,request.Local);}
+                try {Serve(request.Client,request.Local,request.Deadline);}
                 catch (Exception failure) { Report.Error("WallServer.Serve", failure); }
                 finally {request.Deadline?.Dispose();request.Client.Dispose();Leave(request.Local,request.Address);}
             }
@@ -188,6 +190,40 @@ namespace EnduranceManager.SimHub
                 trafficSource=frame;trafficJson=bytes;return bytes;
             }
         }
+
+        // Fast dash frames: the reading thread calls DashPulse after each new frame; each open stream wakes, sends the
+        // frame once (same reference = nothing sent) and sleeps. A comment line each second detects a closed window.
+        readonly object dashGate = new object();
+        long dashVersion;
+        public void DashPulse() { lock (dashGate) { dashVersion++; Monitor.PulseAll(dashGate); } }
+        internal const int DashStreamMaxMinutes = 30;
+        void DashStream(Stream stream)
+        {
+            var head = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nConnection: keep-alive\r\n\r\nretry: 500\n\n");
+            stream.Write(head, 0, head.Length); stream.Flush();
+            object sent = new object();
+            long seen = -1;
+            var until = DateTime.UtcNow.AddMinutes(DashStreamMaxMinutes);
+            Perf.Count("Dash · flux poussé ouvert");
+            while (running && DateTime.UtcNow < until)
+            {
+                bool pulsed;
+                lock (dashGate) { if (dashVersion == seen) Monitor.Wait(dashGate, 1000); pulsed = dashVersion != seen; seen = dashVersion; }
+                var frame = dashFast();
+                byte[] message;
+                if (ReferenceEquals(frame, sent)) { if (pulsed) continue; message = Comment; }
+                else
+                {
+                    long perf = Perf.Begin();
+                    message = Encoding.UTF8.GetBytes("data: " + JsonConvert.SerializeObject(frame) + "\n\n");
+                    sent = frame;
+                    Perf.End("Dash · flux rapide", perf); Perf.Count("Dash · octets rapides", message.Length);
+                }
+                // A window closed: the write fails and the stream ends (the worker returns to the pool).
+                stream.Write(message, 0, message.Length); stream.Flush();
+            }
+        }
+        static readonly byte[] Comment = Encoding.ASCII.GetBytes(":\n\n");
 
         bool Admit(bool local, string address)
         {
@@ -237,7 +273,7 @@ namespace EnduranceManager.SimHub
             return null;
         }
 
-        void Serve(TcpClient client, bool local)
+        void Serve(TcpClient client, bool local, Timer deadline = null)
         {
             using (client)
             {
@@ -295,7 +331,7 @@ namespace EnduranceManager.SimHub
                     if (path.StartsWith("ecran/"))
                     {
                         if (!local) { Send(stream, 403, "text/plain", Encoding.UTF8.GetBytes("Interdit")); return; }
-                        if (path == "ecran/dash-fast" && BuildEdition.Developer && dashFast != null)
+                        if (path == "ecran/dash-fast" && DashRoutes && dashFast != null)
                         {
                             long perf = Perf.Begin();
                             var body = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(dashFast()));
@@ -303,7 +339,16 @@ namespace EnduranceManager.SimHub
                             Perf.End("Dash · flux rapide", perf); Perf.Count("Dash · octets rapides", body.Length);
                             return;
                         }
-                        if (path == "ecran/dash-vue" && BuildEdition.Developer && dash != null)
+                        // The dash's fast figures pushed as soon as they are read (Server-Sent Events): no polling, no
+                        // connection per frame. One open stream per dash window, this PC only, ended with the server.
+                        if (path == "ecran/dash-flux" && DashRoutes && dashFast != null)
+                        {
+                            deadline?.Change(Timeout.Infinite, Timeout.Infinite);
+                            client.NoDelay = true;
+                            DashStream(stream);
+                            return;
+                        }
+                        if (path == "ecran/dash-vue" && DashRoutes && dash != null)
                         {
                             Send(stream, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(dash())));
                             return;

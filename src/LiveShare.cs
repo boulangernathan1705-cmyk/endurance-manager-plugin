@@ -244,7 +244,7 @@ namespace EnduranceManager.SimHub
             all["wallDash"] = JObject.FromObject(new {
                 category = dashClass, rejoinLoss = !s.InPits && s.Session >= 10 && s.Session <= 13 ? computed?.RejoinLoss : null, rejoinPlace = !s.InPits && s.Session >= 10 && s.Session <= 13 ? computed?.RejoinPlace : null, wet = s.Wet >= 0 && s.Wet <= 1 ? R(s.Wet * 100, 1) : null, maxLaps = snap.Top.TryGetValue("maxLaps", out var ml) ? ml : null, rawDelta = R(s.DeltaBest, 3), inPits = s.InPits, garage = s.Garage, pitPlan, tyresRenewed = computed?.TyresRenewed, repairObserved = computed?.RepairObserved, fuelDelivered = computed?.FuelDelivered, veDelivered = snap.Me.TryGetValue("ve", out var energyKnown) && energyKnown != null ? computed?.VeDelivered : null, stintSeconds = computed?.StintSeconds(s.Id), boxElapsed = s.PitStateScoring == 3 && !s.Garage ? computed?.BoxNow(s.Id) : null, rpm = rpmKnown ? R(s.EngineRpm, 0) : null, rpmMax = rpmKnown ? R(s.EngineRpmMax, 0) : null, forecast, water = R(s.Water, 1), oil = R(s.Oil, 1), rain = s.Rain >= 0 && s.Rain <= 1 ? R(s.Rain * 100, 1) : null,
                 timeOfDay = s.TimeOfDay >= 0 && s.TimeOfDay < 86400 ? R(s.TimeOfDay, 0) : null,
-                lapTime = s.IntoLap >= 0 ? R(s.IntoLap, 3) : null, fuelFill = s.FuelCapacity > 0 ? R(s.Fuel / s.FuelCapacity, 4) : null,
+                lapTime = DashLapTime(s), fuelFill = s.FuelCapacity > 0 ? R(s.Fuel / s.FuelCapacity, 4) : null,
                 pitLimiter = s.PitLimiter, pitState = s.PitStateScoring, map = CarCapabilities.MapText(s),
                 tcMax = s.TCMax, cutMax = s.TCCutMax, slipMax = s.TCSlipMax, absMax = s.ABSMax, mapMax = s.MotorMapMax, migrationMax = s.MigrationMax,
                 mapLevel = s.MotorMapMax > 0 && s.MotorMap >= 0 && s.MotorMap <= s.MotorMapMax ? (int?)s.MotorMap : null,
@@ -264,13 +264,22 @@ namespace EnduranceManager.SimHub
             bool rpmKnown = s.EngineRpmMax >= 1000 && s.EngineRpmMax <= 30000 && s.EngineRpm >= 0 && s.EngineRpm <= s.EngineRpmMax * 1.2;
             double? boxGap = memory != null && course != null && !course.Empty && course.Track == s.Track && course.Car == s.Car && course.SessionCode == s.Session && s.InPits && !s.Garage && s.PitStateScoring == 2 ? PitBoxLongitudinal(s.LapDist, s.PitLapDist, F64(memory, ScoringInfo + 88), course.PitEntryDist) : null;
             return new {
-                boxGap, lapTime = s.IntoLap >= 0 ? R(s.IntoLap, 3) : null, at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), et = R(s.ET, 6), track = s.Track, session = s.Session, car = s.Car,
+                boxGap, lapTime = DashLapTime(s), at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), et = R(s.ET, 6), track = s.Track, session = s.Session, car = s.Car,
                 speed = s.Speed >= 0 && s.Speed <= 600 ? R(s.Speed, 0) : null,
                 gear = s.Gear >= -1 && s.Gear <= 12 ? (s.Gear < 0 ? "R" : s.Gear == 0 ? "N" : s.Gear.ToString(System.Globalization.CultureInfo.InvariantCulture)) : null,
                 rpm = rpmKnown ? R(s.EngineRpm, 0) : null, rpmMax = rpmKnown ? R(s.EngineRpmMax, 0) : null,
                 delta = !s.InPits && Math.Abs(s.DeltaBest) < 60 ? R(s.DeltaBest, 3) : null,
                 power = s.MotorState > 0 ? R(s.MotorTorque * s.MotorRpm * Math.PI / 30000, 1) : null
             };
+        }
+
+        // The lap running now from the telemetry clock (mElapsedTime - mLapStartET), as fast as speed and gear; the
+        // scoring's mTimeIntoLap only when the telemetry gives no lap start.
+        internal static double? DashLapTime(Sample s)
+        {
+            double t = s.ET - s.LapStartET;
+            if (s.LapStartET > 0 && t >= 0 && !double.IsNaN(t) && !double.IsInfinity(t)) return R(t, 3);
+            return s.IntoLap >= 0 ? R(s.IntoLap, 3) : null;
         }
 
         // Native scoring coordinates are longitudinal track references, NOT the physical pit-lane path.

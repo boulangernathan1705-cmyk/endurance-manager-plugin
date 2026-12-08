@@ -5,9 +5,12 @@ import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 const { chromium }=createRequire(import.meta.url)('playwright');
 const pageHtml=readFileSync(new URL('../src/ecran/dash-lab.html',import.meta.url));
-let fixture=null, trafficFixture=null, fastOverride=null, slowRequests=0, fastRequests=0;
+let fixture=null, trafficFixture=null, fastOverride=null, slowRequests=0, fastRequests=0, streamFrames=0, streams=0, noStream=false, et=0;
+const fastBody=()=>JSON.stringify(fixture?{at:Date.now(),et:(et+=1/60),session:fixture.SessionCode,track:fixture.Track,car:fixture.Model,speed:fixture.Speed,gear:fixture.Gear,rpm:fixture.EngineRpm,rpmMax:fixture.EngineRpmMax,delta:fixture.DashDelta,power:fixture.Dash?.motorPower,lapTime:fixture.Dash?.lapTime,...fastOverride}:null);
 const server=createServer((req,res)=>{
- if(req.url.startsWith('/ecran/dash-fast')){fastRequests++;res.setHeader('content-type','application/json');return res.end(JSON.stringify(fixture?{at:Date.now(),session:fixture.SessionCode,track:fixture.Track,car:fixture.Model,speed:fixture.Speed,gear:fixture.Gear,rpm:fixture.EngineRpm,rpmMax:fixture.EngineRpmMax,delta:fixture.DashDelta,power:fixture.Dash?.motorPower,lapTime:fixture.Dash?.lapTime,...fastOverride}:null))}
+ // The plugin pushes each new LMU frame on one open stream (Server-Sent Events); the fixture pushes at 60 Hz.
+ if(req.url.startsWith('/ecran/dash-flux')){if(noStream){res.statusCode=404;return res.end()}streams++;res.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-store'});res.write('retry: 500\n\n');const timer=setInterval(()=>{streamFrames++;res.write('data: '+fastBody()+'\n\n')},1000/60);req.on('close',()=>clearInterval(timer));return}
+ if(req.url.startsWith('/ecran/dash-fast')){fastRequests++;res.setHeader('content-type','application/json');return res.end(fastBody())}
  if(req.url.startsWith('/ecran/dash-vue')){slowRequests++;res.setHeader('content-type','application/json');return res.end(JSON.stringify({vue:fixture?{...fixture,UpdatedAt:Date.now(),InputAt:fixture.InputAt??Date.now()}:null,traffic:trafficFixture?{...trafficFixture,at:Date.now()}:null}))}
  res.setHeader('content-type','text/html');res.end(pageHtml)
 });
@@ -48,8 +51,10 @@ try{
  await page.waitForFunction(()=>document.querySelector('[data-id="speed"]')?.textContent.includes('263'));
  assert.match(await widget('gear').textContent(),/6/);assert.match(await widget('timing').textContent(),/0:40.125/);
  assert.match(await widget('delta').textContent(),/\+0,123/);
- const a=fastRequests,b=slowRequests;await page.waitForTimeout(600);
- assert.ok(fastRequests-a>8 && fastRequests-a>slowRequests-b,'fast requests more frequent than slow requests');
+ const a=streamFrames,b=slowRequests,c=fastRequests;await page.waitForTimeout(1200);
+ assert.ok(streamFrames-a>30 && streamFrames-a>slowRequests-b,'pushed fast frames more frequent than slow requests');
+ assert.equal(fastRequests,c,'no polling while the pushed stream is open');assert.equal(streams,1,'one stream for the page');
+ assert.match(await page.locator('#liveTag').textContent(),/LMU EN DIRECT · [1-9][0-9]* Hz/);
  assert.match(await widget('speed').textContent(),/263/);
  assert.equal(await page.evaluate(()=>window.speedNode===document.querySelector('[data-id="speed"] svg')&&window.deltaNode===document.querySelector('[data-id="delta"] svg')&&window.tyreNode===document.querySelector('[data-id="vehicle"] svg')),true);
  fastOverride={at:Date.now()-1000};await page.waitForFunction(()=>document.querySelector('[data-id="speed"]')?.textContent.includes('187'));assert.match(await widget('gear').textContent(),/3/);
@@ -68,6 +73,11 @@ try{
  assert.match(await widget('gear').textContent(),/5/);
  await page.locator('#simulation').uncheck();
  assert.match(await widget('gear').textContent(),/—/);
+ // An older plugin without the stream: the page falls back to polling the same figures.
+ noStream=true;fixture={...fixture,Live:true};fastOverride={speed:211};const fallback=await browser.newPage();fallback.on('pageerror',e=>errors.push(String(e)));
+ const before=fastRequests;await fallback.goto('http://127.0.0.1:'+server.address().port+'/ecran/dash-lab.html');
+ await fallback.waitForFunction(()=>document.querySelector('[data-id="speed"]')?.textContent.includes('211'));assert.ok(fastRequests-before>3,'polling fallback');
+ await fallback.close();noStream=false;fastOverride=null;fixture=null;
  const pilot=await browser.newPage({viewport:{width:1280,height:720}});
  pilot.on('pageerror',e=>errors.push(String(e)));
  await pilot.goto('http://127.0.0.1:'+server.address().port+'/ecran/dash-lab.html?pilot=1');

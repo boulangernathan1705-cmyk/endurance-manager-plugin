@@ -70,6 +70,8 @@ namespace EnduranceManager.SimHub
         public string Vehicle;
         public int Control;
         public double IntoLap;
+        // mLapStartET (telemetry): the lap running now, at the telemetry's own rate (IntoLap comes with the slower scoring).
+        public double LapStartET;
         public bool Garage;
         // The settings in the car (levels as the game counts them, with their number of steps), the rear brake share
         // (0 to 1), the hybrid battery (0 to 1) and regeneration (kW), the track limits steps, the gaps to the cars around
@@ -169,7 +171,7 @@ namespace EnduranceManager.SimHub
             double vx = F64(b, t + 184), vy = F64(b, t + 192), vz = F64(b, t + 200);
             s = new Sample
             {
-                ET = F64(b, t + 12), Realtime = b[ScoringInfo + 115] != 0, Session = I32(b, ScoringInfo + 64),
+                ET = F64(b, t + 12), LapStartET = F64(b, t + 24), Realtime = b[ScoringInfo + 115] != 0, Session = I32(b, ScoringInfo + 64),
                 Track = Text(b, ScoringInfo, 64), Driver = Text(b, v + 4, 32), Car = Text(b, v + 36, 64), Class = Text(b, v + 200, 32),
                 TrackTemp = F64(b, ScoringInfo + 236), AirTemp = F64(b, ScoringInfo + 228), Rain = F64(b, ScoringInfo + 220),
                 // How wet the racing line is, between its driest and wettest point (mMinPathWetness, mMaxPathWetness,

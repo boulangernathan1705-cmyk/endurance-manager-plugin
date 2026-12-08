@@ -236,6 +236,48 @@ namespace EnduranceManager.SimHub.Replay
             return ok;
         }
 
+        // Fast dash figures: the running lap from the telemetry clock, and the pushed stream (one connection, each new
+        // frame sent once as soon as it is published, nothing cut by the 5 s request deadline, null when the data go).
+        static bool DashFastChecks()
+        {
+            bool ok = LiveShare.DashLapTime(new Sample { ET = 125.5, LapStartET = 40.25, IntoLap = 80 }) == 85.25
+                && LiveShare.DashLapTime(new Sample { ET = 125.5, LapStartET = 0, IntoLap = 80.4 }) == 80.4
+                && LiveShare.DashLapTime(new Sample { ET = 10, LapStartET = 20, IntoLap = -1 }) == null;
+            object frame = null;
+            var server = new WallServer(() => new { }, (x, y, w, h) => { }, dashFast: () => frame) { DashRoutes = true };
+            server.Start();
+            ok &= server.Running;
+            if (server.Running)
+                try
+                {
+                    using (var client = new System.Net.Sockets.TcpClient())
+                    {
+                        client.Connect("127.0.0.1", server.Port);
+                        client.ReceiveTimeout = 8000;
+                        var stream = client.GetStream();
+                        var ask = System.Text.Encoding.ASCII.GetBytes($"GET /ecran/dash-flux HTTP/1.1\r\nHost: localhost:{server.Port}\r\n\r\n");
+                        stream.Write(ask, 0, ask.Length);
+                        var reader = new StreamReader(stream, System.Text.Encoding.UTF8);
+                        string first = reader.ReadLine();
+                        ok &= first == "HTTP/1.1 200 OK";
+                        string Next() { string l; while ((l = reader.ReadLine()) != null) if (l.StartsWith("data: ")) return l.Substring(6); return null; }
+                        ok &= Next() == "null";
+                        frame = new { speed = 187, gear = "3" }; server.DashPulse();
+                        ok &= Next() == "{\"speed\":187,\"gear\":\"3\"}";
+                        // Past the 5 s request deadline the stream stays open and still delivers.
+                        Thread.Sleep(5600);
+                        frame = new { speed = 263, gear = "6" }; server.DashPulse();
+                        ok &= Next() == "{\"speed\":263,\"gear\":\"6\"}";
+                        frame = null; server.DashPulse();
+                        ok &= Next() == "null";
+                    }
+                }
+                catch (Exception e) { Console.WriteLine("  flux rapide : " + e.Message); ok = false; }
+                finally { server.Stop(); }
+            Console.WriteLine(ok ? "OK dash rapide : chrono télémétrie, flux poussé sans délai ni coupure, donnée retirée" : "ÉCHEC dash rapide (chrono ou flux poussé)");
+            return ok;
+        }
+
         static bool DashTrafficChecks()
         {
             var a = LiveShare.DashTrafficTracker.Catch(100, 70, 2);
@@ -297,7 +339,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = DashTrafficChecks() & MixedTyreCatalogue() & CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & BlackBoxReferenceChecks.Run() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitCaptureChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run() & MigrationChecks.Run() & IndependenceChecks.Run() & LmuGuardChecks.Run();
+            bool allOk = DashTrafficChecks() & DashFastChecks() & MixedTyreCatalogue() & CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & BlackBoxReferenceChecks.Run() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitCaptureChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run() & MigrationChecks.Run() & IndependenceChecks.Run() & LmuGuardChecks.Run();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);

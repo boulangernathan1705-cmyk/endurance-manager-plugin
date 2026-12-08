@@ -170,6 +170,29 @@ namespace EnduranceManager.SimHub
         Standings standings;
         volatile object wallTraffic;
         volatile object dashFastFrame;
+        // The game's telemetry clock of the last fast frame: a reading LMU has not rewritten yet is not sent again.
+        double dashFastEt = double.NaN;
+        void DashPublish(Sample s, byte[] memory)
+        {
+            if (dashFastFrame != null && s.ET == dashFastEt) { Perf.Count("Dash · lecture identique ignorée"); return; }
+            dashFastEt = s.ET;
+            dashFastFrame = LiveShare.DashFast(s, memory, Course.View);
+            Perf.Count("Dash · échantillons rapides acceptés");
+            wallServer?.DashPulse();
+        }
+        // Windows sleeps by steps of 15.6 ms unless a program asks for 1 ms: without it the fast dash slots (16.7 ms) fall to
+        // about 30 a second. Asked only while the dash reads fast frames on track, given back right after.
+        [System.Runtime.InteropServices.DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint period);
+        [System.Runtime.InteropServices.DllImport("winmm.dll")] static extern uint timeEndPeriod(uint period);
+        bool fineTimer;
+        void FineTimer(bool on)
+        {
+            if (on == fineTimer) return;
+            fineTimer = on;
+            if (Environment.OSVersion.Platform != PlatformID.Win32NT) return;
+            try { if (on) timeBeginPeriod(1); else timeEndPeriod(1); }
+            catch (Exception failure) { EnduranceManager.SimHub.Report.Error("Plugin.FineTimer", failure); }
+        }
         volatile LiveShare.DashTrafficTracker.Frame dashTrafficFrame;
         readonly LiveShare.DashTrafficTracker dashTrafficTracker = new LiveShare.DashTrafficTracker();
         readonly Watched dashFastSeen = new Watched();
@@ -618,6 +641,7 @@ namespace EnduranceManager.SimHub
 
         public void End(PluginManager pluginManager)
         {
+            FineTimer(false);
 #if EM_DEV
             GuidedBenchmark.Shared.Shutdown();
 #endif
@@ -962,8 +986,9 @@ namespace EnduranceManager.SimHub
                             // The game's clock stopped (paused, crashed or closed while on track): not driving. After a
                             // minute the memory is let go and the session written, so nothing is lost on a crash.
                             bool driving = clock.Driving(ok, sample, out bool stale);
-                            if (dashFast && driving && !sample.Garage) { dashFastFrame = LiveShare.DashFast(sample, buffer, Course.View); Perf.Count("Dash · échantillons rapides acceptés"); }
-                            else if (dashFastFrame != null) dashFastFrame = null;
+                            FineTimer(dashFast && driving);
+                            if (dashFast && driving && !sample.Garage) DashPublish(sample, buffer);
+                            else if (dashFastFrame != null) { dashFastFrame = null; dashFastEt = double.NaN; wallServer?.DashPulse(); }
                             long pitPerf = Perf.Begin();
 #if EM_DEV
                             PitCapture.Offer(running && Settings.PitCollect && Lmu.Trusted, driving, buffer, sample);
@@ -1104,7 +1129,7 @@ namespace EnduranceManager.SimHub
                                 {
                                     bool sharedOk = shareFrame && Lmu.Quick(buffer, between);
                                     if (sharedOk) live.Frame(between);
-                                    if (dashFrame && !between.Garage && (sharedOk || Lmu.QuickLocal(buffer, between))) { dashFastFrame = LiveShare.DashFast(between, buffer, Course.View); Perf.Count("Dash · échantillons rapides acceptés"); }
+                                    if (dashFrame && !between.Garage && (sharedOk || Lmu.QuickLocal(buffer, between))) DashPublish(between, buffer);
                                 }
                                 Perf.Extra();
                             }
@@ -1131,7 +1156,7 @@ namespace EnduranceManager.SimHub
         // fills everything again.
         void Stale()
         {
-            dashFastFrame = null;
+            dashFastFrame = null; dashFastEt = double.NaN; wallServer?.DashPulse(); FineTimer(false);
             dashTrafficFrame = null; dashTrafficTracker.Clear();
             latest = null;
             deckPitScoring = -1;
