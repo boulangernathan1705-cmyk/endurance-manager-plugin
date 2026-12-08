@@ -31,6 +31,24 @@ try {
  const learned=await page.evaluate(()=>{const p={entry:6900,span:300,validated:true,slipIn:230,slipOut:90};return [slipIn(p),slipOut(p),pitOffset(6700,p,7000),pitOffset(250,p,7000)];});assert.deepEqual(learned,[230,90,-200,350]);
  const preview=await page.evaluate(()=>{const p={entry:4570.84,span:550.55431640625,validated:false,preview:true,slipIn:77.8,slipOut:106.42};return [slipIn(p),slipOut(p)];});assert.deepEqual(preview,[77.8,106.42]);
  const spatialPath=await page.evaluate(()=>{const l=4900.67431640625,p={entry:4570.84,span:550.55431640625,validated:false,preview:true,slipIn:77.8,slipOut:106.42},d=4530;const path=(flag,g)=>pitPathAt({samples:[{et:1,d,pit:false,state:0,spatialEntry:flag}]},d,l,g,1).path;return [path(true,p),path(false,p),path(true,{...p,preview:false,validated:true})];});assert.deepEqual(spatialPath,[true,false,false]);
+ const universalSpatial=await page.evaluate(()=>{
+  const l=1000,p={entry:20,span:110,slipIn:35,slipOut:35,spatial:true,preview:true,validated:false};
+  const path=(d,flag,g=p)=>pitPathAt({samples:[{et:1,d,pit:false,state:0,spatialRoute:flag}]},d,l,g,1).path;
+  const samples=[];appendSample(samples,1,160,false,0,false,150,true);
+  return [path(995,true),path(145,true),path(145,false),path(170,true),path(145,true,{...p,spatial:false,preview:false,validated:true}),samples[0].d,samples[0].rawD];
+ });assert.deepEqual(universalSpatial,[true,true,false,false,false,150,160]);
+ const universalPriority=await page.evaluate(()=>{
+  const previousTraffic=traffic,previousLocked=pitLocked;
+  try {
+   const catalog={entry:800,span:100,validated:true,slipIn:20,slipOut:20};
+   const candidate={entry:20,span:110,slipIn:35,slipOut:35,spatial:true,preview:true,validated:false};
+   pitLocked=catalog;traffic={spatialPit:candidate};const dev=pitSpan(1000);
+   traffic={};const fallback=pitSpan(1000);
+   return [dev===candidate,fallback===catalog,catalog.entry,catalog.validated];
+  }finally{traffic=previousTraffic;pitLocked=previousLocked;}
+ });assert.deepEqual(universalPriority,[true,true,800,true]);
+
+
  const sizes=await page.evaluate(()=>{
   const dims=s=>{const e=document.querySelector(s);return [e.offsetWidth,e.offsetHeight]};
   const scroll=document.querySelector('.timing .scroll').getBoundingClientRect();
