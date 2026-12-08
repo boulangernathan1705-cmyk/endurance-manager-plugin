@@ -292,6 +292,24 @@ namespace EnduranceManager.SimHub.Replay
             ok &= (double?)sectors[0]["time"]==32.5 && (double?)sectors[0]["reference"]==33 && sectors[1]["time"].Type==JTokenType.Null;
             car.Sector=0;sectors=JArray.FromObject(LiveShare.DashSectors(car,snapshot,history));
             ok &= (double?)sectors[1]["time"]==41;
+            var varied = new List<LiveLap> {
+                new LiveLap {Fuel=3, Energy=4, Time=120, NonGreen=false, NativeWetMean=.02},
+                new LiveLap {Fuel=3.2, Energy=4.2, Time=121, NonGreen=false, NativeWetMean=.03},
+                new LiveLap {Fuel=1, Energy=1.5, Time=220, NonGreen=true, NativeWetMean=.03},
+                new LiveLap {Fuel=20, FuelMeasured=false, Energy=3, VeMeasured=false, NonGreen=false, NativeWetMean=.5}
+            };
+            ok &= EnergyMath.Recent(varied, EnergyMath.Fuel).SequenceEqual(new[]{3.0,3.2,1.0})
+                && EnergyMath.StrategicRecent(varied, EnergyMath.Fuel).SequenceEqual(new[]{3.0,3.2})
+                && EnergyMath.StrategicRecent(varied, EnergyMath.Ve).SequenceEqual(new[]{4.0,4.2})
+                && EnergyMath.WeatherCandidate(varied, EnergyMath.Fuel,.6).Length==0
+                && EnergyMath.WeatherCandidate(varied, EnergyMath.Fuel,.02).Length==2;
+            var profile=Enumerable.Range(0,101).Select(i=>(double)i).ToArray();
+            var stops=new[]{new LiveStop{EntryDist=900,ExitDist=100,Lane=50,Stationary=20},
+                            new LiveStop{EntryDist=900,ExitDist=100,Lane=90,Stationary=50}};
+            ok &= Computed.PlannedPitLoss(stops,profile,1000,30)==45
+                && Computed.PlannedPitLoss(stops,profile,1000,0)==15
+                && Computed.PlannedPitLoss(stops,profile,1000,null)==null
+                && Computed.PlannedPitLoss(new LiveStop[0],profile,1000,30)==null;
             Console.WriteLine(ok?"OK moteur énergie : données natives, tours incomplets, limites, drapeau et secteurs":"ÉCHEC moteur énergie");
             return ok;
         }
