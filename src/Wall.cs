@@ -60,7 +60,7 @@ namespace EnduranceManager.SimHub
         public Row[] Relative = Enumerable.Range(0, 6).Select(_ => new Row()).ToArray();
         public Tyre[] Tyres = Enumerable.Range(0, 4).Select(_ => new Tyre()).ToArray();
         public int[] Dents = new int[8];
-        public bool WingOff, DamageAlert;
+        public bool WingOff, WingKnown, DamageAlert;
         // Energy (VE, or fuel for a car without) and fuel.
         public string EnergyLabel, Energy, EnergyLast, EnergyAvg5, EnergyStint, EnergyLapsLeft, Fuel, FuelLast, FuelAvg5, FuelStint, FuelLapsLeft, Ratio;
         public double? EnergyFill;
@@ -206,6 +206,7 @@ namespace EnduranceManager.SimHub
 
         static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
         internal static double? SuspensionFraction(double? n) => n >= 0 && n <= 1 ? n : null;
+        internal static int DentLevel(double? n) => n == 0 || n == 1 || n == 2 ? (int)n.Value : -1;
         // A source gives fractions (0 to 1) or percentages (0 to 100), the same for every car: one car above 1 makes the whole
         // source percentages. Deciding car by car would show a car at 0.8 % as 80 %, just when its tank matters most.
         static double? Level(double? n, bool percent) => percent ? (n >= 0 && n <= 100 ? n : null) : n >= 0 && n <= 1 ? n * 100 : n > 1 && n <= 100 ? n : null;
@@ -284,7 +285,7 @@ namespace EnduranceManager.SimHub
             bool race = session >= 10 && session <= 13;
             double length = D(snap["length"]) ?? 0, et = D(snap["et"]) ?? 0;
 
-            v.WallRelative = snap["wallRelative"] as JArray; v.WallSettings = snap["wallSettings"] as JArray; v.WallMenu = snap["wallMenu"] as JArray; v.WallPitEstimate = D(snap["wallPitEstimate"]); v.LimitThreshold = D(snap["wallLimitThreshold"]); v.PaceSpread = D(ours["sd5"]); v.DamageKnown = me["dents"] is JArray;
+            v.WallRelative = snap["wallRelative"] as JArray; v.WallSettings = snap["wallSettings"] as JArray; v.WallMenu = snap["wallMenu"] as JArray; v.WallPitEstimate = D(snap["wallPitEstimate"]); v.LimitThreshold = D(snap["wallLimitThreshold"]); v.PaceSpread = D(ours["sd5"]); v.DamageKnown = me["dents"] is JArray dz && dz.Count == 8;
             var suspension = snap["wallSuspension"] as JArray;
             for (int i = 0; i < 4; i++) v.SuspensionDamage[i] = SuspensionFraction(D(suspension?[i]));
             v.TrackLength = length > 0 ? length : (double?)null;
@@ -513,9 +514,10 @@ namespace EnduranceManager.SimHub
                 if (t.Off) t.GameCompound = "";
                 if (snap["wallCompoundNames"] is JArray) t.Compound = t.GameCompound;
             }
-            if (me["dents"] is JArray dents && dents.Count == 8) for (int i = 0; i < 8; i++) v.Dents[i] = (int)(D(dents[i]) ?? 0);
+            if (me["dents"] is JArray dents && dents.Count == 8) for (int i = 0; i < 8; i++) v.Dents[i] = DentLevel(D(dents[i]));
+            v.WingKnown = me["detached"]?.Type == JTokenType.Boolean;
             v.WingOff = me["detached"]?.Type == JTokenType.Boolean && (bool)me["detached"];
-            v.DamageAlert = v.SuspensionDamage.Any(x => x > 0) || v.Dents.Any(x => x > 0) || v.WingOff || v.Tyres.Any(t => t.Flat);
+            v.DamageAlert = v.SuspensionDamage.Any(x => x > 0) || v.Dents.Any(x => x > 0) || v.WingOff || v.Tyres.Any(t => t.Flat || t.Off);
 
             // ----- Energy and fuel -----
             double? ve = D(me["ve"]), fuel = D(me["fuel"]);
