@@ -616,16 +616,16 @@ namespace EnduranceManager.SimHub
             view.LapTimeAvg10 = R(Mean(timed.Skip(Math.Max(0, timed.Count - 10)).Select(l => l.Time)), 3);
             double? pace = Mean(timed.Skip(Math.Max(0, timed.Count - 5)).Select(l => l.Time)) ?? (view.BestLap > 0 ? view.BestLap : null);
 #if EM_DEV
-            var ve = EnergyMath.Recent(laps, l => l.Energy);
-            var fuel = EnergyMath.Recent(laps, l => l.Fuel);
+            var ve = EnergyMath.Recent(laps, EnergyMath.Ve);
+            var fuel = EnergyMath.Recent(laps, EnergyMath.Fuel);
             double? veMean = EnergyMath.Average(ve), fuelMean = EnergyMath.Average(fuel);
             view.VeLastLap = R(EnergyMath.Latest(ve), 2);
             view.VeAvg5 = R(veMean, 2);
             view.FuelLastLap = R(EnergyMath.Latest(fuel), 2);
             view.FuelAvg5 = R(fuelMean, 2);
-            view.VeAvg5Clear = R(EnergyMath.Average(EnergyMath.Recent(laps.Where(l => !l.Invalid), l => l.Energy)), 2);
+            view.VeAvg5Clear = R(EnergyMath.Average(EnergyMath.Recent(laps.Where(l => !l.Invalid), EnergyMath.Ve)), 2);
             if (fuelMean > 0 && s.FuelCapacity > 0) view.FuelFraction = R(fuelMean / s.FuelCapacity * 100, 2);
-            var lastPair = laps.LastOrDefault(l => EnergyMath.Usable(l) && EnergyMath.Positive(l.Fuel) && EnergyMath.Positive(l.Energy));
+            var lastPair = laps.LastOrDefault(l => EnergyMath.Usable(l) && EnergyMath.Positive(EnergyMath.Fuel(l)) && EnergyMath.Positive(EnergyMath.Ve(l)));
             if (lastPair != null) view.RatioLastLap = R(lastPair.Fuel / lastPair.Energy, 3);
             view.RatioAvg5 = R(EnergyMath.Ratio(laps, out _), 3);
 
