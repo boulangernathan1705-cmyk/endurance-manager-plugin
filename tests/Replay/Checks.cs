@@ -310,6 +310,17 @@ namespace EnduranceManager.SimHub.Replay
                 && EnduranceManager.SimHub.Computed.PlannedPitLoss(stops,profile,1000,0)==15
                 && EnduranceManager.SimHub.Computed.PlannedPitLoss(stops,profile,1000,null)==null
                 && EnduranceManager.SimHub.Computed.PlannedPitLoss(new LiveStop[0],profile,1000,30)==null;
+            // Current lap 8, pit entry at the line (here 950 m), five possible stops through T12.
+            var options=EnergyMath.PitOptions(8,950,1000,950,19.6,1,4.2,45,75,3,true,24,5);
+            ok &= options.Length==5 && options[0].lap==8 && options[4].lap==12
+                && options[0].feasible && options[0].veTarget==100
+                && options[4].feasible && options[4].veTarget==80 && options[4].veAdd==76;
+            var early=EnergyMath.PitOptions(8,950,1000,950,20.6,1,4.2,45,75,3,true,24,5);
+            ok &= early.Length==5 && !early[0].feasible && early[0].veTarget==null && early[1].feasible;
+            ok &= EnergyMath.PitOptions(8,950,1000,950,3,0,4.2,45,75,3,true,24,5).Length==0;
+            ok &= EnergyMath.PitOptions(8,950,1000,950,19.6,1,4.2,45,75,3,true,null,5).Length==0;
+            var fuelOnly=EnergyMath.PitOptions(8,950,1000,950,19.6,1,4.2,45,75,3,false,null,null);
+            ok &= fuelOnly.Length==5 && fuelOnly[0].fuelTarget==59.8 && fuelOnly[0].veTarget==null;
             Console.WriteLine(ok?"OK moteur énergie : données natives, tours incomplets, limites, drapeau et secteurs":"ÉCHEC moteur énergie");
             return ok;
         }
