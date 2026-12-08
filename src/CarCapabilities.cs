@@ -72,6 +72,9 @@ namespace EnduranceManager.SimHub
                 return s.MotorMap.ToString(System.Globalization.CultureInfo.InvariantCulture);
             return MapText(s);
         }
+        // Shared mathematical conversion; only callers with a verified vehicle convention may use the percentage.
+        internal static double? MigrationFrontPercent(Sample s) =>
+            s.MigrationMax > 0 && s.Migration >= 0 && s.Migration <= s.MigrationMax ? (double?)((s.MigrationMax - s.Migration) * 0.5) : null;
         // Confirmed on the Peugeot 9X8, 5 steps. Do not extend the conversion to other cars without evidence.
         public static string DashMigrationText(Sample s)
         {
@@ -80,7 +83,7 @@ namespace EnduranceManager.SimHub
                            (s.Vehicle ?? "").IndexOf("9X8", StringComparison.OrdinalIgnoreCase) >= 0;
             if (peugeot && s.MigrationMax == 5)
             {
-                double percent = (s.MigrationMax - s.Migration) * 0.5;
+                double percent = MigrationFrontPercent(s).Value;
                 return percent > 0 ? percent.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "% F" : "OFF";
             }
             return s.Migration.ToString(System.Globalization.CultureInfo.InvariantCulture);
