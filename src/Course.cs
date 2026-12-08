@@ -128,6 +128,7 @@ namespace EnduranceManager.SimHub
         public string MenuFuel, MenuVe, MenuRepair, MenuBrakes, MenuDriver, MenuWing, MenuGrille, MenuAll;
         public string[] MenuTyre = new string[4], MenuPressure = new string[4];
         public double? EstimateTotal, EstimateTyres, EstimateFuel, EstimateVe, EstimateDriver, EstimateBrakes, EstimateDamage;
+        public double? NativeEstimateTotal;
         public string[] Compound = new string[4];
         public double?[] Pressure = new double?[4], TyreTemp = new double?[4], TyreLeft = new double?[4], BrakeTemp = new double?[4];
         public double? Damage, Water, Oil;
@@ -750,7 +751,10 @@ namespace EnduranceManager.SimHub
             var estimate = game?.Estimate;
             if (estimate != null)
             {
-                view.EstimateTotal = R(N(estimate["total"]), 1) ?? view.EstimateTotal;
+                double? nativeTotal = N(estimate["total"]);
+                if (nativeTotal >= 0 && nativeTotal <= 900)
+                    view.NativeEstimateTotal = nativeTotal;
+                view.EstimateTotal = R(view.NativeEstimateTotal, 1) ?? view.EstimateTotal;
                 view.EstimateTyres = R(N(estimate["tires"]), 1);
                 view.EstimateFuel = R(N(estimate["fuel"]), 1);
                 view.EstimateVe = R(N(estimate["ve"]), 1);
