@@ -143,7 +143,7 @@ try{
  trafficFixture={session:10,front:[{id:2,badge:'HY',color:'#FFE4002B',name:'A Driver',seconds:4.7,metres:70}],rear:[{id:3,badge:'P2',color:'#FF0057B8',name:'B Driver',seconds:3.1,metres:50}]};
  await page.waitForFunction(()=>document.querySelector('[data-id="front"]')?.textContent.includes('4.7 s')&&document.querySelector('[data-id="rear"]')?.textContent.includes('3.1 s'));
  assert.match(await widget('front').textContent(),/DEVANT/);assert.match(await widget('rear').textContent(),/DERRIÈRE/);await checkGeometry(page);
-   fixture.SectorFlags=[0,1,0];await page.waitForFunction(()=>document.querySelector('[data-id="flag"]')?.textContent.includes('JAUNE SUR CIRCUIT')&&document.querySelector('[data-id="front"]')&&document.querySelector('[data-id="rear"]'));await checkGeometry(page);
+   fixture.SectorFlags=[0,1,0];await page.waitForFunction(()=>document.querySelector('[data-id="flag"]')?.textContent.includes('JAUNE SUR CIRCUIT')&&!document.querySelector('[data-id="front"]')&&document.querySelector('[data-id="rear"]'));await checkGeometry(page);
    fixture.Yellow=true;await page.waitForFunction(()=>document.querySelector('[data-id="flag"]')?.textContent.includes('DRAPEAU JAUNE')&&!document.querySelector('[data-id="front"]')&&!document.querySelector('[data-id="rear"]'));await checkGeometry(page);delete fixture.SectorFlags;delete fixture.Yellow;
  trafficFixture=null;await page.waitForFunction(()=>!document.querySelector('[data-id="front"]')&&!document.querySelector('[data-id="rear"]'));
  fixture=null;
