@@ -318,6 +318,20 @@ namespace EnduranceManager.SimHub
             double? f = Range(fuel, fuelUse, 1), e = Range(ve, veUse, 2);
             return !hasVe ? f : f.HasValue && e.HasValue ? Math.Min(f.Value,e.Value) : (double?)null;
         }
+        internal static double? Needed(double? laps, double? usage)
+            => laps == 0 ? 0 : laps > 0 && usage > 0 && !double.IsInfinity(laps.Value) && !double.IsInfinity(usage.Value) ? laps * usage : null;
+        internal static int? RequiredStops(double? laps, double? fuel, double? capacity, double? fuelUse, bool hasVe, double? ve, double? veUse)
+        {
+            if (laps == 0) return 0;
+            int? Stops(double? quantity, double? cap, double? use, double reserve)
+            {
+                if (!(laps > 0 && laps < 10000 && quantity >= 0 && quantity <= cap && cap > reserve && use > 0)) return null;
+                double n = Math.Max(0, laps.Value * use.Value - Math.Max(0,quantity.Value-reserve)) / (cap.Value-reserve);
+                return n >= 0 && n < 10000 ? (int?)Math.Ceiling(n-1e-9) : null;
+            }
+            int? f = Stops(fuel,capacity,fuelUse,1), e = Stops(ve,100,veUse,2);
+            return !hasVe ? f : f.HasValue && e.HasValue ? Math.Max(f.Value,e.Value) : (int?)null;
+        }
         internal static double? Pace(IEnumerable<LiveLap> laps, bool validOnly)
             => Average(Recent((laps ?? Enumerable.Empty<LiveLap>()).Where(l => !validOnly || !l.Invalid), l => l.Time));
         // Estimate the distance our car still drives, not the leader's number of remaining laps.
