@@ -245,6 +245,57 @@ namespace EnduranceManager.SimHub.Replay
 
         // Fast dash figures: the running lap from the telemetry clock, and the pushed stream (one connection, each new
         // frame sent once as soon as it is published, nothing cut by the 5 s request deadline, null when the data go).
+        static bool EnergyModelChecks()
+        {
+            var laps = new List<LiveLap> {
+                new LiveLap { N=1,Fuel=9,Energy=9,EnergyComplete=false },
+                new LiveLap { N=2,Fuel=3,Energy=4,Time=120 },
+                new LiveLap { N=3,Fuel=3.1,Energy=4.2,Time=121,Invalid=true },
+                new LiveLap { N=4,Fuel=30,Energy=30,Pit=true },
+                new LiveLap { N=5,Fuel=3.2,Energy=0,Time=122 },
+                new LiveLap { N=6,Fuel=0,Energy=4.4,Time=123 }
+            };
+            var f=EnergyMath.Recent(laps,l=>l.Fuel);var e=EnergyMath.Recent(laps,l=>l.Energy);
+            bool ok=f.Length==3 && e.Length==3 && Math.Abs(EnergyMath.Average(f).Value-3.1)<1e-8
+                && Math.Abs(EnergyMath.Ratio(laps,out int count).Value-6.1/8.2)<1e-8 && count==2
+                && EnergyMath.Pace(laps,true)==(120+122+123)/3.0
+                && EnergyMath.Pace(laps,false)==121.5
+                && EnergyMath.SafeRange(40,3,true,null,4)==null
+                && EnergyMath.SafeRange(40,3,false,null,null)==13
+                && EnergyMath.LastEntry(20,700,1000,950,1.4)==21
+                && EnergyMath.LastEntry(20,990,1000,950,1.1)==21
+                && EnergyMath.LastEntry(20,990,1000,950,.1)==null
+                && EnergyMath.LastEntry(20,700,1000,null,1.4)==null
+                && EnergyMath.RequiredStops(50,42,75,3,true,60,4)==2
+                && EnergyMath.RequiredStops(50,42,75,3,true,null,4)==null
+                && EnergyMath.RequiredStops(0,null,null,null,true,null,null)==0
+                && EnergyMath.Needed(0,null)==0
+                && Math.Abs(EnergyMath.RaceRange(.7,0,120,20,.9,0,100,0,20,false).Value-1.3)<1e-8
+                && Math.Abs(EnergyMath.RaceRange(.7,0,120,99,.7,0,120,100,null,true).Value-.3)<1e-8
+                && EnergyMath.RaceRange(.7,1,null,99,.7,1,null,100,null,false)==0
+                && EnergyMath.RaceRange(.7,2,120,99,.7,0,120,100,null,false)==null
+                && EnergyMath.AtLine(new Sample {ET=100,LapStartET=99.9})
+                && !EnergyMath.AtLine(new Sample {ET=100,LapStartET=50})
+                && LiveShare.DashMotorPower(new Sample {MotorState=4,MotorTorque=100,MotorRpm=3000})==null;
+            var car = new Sample {Track="Spa",Car="GR010",Vehicle="Toyota",Class="Hypercar",Session=10,Fuel=30,FuelCapacity=90,Energy=40};
+            var api = new LmuApi();
+            api.RememberTyreCatalogue(LmuApi.TyreKey(car),JObject.Parse("{\"expectedUsage\":{\"fuelConsumption\":3,\"virtualEnergyFractionPerLap\":0.04}}"));
+            var model=LiveShare.MakeEnergyModel(null,car,new LiveSession(),api,true);
+            ok &= (double?)model["fuelLaps"]==10 && (double?)model["veLaps"]==10 && (string)model["fuelLapsSource"]=="LMU_EXPECTED_USAGE" && model["safeLaps"].Type==JTokenType.Null;
+            car.Track="Fuji";model=LiveShare.MakeEnergyModel(null,car,new LiveSession(),api,true);
+            ok &= model["fuelLaps"].Type==JTokenType.Null;
+            var sectorRow=new object[19];sectorRow[0]=1;sectorRow[17]=32.5;sectorRow[18]=73.5;
+            var snapshot=new LiveShare.Snapshot{Field=new List<object[]>{sectorRow}};
+            var history=new LiveSession();history.Laps.Add(new LiveLap {N=1,S1=33,S2=40,S3=47});
+            car.Id=1;car.Sector=2;car.LapsDone=1;car.ET=100;car.LapStartET=60;
+            var sectors=JArray.FromObject(LiveShare.DashSectors(car,snapshot,history));
+            ok &= (double?)sectors[0]["time"]==32.5 && (double?)sectors[0]["reference"]==33 && sectors[1]["time"].Type==JTokenType.Null;
+            car.Sector=0;sectors=JArray.FromObject(LiveShare.DashSectors(car,snapshot,history));
+            ok &= (double?)sectors[1]["time"]==41;
+            Console.WriteLine(ok?"OK moteur énergie : données natives, tours incomplets, limites, drapeau et secteurs":"ÉCHEC moteur énergie");
+            return ok;
+        }
+
         static bool EnergyStintChecks()
         {
             var room = new LocalRoom();
@@ -323,6 +374,8 @@ namespace EnduranceManager.SimHub.Replay
                 && LiveShare.DashTrafficTracker.Catch(100, -10, 2) == null
                 && LiveShare.DashTrafficTracker.Catch(100, 90, .2) == null
                 && LiveShare.DashTrafficTracker.Catch(100, 99, 2) == null
+                && LiveShare.DashTrafficTracker.Catch(500, 400, 2) == 8
+                && LiveShare.DashTrafficTracker.Catch(700, 650, 2) == null
                 && LiveShare.DashTrafficTracker.SignedGap(990, 10, 1000) == 20
                 && LiveShare.DashTrafficTracker.SignedGap(10, 990, 1000) == -20;
             // Exercise the real scoring reader, not just the arithmetic helper.
@@ -363,7 +416,8 @@ namespace EnduranceManager.SimHub.Replay
             ok &= LiveShare.PitBoxLongitudinal(990, 25, 1000, 900) == 35 && LiveShare.PitBoxLongitudinal(30, 25, 1000, 900) == -5 && LiveShare.PitBoxLongitudinal(500, 25, 1000, 900) == null && LiveShare.PitBoxLongitudinal(990, 25, 1000, null) == null;
             var delivery = new Computed.PitDelivery(); var pit = new Sample { Track = "test", Car = "test", Session = 10, InPits = true, PitStateScoring = 3, FuelCapacity = 75, Fuel = 10, Energy = 20 };
             delivery.Update(pit, 1); ok &= delivery.Fuel == null;
-            pit.PitStateScoring = 2; delivery.Update(pit, 2); pit.PitStateScoring = 3; pit.Fuel = 30; pit.Energy = 60; delivery.Update(pit, 3); ok &= delivery.Fuel == 20 && delivery.Ve == 40;
+            pit.PitStateScoring = 2; delivery.Update(pit, 2); pit.PitStateScoring = 3; pit.Fuel = 30; pit.Energy = 60; delivery.Update(pit, 3); ok &= delivery.Fuel == 20 && delivery.Ve == 40 && delivery.BoxElapsed == 0;
+            delivery.Update(pit, 3.5); ok &= delivery.BoxElapsed == .5;
             pit.Garage = true; delivery.Update(pit, 4); ok &= delivery.Fuel == null && delivery.Ve == null;
             pit.Garage = false; pit.PitStateScoring = 2; pit.Wheels = new Wheel[4]; pit.Dents = new[] { 1, 0, 0, 0, 0, 0, 0, 0 };
             for (int i=0;i<4;i++) pit.Wheels[i].Wear = .80;
@@ -376,7 +430,7 @@ namespace EnduranceManager.SimHub.Replay
 
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = EnergyStintChecks() & DashTrafficChecks() & DashFastChecks() & MixedTyreCatalogue() & CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & BlackBoxReferenceChecks.Run() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitMapChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run() & MigrationChecks.Run() & IndependenceChecks.Run() & LmuGuardChecks.Run() & CategoryChecks.Run();
+            bool allOk = EnergyModelChecks() & EnergyStintChecks() & DashTrafficChecks() & DashFastChecks() & MixedTyreCatalogue() & CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & BlackBoxReferenceChecks.Run() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitMapChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run() & MigrationChecks.Run() & IndependenceChecks.Run() & LmuGuardChecks.Run() & CategoryChecks.Run();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);
