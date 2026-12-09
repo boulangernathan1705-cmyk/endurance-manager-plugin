@@ -528,7 +528,7 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 /* V11 — hiérarchie pilote : géométrie, cadres, colonnes et sources inchangés. */
 .timing table{border-collapse:separate;border-spacing:0}
 .timing tbody tr{background:transparent!important;position:relative}
-.timing tbody tr[data-id] td{background:#151d28;border-top:2px solid #10161e;border-bottom:2px solid #10161e;background-clip:padding-box}
+.timing tbody tr[data-id] td{height:46px;padding-top:0;padding-bottom:0;background:#151d28;border-top:1px solid #10161e;border-bottom:1px solid #10161e;background-clip:padding-box}
 .timing tbody tr[data-id]:nth-child(even) td{background-color:#1d2735}
 .timing tbody tr[data-id] td:first-child{box-shadow:inset 4px 0 0 var(--row-cat,#94a3b8);border-radius:5px 0 0 5px;padding-left:9px;position:relative;font-size:21px;font-weight:700;color:#f1f5f9}
 .timing tbody tr[data-id] td:last-child{border-radius:0 5px 5px 0}
@@ -539,7 +539,10 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 .timing tbody tr[data-id] td.keyTiming{font-size:20px;font-weight:700;color:#f1f5f9}
 .timing tbody tr[data-id] td.sectorPurple{color:#d879f2;font-weight:700}
 .timing tbody tr[data-id] td.sectorGreen{color:#4ade80;font-weight:700}
-.timing tbody tr[data-id] .carline{font-weight:400}
+.timing tbody tr[data-id] .carline{font-weight:400;line-height:15px}
+.timing tbody tr[data-id] .pilotline .carBrand{height:26px;line-height:26px}
+.timing tbody tr[data-id] .pilotline .carBrand img{max-height:26px}
+.timing tbody tr[data-id] .pilotline{min-height:26px}
 .timing tr[data-move] td:first-child::after{position:absolute;right:1px;top:2px;font:700 10px/11px "JetBrains Mono",monospace}
 .timing tr[data-move="up"] td:first-child::after{content:"▲";color:#4ade80}
 .timing tr[data-move="down"] td:first-child::after{content:"▼";color:#f87171}
