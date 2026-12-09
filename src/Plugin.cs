@@ -69,8 +69,7 @@ namespace EnduranceManager.SimHub
         // Black box sur boutons: the command engine run by this plugin (CommandEngine.cs). Not chosen yet: on when its DLL
         // is already in our folder (the module ran before); off for a new pilot, who turns it on. Takes effect at SimHub's next start.
         public bool? Commands { get; set; }
-        // The same choice as saved by plugins up to 0.4.x, read once into Commands (never written again).
-        [Newtonsoft.Json.JsonProperty("Companion")] bool? FormerCommandsKey { set { if (Commands == null) Commands = value; } }
+
         // « Aide au développement » (Report.cs): a journal of what the plugin does, for the development. Off by default.
         public bool Report { get; set; } = false;
         // The guided path (Guide.cs) was gone through or skipped: the plugin's screen opens on its modules.
@@ -82,7 +81,7 @@ namespace EnduranceManager.SimHub
         public string WallKey { get; set; }
         // The pilot's confirmations of what the plugin cannot check by itself (Setup.cs): key → "date|context".
         public Dictionary<string, string> Setup { get; set; } = new Dictionary<string, string>();
-        [Newtonsoft.Json.JsonIgnore] public bool CommandsOn => Commands ?? (System.IO.File.Exists(CommandEngine.Kept) || System.IO.File.Exists(CommandEngine.Spare) || LegacyFiles.Present);
+        [Newtonsoft.Json.JsonIgnore] public bool CommandsOn => Commands ?? (System.IO.File.Exists(CommandEngine.Kept) || System.IO.File.Exists(CommandEngine.Spare));
     }
 
     [PluginDescription("Overlay relais, réglages voiture en course, black box sur boutons et mur des stands pour Le Mans Ultimate. Le partage avec l'équipe passe par le site, en option.")]
@@ -698,7 +697,7 @@ namespace EnduranceManager.SimHub
             wallRoles?.Stop();
             dashRoles?.Stop();
             Commands.End(pluginManager);
-            Commands.MigrateOnClose(GetType().Assembly.GetName().Version.ToString(3));
+
             EnduranceManager.SimHub.Report.Close("SimHub fermé", Modules());
             this.SaveCommonSettings("GeneralSettings", Settings);
             Tape.Stop();

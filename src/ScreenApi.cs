@@ -144,7 +144,7 @@ namespace EnduranceManager.SimHub
                 displays = query.Contains("displays=1") ? plugin.Displays?.State() : null,
                 rotary = (query ?? "").Contains("rotary=1") ? new { config = s.Rotaries ?? new RotaryConfig[0], captureAvailable = plugin.RotaryCaptureAvailable, capture = plugin.RotaryCapture.View(DateTimeOffset.UtcNow), states = Enumerable.Range(1, RotaryDefinition.MaxRotaries).Select(i => plugin.Rotary.View(i, DateTimeOffset.UtcNow)).ToArray() } : null,
                 deckDiagnostic,
-                bb = new { running = plugin.Commands.Running, pending = s.CommandsOn != plugin.Commands.StartAttempted, status = plugin.Commands.Status, page = bbPage, buttons, migration = plugin.Commands.NeedsMigration, identity = plugin.Commands.Identity, identityText = plugin.Commands.IdentityText, canRollback = plugin.Commands.CanRollback },
+                bb = new { running = plugin.Commands.Running, pending = s.CommandsOn != plugin.Commands.StartAttempted, status = plugin.Commands.Status, page = bbPage, buttons },
                 mur = new
                 {
                     running = server?.Running == true && s.Wall,
@@ -385,9 +385,6 @@ namespace EnduranceManager.SimHub
                     case "perfFolder": System.IO.Directory.CreateDirectory(Perf.Folder); Process.Start(new ProcessStartInfo(Perf.Folder) { UseShellExecute = true }); return Ok();
                     case "reportsDelete": Report.DeleteAll(); return Ok("Rapports en attente supprimés.");
                     case "engineScreen": return EngineScreen();
-                    case "migrate": return new { ok = plugin.Commands.NeedsMigration, message = plugin.Commands.Migrate(plugin.GetType().Assembly.GetName().Version.ToString(3)) };
-                    case "migrationRollback": return new { ok = plugin.Commands.CanRollback, message = plugin.Commands.CanRollback ? plugin.Commands.Migrate(plugin.GetType().Assembly.GetName().Version.ToString(3), rollback: true) : "Aucune migration à annuler." };
-                    case "migrationFolder": System.IO.Directory.CreateDirectory(CommandEngine.MigrationRoot); Process.Start(new ProcessStartInfo(CommandEngine.MigrationRoot) { UseShellExecute = true }); return Ok();
                     case "bbDeckFolder":
                         string deckFolder = System.IO.Path.GetDirectoryName(DeckCheck.ExportedFile);
                         System.IO.Directory.CreateDirectory(deckFolder);
@@ -478,7 +475,6 @@ namespace EnduranceManager.SimHub
                 "Partage direct : " + (s.Share ? plugin.Live?.Status : "coupé"),
                 "Mur local : " + (plugin.WallServer?.Running == true ? "démarré, " + plugin.WallServer.Serving + " connexion(s)" : "arrêté" + (plugin.WallServer?.Error is string e ? " · " + e : "")),
                 "Commandes : " + (plugin.Commands.Running ? "démarré" : "arrêté") + " · " + plugin.Commands.Status,
-                "Noms : " + (plugin.Commands.Identity ?? "?") + " · " + plugin.Commands.IdentityText,
                 "Profils : " + (p == null ? "—" : (p.LastResult ?? "aucune application") + (p.SaveError != null ? " · sauvegarde : " + p.SaveError : "") + (p.LoadNote != null ? " · " + p.LoadNote : "")),
                 "Recharge : " + (plugin.Game.DeckRegen is GameApi.RegenReading r ? "niveau " + r.Level + (r.AtPitExit ? " lu en sortie des stands à " : " lu au stand à ") + r.At.ToString("HH:mm:ss") : "pas encore lue"),
                 "Mise à jour : " + (plugin.Updater.Available?.ToString(3) ?? "aucune") + (plugin.Updater.CheckError != null ? " · " + plugin.Updater.CheckError : "") + (plugin.Updater.ManualOnly ? " · installation manuelle" : ""),

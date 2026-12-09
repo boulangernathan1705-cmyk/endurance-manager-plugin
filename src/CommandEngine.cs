@@ -3,13 +3,8 @@
 // « commands/EnduranceManager.Commands.dll ») : la mise à jour du plugin le donne à chaque pilote. Au lancement il est
 // écrit à part (dossier EnduranceManager de SimHub, que SimHub ne charge pas tout seul, sinon %LOCALAPPDATA%\EnduranceManager
 // si ce dossier demande les droits admin) et lancé d'ici quand le module est activé : SimHub ne voit qu'un plugin.
-// Avant de le lancer, l'état des noms de la configuration du pilote est lu (Migration/IdentityState.cs) :
-// - noms Endurance Manager (installation neuve ou migrée) : le moteur les utilise ;
-// - anciens noms seulement : le moteur garde les anciens noms (mode transitoire), la migration est proposée ;
-// - mélange ou migration interrompue : le moteur attend la migration (il ne répondrait qu'à une partie des boutons).
-// La migration se fait SimHub fermé (Migrate, ou l'installeur). Activé ou coupé, le module change au prochain lancement.
+// Le moteur utilise exclusivement les identifiants Endurance Manager.
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -22,8 +17,6 @@ namespace EnduranceManager.SimHub
     {
         public const string FileName = "EnduranceManager.Commands.dll";
         public const string Resource = "commands/" + FileName;
-        // The scripts that wait for SimHub to close, migrate with the engine's code, and start SimHub again (Migrate).
-        static readonly string[] MigrationScripts = { "migration/migrer.ps1", "migration/lancer.ps1" };
         IPlugin plugin;
 
         // Where the DLL is run from: SimHub\EnduranceManager\, written there from the copy in this plugin;
@@ -39,23 +32,9 @@ namespace EnduranceManager.SimHub
         // A failed start is not a change waiting for the next launch.
         public bool StartAttempted { get; private set; }
 
-        // The names of the pilot's configuration, read before the engine starts (IdentityState): Fresh, Migrated, Legacy,
-        // Mixed, Interrupted. Null before the first start.
-        public string Identity { get; private set; }
-        public bool NeedsMigration { get; private set; }
-        public string IdentityText { get; private set; } = "";
-        // Where the last migration's backup and report are (%LOCALAPPDATA%\EnduranceManager\Migration).
-        public static string MigrationRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EnduranceManager", "Migration");
-
         // Endurance Manager's side: whether LMU runs, the pit menu each time this plugin reads it, and its page open.
         Action<string> offer;
         Action touch;
-        string enginePath;
-        string commonDir;
-
-        // A verified migration whose backup can be put back (« Revenir aux anciens noms », before reinstalling a 0.4.x).
-        public bool CanRollback => Identity == "Migrated" && Directory.Exists(MigrationRoot) && Directory.GetDirectories(MigrationRoot).Any(d => File.Exists(Path.Combine(d, "journal.json")));
-
         public void Offer(string menu) { try { offer?.Invoke(menu); } catch { } }
         public void Touch() { try { touch?.Invoke(); } catch { } }
 
@@ -64,26 +43,9 @@ namespace EnduranceManager.SimHub
             StartAttempted = true;
             try
             {
-                LegacyFiles.Retire();
-                string standalone = LegacyFiles.Standalone;
-                if (standalone != null) { Status = "Un ancien plugin de commandes est encore installé seul dans SimHub (" + Path.GetFileName(standalone) + ") : relance l'installeur du plugin, il le retire."; return; }
                 var path = Unpack();
                 if (path == null) { Status = FileName + " n'a pas pu être écrit dans " + Folder + " ni dans " + Path.GetDirectoryName(Spare) + "."; return; }
-                enginePath = path;
                 var assembly = Assembly.LoadFrom(path);
-
-                // The names of the pilot's configuration, before anything registers a role or a property.
-                commonDir = Path.GetDirectoryName(manager.GetCommonStoragePath("x.json"));
-                var detect = assembly.GetType("EnduranceManager.Commands.Migration.IdentityState", true);
-                object state = detect.GetMethod("Detect").Invoke(null, new object[] { commonDir, Path.Combine(MigrationRoot, "en-cours.json") });
-                Identity = Field(state, "Kind")?.ToString();
-                NeedsMigration = (bool)detect.GetProperty("NeedsMigration").GetValue(state, null);
-                IdentityText = (string)detect.GetMethod("Text").Invoke(null, new[] { Field(state, "Kind") });
-                EnduranceManager.SimHub.Report.State("identite", Identity + " · " + state);
-                if ((bool)detect.GetProperty("EngineBlocked").GetValue(state, null)) { Status = IdentityText; return; }
-                bool legacy = (bool)detect.GetProperty("UseLegacyNames").GetValue(state, null);
-                assembly.GetType("EnduranceManager.Commands.Identity", true).GetProperty("Legacy").SetValue(null, legacy, null);
-                if (Identity == "Fresh") detect.GetMethod("MarkFresh").Invoke(null, new object[] { commonDir, version });
 
                 var type = assembly.GetType("EnduranceManager.Commands.EnduranceManagerCommandsPlugin", true);
                 var instance = (IPlugin)Activator.CreateInstance(type);
@@ -91,7 +53,7 @@ namespace EnduranceManager.SimHub
                 instance.Init(manager);
                 plugin = instance;
                 Hook(instance, lmuOpen);
-                Status = "Moteur de commandes " + (assembly.GetName().Version?.ToString(3) ?? "") + " démarré" + (legacy ? " (anciens noms en attendant la migration)." : ".");
+                Status = "Moteur de commandes " + (assembly.GetName().Version?.ToString(3) ?? "") + " démarré" + ".";
             }
             catch (Exception e)
             {
@@ -100,7 +62,6 @@ namespace EnduranceManager.SimHub
             }
         }
 
-        static object Field(object o, string name) => o?.GetType().GetField(name)?.GetValue(o);
 
         // The DLL carried in this plugin, written where it can run (same bytes already there: left as it is).
         static string Unpack()
@@ -142,51 +103,15 @@ namespace EnduranceManager.SimHub
             catch (Exception failure) { Report.Error("Commands.Offer", failure); }
         }
 
-        // A role of the engine under either name (Nettoyage.cs, Repartir.cs): asked to the engine's own map.
+        // A role of the engine (Nettoyage.cs, Repartir.cs): asked to the engine's own map.
         public bool IsEngineRole(string role)
         {
             try
             {
-                var map = plugin?.GetType().Assembly.GetType("EnduranceManager.Commands.Migration.RoleMap");
+                var map = plugin?.GetType().Assembly.GetType("EnduranceManager.Commands.RoleMap");
                 return map != null && (bool)map.GetMethod("IsEngineRole").Invoke(null, new object[] { role });
             }
             catch { return false; }
-        }
-
-        // Automatic migration stopped after a failed attempt (blocked, cancelled): only the button starts it again.
-        static string AutoStop => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EnduranceManager", "migration", "auto-arret.txt");
-
-        // Nathan's choice (06/12/2026): the migration starts by itself when the pilot closes SimHub (Plugin.End), once
-        // SimHub is gone; SimHub is not started again. A failure stops the automatic tries until the button is used.
-        public void MigrateOnClose(string version)
-        {
-            try { if (NeedsMigration && !File.Exists(AutoStop)) Migrate(version, auto: true); }
-            catch (Exception e) { EnduranceManager.SimHub.Report.Error("Migration automatique", e); }
-        }
-
-        // « Migrer vers EM »: a PowerShell window waits for SimHub (and Stream Deck if its pages change) to be closed by the
-        // pilot, migrates with the engine's own code, then starts them again. Nothing is changed while SimHub runs.
-        public string Migrate(string version, bool rollback = false, bool auto = false)
-        {
-            if (!rollback && !NeedsMigration) return "Rien à migrer : la configuration utilise déjà les noms Endurance Manager.";
-            if (!auto) try { File.Delete(AutoStop); } catch { }
-            if (enginePath == null || !File.Exists(enginePath) || commonDir == null) return "Moteur de commandes introuvable : relance SimHub.";
-            string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EnduranceManager", "migration");
-            Directory.CreateDirectory(folder);
-            string script = Path.Combine(folder, "migrer.ps1");
-            foreach (string name in MigrationScripts)
-                using (var stream = typeof(CommandEngine).Assembly.GetManifestResourceStream(name))
-                {
-                    if (stream == null) return "Script de migration absent de cette version.";
-                    using (var file = File.Create(Path.Combine(folder, Path.GetFileName(name)))) stream.CopyTo(file);
-                }
-            string simhub = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\', '/');
-            string Quote(string s) => "'" + s.Replace("'", "''") + "'";
-            string command = "& " + Quote(script) + " -SimHub " + Quote(simhub) + " -Engine " + Quote(enginePath) + " -Version " + Quote(version ?? "") + " -SimHubPid " + Process.GetCurrentProcess().Id + (rollback ? " -Rollback" : "") + (auto ? " -Auto" : "");
-            var start = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -Command \"" + command.Replace("\"", "\\\"") + "\"") { UseShellExecute = true };
-            if (auto) start.WindowStyle = ProcessWindowStyle.Minimized;
-            Process.Start(start);
-            return "Fenêtre ouverte. Quitte SimHub (icône près de l'horloge › Quitter), et Stream Deck si elle le demande : " + (rollback ? "les anciens fichiers sont remis" : "la migration se fait") + " puis SimHub redémarre.";
         }
 
         // SimHub's sixty updates a second, passed on as SimHub would.

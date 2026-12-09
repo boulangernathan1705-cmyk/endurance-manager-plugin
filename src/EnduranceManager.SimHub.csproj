@@ -57,8 +57,7 @@
     <Compile Remove="commands\**" />
     <None Remove="commands\**" />
     <EmbeddedResource Remove="commands\**" />
-    <!-- The migration's scripts (CommandEngine.Migrate, installer): run outside SimHub. -->
-    <EmbeddedResource Include="migration\*.ps1" LogicalName="migration/%(Filename)%(Extension)" />
+
     <!-- The mur's page, served by WallServer.cs from the DLL. -->
     <EmbeddedResource Include="mur\**\*" LogicalName="mur/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- The plugin's screen as a web page (ScreenApi.cs, WebScreen.cs), served under /ecran/. -->
