@@ -113,21 +113,42 @@ namespace EnduranceManager.SimHub.Replay
                 // An AI sent back to the garage by LMU flips the flag while jumping: never a limiter line.
                 route.Observe(300,10,LapD(130),130,0,20,false);route.Observe(300,10.2,LapD(10),250,0,-200,true);
                 route.Observe(301,11,LapD(100),100,0,20,false);route.Observe(301,11.2,LapD(260),260,0,20,true);
-                Pass(route,1,20);
-                ok &= route.Result.limitEstimate;
-                Pass(route,2,40);
+                for(int i=0;i<5;i++) Pass(route,1+i,40+i*20);
+                ok &= route.Result.limitEstimate && route.Result.entries==5;
+                PitSpatialRoute.FlushProgress();
+                // A restart preserves partial independent counts, not merely a final two-line estimate.
+                route=PitSpatialRoute.Prepare(Map(reversed),1000,"Test LMU");
+                ok &= route.Result!=null && route.Result.entries==5 && route.Result.limitEstimate;
+                for(int i=5;i<10;i++) Pass(route,1+i,40+i*20);
                 g=route.Result;
+                ok &= g.entries==10 && g.exits==10 && g.ready && !g.validated;
+                PitSpatialRoute.FlushProgress();
                 ok &= !g.limitEstimate && Math.Abs(Delta(g.entry,LapD(72.5)))<6 && Math.Abs(g.span-(LapD(187.5)-LapD(72.5)))<8;
-                route.FlushJournal();ok &= System.IO.Directory.GetFiles(PitSpatialRoute.JournalFolder).Length==1;
+                route.FlushJournal();ok &= System.IO.Directory.GetFiles(PitSpatialRoute.JournalFolder).Length>=1;
                 // Kept for the next session: a new route from the same map knows the lines once placed on the lap.
                 ok &= System.IO.File.Exists(PitSpatialRoute.FilePath);
                 var again=PitSpatialRoute.Prepare(Map(reversed),1000,"Test LMU");
                 Track(again,200);
                 ok &= again.Result!=null && !again.Result.limitEstimate && Math.Abs(again.Result.entry-g.entry)<.5;
                 // Another circuit learns its own lines.
-                var other=PitSpatialRoute.Prepare(Map(reversed),1000,"Autre");
+                var alias=PitSpatialRoute.Prepare(Map(reversed),1000,"Autre nom");
+                ok &= alias.Result!=null && alias.Result.ready;
+                var other=PitSpatialRoute.Prepare(Map(reversed),1001,"Autre");
                 Track(other,400);
-                ok &= other.Result!=null && other.Result.limitEstimate;
+                ok &= other.Result!=null && other.Result.limitEstimate && other.Result.entries==0 && other.Result.exits==0;
+                // Exit-only AI departures: no entry quota or full pit passage is required.
+                for(int i=0;i<10;i++) for(int x=160;x<=240;x+=5)
+                    other.Observe(600+i,300+i*20+(x-160)/125.0,LapD(x),x,0,BranchZ(x),x<190);
+                ok &= other.Result.entries==0 && other.Result.exits==10 && other.Result.exitMeasured && !other.Result.ready;
+                // Entry-only human/AI arrivals: no exit is required to count them.
+                for(int i=0;i<10;i++) for(int x=20;x<=100;x+=5)
+                    other.Observe(700+i,600+i*20+(x-20)/125.0,LapD(x),x,0,BranchZ(x),x>=75);
+                ok &= other.Result.entries==10 && other.Result.exits==10 && other.Result.ready && !other.Result.validated;
+                PitSpatialRoute.FlushProgress();
+                var few = Enumerable.Repeat(50.0,9).ToList();
+                ok &= !PitSpatialRoute.Consensus(few,out int accepted).HasValue && accepted==9;
+                few.Add(90); ok &= !PitSpatialRoute.Consensus(few,out accepted).HasValue && accepted==9;
+                few.Add(51); ok &= PitSpatialRoute.Consensus(few,out accepted).HasValue && accepted==10;
                 if(!ok)Console.WriteLine("  carte "+(reversed?"à l'envers":"dans le sens du tour")+" : entrée "+g.entry+" zone "+g.span+" fin d'estimation "+!g.limitEstimate);
                 return ok;
             }

@@ -347,7 +347,10 @@ try {
   await page.goto(at('diagnostic'));await page.waitForSelector('#main .page');
   check(await page.locator('[data-go="benchmark"], [data-developer], [data-go="collecte"]').count()===0,'PUBLIC : aucun outil de développement');
   // DEV guided flow is available without the developer switch.
-  current=state({developerBuild:true,perf:null});
+  current=state({developerBuild:true,perf:null,pitEnabled:true,pitProgress:{target:10,layouts:[{track:'Le Mans',length:13626,entries:3,exits:10,exitMeasured:true,rawEntries:3,rawExits:10}]},pitReferences:[]});
+   await page.goto(at('collecte'));await page.waitForSelector('progress');
+   check(await page.locator('progress[aria-label="Entrées"]').getAttribute('value')==='3' && await page.locator('progress[aria-label="Sorties"]').getAttribute('value')==='10','collecte : deux compteurs indépendants');
+   check(queries.some(q=>q.includes('pit=1')),'collecte : état dédié demandé');
   await page.goto(at('diagnostic'));await page.waitForSelector('[data-go="benchmark"]');
   await page.click('[data-go="benchmark"]');await page.waitForSelector('[data-benchscenario]');
   await page.selectOption('[data-benchscenario]','D');
@@ -373,7 +376,7 @@ try {
     check(await page.locator('[data-perfopen]').count()===0,'assistance : benchmark masqué par défaut');
     await page.click('[data-developer]');
     await page.waitForSelector('[data-perfopen]', {state:'attached'});
-    check(await page.locator('#nav [data-go="collecte"]').count()===0,'collecte des stands retirée (carte LMU)');
+    check(await page.locator('#nav [data-go="collecte"]').count()===1,'DEV : onglet collecte restauré');
     await page.locator('[data-diag-advanced] > summary').click();
     await page.locator('[data-perfopen] > summary').click();
     await page.waitForSelector('[data-perfsection="6. Stabilité"]', {state:'attached'});

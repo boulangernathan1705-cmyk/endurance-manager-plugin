@@ -5,7 +5,7 @@
 //    sur la distance du jeu, sans attendre de passage aux stands.
 // 3. Une voiture dans la voie est placée par sa position x/z projetée sur la voie, pas par la distance LMU.
 // 4. Seules les lignes du limiteur sont apprises : l'endroit où LMU fait passer une voiture « aux stands » et l'en
-//    fait sortir, deux passages concordants de n'importe quelle voiture (IA comprises), gardés pour ce circuit.
+//    fait sortir, dix passages concordants par sens, toutes voitures confondues, gardés par empreinte de circulation.
 // Rien n'est compté par famille ni envoyé. Carte absente ou incohérente : le mur garde son dessin de secours.
 using System;
 using System.Collections.Generic;
@@ -26,6 +26,8 @@ namespace EnduranceManager.SimHub
             public double entry, span, slipIn, slipOut;
             // limitEstimate: the limiter lines are not measured yet (drawn dashed); the slips are from the map.
             public bool spatial = true, preview = true, validated = false, limitEstimate = true;
+            public int entries, exits;
+            public bool entryMeasured, exitMeasured, ready, conflict;
         }
         public sealed class Point
         {
@@ -45,12 +47,13 @@ namespace EnduranceManager.SimHub
                 return x * x + y * y + z * z;
             }
         }
-        sealed class Last { public double Et; public bool Pits; public Point Point; public double Along; public bool OnLane; }
+        sealed class Last { public double Et, Lap; public bool Pits; public Point Point; public double Along; public bool OnLane, EnteredSlip; public double? PendingExit; }
 
         public const string MapUrl = "http://localhost:6397/rest/watch/trackmap";
         // Corridor that defines a slip (the pit line more than 8 m from the track), calibration window around each slip,
         // agreement of two limiter observations.
-        internal const double Corridor = 8, Fork = 2.5, Window = 150, Agree = 8;
+        internal const double Corridor = 8, Fork = 2.5, Window = 150, Agree = 5;
+        internal const int RequiredPassages = 10, MaxObservations = 40;
         internal const int CalibrationSamples = 8;
         static readonly HttpClient Client = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
 
@@ -67,6 +70,8 @@ namespace EnduranceManager.SimHub
         [ThreadStatic] static string Why;
         volatile string refusal;
         public string Refusal { get { var p = prepared; return p == null ? refusal : p.Result == null ? p.Waiting : null; } }
+        public bool CollectionFinished => prepared?.Complete == true;
+        internal bool Complete => Result?.ready == true;
         string calibrationWhy;
         // While being placed on the lap: what is missing.
         string Waiting => calibrationWhy ?? ("voitures en piste près des bretelles " + Math.Min(CalibrationSamples, Math.Min(offsets[0].Count, offsets[2].Count)) + "/" + CalibrationSamples);
@@ -110,6 +115,7 @@ namespace EnduranceManager.SimHub
         double? limitIn, limitOut;
         readonly List<double> seenIn = new List<double>(), seenOut = new List<double>();
         readonly Dictionary<int, Last> last = new Dictionary<int, Last>();
+        readonly Dictionary<int, double> lastEntry = new Dictionary<int, double>(), lastExit = new Dictionary<int, double>();
         public Geometry Result { get; private set; }
 
         static bool Finite(double d) => !double.IsNaN(d) && !double.IsInfinity(d);
@@ -214,13 +220,13 @@ namespace EnduranceManager.SimHub
             if (near.Length == 0 || calibration.Length == 0) { Why = "piste introuvable près des bretelles"; return null; }
             var route = new PitSpatialRoute(track, length, 0)
             {
-                key = track + "|" + Math.Round(length, 1).ToString("F1", CultureInfo.InvariantCulture),
+                key = PitFingerprint.Create(map, length),
                 road = calibration, lane = local, nearRoad = near, perimeter = perimeter, scale = length / perimeter, start = start, end = end, roadSplit = roadSplit, roadJoin = roadJoin,
                 minX = minX, maxX = maxX, minZ = minZ, maxZ = maxZ,
                 calMinX = calibration.Min(s => Math.Min(s.A.X, s.B.X)) - 10, calMaxX = calibration.Max(s => Math.Max(s.A.X, s.B.X)) + 10,
                 calMinZ = calibration.Min(s => Math.Min(s.A.Z, s.B.Z)) - 10, calMaxZ = calibration.Max(s => Math.Max(s.A.Z, s.B.Z)) + 10
             };
-            if (track != null) { route.LoadLimits(); route.OpenJournal(map); }
+            if (track != null) { route.LoadLimits(); route.SaveLimits(); if (!route.Complete) route.OpenJournal(map); }
             return route;
         }
 
@@ -255,33 +261,79 @@ namespace EnduranceManager.SimHub
             // On the pit line: LMU's in-pits flag, or clearly away from the track, or closer to the pit line than to the
             // track while entering/leaving the pits or already on the pit line (a pit exit running beside the track).
             bool onLane = Locate(p, out double along, out double laneDistance) && (inPits || Separate(p, laneDistance)
-                || (pitState == 2 || pitState == 4 || before?.OnLane == true && Finite(before.Et) && et - before.Et <= 2) && Nearest(nearRoad, p, out _) > laneDistance);
+                || (pitState == 2 || pitState == 4 || before?.OnLane == true && Finite(before.Et) && et > before.Et && et - before.Et <= 2) && Nearest(nearRoad, p, out _) > laneDistance);
             if ((split == null || join == null) && !inPits && !onLane) Calibrate(p, d);
-            last[id] = new Last { Et = et, Pits = inPits, Point = p, Along = along, OnLane = onLane };
+            var current = new Last { Et = et, Lap = d, Pits = inPits, Point = p, Along = along, OnLane = onLane };
+            last[id] = current;
             bool drawn = onLane && split != null && join != null && along >= start && along <= end;
             if (drawn) display = LapAt(along);
-            if (journal != null && laneDistance <= 900) Journal(et, id, p, d, inPits, pitState, along, laneDistance, onLane, drawn ? display : (double?)null);
-            if (before == null || before.Pits == inPits) return drawn;
-            // A real crossing: same car a moment later, a short continuous move, on the pit line both times. A car sent
-            // back to the garage by LMU (AI in practice) jumps and is never a limiter line.
+            if (!Complete && journal != null && laneDistance <= 900) Journal(et, id, p, d, inPits, pitState, along, laneDistance, onLane, drawn ? display : (double?)null);
+            if (Complete || split == null || join == null || before == null) return drawn;
+            // Do not count a flag transition alone. Independently prove the corresponding branch:
+            // entry: track -> approach -> limiter; exit: limiter -> departure -> track.
             double dt = et - before.Et;
-            if (!(dt > 0 && dt <= .5) || Dist(before.Point, p) > 100 * dt + 8 || !onLane || !before.OnLane) return drawn;
-            double at = (before.Along + along) / 2;
-            if (at < start || at > end) return drawn;
-            if (inPits && limitIn == null) limitIn = Confirm(seenIn, at);
-            else if (!inPits && limitOut == null) limitOut = Confirm(seenOut, at);
-            else return drawn;
-            if (limitIn.HasValue && limitOut.HasValue && (Fraction(limitOut.Value) - Fraction(limitIn.Value)) * (end - start) < 5) { limitIn = limitOut = null; seenIn.Clear(); seenOut.Clear(); }
-            if (limitIn.HasValue && limitOut.HasValue) SaveLimits();
-            Refresh();
+            if (dt == 0) { last[id] = before; return drawn; }
+            if (!(dt > 0 && dt <= .5) || Dist(before.Point, p) > 100 * dt + 8) return drawn;
+            double AlongFromStart(double position) => laneForward ? position - start : end - position;
+            bool forward = onLane && before.OnLane && AlongFromStart(along) - AlongFromStart(before.Along) > .1
+                && AlongFromStart(along) - AlongFromStart(before.Along) <= 100 * dt + 8;
+            // A branch must be entered from the main track near the mapped split.
+            if (onLane && !before.OnLane && !before.Pits && !inPits && AlongFromStart(along) >= -15
+                && AlongFromStart(along) <= 30 && Math.Abs(Delta(split.Value, before.Lap, length)) <= 50)
+                current.EnteredSlip = true;
+            if (onLane && before.OnLane)
+            {
+                double advance = AlongFromStart(along) - AlongFromStart(before.Along);
+                if (advance >= -2 && advance <= 100 * dt + 8)
+                { current.EnteredSlip = before.EnteredSlip; current.PendingExit = before.PendingExit; }
+                if (forward && before.Pits != inPits)
+                {
+                    double at = (before.Along + along) / 2;
+                    if (at > start && at < end)
+                    {
+                        if (inPits && current.EnteredSlip) RecordPassage(id, et, true, at);
+                        if (!inPits) current.PendingExit = at;
+                    }
+                    current.EnteredSlip = false;
+                    if (inPits) current.PendingExit = null;
+                }
+            }
+            // An exit is accepted only after the car reaches the main track near the mapped merge.
+            // It need not have entered the lane in this session: a normal AI garage departure can count.
+            if (!onLane && before.OnLane && !inPits && !before.Pits && before.PendingExit.HasValue
+                && (end - start) - AlongFromStart(before.Along) <= 35
+                && Math.Abs(Delta(join.Value, d, length)) <= 50)
+                RecordPassage(id, et, false, before.PendingExit.Value);
             return drawn;
         }
-        static double? Confirm(List<double> seen, double at)
+
+        void RecordPassage(int id, double et, bool entering, double at)
         {
-            var match = seen.FirstOrDefault(s => Math.Abs(s - at) <= Agree);
-            if (seen.Any(s => Math.Abs(s - at) <= Agree)) return Math.Round((match + at) / 2, 1);
-            seen.Add(at); if (seen.Count > 20) seen.RemoveAt(0);
-            return null;
+            if (Complete) return;
+            var cooldown = entering ? lastEntry : lastExit;
+            if (cooldown.TryGetValue(id, out double previous) && et >= previous && et - previous < 15) return;
+            if ((entering ? limitIn.HasValue : limitOut.HasValue) && Result?.conflict != true) return;
+            cooldown[id] = et;
+            var observations = entering ? seenIn : seenOut;
+            observations.Add(at);
+            if (observations.Count > MaxObservations) observations.RemoveAt(0);
+            limitIn = Consensus(seenIn, out _);
+            limitOut = Consensus(seenOut, out _);
+            Refresh();
+            SaveLimits();
+        }
+
+        // Ten distinct passages within +/-5 m of their median, with at least 80% agreement.
+        // An outlier stays in the evidence; it never becomes a tenth accepted measurement.
+        internal static double? Consensus(List<double> seen, out int count)
+        {
+            count = 0;
+            if (seen == null || seen.Count == 0) return null;
+            var sorted = seen.Where(Finite).OrderBy(x => x).ToArray();
+            if (sorted.Length == 0) return null;
+            double median = (sorted[(sorted.Length - 1) / 2] + sorted[sorted.Length / 2]) / 2;
+            count = sorted.Count(x => Math.Abs(x - median) <= Agree);
+            return count >= RequiredPassages && count * 5 >= sorted.Length * 4 ? Math.Round(median, 1) : (double?)null;
         }
 
         void Calibrate(Point p, double d)
@@ -318,6 +370,7 @@ namespace EnduranceManager.SimHub
             if (!(span > 30 && span < length / 2 && span / (end - start) > .5 && span / (end - start) < 2)) { calibrationWhy = "calage refusé (" + Math.Round(span) + " m pour une voie de " + Math.Round(end - start) + " m)"; foreach (var o in offsets) o.Clear(); return; }
             split = a; join = b; laneForward = forward; calibrationWhy = null;
             Refresh();
+            SaveLimits();
         }
 
         void Refresh()
@@ -325,10 +378,19 @@ namespace EnduranceManager.SimHub
             if (split == null || join == null) return;
             double total = Mod(join.Value - split.Value, length);
             double f(double along) => Fraction(along) * total;
-            bool measured = limitIn.HasValue && limitOut.HasValue;
             double margin = Math.Min(80, total * .15);
-            double a = measured ? f(limitIn.Value) : margin, b = measured ? f(limitOut.Value) : total - margin;
-            Result = new Geometry { entry = Mod(split.Value + a, length), span = b - a, slipIn = Math.Max(1, a), slipOut = Math.Max(1, total - b), limitEstimate = !measured };
+            double a = limitIn.HasValue ? f(limitIn.Value) : margin;
+            double b = limitOut.HasValue ? f(limitOut.Value) : total - margin;
+            bool conflict = limitIn.HasValue && limitOut.HasValue && (!(b - a > 5) || a <= 0 || b >= total);
+            bool measured = limitIn.HasValue && limitOut.HasValue && !conflict;
+            // Keep a provisional drawing when only one direction is known, without inventing a confirmed line.
+            if (!(a > 0 && b < total && b - a > 5)) { a = margin; b = total - margin; }
+            Consensus(seenIn, out int entries);
+            Consensus(seenOut, out int exits);
+            Result = new Geometry { entry = Mod(split.Value + a, length), span = b - a, slipIn = a, slipOut = total - b,
+                limitEstimate = !measured, entries = Math.Min(RequiredPassages, entries), exits = Math.Min(RequiredPassages, exits),
+                entryMeasured = limitIn.HasValue && !conflict, exitMeasured = limitOut.HasValue && !conflict,
+                ready = measured, conflict = conflict };
         }
 
         // A car on the pit line now: its distance along the lap from its real place on the line.
@@ -342,7 +404,7 @@ namespace EnduranceManager.SimHub
             return true;
         }
 
-        public void ResetPassages() { prepared?.last.Clear(); last.Clear(); }
+        public void ResetPassages() { if (prepared != null) prepared.ResetPassages(); last.Clear(); lastEntry.Clear(); lastExit.Clear(); }
         public void Retain(HashSet<int> seen)
         {
             if (last.Count == 0) return;
@@ -392,19 +454,67 @@ namespace EnduranceManager.SimHub
             ThreadPool.QueueUserWorkItem(_ => { try { lock (FileGate) File.AppendAllText(path, text); } catch (Exception failure) { Report.Error("PitSpatialRoute.Journal", failure); } });
         }
 
-        // ----- The limiter lines kept for this circuit (Documents\Endurance Manager\Stands-limiteur.json) -----
-        internal static string FilePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Endurance Manager", "Stands-limiteur.json");
+        // ----- The limiter lines kept for this circuit (Documents\Endurance Manager\Stands-collecte-v3.json) -----
+        internal static string FilePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Endurance Manager", "Stands-collecte-v3.json");
         static readonly object FileGate = new object();
+        static readonly Dictionary<string, Dictionary<string, JObject>> Pending = new Dictionary<string, Dictionary<string, JObject>>();
+        static string cachedPath;
+        static JObject cachedProgress;
+        // Called only under FileGate. Read once per process/path, not at every UI poll or scoring update.
+        static JObject AllProgress(string path)
+        {
+            if (cachedProgress != null && cachedPath == path) return cachedProgress;
+            JObject Read(string file) { try { return File.Exists(file) ? JObject.Parse(File.ReadAllText(file)) : null; } catch { return null; } }
+            cachedPath = path;
+            return cachedProgress = Read(path) ?? Read(path + ".bak") ?? new JObject();
+        }
+        public static object Progress
+        {
+            get
+            {
+                lock (FileGate)
+                {
+                    var all = (JObject)AllProgress(FilePath).DeepClone();
+                    if (Pending.TryGetValue(FilePath, out var updates)) foreach (var update in updates) all[update.Key] = update.Value.DeepClone();
+                    var layouts = all.Properties().Select(p => p.Value as JObject).Where(p => p != null && p["format"]?.Value<int>() == 3).Select(p => new {
+                        fingerprint = (string)p["fingerprint"], track = (string)p["track"], length = (double?)p["length"],
+                        entries = (int?)(p["candidate"] as JObject)?["entries"] ?? 0, exits = (int?)(p["candidate"] as JObject)?["exits"] ?? 0,
+                        entryMeasured = (bool?)(p["candidate"] as JObject)?["entryMeasured"] == true, exitMeasured = (bool?)(p["candidate"] as JObject)?["exitMeasured"] == true,
+                        ready = (bool?)(p["candidate"] as JObject)?["ready"] == true, conflict = (bool?)(p["candidate"] as JObject)?["conflict"] == true,
+                        validated = PitCatalog.Get((string)p["track"], (double?)p["length"] ?? 0) != null,
+                        rawEntries = (p["entries"] as JArray)?.Count ?? 0, rawExits = (p["exits"] as JArray)?.Count ?? 0,
+                        candidate = p["candidate"], at = (string)p["at"]
+                    }).OrderBy(p => p.track).ThenBy(p => p.length).ToArray();
+                    return new { target = RequiredPassages, layouts };
+                }
+            }
+        }
         void LoadLimits()
         {
             try
             {
                 lock (FileGate)
                 {
-                    if (!File.Exists(FilePath)) return;
-                    var all = JObject.Parse(File.ReadAllText(FilePath));
-                    if (all[key] is JObject kept && kept["start"]?.Value<double>() is double s && Math.Abs(s - start) < 1 && kept["end"]?.Value<double>() is double e && Math.Abs(e - end) < 1)
-                    { limitIn = kept["in"]?.Value<double>(); limitOut = kept["out"]?.Value<double>(); }
+                    JObject kept = null;
+                    if (Pending.TryGetValue(FilePath, out var updates)) updates.TryGetValue(key, out kept);
+                    if (kept == null) kept = AllProgress(FilePath)[key] as JObject;
+                    if (kept == null || kept["format"]?.Value<int>() != 3 || kept["fingerprint"]?.Value<string>() != key) return;
+                    void Read(string name, List<double> into)
+                    {
+                        if (!(kept[name] is JArray values)) return;
+                        foreach (var value in values.Take(MaxObservations))
+                            if ((value.Type == JTokenType.Float || value.Type == JTokenType.Integer) && Finite((double)value) && (double)value > start && (double)value < end) into.Add((double)value);
+                    }
+                    Read("entries", seenIn); Read("exits", seenOut);
+                    limitIn = Consensus(seenIn, out _); limitOut = Consensus(seenOut, out _);
+                    double? a = kept["split"]?.Value<double?>(), b = kept["join"]?.Value<double?>();
+                    if (a.HasValue && b.HasValue && Finite(a.Value) && Finite(b.Value) && a.Value >= 0 && a.Value < length && b.Value >= 0 && b.Value < length
+                        && kept["forward"]?.Type == JTokenType.Boolean)
+                    {
+                        double span = Mod(b.Value - a.Value, length);
+                        if (span > 30 && span < length / 2 && span / (end - start) > .5 && span / (end - start) < 2)
+                        { split = a; join = b; laneForward = (bool)kept["forward"]; Refresh(); }
+                    }
                 }
             }
             catch (Exception failure) { Report.Error("PitSpatialRoute.LoadLimits", failure); }
@@ -412,17 +522,34 @@ namespace EnduranceManager.SimHub
         void SaveLimits()
         {
             if (track == null || key == null) return;
+            var snapshot = new JObject { ["format"] = 3, ["fingerprint"] = key, ["track"] = track, ["length"] = length,
+                ["entries"] = JArray.FromObject(seenIn), ["exits"] = JArray.FromObject(seenOut), ["split"] = split, ["join"] = join,
+                ["forward"] = laneForward, ["candidate"] = Result == null ? JValue.CreateNull() : JToken.FromObject(Result),
+                ["at"] = DateTime.UtcNow.ToString("o") };
+            string path = FilePath;
+            lock (FileGate)
+            {
+                if (!Pending.TryGetValue(path, out var updates)) Pending[path] = updates = new Dictionary<string, JObject>();
+                updates[key] = snapshot;
+            }
+            ThreadPool.QueueUserWorkItem(_ => FlushPending(path));
+        }
+        internal static void FlushProgress() => FlushPending(FilePath);
+        static void FlushPending(string path)
+        {
             try
             {
                 lock (FileGate)
                 {
-                    Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
-                    var all = File.Exists(FilePath) ? JObject.Parse(File.ReadAllText(FilePath)) : new JObject();
-                    // The map's own slips are kept with the lines: a changed circuit (same name and length) is relearnt.
-                    all[key] = new JObject { ["in"] = limitIn, ["out"] = limitOut, ["start"] = Math.Round(start, 1), ["end"] = Math.Round(end, 1), ["at"] = DateTime.UtcNow.ToString("o") };
-                    string temp = FilePath + ".tmp";
+                    if (!Pending.TryGetValue(path, out var updates) || updates.Count == 0) return;
+                    Directory.CreateDirectory(Path.GetDirectoryName(path));
+                    var all = (JObject)AllProgress(path).DeepClone();
+                    foreach (var update in updates) all[update.Key] = update.Value.DeepClone();
+                    string temp = path + ".tmp";
                     File.WriteAllText(temp, all.ToString(Formatting.Indented));
-                    if (File.Exists(FilePath)) File.Replace(temp, FilePath, null); else File.Move(temp, FilePath);
+                    if (File.Exists(path)) File.Replace(temp, path, path + ".bak"); else File.Move(temp, path);
+                    cachedPath = path; cachedProgress = all;
+                    Pending.Remove(path);
                 }
             }
             catch (Exception failure) { Report.Error("PitSpatialRoute.SaveLimits", failure); }

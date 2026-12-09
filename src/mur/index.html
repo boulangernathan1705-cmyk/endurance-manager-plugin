@@ -759,7 +759,7 @@ function renderPitRoad(l,ownDist,extent,px,pit=pitSpan(l)){
  const spatialStatus=traffic?.spatialStatus;
  // Carte LMU (DEV) : bretelles tirées de la carte ; tant que les deux lignes du limiteur ne sont pas vues deux fois,
  // la zone limitée est estimée et ses traits sont en pointillés.
- const label=pit?.spatial?(pit.limitEstimate?'STANDS · CARTE LMU · LIMITEUR EN APPRENTISSAGE':''):spatialStatus==='learning'?'STANDS · CALAGE SUR LA CARTE LMU':spatialStatus==='unavailable'?'STANDS · CARTE LMU INDISPONIBLE':spatialStatus==='loading'?'STANDS · LECTURE DE LA CARTE LMU':!pit?'STANDS · MESURE EN COURS':'';
+ const label=pit?.spatial?(pit.conflict?'STANDS · REPÈRES INCOHÉRENTS':pit.limitEstimate?'STANDS · CARTE LMU · ENTRÉES '+(pit.entries??0)+'/10 · SORTIES '+(pit.exits??0)+'/10':pit.ready?'STANDS · CANDIDAT 10/10 À VALIDER':''):spatialStatus==='learning'?'STANDS · CALAGE SUR LA CARTE LMU':spatialStatus==='unavailable'?'STANDS · CARTE LMU INDISPONIBLE':spatialStatus==='loading'?'STANDS · LECTURE DE LA CARTE LMU':!pit?'STANDS · MESURE EN COURS':'';
  const why=!pit?.spatial&&typeof traffic?.spatialWhy==='string'?traffic.spatialWhy.toUpperCase():'';
  const text=label&&why?label+' · '+why:label;
  if($('pitUnmapped').textContent!==text)$('pitUnmapped').textContent=text;
