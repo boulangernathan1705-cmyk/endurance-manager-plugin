@@ -565,6 +565,17 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 #pitPanel #pitBox .line[data-k="VIRTUAL ENERGY"] b,#pitPanel #pitBox .line[data-k="FUEL"] b{color:#7dd3fc;font-weight:700}
 #electronicsBox .line.changed b,#pitPanel #pitBox .line.changed:not([data-k="EST"]) b{color:#67e8f9;box-shadow:inset 0 -1px 0 #67e8f9}
 #pitBox .pitTyreGrid .line.changed{border-color:#67e8f9}
+/* Prochain arrêt : densité adaptable à la hauteur restante après le titre, sans perdre de lignes. */
+#pitBox{gap:2px 8px;padding:2px 7px}
+#pitBox:not(:has(.pitTyres)){grid-template-rows:minmax(0,1fr)}
+#pitBox .pitColumn,#pitBox .pitTyres{gap:2px}
+#pitBox .group h3{line-height:13px;font-size:12px}
+#pitBox .pitTyreGrid{gap:2px 8px}
+#pitBox .pitTyreGrid .line{min-height:var(--pitTyreLine,18px);padding:0 3px}
+#pitBox .pitColumn .line,#pitBox .group>.line{min-height:var(--pitLine,20px);padding:0 3px;gap:4px;align-items:center}
+#pitBox .line span{line-height:1.1}
+#pitPanel #pitBox .line b{line-height:1.04}
+#pitPanel #pitBox .line[data-k="EST"] b{font-size:clamp(16px,calc(var(--pitValue,17px) + 2px),20px)}
 #pitBox.pitOverflow{overflow-y:auto}
 .cockpit .panel:has(#tyres) .wheel>svg{width:102px;height:102px}
 .cockpit .panel:has(#tyres) .wheel .temps strong{font-size:28px}
@@ -1130,8 +1141,45 @@ set('simResult',metric('Temps immobile',fmt(imm,'s'))+metric('Perte totale',fmt(
 let inputHistory=[],inputKey='',inputAt=0;const changedValues=new Map();let changedScope='',changedLap=0;
 function lines(id,rows){const now=performance.now();set(id,rows.length?rows.map(([key,name,value])=>{const k=id+key,old=changedValues.get(k);const until=key!=='EST'&&old&&old.value!==value&&val(value)!=='—'&&val(old.value)!=='—'?now+2000:old?.until||0;changedValues.set(k,{value,until});return '<div class="line '+(until>now?'changed':'')+'"><span title="'+esc(name)+'">'+esc(name)+'</span><b>'+esc(val(value))+'</b></div>';}).join(''):'<span class="small">En attente de données LMU</span>');}
 // Selon la voiture, le Prochain arrêt a plus ou moins de lignes : elles s'agrandissent pour remplir le cadre.
-let pitFitDirty=true,pitStructure='';
-function fitPitLines(){const box=$('pitBox');if(!box||!pitFitDirty)return;pitFitDirty=false;box.classList.remove('pitOverflow');const props=['--pitLine','--pitFont','--pitValue'];props.forEach(p=>box.style.removeProperty(p));if(!box.querySelector('.line'))return;const set=l=>{box.style.setProperty('--pitLine',l+'px');box.style.setProperty('--pitFont',Math.max(14,Math.min(16,Math.round(l*.36)))+'px');box.style.setProperty('--pitValue',Math.max(16,Math.min(20,Math.round(l*.45)))+'px');};const shrink=()=>box.querySelectorAll('.line>span').forEach(sp=>{sp.style.removeProperty('font-size');let f=parseFloat(getComputedStyle(sp).fontSize);while(sp.scrollWidth>sp.clientWidth+1&&f>12){f-=.5;sp.style.fontSize=f+'px';}});const fit=()=>{for(let l=48;l>=20;l-=1){set(l);if(box.scrollHeight<=box.clientHeight)return true;}return false;};if(!fit()){const g=box.querySelector('.line[data-k="EST"]')?.closest('.group'),cols=box.querySelectorAll('.pitColumn');if(g&&cols.length>1){cols[cols.length-1].appendChild(g);fit();}}shrink();if(box.scrollHeight>box.clientHeight+1)box.classList.add('pitOverflow');}
+let pitFitDirty=true,pitStructure='',pitFitWidth=0,pitFitHeight=0;
+if(document.fonts)document.fonts.ready.then(()=>{pitFitDirty=true;});
+function fitPitLines(){
+ const box=$('pitBox');if(!box)return;
+ const w=box.clientWidth,h=box.clientHeight;
+ if(!w||!h)return;
+ if(!pitFitDirty&&w===pitFitWidth&&h===pitFitHeight)return;
+ pitFitDirty=false;pitFitWidth=w;pitFitHeight=h;
+ box.classList.remove('pitOverflow');
+ for(const p of ['--pitLine','--pitFont','--pitValue','--pitTyreLine'])box.style.removeProperty(p);
+ if(!box.querySelector('.line'))return;
+ const set=l=>{
+  box.style.setProperty('--pitLine',l+'px');
+  box.style.setProperty('--pitFont',Math.max(12,Math.min(16,Math.round(l*.68)))+'px');
+  box.style.setProperty('--pitValue',Math.max(14,Math.min(20,Math.round(l*.77)))+'px');
+  box.style.setProperty('--pitTyreLine',Math.max(18,Math.min(25,l))+'px');
+ };
+ const shrink=()=>box.querySelectorAll('.line>span').forEach(sp=>{
+  sp.style.removeProperty('font-size');
+  let f=parseFloat(getComputedStyle(sp).fontSize);
+  while(sp.scrollWidth>sp.clientWidth+1&&f>11){f-=.5;sp.style.fontSize=f+'px';}
+ });
+ const fits=()=>box.scrollHeight<=box.clientHeight+1&&[...box.querySelectorAll('.line')].every(e=>e.getBoundingClientRect().bottom<=box.getBoundingClientRect().bottom+1);
+ const g=box.querySelector('.line[data-k="EST"]')?.closest('.group'),cols=box.querySelectorAll('.pitColumn');
+ // Try both columns at the same density before reducing the type. The four tyres always stay in their own 2x2 grid.
+ let found=false;
+ for(let l=42;l>=16;l--){
+  set(l);
+  if(g&&cols.length>1){
+   if(g.parentElement!==cols[0])cols[0].appendChild(g);
+   if(fits()){found=true;break;}
+   cols[1].appendChild(g);
+   if(fits()){found=true;break;}
+  }else if(fits()){found=true;break;}
+ }
+ shrink();
+ // Exceptional menus larger than the fixed frame remain readable and accessible rather than silently clipped.
+ if(!found&&!fits())box.classList.add('pitOverflow');
+}
 function grouped(id,groups){const now=performance.now();
 if(id==='pitBox'){
   const structure=JSON.stringify(groups.map(([name,rows])=>[name,rows.map(([k,n])=>[k,n])]));

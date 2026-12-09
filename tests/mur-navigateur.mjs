@@ -125,6 +125,9 @@ try {
  assert.match(await page.locator('#pitBox .line[data-k="EST"]').textContent(),/Durée du pit78.4 s/);
  {const same=structuredClone(current);same.vue.WallMenu.forEach(r=>{if(/ TIRE$/.test(r.Name))r.Text='Medium';});await page.evaluate(d=>render(d),same);assert.equal(await page.locator('#pitBox .pitTyreGrid .line').count(),4);await page.evaluate(d=>render(d),current);}
  assert.equal(await page.locator('#pitBox .pitTyreGrid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
+ // The normal 13-line menu must fit the fixed frame, with its heading and 2x2 tyres intact.
+ assert.deepEqual(await page.locator('#pitBox .pitTyreGrid .line b').allTextContents(),['Medium','Medium','Hard','Hard']);
+ assert.equal(await page.locator('#pitBox .line').count(),current.vue.WallMenu.length+1);
  assert.equal(await page.locator('#pitBox').evaluate(e=>getComputedStyle(e).overflowY),'hidden');
  assert.ok(await page.locator('#pitBox').evaluate(e=>[...e.querySelectorAll('.line')].every(x=>x.getBoundingClientRect().bottom<=e.getBoundingClientRect().bottom+1)));
  assert.equal(await page.locator('.damageCar [data-dent]').count(),8);
