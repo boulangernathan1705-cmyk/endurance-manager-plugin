@@ -524,6 +524,60 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 .steerBar{position:relative;height:8px;margin-top:3px;background:#293344;border-radius:4px}
 .steerBar::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:#94a3b8}
 .steerBar i{position:absolute;top:0;bottom:0;background:#22d3ee;border-radius:4px}
+
+/* V11 — hiérarchie pilote : géométrie, cadres, colonnes et sources inchangés. */
+.timing table{border-collapse:separate;border-spacing:0}
+.timing tbody tr{background:transparent!important;position:relative}
+.timing tbody tr[data-id] td{background:#151d28;border-top:2px solid #10161e;border-bottom:2px solid #10161e;background-clip:padding-box}
+.timing tbody tr[data-id]:nth-child(even) td{background-color:#1d2735}
+.timing tbody tr[data-id] td:first-child{box-shadow:inset 4px 0 0 var(--row-cat,#94a3b8);border-radius:5px 0 0 5px;padding-left:9px;position:relative;font-size:21px;font-weight:700;color:#f1f5f9}
+.timing tbody tr[data-id] td:last-child{border-radius:0 5px 5px 0}
+.timing tbody tr[data-id].us td{background-color:#143642}
+.timing tbody tr[data-id].cut td{border-bottom-color:#526073}
+.timing tbody tr[data-id] .number{border-left:0;background:transparent;color:#cbd5e1}
+.timing tbody tr[data-id] td:not(:first-child):not(:nth-child(3)):not(.keyTiming):not(.sectorPurple):not(.sectorGreen){color:#b4c3d6}
+.timing tbody tr[data-id] td.keyTiming{font-size:20px;font-weight:700;color:#f1f5f9}
+.timing tbody tr[data-id] td.sectorPurple{color:#d879f2;font-weight:700}
+.timing tbody tr[data-id] td.sectorGreen{color:#4ade80;font-weight:700}
+.timing tbody tr[data-id] .carline{font-weight:400}
+.timing tr[data-move] td:first-child::after{position:absolute;right:1px;top:2px;font:700 10px/11px "JetBrains Mono",monospace}
+.timing tr[data-move="up"] td:first-child::after{content:"▲";color:#4ade80}
+.timing tr[data-move="down"] td:first-child::after{content:"▼";color:#f87171}
+.strategy78>.heading,#electronicsPanel>.heading,#pitPanel>.heading,.cockpit .panel:has(#tyres)>.heading,.cockpit .panel:has(#energy78)>.heading,.cockpit .panel:has(.inputsBody)>.heading{display:flex;height:24px;min-height:24px;flex:0 0 24px;padding:3px 8px;font-size:14px;letter-spacing:.35px;background:#17212d;color:#e2e8f0}
+.strategy78>.heading,#pitPanel>.heading,.cockpit .panel:has(#energy78)>.heading{box-shadow:inset 3px 0 0 #22d3ee}
+.strategy78 .context{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:0 6px;padding:1px 7px}
+.strategy78 .metric{padding:0 2px;min-height:0}
+.strategy78 .metric span{font-size:11px;line-height:12px;color:#b4c3d6}
+.strategy78 .metric strong{font-size:16px;line-height:18px;color:#e2e8f0}
+.strategy78 .metric.primary strong{font-size:22px;line-height:23px;color:#f8fafc}
+.strategy78 .metric.primary span{font-weight:600;color:#e2e8f0}
+#electronicsBox{row-gap:2px;padding:2px 8px 3px}
+#electronicsBox .line{min-height:18px;font-size:14px}
+#electronicsBox .line>span,#pitBox .line>span{color:#b4c3d6}
+#electronicsBox .line b{font:600 16px var(--pw-mono);color:#cbd5e1}
+#pitPanel #pitBox .line b{font-family:var(--pw-mono)}
+#pitBox .pitTyreGrid .line{justify-content:center;text-align:center;min-height:18px}
+#pitPanel #pitBox .pitTyreGrid .line b{max-width:100%;text-align:center;white-space:normal;overflow-wrap:anywhere;font-family:"Chakra Petch",sans-serif}
+#pitPanel #pitBox .line[data-k="EST"] b{font-size:20px;color:#f8fafc}
+#pitPanel #pitBox .line[data-k="VIRTUAL ENERGY"] b,#pitPanel #pitBox .line[data-k="FUEL"] b{color:#7dd3fc;font-weight:700}
+#electronicsBox .line.changed b,#pitPanel #pitBox .line.changed:not([data-k="EST"]) b{color:#67e8f9;box-shadow:inset 0 -1px 0 #67e8f9}
+#pitBox .pitTyreGrid .line.changed{border-color:#67e8f9}
+#pitBox.pitOverflow{overflow-y:auto}
+.cockpit .panel:has(#tyres) .wheel>svg{width:102px;height:102px}
+.cockpit .panel:has(#tyres) .wheel .temps strong{font-size:28px}
+.cockpit .panel:has(#tyres) .wheel .brake{font-size:17px}
+.cockpit .panel:has(#tyres) .damageCar svg{height:142px}
+.energydata tr.main td{font-size:29px;line-height:1.15}
+.energydata tr.autonomy td{font-size:28px;color:#f8fafc;font-weight:700}
+.energydata tr.autonomy td:first-child{font-size:16px;color:#f1f5f9}
+.energydata tr.key:not(.autonomy) td{font-size:20px}
+.energydata tr.key:not(.autonomy) td:first-child{font-size:14px}
+.energydata tr.minor td{font-size:17px}
+.energydata td{padding-top:2px;padding-bottom:2px}
+.cockpit .inputsBody{height:auto;flex:1;min-height:0}
+.cockpit .inputsBody .pedal b,.cockpit .inputsBody .inputMeta b{color:#cbd5e1}
+.trafficItem:not(.pit):not(.other) .distance{font-size:13px;font-weight:700}
+
 </style></head>
 <body class="pw-body"><main id="dash" class="wall offline"><div id="waiting" role="status">En attente d'une séance LMU</div>
 <header class="panel header"><div class="brand" aria-label="Endurance Manager">EM</div><div id="headerFacts" style="display:flex;gap:26px;align-items:center"></div><div class="hfact setupfact"><span>Setup</span><b id="setup">—</b><small id="car" class="carLabel"></small></div><div id="live" class="live">● HORS LIGNE</div><div class="remainingBox" id="remainingBox"><span id="remainingLabel">Temps restant</span><b id="remaining" class="remaining mono">—</b></div></header>
@@ -556,7 +610,7 @@ let finishedIds=new Set(),finishedKey='',finishedLap=0;
 function trackFinished(v){const key=(v.Track||'')+'|'+(v.SessionCode??'');const lap=v.CurrentLap||0;if(key!==finishedKey||!raceMode(v)||lap<finishedLap){finishedIds=new Set();finishedKey=key;}finishedLap=lap;if(!raceMode(v))return;for(const r of v.FullStanding||[]){const id=String(r.Id);if(r.Finish===1)finishedIds.add(id);else if(r.Finish===2||r.Finish===3)finishedIds.delete(id);}}
 const ranges=[0,500,1000,2000],rangeLabels={0:'Tour complet',500:'±500 m',1000:'±1 km',2000:'±2 km'};
 function updateRange(){txt('rangeCycle',rangeLabels[range]);$('rangeCycle').setAttribute('aria-label','Distance : '+rangeLabels[range]+' — cliquer pour changer');}
-const metric=(name,value)=>'<div class="metric"><span>'+esc(name)+'</span><strong>'+esc(val(value))+'</strong></div>';
+const metric=(name,value,primary=false)=>'<div class="metric'+(primary?' primary':'')+'"><span>'+esc(name)+'</span><strong>'+esc(val(value))+'</strong></div>';
 const raceMode=v=>v.SessionCode>=10&&v.SessionCode<=13, qualMode=v=>v.SessionCode>=5&&v.SessionCode<=8;
 const compoundColor=g=>({S:'#fff',M:'#ffd400',H:'#e4002b',W:'#3ec6e8',I:'#1fa046'})[g]||'#718096';
 const shortCar=s=>String(s||'').replace(/\s+Custom Team.*$/i,'').replace(/\s+#\d+$/,'').trim();
@@ -589,7 +643,35 @@ set('headerFacts',facts.map(([k,x])=>'<div class="hfact" title="'+esc(val(x))+'"
 txt('setup',setupName(data.setup,v.Model||v.Car));$('setup').title=String(data.setup||'');const st=sessionState(v);txt('remainingLabel',st[0]);txt('remaining',st[1]);if($('remainingBox').dataset.kind!==st[2])$('remainingBox').dataset.kind=st[2];txt('car',[shortCar(v.Model||v.Car),v.Class].filter(Boolean).join(' · '));txt('raceTab',raceMode(v)?'RACE CONTROL':qualMode(v)?'QUALIFICATIONS':'ESSAIS');
 txt('live',v.Live?'● LIVE':'● HORS LIGNE');txt('waiting','En attente d\'une séance LMU');$('live').classList.toggle('on',!!v.Live);$('dash').classList.toggle('offline',!v.Live);
 }
-function setBoard(markup){const body=$('board');if(body.dataset.html===markup)return;const t=document.createElement('template');t.innerHTML='<table><tbody>'+markup+'</tbody></table>';const desired=[...t.content.querySelector('tbody').children],old=new Map([...body.children].map(row=>[row.dataset.id,row]));for(let i=0;i<desired.length;i++){const next=desired[i],existing=old.get(next.dataset.id);let row=next;if(existing&&existing.cells.length===next.cells.length){row=existing;old.delete(next.dataset.id);if(row.className!==next.className)row.className=next.className;for(let j=0;j<row.cells.length;j++){if(row.cells[j].outerHTML!==next.cells[j].outerHTML)row.cells[j].replaceWith(next.cells[j].cloneNode(true));}}if(body.children[i]!==row)body.insertBefore(row,body.children[i]||null);}while(body.children.length>desired.length)body.lastElementChild.remove();body.dataset.html=markup;}
+let boardScope='',boardLap=0,boardRanks=new Map(),boardMoves=new Map();
+const boardAnimations=new WeakMap();
+function setBoard(markup,scope,ranks,lap){
+ const body=$('board'),now=performance.now(),reset=!scope||scope!==boardScope||lap<boardLap;
+ if(reset){boardMoves.clear();for(const row of body.children){boardAnimations.get(row)?.cancel();row.style.zIndex='';}}
+ const moved=new Map();
+ if(!reset)for(const [id,rank] of ranks){const before=boardRanks.get(id);if(before!=null&&before!==rank){moved.set(id,before-rank);boardMoves.set(id,{delta:before-rank,until:now+5000});}}
+ boardScope=scope;boardLap=lap;boardRanks=ranks;
+ for(const [id,m] of boardMoves)if(m.until<=now||!ranks.has(id))boardMoves.delete(id);
+ if(body.dataset.html!==markup){
+  const t=document.createElement('template');t.innerHTML='<table><tbody>'+markup+'</tbody></table>';
+  const desired=[...t.content.querySelector('tbody').children],old=new Map([...body.children].map(row=>[row.dataset.id,row]));
+  const animate=!reset&&moved.size>0&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const previous=new Map();if(animate)for(const row of body.children)if(row.dataset.id)previous.set(row.dataset.id,row.offsetTop);
+  for(let i=0;i<desired.length;i++){const next=desired[i],existing=old.get(next.dataset.id);let row=next;
+   if(existing&&existing.cells.length===next.cells.length){row=existing;old.delete(next.dataset.id);if(row.className!==next.className)row.className=next.className;
+    const cat=next.style.getPropertyValue('--row-cat');if(row.style.getPropertyValue('--row-cat')!==cat)row.style.setProperty('--row-cat',cat);
+    for(let j=0;j<row.cells.length;j++){if(row.cells[j].outerHTML!==next.cells[j].outerHTML)row.cells[j].replaceWith(next.cells[j].cloneNode(true));}}
+   if(body.children[i]!==row)body.insertBefore(row,body.children[i]||null);
+  }
+  while(body.children.length>desired.length)body.lastElementChild.remove();body.dataset.html=markup;
+  if(animate)for(const row of body.children){const id=row.dataset.id,from=previous.get(id),delta=moved.get(id);if(from==null||!delta||from===row.offsetTop||!row.animate)continue;
+   boardAnimations.get(row)?.cancel();row.style.zIndex=delta>0?'5':'1';
+   const a=row.animate([{transform:'translateY('+(from-row.offsetTop)+'px)'},{transform:'translateY(0px)'}],{duration:400,easing:'cubic-bezier(.25,.75,.2,1)'});
+   boardAnimations.set(row,a);const clear=()=>{if(boardAnimations.get(row)===a){row.style.zIndex='';boardAnimations.delete(row);}};a.onfinish=clear;a.oncancel=clear;
+  }
+ }
+ for(const row of body.children){const m=boardMoves.get(row.dataset.id);if(m)row.dataset.move=m.delta>0?'up':'down';else delete row.dataset.move;}
+}
 // Dix lignes qui tiennent toujours dans le cadre : les 3 premiers, puis les 3 devant nous, nous et les 3 derrière.
 // Près du haut ou du bas, la fenêtre glisse pour garder dix lignes.
 function topAndAround(list,n=10,top=3){
@@ -621,8 +703,15 @@ const cg=$('thead').parentElement.querySelector('colgroup');const cols=widths.ma
 set('thead','<tr>'+labels.map(n=>'<th>'+n+'</th>').join('')+'</tr>');
 const leaderGap=x=>x==='Leader'?'—':x;
 const cell=(x,cls='')=>'<td class="'+cls+'">'+esc(val(x))+'</td>';
-const sectorBest=[0,1,2].map(i=>Math.min(Infinity,...selected.map(r=>num(r['BestS'+(i+1)])).filter(x=>x!=null&&x>0)));
-const sector=(r,i)=>{const n=num(r['S'+(i+1)]),best=num(r['BestS'+(i+1)]);return cell(r['S'+(i+1)],n!=null&&Math.abs(n-sectorBest[i])<.0005?'sectorPurple':n!=null&&best!=null&&Math.abs(n-best)<.0005?'sectorGreen':'');};
+// Records par catégorie sur toutes les voitures connues, indépendamment des dix cartes visibles.
+const lapSeconds=x=>{if(typeof x==='string'&&x.includes(':')){const parts=x.split(':');if(parts.length!==2)return null;const m=Number(parts[0]),s=Number(parts[1].replace(',','.'));return Number.isFinite(m)&&Number.isFinite(s)&&m>=0&&s>=0&&s<60?m*60+s:null;}return num(x);};
+const bestLapSeconds=r=>num(r.BestSeconds)>0?num(r.BestSeconds):lapSeconds(r.BestLap);
+const records=new Map();
+for(const r of (v.FullStanding?.length?v.FullStanding:rows)){const k=r.ClassName||'';let rec=records.get(k);if(!rec)records.set(k,rec=[Infinity,Infinity,Infinity,Infinity]);const times=[bestLapSeconds(r),...Array.from({length:3},(_,i)=>num(r['BestS'+(i+1)]))];times.forEach((n,i)=>{if(n!=null&&n>0)rec[i]=Math.min(rec[i],n);});}
+const recordClass=(r,n,best,i)=>n!=null&&n>0&&Math.abs(n-(records.get(r.ClassName||'')?.[i]??Infinity))<.0005?'sectorPurple':r.Us&&n!=null&&n>0&&best!=null&&best>0&&Math.abs(n-best)<.0005?'sectorGreen':'';
+const bestCell=r=>cell(r.BestLap,recordClass(r,bestLapSeconds(r),bestLapSeconds(r),0));
+const lastCell=r=>cell(r.Last,recordClass(r,lapSeconds(r.Last),bestLapSeconds(r),0));
+const sector=(r,i)=>cell(r['S'+(i+1)],recordClass(r,num(r['S'+(i+1)]),num(r['BestS'+(i+1)]),i+1));
 // Quatre gommes identiques : un seul gros pneu ; sinon les quatre (AVG AVD / ARG ARD).
 const tyres4=r=>{const c=r.Compounds||[];if(c.length===4&&c[0]&&c.every(g=>g===c[0]))return '<td><span class="compound4 compoundAll" style="--g:'+compoundColor(c[0])+'" title="4 pneus '+esc(c[0])+'">'+esc(c[0])+'</span></td>';return '<td><span class="compounds4">'+Array.from({length:4},(_,i)=>{const g=r.Compounds?.[i];return '<span class="compound4" style="--g:'+compoundColor(g)+'">'+esc(g||'?')+'</span>';}).join('')+'</span></td>';};
 const tank=r=>{const n=num(r.TankValue),known=n!=null&&n>=0&&n<=100,level=!known?'unknown':n<=5?'critical':n<=15?'low':n<=35?'medium':'high';return '<td><span class="tank" data-level="'+level+'" data-source="'+(r.TankSource?.startsWith('Scoring')?'scoring':'api')+'" title="'+esc([r.TankKind,r.TankSource].filter(Boolean).join(' · '))+'">'+(known?esc(Math.round(n)+' %'):'—')+(mixedTank&&r.TankKind?'<small>'+esc(r.TankKind==='VE'?'VE':'CARB.')+'</small>':'')+'</span></td>';};
@@ -635,7 +724,7 @@ const identity=r=>'<td title="'+esc([displayCar(r.Model,r.ClassName),r.Car].filt
 const limits=r=>{const x=r.Limits,t=v.LimitThreshold;return '<td style="color:'+(x!=null&&t>0&&x>=t-1?'#facc15':'inherit')+'">'+esc(x!=null&&t>0?String(x)+'/'+String(t):'—')+'</td>';};
 const damage=r=>'<td title="'+esc(r.Damage==null?'Donnée indisponible':'Indice carrosserie '+r.Damage)+'">'+(r.Damage>0?'<span class="damageIcon" style="color:'+(r.Damage>=50?'#ef4444':r.Damage>=25?'#f97316':'#facc15')+'">◆</span>':'—')+'</td>';
 const shown=relative?selected:topAndAround(selected),cutAfter=shown.length>3&&shown[3]!==selected[3]?shown[2]:null;
-setBoard(shown.map(r=>'<tr data-id="'+esc(r.Id||r.Num)+'" class="'+(r.Us?'us':'')+(r===cutAfter?' cut':'')+'">'+cell(general||strategy?r.OverallPos:r.Pos)+'<td><span class="number" style="--cat:'+css(r.ClassColor)+'">'+esc(val(r.Num))+'</span></td>'+identity(r)+cell(leaderGap(general||strategy?r.OverallGap:r.Leader))+(race?cell(r.SelfGap)+(details?cell(r.Last):'')+(strategy?cell(fmt(r.TankKind==='VE'?r.UsePerLap:null,'%'))+cell(fmt(r.TankKind==='VE'&&r.UsePerLap>0&&r.TankValue!=null?r.TankValue/r.UsePerLap:null,'T')):details?cell(r.BestLap)+cell(r.Avg5):'')+tank(r)+cell(r.Stint)+cell(r.StopCount)+tyres4(r)+damage(r)+limits(r):cell(r.BestLap)+sector(r,0)+sector(r,1)+sector(r,2)+(details?cell(r.Last):'')+cell(r.Completed)+tank(r)+(details?cell(r.Avg5):'')+tyres4(r))+'</tr>').join('')||'<tr><td colspan="'+labels.length+'">En attente de données</td></tr>');
+setBoard(shown.map(r=>'<tr data-id="'+esc(r.Id||r.Num)+'" style="--row-cat:'+css(r.ClassColor)+'" class="'+(r.Us?'us':'')+(r===cutAfter?' cut':'')+'">'+cell(general||strategy?r.OverallPos:r.Pos)+'<td><span class="number" style="--cat:'+css(r.ClassColor)+'">'+esc(val(r.Num))+'</span></td>'+identity(r)+cell(leaderGap(general||strategy?r.OverallGap:r.Leader),'keyTiming')+(race?cell(r.SelfGap,'keyTiming')+(details?lastCell(r):'')+(strategy?cell(fmt(r.TankKind==='VE'?r.UsePerLap:null,'%'))+cell(fmt(r.TankKind==='VE'&&r.UsePerLap>0&&r.TankValue!=null?r.TankValue/r.UsePerLap:null,'T')):details?bestCell(r)+cell(r.Avg5):'')+tank(r)+cell(r.Stint)+cell(r.StopCount)+tyres4(r)+damage(r)+limits(r):bestCell(r)+sector(r,0)+sector(r,1)+sector(r,2)+(details?lastCell(r):'')+cell(r.Completed)+tank(r)+(details?cell(r.Avg5):'')+tyres4(r))+'</tr>').join('')||'<tr><td colspan="'+labels.length+'">En attente de données</td></tr>',v.Live?[v.Track,v.SessionCode,v.Class,filter,details].join('|'):'',new Map(selected.map((r,i)=>[String(r.Id||r.Num),race?num(String(general||strategy?r.OverallPos:r.Pos).replace(/^P/i,''))??i+1:i+1])),num(v.CurrentLap)||0);
 }
 
 const temp=n=>n==null?'#94a3b8':n<60?'#60a5fa':n<75?'#22d3ee':n<=100?'#65d5a1':n<=110?'#facc15':'#f87171';
@@ -672,7 +761,7 @@ const margin=current!=null&&need!=null&&stops!=null&&(stops===0||cap>0)?current+
 const target=num(ve?v.TargetVe:v.TargetFuel);
 const fullVe=ve&&avg>0?98/avg:null,fuelAvg=num(v.FuelAvg5),fuelCap=num(v.FuelCapacity),fullFuel=fuelAvg>0&&fuelCap>1?(fuelCap-1)/fuelAvg:null,full=fullVe!=null&&fullFuel!=null?Math.min(fullVe,fullFuel):fullVe??fullFuel;
 const entries=race?[['Prochain arrêt',next],['Arrêts restants',stops],[ve?'VE pour finir':'Carbu pour finir',fmt(need,ve?'%':'L')],[stops>0?'Cible −1 arrêt':'Cible arrivée',fmt(target,unit,2)],[ve?'Marge VE arrivée':'Marge carbu arrivée',margin==null?'—':(margin>0?'+':'')+fmt(margin,ve?'%':'L')],[ve?'Carbu pour finir':'Rythme 5T',ve?fmt(v.FuelNeeded,'L'):v.Avg5]]:qual?[['Pole catégorie',v.Pole],['Meilleur perso',v.BestLap],['Écart pole',v.GapP1],['Tours restants',v.LapsToStart==null?'—':v.LapsToStart+' T'],['Tour prédit',v.Predicted],['Place estimée',v.PredictedPlace==null?'—':'P'+v.PredictedPlace]]:[['Prochain arrêt',next],['Relais plein estimé',full==null?'—':Math.floor(full)+' T'],['Tours du relais',v.StintLaps==null||v.StintLaps==='—'?'—':v.StintLaps+' T'],['Tour optimal',v.Optimal],['Rythme 5T',v.Avg5],['Régularité',fmt(v.PaceSpread,'s',2)]];
-set('context',entries.map(([k,x])=>metric(k,x)).join(''));
+set('context',entries.map(([k,x],i)=>metric(k,x,i<2)).join(''));
 }
 // Fixed, keyed DOM markers; smooth interpolation of real samples, no extrapolation after loss.
 const trafficNodes=new Map(), markerNodes=new Map(), histories=new Map();
@@ -1023,7 +1112,7 @@ const fuelNow=num(v.Fuel),fuelCap=num(v.FuelCapacity);
 // Hiérarchie : restant (gros), conso moyenne sur 5 tours par tour, autonomie en tours ; puis dernier tour et moyenne du
 // relais en plus petit. Énergie virtuelle en %, carburant en litres, chaque colonne avec son unité.
 const perLap=x=>x==null||x==='—'?'—':String(x)+'/T';
-const energyRows=[['Restant',v.Energy,v.Fuel,'main'],['Conso moy. 5 tours',perLap(v.EnergyAvg5),perLap(v.FuelAvg5),'key'],['Autonomie',v.EnergyLapsLeft&&v.EnergyLapsLeft!=='—'?v.EnergyLapsLeft+' T':'—',v.FuelLapsLeft&&v.FuelLapsLeft!=='—'?v.FuelLapsLeft+' T':'—','key'],['Dernier tour',perLap(v.EnergyLast),perLap(v.FuelLast),'minor'],...(!qualMode(v)?[['Moyenne relais',perLap(v.EnergyStint),perLap(v.FuelStint),'minor']]:[])];
+const energyRows=[['Restant',v.Energy,v.Fuel,'main'],['Conso moy. 5 tours',perLap(v.EnergyAvg5),perLap(v.FuelAvg5),'key'],['Autonomie',v.EnergyLapsLeft&&v.EnergyLapsLeft!=='—'?v.EnergyLapsLeft+' T':'—',v.FuelLapsLeft&&v.FuelLapsLeft!=='—'?v.FuelLapsLeft+' T':'—','key autonomy'],['Dernier tour',perLap(v.EnergyLast),perLap(v.FuelLast),'minor'],...(!qualMode(v)?[['Moyenne relais',perLap(v.EnergyStint),perLap(v.FuelStint),'minor']]:[])];
 set('energy78','<table class="energydata"><thead><tr><th></th>'+(ve?'<th class="ve">ÉNERGIE VIRT. <small>%</small></th>':'')+'<th class="fuel">CARBURANT <small>L</small></th></tr></thead><tbody>'+energyRows.map(([name,energy,fuel,kind],i)=>'<tr class="'+kind+'"><td>'+esc(name)+'</td>'+(ve?'<td class="ve">'+esc(val(energy))+'</td>':'')+'<td class="fuel">'+(i===0&&!ve&&fuelNow!=null&&fuelCap>0?esc(fmt(fuelNow,'L',1))+' <small>/ '+esc(fmt(fuelCap,'L',0))+'</small>':esc(val(fuel)))+'</td></tr>').join('')+'</tbody></table>');
 if(view!=='fuel')return;
 set('fuelData','<div class="metrics">'+metric('VE restante',ve?v.Energy:'—')+metric('Carburant restant',v.Fuel)+metric('Autonomie sécurisée',safe)+'</div><table class="fuelTable"><tr><th>Consommation</th><th>Dernier tour</th><th>Moy. 5 tours</th></tr>'+(ve?'<tr><td>VE</td><td>'+esc(val(v.EnergyLast))+'</td><td>'+esc(val(v.EnergyAvg5))+'</td></tr>':'')+'<tr><td>Carburant</td><td>'+esc(val(v.FuelLast))+'</td><td>'+esc(val(v.FuelAvg5))+'</td></tr></table><div class="note">Réserve indicative : 2 points de VE / 1 L. L’autonomie retient la ressource limitante mesurable.</div>');
@@ -1035,26 +1124,26 @@ simulate(v);
 let simKind=null;
 function simulate(v){const ve=v.EnergyLabel!=='CARBURANT', cap=ve?100:num(v.FuelCapacity),rate=ve?num(v.EnergyRate):num(v.FuelRate);if(cap==null||cap<=0){set('simResult',metric('Estimation','—'));return;}if(simKind!==ve){simKind=ve;$('target').value=cap;$('arrival').value=ve?4:3;}$('target').max=$('arrival').max=cap;const a=Math.min(cap,Math.max(0,num($('arrival').value)??0)),t=Math.min(cap,Math.max(a,num($('target').value)??a)),tyres=$('change').value==='4',fill=rate>0&&v.ConnectTime!=null?(t-a)/rate+v.ConnectTime:null,imm=fill==null||tyres&&!(v.TyresTime>0)?null:tyres?(v.TyresAlong?Math.max(fill,v.TyresTime):fill+v.TyresTime):fill;
 set('simResult',metric('Temps immobile',fmt(imm,'s'))+metric('Perte totale',fmt(imm!=null&&v.PitDriveLoss!=null?imm+v.PitDriveLoss:null,'s')));}
-let inputHistory=[],inputKey='',inputAt=0;const changedValues=new Map();
-function lines(id,rows){const now=performance.now();set(id,rows.length?rows.map(([key,name,value])=>{const k=id+key,old=changedValues.get(k);const until=old&&old.value!==value?now+2000:old?.until||0;changedValues.set(k,{value,until});return '<div class="line '+(until>now?'changed':'')+'"><span title="'+esc(name)+'">'+esc(name)+'</span><b>'+esc(val(value))+'</b></div>';}).join(''):'<span class="small">En attente de données LMU</span>');}
+let inputHistory=[],inputKey='',inputAt=0;const changedValues=new Map();let changedScope='',changedLap=0;
+function lines(id,rows){const now=performance.now();set(id,rows.length?rows.map(([key,name,value])=>{const k=id+key,old=changedValues.get(k);const until=key!=='EST'&&old&&old.value!==value&&val(value)!=='—'&&val(old.value)!=='—'?now+2000:old?.until||0;changedValues.set(k,{value,until});return '<div class="line '+(until>now?'changed':'')+'"><span title="'+esc(name)+'">'+esc(name)+'</span><b>'+esc(val(value))+'</b></div>';}).join(''):'<span class="small">En attente de données LMU</span>');}
 // Selon la voiture, le Prochain arrêt a plus ou moins de lignes : elles s'agrandissent pour remplir le cadre.
 let pitFitDirty=true,pitStructure='';
-function fitPitLines(){const box=$('pitBox');if(!box||!pitFitDirty)return;pitFitDirty=false;const props=['--pitLine','--pitFont','--pitValue'];props.forEach(p=>box.style.removeProperty(p));if(!box.querySelector('.line'))return;const set=l=>{box.style.setProperty('--pitLine',l+'px');box.style.setProperty('--pitFont',Math.max(14,Math.min(16,Math.round(l*.36)))+'px');box.style.setProperty('--pitValue',Math.max(16,Math.min(20,Math.round(l*.45)))+'px');};const shrink=()=>box.querySelectorAll('.line>span').forEach(sp=>{sp.style.removeProperty('font-size');let f=parseFloat(getComputedStyle(sp).fontSize);while(sp.scrollWidth>sp.clientWidth+1&&f>12){f-=.5;sp.style.fontSize=f+'px';}});const fit=()=>{for(let l=48;l>=20;l-=1){set(l);if(box.scrollHeight<=box.clientHeight)return true;}return false;};if(!fit()){const g=box.querySelector('.line[data-k="EST"]')?.closest('.group'),cols=box.querySelectorAll('.pitColumn');if(g&&cols.length>1){cols[cols.length-1].appendChild(g);fit();}}shrink();}
+function fitPitLines(){const box=$('pitBox');if(!box||!pitFitDirty)return;pitFitDirty=false;box.classList.remove('pitOverflow');const props=['--pitLine','--pitFont','--pitValue'];props.forEach(p=>box.style.removeProperty(p));if(!box.querySelector('.line'))return;const set=l=>{box.style.setProperty('--pitLine',l+'px');box.style.setProperty('--pitFont',Math.max(14,Math.min(16,Math.round(l*.36)))+'px');box.style.setProperty('--pitValue',Math.max(16,Math.min(20,Math.round(l*.45)))+'px');};const shrink=()=>box.querySelectorAll('.line>span').forEach(sp=>{sp.style.removeProperty('font-size');let f=parseFloat(getComputedStyle(sp).fontSize);while(sp.scrollWidth>sp.clientWidth+1&&f>12){f-=.5;sp.style.fontSize=f+'px';}});const fit=()=>{for(let l=48;l>=20;l-=1){set(l);if(box.scrollHeight<=box.clientHeight)return true;}return false;};if(!fit()){const g=box.querySelector('.line[data-k="EST"]')?.closest('.group'),cols=box.querySelectorAll('.pitColumn');if(g&&cols.length>1){cols[cols.length-1].appendChild(g);fit();}}shrink();if(box.scrollHeight>box.clientHeight+1)box.classList.add('pitOverflow');}
 function grouped(id,groups){const now=performance.now();
 if(id==='pitBox'){
   const structure=JSON.stringify(groups.map(([name,rows])=>[name,rows.map(([k,n])=>[k,n])]));
   if(structure===pitStructure){
     const nodes=new Map(Array.from($('pitBox').querySelectorAll('.line[data-k]')).map(e=>[e.dataset.k,e]));
     for(const [,rows] of groups)for(const [key,name,value] of rows){
-      const k=id+key,old=changedValues.get(k),until=old&&old.value!==value?now+2000:old?.until||0;changedValues.set(k,{value,until});
+      const k=id+key,old=changedValues.get(k),until=key!=='EST'&&old&&old.value!==value&&val(value)!=='—'&&val(old.value)!=='—'?now+2000:old?.until||0;changedValues.set(k,{value,until});
       const e=nodes.get(key);if(!e)continue;e.classList.toggle('changed',until>now);
-      const b=e.querySelector('b'),next=String(val(value));if(b&&b.textContent!==next){if(b.textContent.length!==next.length)pitFitDirty=true;b.textContent=next;const label=e.querySelector('span');if(label&&label.scrollWidth>label.clientWidth+1)pitFitDirty=true;}
+      const b=e.querySelector('b'),next=String(val(value));if(b&&b.textContent!==next){if(b.textContent.length!==next.length)pitFitDirty=true;b.textContent=next;if(e.hasAttribute('aria-label'))e.setAttribute('aria-label',name+': '+next);const label=e.querySelector('span');if(label&&label.scrollWidth>label.clientWidth+1)pitFitDirty=true;}
     }
     return;
   }
   pitStructure=structure;pitFitDirty=true;
 }
-const renderGroup=([title,rows])=>rows.length?'<section class="group"><h3>'+esc(title)+'</h3>'+(id==='pitBox'&&title==='Pneumatiques'&&rows.some(r=>/^[FR][LR] TIRE$/.test(r[0]))?'<div class="pitTyreGrid">':'')+rows.map(([key,name,value])=>{const k=id+key,old=changedValues.get(k),until=old&&old.value!==value?now+2000:old?.until||0;changedValues.set(k,{value,until});return '<div class="line '+(until>now?'changed':'')+'" data-k="'+esc(key)+'"><span>'+esc(name)+'</span><b>'+esc(val(value))+'</b></div>';}).join('')+(id==='pitBox'&&title==='Pneumatiques'&&rows.some(r=>/^[FR][LR] TIRE$/.test(r[0]))?'</div>':'')+'</section>':'';
+const renderGroup=([title,rows])=>rows.length?'<section class="group"><h3>'+esc(title)+'</h3>'+(id==='pitBox'&&title==='Pneumatiques'&&rows.some(r=>/^[FR][LR] TIRE$/.test(r[0]))?'<div class="pitTyreGrid">':'')+rows.map(([key,name,value])=>{const k=id+key,old=changedValues.get(k),until=key!=='EST'&&old&&old.value!==value&&val(value)!=='—'&&val(old.value)!=='—'?now+2000:old?.until||0;changedValues.set(k,{value,until});const wheel=id==='pitBox'&&/^[FR][LR] TIRE$/.test(key);return '<div class="line '+(until>now?'changed':'')+'" data-k="'+esc(key)+'"'+(wheel?' title="'+esc(name)+'" aria-label="'+esc(name)+': '+esc(val(value))+'"':'')+'>'+(wheel?'':'<span>'+esc(name)+'</span>')+'<b>'+esc(val(value))+'</b></div>';}).join('')+(id==='pitBox'&&title==='Pneumatiques'&&rows.some(r=>/^[FR][LR] TIRE$/.test(r[0]))?'</div>':'')+'</section>':'';
 const empty='<span class="small">En attente de données LMU</span>';if(id!=='pitBox'){set(id,groups.map(renderGroup).join('')||empty);return;}
 const [fuel,tyres,repairs,settingsOnly,stop0]=groups.map(renderGroup),stop=stop0||'';const grid=tyres.includes('pitTyreGrid');const leftBase=(grid?'':tyres)+fuel+repairs;const onLeft=true;const left=onLeft?leftBase+stop:leftBase,settings=onLeft?settingsOnly:settingsOnly+stop;set(id,fuel||tyres||repairs||settingsOnly||stop?(grid?'<div class="pitTyres">'+tyres+'</div><div class="pitColumn">'+left:'<div class="pitColumn">'+left)+'</div><div class="pitColumn">'+settings+'</div>':empty);}
 // The fast scoring frame owns the relative while fresh; slow snapshots cannot overwrite it.
@@ -1065,7 +1154,8 @@ function renderRelative(rows){
  set('relativeBox',(rows||[]).slice(0,7).map(r=>'<div class="line relativeLine '+(r.Moi?'own':'')+'"><span>'+esc(r.Pos||'')+'</span><span class="classTag" style="background:'+css(r.Couleur)+'">'+esc(r.Classe||'')+'</span><span>'+esc(r.Nom||'')+'</span><span style="color:#facc15">'+esc(r.C2||'')+'</span><b>'+esc(r.Valeur||'')+'</b></div>').join('')||'<span class="small">En attente de données</span>');
 }
 function cockpit(v){
-renderRelative(fastRelative(v)??v.WallRelative);
+ const scope=v.Live?[v.Track,v.SessionCode,v.Model,v.Driver].join('|'):'';const lap=num(v.CurrentLap)||0;if(scope!==changedScope||lap<changedLap||!scope){changedValues.clear();changedScope=scope;}changedLap=lap;
+ renderRelative(fastRelative(v)??v.WallRelative);
 const groups=[['Traction',[]],['Freinage',[]],['Châssis',[]],['Moteur / hybride',[]]];for(const r of v.WallSettings||[]){const k=String(r.Key),n=String(r.Name),idx=/^TC/i.test(k)?0:/ABS|Bias|Mig|Frein/i.test(k+' '+n)?1:/ARB|sway|châssis/i.test(k+' '+n)?2:3;// Noms exacts du menu Électronique de LMU.
 const full={TC:'Contrôle de traction',TC2:'TC Power cut',TCSlip:'TC Slip angle',Bias:'Répartition',Migration:'Migration',FrontARB:'ARB avant',RearARB:'ARB arrière',MotorMap:'Cartographie moteur',Regen:'Recharge'}[k]||n;
 // Deux noms du jeu trop longs à côté de leur valeur : raccourcis (Nathan).
@@ -1073,7 +1163,7 @@ const label={'Répartition des freins':'Répartition','Niveau de recharge':'Rech
 const raw=(v.WallMenu||[]).filter(r=>r.Name&&r.Text), menu=[];
 const get=k=>raw.find(r=>r.Name===k),push=(k,label)=>{const a=get(k);if(a)menu.push([k,label,a.Text]);},pair=(a,b,label)=>{const x=get(a),y=get(b);if(x||y)menu.push([a+'|'+b,label,x&&y&&x.Text===y.Text?x.Text:[x?.Text||'—',y?.Text||'—'].join(' / ')]);};
 {const e=get('VIRTUAL ENERGY');if(e)menu.push(['VIRTUAL ENERGY','Énergie Virtuelle',String(e.Text).replace(/\s*(\d+)\s*laps?\b/i,' $1T')]);}push('FUEL RATIO','Ratio carburant');push('FUEL','Ravitaillement');// Toujours un pneu par roue (2 avant, 2 arrière) pour se repérer (Nathan).
-if(['FL TIRE','FR TIRE','RL TIRE','RR TIRE'].some(get)){push('FL TIRE','AVG');push('FR TIRE','AVD');push('RL TIRE','ARG');push('RR TIRE','ARD');}else push('TIRES','Pneus');push('DAMAGE','Dégâts');push('R WING','Aileron');push('GRILLE','Grille');push('F BRAKE DUCT','Conduit frein avant');push('R BRAKE DUCT','Conduit frein arr');push('REPLACE BRAKES','Remplacer les freins');if(raceMode(v))push('DRIVER','Pilote');
+if(['FL TIRE','FR TIRE','RL TIRE','RR TIRE'].some(get)){for(const [k,n] of [['FL TIRE','AVG'],['FR TIRE','AVD'],['RL TIRE','ARG'],['RR TIRE','ARD']])menu.push([k,n,get(k)?.Text??'—']);}else push('TIRES','Pneus');push('DAMAGE','Dégâts');push('R WING','Aileron');push('GRILLE','Grille');push('F BRAKE DUCT','Conduit frein avant');push('R BRAKE DUCT','Conduit frein arr');push('REPLACE BRAKES','Remplacer les freins');if(raceMode(v))push('DRIVER','Pilote');
 const used=new Set(['VIRTUAL ENERGY','FUEL RATIO','FUEL','TIRES','FL TIRE','FR TIRE','RL TIRE','RR TIRE','DAMAGE','R WING','GRILLE','F BRAKE DUCT','R BRAKE DUCT','REPLACE BRAKES','DRIVER','FL PRESS','FR PRESS','RL PRESS','RR PRESS']);
 for(const x of raw)if(!used.has(x.Name))menu.push([x.Name,x.Label||x.Name,x.Text]);
 const pitGroups=[['Ravitaillement',[]],['Pneumatiques',[]],['Réparations',[]],['Réglages',[]]];for(const [k,n,value] of menu){const i=/ENERGY|FUEL/.test(k)?0:/TIRE/.test(k)?1:/DAMAGE|REPLACE BRAKES/.test(k)?2:3;pitGroups[i][1].push([k,n.replace('Pneus AVG / AVD','AVG / AVD').replace('Pneus ARG / ARD','ARG / ARD'),String(value).replace(/Aucun changement/gi,'Inchangé')]);}pitGroups.push(['Arrêt',[['EST','Durée du pit',fmt(pitTotal(v),'s')]]]);grouped('pitBox',pitGroups);fitPitLines();
@@ -1089,12 +1179,12 @@ const steer=v.Live?num(v.Steer):null,sv=steer==null?0:Math.max(-100,Math.min(100
 set('inputStats','<div class="steer"><span>Volant <b>'+esc(steer==null?'—':Math.round(sv)+' %')+'</b></span><div class="steerBar"><i style="left:'+(50+Math.min(0,sv)/2)+'%;width:'+Math.abs(sv)/2+'%"></i></div></div>');set('inputMeta','<span>Vitesse <b>'+esc(val(v.Speed))+' km/h</b></span><span>Rapport <b>'+esc(val(v.Gear))+'</b></span>');
 }
 let lastInputPaint=0,lastInputIdle=false;
-function paintInputs(now){if(now-lastInputPaint<33||view!=='race')return;const idle=!last?.vue?.Live&&!inputHistory.length;if(idle&&lastInputIdle)return;lastInputIdle=idle;lastInputPaint=now;const canvas=$('inputChart'),ctx=canvas.getContext('2d');if(!ctx)return;const w=canvas.width,h=canvas.height,left=36,top=12,bottom=h-20;ctx.clearRect(0,0,w,h);ctx.font='18px sans-serif';ctx.fillStyle='#94a3b8';ctx.strokeStyle='#293344';ctx.lineWidth=1;for(const n of [0,25,50,75,100]){const y=bottom-n/100*(bottom-top);ctx.fillText(String(n),0,y+6);ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w,y);ctx.stroke();}const recent=inputHistory.filter(x=>now-x[0]<=10000);for(const [i,color] of [[1,'#4ade80'],[2,'#f87171']]){ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=3;let started=false;for(const sample of recent){if(!Number.isFinite(sample[i])){started=false;continue;}const x=left+(w-left)*(1-(now-sample[0])/10000),y=bottom-Math.max(0,Math.min(100,sample[i]))/100*(bottom-top);if(started)ctx.lineTo(x,y);else ctx.moveTo(x,y);started=true;}ctx.stroke();}}
+function paintInputs(now){if(now-lastInputPaint<33||view!=='race')return;const idle=!last?.vue?.Live&&!inputHistory.length;if(idle&&lastInputIdle)return;lastInputIdle=idle;lastInputPaint=now;const canvas=$('inputChart'),ctx=canvas.getContext('2d');if(!ctx)return;const w=canvas.width,h=canvas.height,left=36,top=12,bottom=h-20;ctx.clearRect(0,0,w,h);ctx.font='18px JetBrains Mono, monospace';ctx.fillStyle='#94a3b8';ctx.strokeStyle='#293344';ctx.lineWidth=1;for(const n of [0,25,50,75,100]){const y=bottom-n/100*(bottom-top);ctx.fillText(String(n),0,y+6);ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w,y);ctx.stroke();}const recent=inputHistory.filter(x=>now-x[0]<=10000);for(const [i,color] of [[1,'#4ade80'],[2,'#f87171']]){ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=3;let started=false;for(const sample of recent){if(!Number.isFinite(sample[i])){started=false;continue;}const x=left+(w-left)*(1-(now-sample[0])/10000),y=bottom-Math.max(0,Math.min(100,sample[i]))/100*(bottom-top);if(started)ctx.lineTo(x,y);else ctx.moveTo(x,y);started=true;}ctx.stroke();}}
 function render(data){const veil=$('brightnessVeil');if(veil){const b=Number.isFinite(data.brightness)?Math.max(20,Math.min(100,data.brightness)):100;const opacity=String((100-b)/100);if(veil.style.opacity!==opacity)veil.style.opacity=opacity;}last=data;const v=data.vue||{};trackFinished(v);header(v,data);if(view==='race'){board(v);tyres(v);context(v);cockpit(v);}energy(v);updateBoundaries(v);}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(b?.dataset.stop){const row=(last?.vue?.FullStanding||[]).find(r=>String(r.Id)===b.dataset.stop);if(row){const pop=$('pitpop'),dash=$('dash'),rect=dash.getBoundingClientRect(),at=b.getBoundingClientRect(),z=rect.width/1920;set('pitpop','<b>'+esc(row.Name)+' · Tour '+esc(row.PitLap)+'</b><div><span>Immobilisé</span><strong>'+esc(fmt(row.PitBox,'s'))+'</strong></div><div><span>Voie des stands</span><strong>'+esc(fmt(row.PitLane,'s'))+'</strong></div>');pop.style.left=Math.max(12,Math.min(1650,(at.left-rect.left)/z))+'px';pop.style.top=Math.max(12,Math.min(950,(at.bottom-rect.top)/z+4))+'px';pop.hidden=false;}return;}$('pitpop').hidden=true;if(!b)return;if(b.dataset.view){view=b.dataset.view;$('dash').classList.toggle('fuelMode',view==='fuel');$('race').hidden=view!=='race';$('fuel').hidden=view!=='fuel';document.querySelectorAll('[data-view]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.view===view));}else if(b.dataset.filter){filter=b.dataset.filter;}else if('details' in b.dataset){details=!details;try{localStorage.setItem('pitwallDetails',details?'1':'0');}catch{}}else if(b.id==='rangeCycle'){range=ranges[(ranges.indexOf(range)+1)%ranges.length];updateRange();try{localStorage.setItem('pitwallRange',String(range));}catch{}}else return;if(last)render(last);});
 for(const id of ['arrival','target','change'])$(id).addEventListener('input',()=>{if(last)simulate(last.vue||{});});
 document.addEventListener('keydown',e=>{if(!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&['1','2'].includes(e.key))document.querySelector('[data-view="'+(e.key==='1'?'race':'fuel')+'"]').click();});
-async function poll(){if(!document.hidden&&!busy){busy=true;try{const r=await fetch('vue',{cache:'no-store'});if(!r.ok)throw Error();const data=await r.json();seen=Date.now();render(data);}catch{if(Date.now()-seen>3000){clearTraffic();txt('live','● RECONNEXION');txt('waiting','Plugin SimHub injoignable · reconnexion…');$('live').classList.remove('on');$('dash').classList.add('offline');}}finally{busy=false;}}setTimeout(poll,500);}
+async function poll(){if(!document.hidden&&!busy){busy=true;try{const r=await fetch('vue',{cache:'no-store'});if(!r.ok)throw Error();const data=await r.json();seen=Date.now();render(data);}catch{if(Date.now()-seen>3000){clearTraffic();txt('live','● RECONNEXION');txt('waiting','Plugin SimHub injoignable · reconnexion…');$('live').classList.remove('on');$('dash').classList.add('offline');boardScope='';changedScope='';}}finally{busy=false;}}setTimeout(poll,500);}
 function fit(){pitFitDirty=true;const z=Math.min(innerWidth/1920,innerHeight/1080);$('dash').style.transform='scale('+z+')';$('dash').style.marginLeft=(innerWidth-1920*z)/2+'px';$('dash').style.marginTop=(innerHeight-1080*z)/2+'px';}
 let placeTimer;function place(){clearTimeout(placeTimer);placeTimer=setTimeout(()=>fetch('place?x='+screenX+'&y='+screenY+'&w='+outerWidth+'&h='+outerHeight,{cache:'no-store'}).catch(()=>{}),600);}
 addEventListener('resize',()=>{fit();place();});setInterval(()=>{if(screenX!==place.x||screenY!==place.y){place.x=screenX;place.y=screenY;place();}},2000);

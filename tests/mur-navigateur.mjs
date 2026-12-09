@@ -28,6 +28,22 @@ try {
   try{return route.fulfill({body:readFileSync(new URL(file,root)),contentType:file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css':file.endsWith('.woff2')?'font/woff2':'application/octet-stream'});}catch{return route.fulfill({status:404});}
  });
  await page.goto('http://mur.test/');await page.waitForFunction(()=>document.querySelectorAll('#board tr').length===10);await page.evaluate(()=>document.fonts.ready);
+ // Cartes : identité conservée, remontée au-dessus de la voiture dépassée, pas de réanimation sur filtre.
+ const motion=await page.evaluate(d=>{
+  render(d);const before=document.querySelector('#board tr[data-id="3"]');const next=structuredClone(d);
+  const a=next.vue.FullStanding;[a[2],a[3]]=[a[3],a[2]];a[2].Pos=a[2].OverallPos='P3';a[3].Pos=a[3].OverallPos='P4';
+  render(next);const up=document.querySelector('#board tr[data-id="3"]'),down=document.querySelector('#board tr[data-id="2"]');
+  const result=[up===before,up.dataset.move,down.dataset.move,up.style.zIndex,down.style.zIndex,up.getAnimations().length>0];
+  filter='all';render(next);result.push(!up.dataset.move);filter='class';render(d);return result;
+ },current);assert.deepEqual(motion,[true,'up','down','5','1',true,true]);
+ const records=await page.evaluate(d=>{
+  const q=structuredClone(d);q.vue.SessionCode=5;const a=q.vue.FullStanding;
+  a.forEach((r,i)=>{r.BestSeconds=125+i;r.BestLap='2:'+String(5+i).padStart(2,'0')+'.000';r.BestS1=35+i*.1;r.S1=String(r.BestS1);});
+  a[23].BestS1=32;a[23].S1='32.000';a[0].BestSeconds=120;a[0].BestLap='2:00.000';render(q);
+  const best=document.querySelector('#board tr[data-id="0"] .sectorPurple'),me=document.querySelector('#board tr[data-id="3"]');
+  const result=[best?.textContent,me?.querySelectorAll('.sectorGreen').length,document.querySelector('#board tr[data-id="0"] td:nth-child(6)').classList.contains('sectorPurple')];
+  render(d);return result;
+ },current);assert.deepEqual(records,['2:00.000',2,false]);
  const learned=await page.evaluate(()=>{const p={entry:6900,span:300,validated:true,slipIn:230,slipOut:90};return [slipIn(p),slipOut(p),pitOffset(6700,p,7000),pitOffset(250,p,7000)];});assert.deepEqual(learned,[230,90,-200,350]);
  const preview=await page.evaluate(()=>{const p={entry:4570.84,span:550.55431640625,validated:false,preview:true,slipIn:77.8,slipOut:106.42};return [slipIn(p),slipOut(p)];});assert.deepEqual(preview,[77.8,106.42]);
  const universalSpatial=await page.evaluate(()=>{
@@ -103,7 +119,9 @@ try {
  assert.equal(await page.locator('#board tr').first().locator('.tank').getAttribute('title'),'VE · watch/standings LMU');
  assert.equal(await page.locator('#board tr').first().locator('.compounds4').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
  assert.equal(await page.locator('#pitBox .pitTyreGrid .line').count(),4);
- assert.equal(await page.locator('#pitPanel>.heading').evaluate(e=>getComputedStyle(e).display),'none');
+ assert.equal(await page.locator('#pitPanel>.heading').evaluate(e=>getComputedStyle(e).display),'flex');
+  assert.equal(await page.locator('#pitBox .pitTyreGrid .line span').count(),0);
+  assert.deepEqual(await page.locator('#pitBox .pitTyreGrid .line').evaluateAll(es=>es.map(e=>e.dataset.k)),['FL TIRE','FR TIRE','RL TIRE','RR TIRE']);
  assert.match(await page.locator('#pitBox .line[data-k="EST"]').textContent(),/Durée du pit78.4 s/);
  {const same=structuredClone(current);same.vue.WallMenu.forEach(r=>{if(/ TIRE$/.test(r.Name))r.Text='Medium';});await page.evaluate(d=>render(d),same);assert.equal(await page.locator('#pitBox .pitTyreGrid .line').count(),4);await page.evaluate(d=>render(d),current);}
  assert.equal(await page.locator('#pitBox .pitTyreGrid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);

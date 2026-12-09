@@ -109,3 +109,8 @@ L'ancien modèle dans le dossier canonique DashTemplates est aussi reconnu par s
 - **Énergie** : restant, conso moyenne 5 tours (/T), autonomie en tours, puis dernier tour et moyenne relais ; unités
   % (énergie virtuelle) et L (carburant) dans les titres.
 - **Commandes** : deux jauges verticales (frein à gauche, accélérateur à droite), volant en barre horizontale.
+
+## 09/12/2026 — audit ergonomique du mur pilote (DEV)
+
+- Disposition 1920 × 1080, cadres, colonnes, relatif et sources conservés. Cartes pilotes séparées par un fond alterné, bande de couleur de catégorie et ligne personnelle cyan. Mouvement réel de classement : translation 400 ms, carte montante au premier plan, flèche 5 s ; pas d'animation au changement de filtre/session, ni en mouvement réduit. Records violets par catégorie sur toutes les voitures connues, vert réservé au pilote suivi pour ses records personnels ; violet prioritaire. Colonnes de détails inchangées.
+- Titres compacts (hors relatif, inchangé), hiérarchie stratégie et autonomie, commandes/électronique plus sobres, changements de réglage 2 s sans clignotement. Les valeurs continues et la durée de pit estimée ne déclenchent pas de surbrillance. Pneu du prochain arrêt : grille avant/arrière 2 × 2, libellés de roue masqués visuellement (accessibilité conservée), donnée inconnue représentée par un tiret sans décaler les roues. Chakra Petch pour les libellés, JetBrains Mono pour les chiffres, comme le dash. Aucun changement de calcul, de trafic ou de télémétrie.
