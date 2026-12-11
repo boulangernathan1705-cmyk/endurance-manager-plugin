@@ -541,9 +541,7 @@ namespace EnduranceManager.SimHub
                 try
                 {
                     if (!File.Exists(file)) return null;
-                    using (var stream = File.OpenText(file))
-                    using (var reader = new JsonTextReader(stream) { DateParseHandling = DateParseHandling.None })
-                        return JObject.Load(reader);
+                    return SafeFile.ParseObject(File.ReadAllText(file));
                 }
                 catch { return null; }
             }
@@ -644,7 +642,10 @@ namespace EnduranceManager.SimHub
             return p;
         }
         internal static bool AdjustSlips(string fingerprint, string expectedAt, int entry, int exit, out string message)
+            => AdjustSlips(fingerprint, expectedAt, entry, exit, out message, out _);
+        internal static bool AdjustSlips(string fingerprint, string expectedAt, int entry, int exit, out string message, out string revision)
         {
+            revision = null;
             lock (FileGate)
             {
                 var p = ReviewSnapshot(fingerprint, expectedAt, out var all, out message);
@@ -654,12 +655,13 @@ namespace EnduranceManager.SimHub
                 if (!ValidAdjustment((double)p["length"], (double)c["span"], (double)c["slipIn"], (double)c["slipOut"], entry, exit))
                 { message = "Correction hors limites : les bretelles doivent rester avant/après les bornes du limiteur."; return false; }
                 ReadAdjustments(p, out int oldEntry, out int oldExit);
-                if (entry == oldEntry && exit == oldExit) { message = "Aucun changement."; return true; }
+                if (entry == oldEntry && exit == oldExit) { revision = (string)p["at"]; message = "Aucun changement."; return true; }
                 p["adjustments"] = new JObject { ["entry"] = entry, ["exit"] = exit };
                 p.Remove("review"); // a different geometry needs a new visual confirmation
                 p["at"] = DateTime.UtcNow.ToString("o");
                 if (!PersistReview(all, out message)) return false;
                 Interlocked.Increment(ref adjustmentVersion);
+                revision = (string)p["at"];
                 message = "Bretelles ajustées. Mesures et bornes limiteur inchangées.";
                 return true;
             }

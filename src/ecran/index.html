@@ -877,12 +877,12 @@ function pitSwitch(){
 }
 const PIT_REVIEW_POINTS=['Entrée de la bretelle','Jonction avec la piste'];
 function pitAdjustmentControls(x){
-  const key=esc(x.fingerprint), fmt=v=>(v>0?'+':'')+v+' m';
-  const step=(direction,delta,value)=>'<button type="button" class="btn s" aria-label="'+(delta<0?'Avancer':'Retarder')+' la bretelle '+(direction==='entry'?'d’entrée':'de sortie')+' de 1 m" data-pit-review="adjust" data-key="'+key+'" data-direction="'+direction+'" data-delta="'+delta+'" '+(Math.abs(value+delta)>30?'disabled':'')+'>'+(delta<0?'−':'+')+'1 m</button>';
+  const key=esc(x.fingerprint), fmt=v=>(v>0?'+':'')+v+' m', busy=UI.pitAdjustmentBusy===x.fingerprint;
+  const step=(direction,delta,value)=>'<button type="button" class="btn s" aria-label="'+(delta<0?'Avancer':'Retarder')+' la bretelle '+(direction==='entry'?'d’entrée':'de sortie')+' de 1 m" data-pit-review="adjust" data-key="'+key+'" data-direction="'+direction+'" data-delta="'+delta+'" '+(busy||Math.abs(value+delta)>30?'disabled':'')+'>'+(delta<0?'−':'+')+'1 m</button>';
   const line=(name,direction,value)=>'<div class="row"><span class="t">'+name+'</span>'+step(direction,-1,value)+'<b style="min-width:55px;text-align:center">'+fmt(value)+'</b>'+step(direction,1,value)+'</div>';
   return '<div class="stack" style="gap:6px"><b>Ajustement des bretelles</b><p class="mut small">− : plus tôt · + : plus tard · pas de 1 m. Application au mur à la prochaine trame. Les bornes du limiteur sont fixes.</p>'+
     line('Entrée','entry',Number(x.entryAdjustment)||0)+line('Sortie','exit',Number(x.exitAdjustment)||0)+
-    '<div class="btns"><button type="button" class="btn s" data-pit-review="resetAdjust" data-key="'+key+'" '+(!x.entryAdjustment&&!x.exitAdjustment?'disabled':'')+'>Remettre à 0 m</button></div></div>';
+    '<div class="btns"><button type="button" class="btn s" data-pit-review="resetAdjust" data-key="'+key+'" '+(busy||!x.entryAdjustment&&!x.exitAdjustment?'disabled':'')+'>Remettre à 0 m</button></div></div>';
 }
 function pitReviewControls(x){
   if(x.validated||!x.fingerprint||!x.at)return '';
@@ -1359,10 +1359,22 @@ document.addEventListener('click', async (e) => {
     if(action==='exportAll'){await act({do:'pitReviewExport'});return;}
     if(!x||x.validated)return;
     if(action==='adjust'||action==='resetAdjust'){
+      if(UI.pitAdjustmentBusy||UI.offline)return;
       let entry=Number(x.entryAdjustment)||0,exit=Number(x.exitAdjustment)||0;
       if(action==='resetAdjust'){entry=0;exit=0;}else if(d.direction==='entry')entry+=Number(d.delta);else if(d.direction==='exit')exit+=Number(d.delta);else return;
+      UI.pitAdjustmentBusy=x.fingerprint;render();
       const answer=await act({do:'pitReviewAdjust',key:x.fingerprint,at:x.at,entry,exit});
-      if(answer.ok){UI.pitReview=null;requestRefresh();}return;
+      UI.pitAdjustmentBusy=null;
+      if(answer.ok){
+        const row=S.pitProgress?.layouts?.find(v=>v.fingerprint===x.fingerprint);
+        if(row&&typeof answer.at==='string'&&Number.isInteger(answer.entryAdjustment)&&Number.isInteger(answer.exitAdjustment)){
+          const changed=row.entryAdjustment!==answer.entryAdjustment||row.exitAdjustment!==answer.exitAdjustment;
+          Object.assign(row,{at:answer.at,entryAdjustment:answer.entryAdjustment,exitAdjustment:answer.exitAdjustment});
+          if(changed){row.reviewed=false;row.reviewedAt=null;}
+        }
+        UI.pitReview=null;requestRefresh();
+      }
+      render();return;
     }
     if(action==='test'){await act({do:'pitReviewTest',key:x.fingerprint});return;}
     if(action==='open'||action==='reject'){UI.pitReview={key:x.fingerprint,at:x.at,mode:action==='open'?'approve':'reject',checks:[false,false]};render();return;}

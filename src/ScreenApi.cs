@@ -237,7 +237,7 @@ namespace EnduranceManager.SimHub
         public object Act(string body)
         {
             JObject a;
-            try { a = JObject.Parse(body); } catch { return new { ok = false, message = "Demande illisible." }; }
+            try { a = SafeFile.ParseObject(body); } catch { return new { ok = false, message = "Demande illisible." }; }
             string what = (string)a["do"] ?? "";
             if(!BuildEdition.Developer && (what.StartsWith("pit",StringComparison.Ordinal) && what!="pit" || what.StartsWith("perf",StringComparison.Ordinal) || what=="record"))
                 return new {ok=false,message="Disponible dans l’édition DEV uniquement."};
@@ -359,8 +359,8 @@ namespace EnduranceManager.SimHub
                             (long)a["entry"] < -PitSpatialRoute.MaxSlipAdjustment || (long)a["entry"] > PitSpatialRoute.MaxSlipAdjustment ||
                             (long)a["exit"] < -PitSpatialRoute.MaxSlipAdjustment || (long)a["exit"] > PitSpatialRoute.MaxSlipAdjustment)
                             return new {ok=false,message="Corrections entières de -30 à +30 m requises."};
-                        bool ok = PitSpatialRoute.AdjustSlips((string)a["key"], (string)a["at"], (int)a["entry"], (int)a["exit"], out string message);
-                        return new {ok,message};
+                        bool ok = PitSpatialRoute.AdjustSlips((string)a["key"], (string)a["at"], (int)a["entry"], (int)a["exit"], out string message, out string revision);
+                        return new {ok,message,at=revision,entryAdjustment=(int)a["entry"],exitAdjustment=(int)a["exit"]};
                     }
                     case "pitReviewApprove":
                     {

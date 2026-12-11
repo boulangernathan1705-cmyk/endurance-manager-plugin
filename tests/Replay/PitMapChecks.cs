@@ -153,8 +153,12 @@ namespace EnduranceManager.SimHub.Replay
                 var original = other.Result;
                 var beforeAdjust=JObject.Parse(System.IO.File.ReadAllText(PitSpatialRoute.FilePath))[fingerprint];
                 ok &= !PitSpatialRoute.AdjustSlips(fingerprint,at,31,0,out _);
-                if (!PitSpatialRoute.AdjustSlips(fingerprint,at,-5,3,out string adjustError))
+                // Reproduce the actual browser POST body, including a timestamp string.
+                var wire=SafeFile.ParseObject(new JObject {["do"]="pitReviewAdjust",["key"]=fingerprint,["at"]=at,["entry"]=-5,["exit"]=3}.ToString());
+                ok &= wire["at"].Type==JTokenType.String && (string)wire["at"]==at;
+                if (!PitSpatialRoute.AdjustSlips((string)wire["key"],(string)wire["at"],(int)wire["entry"],(int)wire["exit"],out string adjustError,out string newAt))
                 { Console.WriteLine("  Ajustement refusé : " + adjustError); return false; }
+                ok &= !string.IsNullOrEmpty(newAt) && newAt!=at;
                 var adjusted=other.DisplayResult;
                 ok &= adjusted.entry==original.entry && adjusted.span==original.span &&
                     adjusted.slipIn==original.slipIn+5 && adjusted.slipOut==original.slipOut+3;
@@ -165,7 +169,9 @@ namespace EnduranceManager.SimHub.Replay
                 // Use the exact API revision token, as the real screen does. JObject.Parse may
                 // convert ISO strings to Date tokens and reformat them when cast back to string.
                 at=(string)JObject.FromObject(PitSpatialRoute.Progress)["layouts"].Single(x=>(string)x["fingerprint"]==fingerprint)["at"];
-                if (!PitSpatialRoute.Approve(fingerprint,at,out string approvalError))
+                ok &= at==newAt;
+                var approveWire=SafeFile.ParseObject(new JObject {["key"]=fingerprint,["at"]=at,["checks"]=new JArray(true,true)}.ToString());
+                if (!PitSpatialRoute.Approve((string)approveWire["key"],(string)approveWire["at"],out string approvalError))
                 { Console.WriteLine("  Validation refusée : " + approvalError); return false; }
                 var exportedRows=PitSpatialRoute.ReviewedGeometries(fingerprint);
                 if (exportedRows.Count!=1) { Console.WriteLine("  Export : une géométrie attendue."); return false; }
