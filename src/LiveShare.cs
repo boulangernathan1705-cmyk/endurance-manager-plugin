@@ -726,7 +726,7 @@ namespace EnduranceManager.SimHub
                     ["bias"] = s.RearBrakeBias > 0 && s.RearBrakeBias < 1 ? R((1 - s.RearBrakeBias) * 100, 1) : null
                 },
                 ["limits"] = b[ScoringInfo + 352] > 0 ? R((double)s.TrackLimitsSteps / b[ScoringInfo + 352], 2) : null,
-                ["battery"] = Telemetry.BatteryPercent(s), ["regen"] = R(s.Regen, 1), ["delta"] = R(s.DeltaBest, 2),
+                ["battery"] = Telemetry.BatteryPercent(s), ["regen"] = GameApi.RegenKw(s.RegenSettingLevel, s.MotorMapMax), ["regenSource"] = s.RegenSettingLevel.HasValue ? "estimated" : null, ["delta"] = R(s.DeltaBest, 2),
                 ["water"] = R(s.Water, 1), ["oil"] = R(s.Oil, 1),
                 // Plugin 2.5: the aids at work, limiters, wipers, lift and coast, the hybrid motor, the game's gaps to the
                 // cars ahead and behind (s), the last impact, the flag shown to us.

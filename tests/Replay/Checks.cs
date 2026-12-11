@@ -641,6 +641,28 @@ namespace EnduranceManager.SimHub.Replay
                 && GameApi.ParseRegenLevel(JObject.Parse("{\"VM_REGEN_LEVEL\":{\"value\":3.5}}")) == null
                 && GameApi.ParseRegenLevel(JObject.Parse("{\"VM_REGEN_LEVEL\":{\"value\":200}}")) == null
                 && GameApi.ParseRegenLevel(new JObject()) == null;
+            var regenGame = new GameApi();
+            var hybrid = new Sample { Track = "Spa", Car = "test LMH", Session = 10, Id = 1, MotorState = 2, MotorMapMax = 10, ET = 20 };
+            string regenKey = GameApi.RegenKey(hybrid);
+            regenGame.ObserveRegen(hybrid);
+            ok &= regenGame.TryRegenReadToken(regenKey, out long regenToken) && regenGame.AcceptRegenReading(regenKey, regenToken, 6, false);
+            regenGame.StepRegen(regenKey, 1);
+            ok &= regenGame.DeckRegenLevel(regenKey) == 7 && !regenGame.AcceptRegenReading(regenKey, regenToken, 6, false);
+            for (int i = 0; i < 10; i++) regenGame.StepRegen(regenKey, 1);
+            ok &= regenGame.DeckRegenLevel(regenKey) == 10;
+            for (int i = 0; i < 12; i++) regenGame.StepRegen(regenKey, -1);
+            ok &= regenGame.DeckRegenLevel(regenKey) == 0;
+            hybrid.Garage = true; regenGame.ObserveRegen(hybrid);
+            ok &= regenGame.DeckRegenLevel(regenKey) == null;
+            hybrid.Garage = false; hybrid.MotorMapMax = 5; regenGame.ObserveRegen(hybrid);
+            ok &= regenGame.TryRegenReadToken(regenKey, out long newToken) && !regenGame.AcceptRegenReading(regenKey, regenToken, 3, false)
+                && !regenGame.AcceptRegenReading(regenKey, newToken, 6, false) && regenGame.AcceptRegenReading(regenKey, newToken, 3, false)
+                && GameApi.RegenText(3, 5) == "30 kW";
+            hybrid.ET = 1; regenGame.ObserveRegen(hybrid);
+            ok &= regenGame.DeckRegenLevel(regenKey) == null;
+            ok &= regenGame.TryRegenReadToken(regenKey, out long interruptedToken);
+            regenGame.StepRegen(regenKey, 1);
+            ok &= !regenGame.AcceptRegenReading(regenKey, interruptedToken, 3, false) && !regenGame.TryRegenReadToken(regenKey, out _);
             ok &= Telemetry.PitRequestState(null) == -1
                 && Telemetry.PitRequestState(new Sample { PitStateScoring = 0 }) == 0
                 && Telemetry.PitRequestState(new Sample { PitStateScoring = 1 }) == 1
@@ -851,7 +873,7 @@ namespace EnduranceManager.SimHub.Replay
             Is((string)PV("BlackBox.1.Nom") == "Contrôle de traction" && (string)PV("BlackBox.1.Valeur") == "3" && (bool)PV("BlackBox.1.Choisie"), "Électronique : TC en 1re ligne, choisi");
             Is((string)PV("BlackBox.2.Nom") == "Répartition des freins" && (string)PV("BlackBox.2.Valeur") == "52.3:47.7", "Électronique : répartition avant:arrière");
             var peugeot = BlackBoxPages.Settings(new Sample { AntiSwayFront = 4, AntiSwayFrontMax = 15, AntiSwayRear = 0, AntiSwayRearMax = 15, Migration = 1, MigrationMax = 5,
-                MotorMap = 10, MotorMapMax = 10, MotorState = 2, Regen = 60 }, null).ToDictionary(x => x.Key, x => x.Value);
+                MotorMap = 10, MotorMapMax = 10, MotorState = 2, Regen = 999, RegenSettingLevel = 3 }, null).ToDictionary(x => x.Key, x => x.Value);
             foreach (var cls in new[] {"LMP2", "LMP2 WEC", "LMP2_ELMS", "ELMS LMP2", "LMP3"})
             {
                 var proto = BlackBoxPages.Settings(new Sample { Class = cls, AntiSwayFrontMax = 15, AntiSwayRearMax = 15, TCMax = 8 }, null);

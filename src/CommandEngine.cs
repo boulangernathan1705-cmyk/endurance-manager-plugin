@@ -35,6 +35,7 @@ namespace EnduranceManager.SimHub
         // Endurance Manager's side: whether LMU runs, the pit menu each time this plugin reads it, and its page open.
         Action<string> offer;
         Action touch;
+        public Action<int> RegenStep { get; set; }
         public void Offer(string menu) { try { offer?.Invoke(menu); } catch { } }
         public void Touch() { try { touch?.Invoke(); } catch { } }
 
@@ -96,6 +97,8 @@ namespace EnduranceManager.SimHub
                 if (lmuOpen != null) type.GetField("LmuOpen", Any)?.SetValue(instance, lmuOpen);
                 var touchMethod = type.GetMethod("Touch", Any, null, Type.EmptyTypes, null);
                 if (touchMethod != null) touch = (Action)Delegate.CreateDelegate(typeof(Action), instance, touchMethod);
+                var mapper = type.GetField("Mapper", Any)?.GetValue(instance);
+                if (mapper != null) mapper.GetType().GetField("RegenStep", Any)?.SetValue(mapper, RegenStep);
                 var service = type.GetField("Service", Any)?.GetValue(instance);
                 var offerMethod = service?.GetType().GetMethod("Offer", Any, null, new[] { typeof(string) }, null);
                 if (offerMethod != null) offer = (Action<string>)Delegate.CreateDelegate(typeof(Action<string>), service, offerMethod);

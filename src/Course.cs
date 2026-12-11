@@ -561,7 +561,7 @@ namespace EnduranceManager.SimHub
             view.MigrationText = Level(s.Migration, s.MigrationMax);
             view.BrakeBiasFront = s.RearBrakeBias > 0 && s.RearBrakeBias < 1 ? R((1 - s.RearBrakeBias) * 100, 1) : null;
             view.Battery = Telemetry.BatteryPercent(s);
-            view.Regen = R(s.Regen, 1);
+            view.Regen = GameApi.RegenKw(s.RegenSettingLevel, s.MotorMapMax);
             view.GapAhead = s.GapAhead > 0 ? R(s.GapAhead, 2) : null;
             view.GapBehind = s.GapBehind > 0 ? R(s.GapBehind, 2) : null;
             view.DeltaBest = R(s.DeltaBest, 2);
@@ -899,7 +899,7 @@ namespace EnduranceManager.SimHub
             int? Value(string key) => values?[key] is JObject item && (bool?)item["available"] != false ? (int?)N(item["value"]) : null;
             view.BrakePressure = Value("VM_BRAKE_PRESSURE");
             view.Mixture = Value("VM_ENGINE_MIXTURE");
-            view.RegenLevel = Value("VM_REGEN_LEVEL");
+            view.RegenLevel = s.RegenSettingLevel;
 
         }
 

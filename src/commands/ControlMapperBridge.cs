@@ -47,6 +47,45 @@ internal sealed class ControlMapperBridge : IDisposable
 	private bool subscribed;
 
 	public Action<string> Pressed;
+	public Action<int> RegenStep;
+	private readonly object regenGate = new object();
+	private readonly HashSet<string> directRegenRoles = new HashSet<string>(StringComparer.Ordinal);
+	private static int RegenDirection(string id) => id == "Key.Regen.Next" ? 1 : id == "Key.Regen.Previous" ? -1 : 0;
+
+	private int RegenRoleDirection(string role)
+	{
+		foreach (string id in new[] { "Key.Regen.Next", "Key.Regen.Previous" })
+		{
+			var f = Catalog.Find(id);
+			if (f == null) continue;
+			if (f.Role == role && output.ButtonFor(role) > 0) return RegenDirection(id);
+			if (output.ButtonFor(f.Role) == 0 && settings.Reused != null && settings.Reused.TryGetValue(f.Role, out var own) && own == role && output.ButtonFor(role) > 0) return RegenDirection(id);
+		}
+		return 0;
+	}
+
+	private void ObserveRegenInput(string role)
+	{
+		if (RegenStep == null || !output.Usable) return;
+		lock (regenGate) if (directRegenRoles.Contains(role)) return;
+		int direction = RegenRoleDirection(role);
+		if (direction != 0) RegenStep(direction);
+	}
+
+	private bool TriggerKey(CommandFunction f, string role, int milliseconds)
+	{
+		int direction = RegenDirection(f.Id);
+		if (direction == 0) return output.Trigger(role, milliseconds);
+		// Direct EM sends count only after TriggerRole succeeds. Suppress synchronous role echoes.
+		lock (regenGate) if (!directRegenRoles.Add(role)) return false;
+		try
+		{
+			bool sent = output.Trigger(role, milliseconds);
+			if (sent) RegenStep?.Invoke(direction);
+			return sent;
+		}
+		finally { lock (regenGate) directRegenRoles.Remove(role); }
+	}
 
 	public string Status { get; private set; }
 
@@ -237,6 +276,7 @@ internal sealed class ControlMapperBridge : IDisposable
 			return false;
 		}
 		string key = input.Substring("ControlMapperPlugin.".Length);
+		ObserveRegenInput(key);
 		if (labels.TryGetValue(key, out var value) && Pressed != null)
 		{
 			Pressed(value);
@@ -284,9 +324,9 @@ internal sealed class ControlMapperBridge : IDisposable
 			// No engine button but the pilot's own one already bound in LMU (Préparer LMU): press that.
 			if (output.ButtonFor(f.Role) == 0 && settings.Reused != null && settings.Reused.TryGetValue(f.Role, out var own))
 			{
-				return output.Trigger(own, milliseconds);
+				return TriggerKey(f, own, milliseconds);
 			}
-			return output.Trigger(f.Role, milliseconds);
+			return TriggerKey(f, f.Role, milliseconds);
 		}
 		if (!handlers.TryGetValue(f.Role, out var value))
 		{

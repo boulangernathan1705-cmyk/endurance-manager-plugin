@@ -82,6 +82,8 @@ namespace EnduranceManager.SimHub
         public int TC, TCMax, TCSlip, TCSlipMax, TCCut, TCCutMax, ABS, ABSMax, MotorMap, MotorMapMax, Migration, MigrationMax;
         public int AntiSwayFront, AntiSwayFrontMax, AntiSwayRear, AntiSwayRearMax, TrackLimitsSteps;
         public double RearBrakeBias, Battery, Regen, GapAhead, GapBehind, DeltaBest;
+        // Selected regen setting estimated from the garage baseline and observed EM commands, not raw telemetry.
+        public int? RegenSettingLevel;
         // Validated optional SimHub battery in percent (never overwrites raw LMU memory).
         internal double? SimHubBattery;
         // Plugin 2.5, the rest of LMU's telemetry that LMU Drive reads: the aids at work right now, the limiters, the

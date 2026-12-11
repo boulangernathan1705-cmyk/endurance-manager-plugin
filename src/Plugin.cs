@@ -259,9 +259,9 @@ namespace EnduranceManager.SimHub
             int? level = sample.HasValue && sample.Value.MotorState > 0 ? Game.DeckRegenLevel(GameApi.RegenKey(sample.Value)) : null;
             double? raw = sample.HasValue && !double.IsNaN(sample.Value.Regen) && !double.IsInfinity(sample.Value.Regen) ? (double?)sample.Value.Regen : null;
             var reading = Game.DeckRegen;
-            string source = reading == null ? null : (reading.AtPitExit ? "lu en sortie des stands à " : "lu au stand à ") + reading.At.ToString("HH:mm:ss");
+            string source = reading == null || !level.HasValue ? null : "estimé depuis la lecture aux stands à " + reading.At.ToString("HH:mm:ss");
             int pitRaw = deckPitScoring;
-            return new { pitRaw, pitRequest = Telemetry.PitRequestStateFromScoring(pitRaw), wiper = sample?.Wipers, garageLevel = level, garageText = GameApi.RegenText(level), regenSource = source, regenNote = "LMU met à jour la recharge au stand et en sortie des stands seulement : un changement en piste apparaît au prochain passage aux stands.", rawRegen = raw, motorState = sample?.MotorState };
+            return new { pitRaw, pitRequest = Telemetry.PitRequestStateFromScoring(pitRaw), wiper = sample?.Wipers, garageLevel = level, garageText = GameApi.RegenText(level, sample?.MotorMapMax ?? 0), regenSource = source, regenNote = "Valeur initiale LMU aux stands, puis commandes EM observées. Les clics natifs LMU hors Control Mapper ne sont pas observables ; estimation jusqu’au retour garage.", rawRegen = raw, motorState = sample?.MotorState };
         }
         // Separate display-only snapshot: a valid scoring sample can precede the driving state.
         volatile int deckPitScoring = -1;
@@ -542,12 +542,12 @@ namespace EnduranceManager.SimHub
             AttachNamedProperty("StreamDeck.RegenLevelText", () =>
             {
                 deckRegenSeen.Seen();
-                return latest is Sample s && s.MotorState > 0 ? GameApi.RegenText(Game.DeckRegenLevel(GameApi.RegenKey(s))) : "—";
+                return latest is Sample s && s.MotorState > 0 ? GameApi.RegenText(Game.DeckRegenLevel(GameApi.RegenKey(s)), s.MotorMapMax) : "—";
             });
             AttachNamedProperty("StreamDeck.RegenLevel", () => latest is Sample s && s.MotorState > 0 ? Game.DeckRegenLevel(GameApi.RegenKey(s)) : null);
-            // Where the regen value comes from: LMU gives it in the pits and at the pit exit only, never live on track.
+            // Baseline read from LMU, then estimated from the observed EM command stream.
             AttachNamedProperty("StreamDeck.RegenSource", () => latest is Sample s && s.MotorState > 0 && Game.DeckRegen is GameApi.RegenReading r && r.Key == GameApi.RegenKey(s)
-                ? (r.AtPitExit ? "sortie des stands " : "stand ") + r.At.ToString("HH:mm") : "");
+                ? "estimé · lecture stands " + r.At.ToString("HH:mm") : "");
             AttachNamedProperty("StreamDeck.Penalty.Type", () => Settings.CommandsOn && GameState == "track" ? penalties.View.Type : "—");
             AttachNamedProperty("StreamDeck.Penalty.Text", () => Settings.CommandsOn && GameState == "track" ? penalties.View.Text : "—");
             AttachNamedProperty("StreamDeck.Penalty.Pending", () => Settings.CommandsOn && GameState == "track" && penalties.View.Pending);
@@ -575,6 +575,7 @@ namespace EnduranceManager.SimHub
             ThreadPool.QueueUserWorkItem(_ => Dashes.Install(home));
             // The engine knows from us whether LMU runs (our reading of its memory) and gets each pit menu we read.
             // Also for Réglages voiture en course alone: its clicks go through the engine (Profiles.Reach).
+            Commands.RegenStep = direction => { if (CockpitOnTrack && latest is Sample s) Game.StepRegen(GameApi.RegenKey(s), direction); };
             if (Settings.CommandsOn || Settings.Profiles) Commands.Start(pluginManager, GetType().Assembly.GetName().Version.ToString(3), () => GameState != "closed");
             Menu.Shared = Commands.Offer;
             EnduranceManager.SimHub.Report.State("commandes", Commands.Status);
@@ -1015,6 +1016,12 @@ namespace EnduranceManager.SimHub
                             // The game's clock stopped (paused, crashed or closed while on track): not driving. After a
                             // minute the memory is let go and the session written, so nothing is lost on a crash.
                             bool driving = clock.Driving(ok, sample, out bool stale);
+                            if (ok)
+                            {
+                                Game.ObserveRegen(sample);
+                                if (sample.Garage) regenSchedule.Reset();
+                                sample.RegenSettingLevel = Game.DeckRegenLevel(GameApi.RegenKey(sample));
+                            }
                             FineTimer(dashFast && driving);
                             if (dashFast && driving && !sample.Garage) DashPublish(sample, buffer);
                             else if (dashFastFrame != null) { dashFastFrame = null; dashFastEt = double.NaN; wallServer?.DashPulse(); }
@@ -1059,12 +1066,12 @@ namespace EnduranceManager.SimHub
                             // Not driving for 3 s (left the track, game paused 5 s or stopped, data refused): what showed the
                             // car now stops showing it as current. Once; the next good reading brings it all back.
                             if (stale) Stale();
-                            // Hybrid regen for the Stream Deck: read in the pits and just after the pit exit only (LMU does not
-                            // update it on track), then kept as the last known value for this car and session.
-                            if (driving && Settings.CommandsOn && regenSchedule.Due(sample.MotorState > 0, sample.InPits, sample.ET, out bool atPitExit) && !Game.RegenBusy)
+                            // One successful baseline per garage departure, retry only in the pit/exit window.
+                            if (driving && !sample.Garage && regenSchedule.Due(sample.MotorState > 0, sample.InPits, sample.ET, out bool atPitExit) && !Game.RegenBusy)
                             {
                                 string regenKey = GameApi.RegenKey(sample);
-                                ThreadPool.QueueUserWorkItem(_ => Game.ReadDeckRegen(regenKey, atPitExit));
+                                if (Game.TryRegenReadToken(regenKey, out long regenToken))
+                                    ThreadPool.QueueUserWorkItem(_ => Game.ReadDeckRegen(regenKey, atPitExit, regenToken));
                             }
                             if (driving && Settings.CommandsOn)
                             {
@@ -1200,6 +1207,8 @@ namespace EnduranceManager.SimHub
             latest = null;
             dashShiftReading = null;
             deckPitScoring = -1;
+            Game.ClearDeckRegen();
+            regenSchedule.Reset();
             Practice.Hide();
             if (!Course.View.Empty) Course.View = new CourseView();
             BlackBoxPages?.Stale();
