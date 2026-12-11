@@ -889,14 +889,17 @@ function pitReviewControls(x){
   if(x.validated||!x.fingerprint||!x.at)return '';
   const key=esc(x.fingerprint), r=UI.pitReview, active=r?.key===x.fingerprint&&r.at===x.at;
   const btn=(action,label,cls='')=>'<button type="button" class="btn s '+cls+'" data-pit-review="'+action+'" data-key="'+key+'">'+label+'</button>';
-  let result=x.ready&&!x.conflict?pitAdjustmentControls(x):'';
-  if(x.reviewed)result+='<div class="btns">'+btn('export','Copier pour publication')+'</div><p class="mut small">Validation locale conservée. Le catalogue commun n’a pas encore été modifié.</p>';
+  const origin=S.site?.origin, receipt=origin&&x.publications?.[origin], busy=UI.pitPublishBusy===x.fingerprint;
+  let result=x.ready&&!x.conflict&&!receipt&&!busy?pitAdjustmentControls(x):'';
+  if(receipt)return '<p class="mut small">Publié sur '+esc(origin)+' · révision '+esc(String(receipt.revision))+' · récupération au prochain démarrage (catalogue de production).</p>';
+  if(busy)return '<p class="mut small">Publication en cours…</p>';
+  if(x.reviewed)result+='<div class="btns">'+(origin?btn('publish','Publier sur le site','p'):'')+btn('export','Copier le JSON')+'</div><p class="mut small">Validation locale conservée. '+(origin?'Destination : '+esc(origin):'Relie ton compte administrateur au site pour publier.')+'</p>';
   else if(x.ready&&!x.conflict){
     result+='<div class="btns">'+btn('test','Tester sur le mur pilote')+btn('open','Contrôler et valider','p')+'</div>';
     if(active&&r.mode==='approve'){
       result+='<div class="stack" style="gap:6px"><b>Confirme les deux bretelles contrôlées en piste</b>'+
         PIT_REVIEW_POINTS.map((label,i)=>'<label class="row"><input type="checkbox" data-pit-review-check="'+i+'" data-key="'+key+'" '+(r.checks[i]?'checked':'')+'><span>'+label+'</span></label>').join('')+
-        '<div class="btns"><button type="button" class="btn s p" data-pit-review="approve" data-key="'+key+'" '+(r.checks.every(Boolean)&&S.game.title!=='En piste'?'':'disabled')+'>Valider localement</button>'+btn('cancel','Annuler')+'</div><p class="mut small">Reviens au garage avant de valider. La publication commune est une étape distincte.</p></div>';
+        '<div class="btns"><button type="button" class="btn s p" data-pit-review="approve" data-key="'+key+'" '+(r.checks.every(Boolean)&&S.game.title!=='En piste'&&origin?'':'disabled')+'>Valider et publier</button>'+btn('cancel','Annuler')+'</div><p class="mut small">Reviens au garage avant de publier. '+(origin?'Destination : '+esc(origin):'Relie le plugin à ton compte administrateur.')+'</p></div>';
     }
   }
   if(x.ready||x.conflict||x.reviewed){
@@ -910,7 +913,8 @@ function pitCollectionPage(){
   const count=v=>Math.min(target,Math.max(0,Number(v)||0));
   const measure=(label,value,measured)=>'<div class="stack" style="gap:4px"><div class="row"><span class="t">'+label+'</span><b>'+count(value)+' / '+target+'</b></div><progress aria-label="'+label+'" value="'+count(value)+'" max="'+target+'" style="width:100%;height:8px;accent-color:var(--accent)"></progress><span class="mut small">'+(measured?'Mesures concordantes':count(value)>=target?'Cohérence à contrôler':(target-count(value))+' restant(s)')+'</span></div>';
   const items=rows.map(x=>{
-    const status=x.validated?'Validé · catalogue commun':x.reviewed?'Validé localement · à publier':x.conflict?'Incohérence à diagnostiquer':x.ready?'À valider · candidat local':'En collecte';
+    const receipt=S.site?.origin&&x.publications?.[S.site.origin];
+    const status=x.validated?'Validé · catalogue commun':receipt?'Publié · '+(S.site.origin.includes('://dev')?'DEV':'site lié'):x.reviewed?'Validé localement · à publier':x.conflict?'Incohérence à diagnostiquer':x.ready?'À valider · candidat local':'En collecte';
     const raw=Number(x.rawEntries||0)+Number(x.rawExits||0);
     return '<section class="card stack"><div class="row"><div class="t"><b>'+esc(x.track||'Tracé LMU')+'</b><div class="mut small">'+(Number.isFinite(x.length)?Math.round(x.length).toLocaleString('fr-FR')+' m':'')+' · '+esc((x.fingerprint||'').slice(0,15))+'</div></div><span class="st '+(x.validated?'ok':x.reviewed?'warn':x.conflict?'warn':'idle')+'">'+esc(status)+'</span></div><div class="grid duo">'+measure('Entrées',x.entries,x.entryMeasured)+measure('Sorties',x.exits,x.exitMeasured)+'</div><p class="mut small">'+raw+' observations conservées. '+(x.reviewed?'Bretelles contrôlées et validation locale enregistrée.':x.ready?'Bornes limiteur mesurées · bretelles à contrôler en piste.':'Entrées et sorties indépendantes, toutes catégories confondues.')+'</p>'+pitReviewControls(x)+'</section>';
   }).join('');
@@ -918,7 +922,7 @@ function pitCollectionPage(){
   const inventory=groups.map(name=>'<div class="stack" style="gap:4px"><b>'+esc(name)+'</b>'+refs.filter(r=>r.circuit===name).map(r=>'<div class="row"><span class="t mut small">'+esc(r.layout)+'</span><span class="mut small">'+esc(r.pack)+'</span></div>').join('')+'</div>').join('');
   return '<div class="page">'+plain('Développement','Collecte des stands','10 entrées et 10 sorties par configuration LMU. Aucune catégorie ni séance imposée.')+
     '<section class="card stack"><div class="row"><div class="t"><b>Collecte automatique</b><div class="mut small">Fonctionne même lorsque le mur pilote est fermé.</div></div>'+pitSwitch()+'<button class="btn s" data-act="pitfolder">Données locales</button></div><p class="mut small">Les IA et les pilotes comptent. Les retours au garage ne comptent pas.</p></section>'+
-    '<section class="card stack"><div class="row"><b class="t">Catalogue commun</b><span>'+Number(S.pitCatalogue?.count||0)+' validés</span></div><p class="mut small">'+esc(S.pitCatalogue?.status||'')+' · Les candidats locaux ne sont jamais publiés automatiquement.</p>'+(rows.some(x=>x.reviewed&&!x.validated)?'<button class="btn s" type="button" data-pit-review="exportAll">Copier toutes les validations locales</button>':'')+'</section>'+
+    '<section class="card stack"><div class="row"><b class="t">Catalogue commun</b><span>'+Number(S.pitCatalogue?.count||0)+' validés</span></div><p class="mut small">'+esc(S.pitCatalogue?.status||'')+' · Publication après confirmation manuelle par un administrateur.</p>'+(rows.some(x=>x.reviewed&&!x.validated)?'<button class="btn s" type="button" data-pit-review="exportAll">Copier toutes les validations locales</button>':'')+'</section>'+
     '<h2>Configurations observées</h2>'+(progress?(items||'<section class="card mut">Aucun tracé cartographié. Entre en piste avec LMU pour commencer.</section>'):'<section class="card mut">Chargement des compteurs…</section>')+
     '<details class="card"><summary>Inventaire de référence · '+refs.length+' configurations</summary><div class="stack" style="margin-top:12px">'+inventory+'</div><p class="mut small">Inventaire historique : appellations et nouveaux DLC à confirmer. Aucune association ou validation supposée.</p></details></div>';
 }
@@ -1358,7 +1362,13 @@ document.addEventListener('click', async (e) => {
   if(d.pitReview){
     const action=d.pitReview,x=S.pitProgress?.layouts?.find(row=>row.fingerprint===d.key),r=UI.pitReview;
     if(action==='exportAll'){await act({do:'pitReviewExport'});return;}
-    if(!x||x.validated)return;
+    if(!x||x.validated||UI.pitPublishBusy)return;
+    if(action==='publish'){
+      const origin=S.site?.origin;if(!origin)return;
+      UI.pitPublishBusy=x.fingerprint;render();
+      await act({do:'pitReviewPublish',key:x.fingerprint,origin});
+      UI.pitPublishBusy=null;render();requestRefresh();return;
+    }
     if(action==='adjust'||action==='resetAdjust'||action==='setAdjust'){
       if(UI.pitAdjustmentBusy||UI.offline)return;
       let entry=Number(x.entryAdjustment)||0,exit=Number(x.exitAdjustment)||0;
@@ -1389,7 +1399,10 @@ document.addEventListener('click', async (e) => {
     if(action==='export'){await act({do:'pitReviewExport',key:x.fingerprint});return;}
     if(r?.key!==x.fingerprint||r.at!==x.at)return;
     if(action==='approve'&&r.mode==='approve'&&r.checks.every(Boolean)){
-      const answer=await act({do:'pitReviewApprove',key:x.fingerprint,at:r.at,checks:r.checks.slice()});if(answer.ok){UI.pitReview=null;render();}return;
+      const origin=S.site?.origin;if(!origin)return;
+      UI.pitPublishBusy=x.fingerprint;render();
+      await act({do:'pitReviewApprove',key:x.fingerprint,at:r.at,checks:r.checks.slice(),origin});
+      UI.pitPublishBusy=null;UI.pitReview=null;render();requestRefresh();return;
     }
     if(action==='confirmReject'&&r.mode==='reject'){
       const answer=await act({do:'pitReviewReject',key:x.fingerprint,at:r.at,confirm:true});if(answer.ok){UI.pitReview=null;render();}return;

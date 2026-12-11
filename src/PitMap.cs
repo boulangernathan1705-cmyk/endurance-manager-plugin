@@ -572,6 +572,7 @@ namespace EnduranceManager.SimHub
                         validated = PitCatalog.Get((string)p["track"], (double?)p["length"] ?? 0) != null,
                         rawEntries = (p["entries"] as JArray)?.Count ?? 0, rawExits = (p["exits"] as JArray)?.Count ?? 0,
                         reviewed = ReviewMatches(p), reviewedAt = ReviewMatches(p) ? (string)p["review"]["at"] : null,
+                        publications = ReviewMatches(p) ? p["review"]["publications"] : null,
                         entryAdjustment = Adjustment(p, "entry"), exitAdjustment = Adjustment(p, "exit"),
                         candidate = p["candidate"], at = (string)p["at"]
                     }).OrderBy(p => p.track).ThenBy(p => p.length).ToArray();
@@ -708,6 +709,23 @@ namespace EnduranceManager.SimHub
                 Interlocked.Increment(ref adjustmentVersion);
                 message = "Candidat archivé. Collecte réouverte pour cette configuration uniquement.";
                 return true;
+            }
+        }
+        internal static bool RecordPublication(string fingerprint, JObject geometry, string origin, long revision, out string message)
+        {
+            lock(FileGate)
+            {
+                FlushPending(FilePath);
+                if(Pending.ContainsKey(FilePath)){message="Sauvegarde locale en attente.";return false;}
+                var all=(JObject)AllProgress(FilePath).DeepClone();
+                var p=all[fingerprint] as JObject;
+                if(!ReviewMatches(p)||!JToken.DeepEquals(p["review"]["geometry"],geometry))
+                {message="La géométrie locale a changé pendant la publication.";return false;}
+                var review=(JObject)p["review"];
+                var receipts=review["publications"] as JObject ?? new JObject();
+                receipts[origin]=new JObject {["revision"]=revision,["at"]=DateTime.UtcNow.ToString("o")};
+                review["publications"]=receipts;
+                return PersistReview(all,out message);
             }
         }
         internal static JArray ReviewedGeometries(string fingerprint = null)

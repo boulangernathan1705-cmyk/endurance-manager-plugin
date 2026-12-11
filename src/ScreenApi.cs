@@ -368,9 +368,16 @@ namespace EnduranceManager.SimHub
                             checks.Any(v => v.Type != JTokenType.Boolean || !(bool)v))
                             return new {ok=false,message="Confirme les deux bretelles avant de valider."};
                         if (plugin.GameState == "track") return new {ok=false,message="Reviens au garage avant de valider."};
+                        var destination = (string)a["origin"];
+                        if (plugin.Link == null || destination != plugin.Link.Origin)
+                            return new {ok=false,message="Relie le plugin au site administrateur choisi avant de publier."};
                         bool ok = PitSpatialRoute.Approve((string)a["key"], (string)a["at"], out string message);
-                        return new {ok,message};
+                        if (!ok) return new {ok,message};
+                        return PublishPitReview((string)a["key"],destination);
                     }
+                    case "pitReviewPublish":
+                        if (plugin.GameState == "track") return new {ok=false,message="Reviens au garage avant de publier."};
+                        return PublishPitReview((string)a["key"],(string)a["origin"]);
                     case "pitReviewReject":
                     {
                         if ((bool?)a["confirm"] != true || plugin.GameState != "closed")
@@ -471,6 +478,29 @@ namespace EnduranceManager.SimHub
             return opened ? Ok() : new { ok = false, message = "Ouvre Dash Studio dans le menu de SimHub. Raccourci indisponible sur cette version." };
         }
 
+#if EM_DEV
+        object PublishPitReview(string fingerprint,string origin)
+        {
+            var link=plugin.Link;
+            if(string.IsNullOrEmpty(fingerprint)||link==null||link.Origin!=origin)
+                return new {ok=false,message="Validation locale conservée. Relie le plugin au site administrateur choisi."};
+            var rows=PitSpatialRoute.ReviewedGeometries(fingerprint);
+            if(rows.Count!=1||!(rows[0] is JObject geometry))
+                return new {ok=false,message="Aucune géométrie locale validée à publier."};
+            try
+            {
+                long revision=PitCatalogSync.Publish(link,geometry);
+                bool saved=PitSpatialRoute.RecordPublication(fingerprint,geometry,origin,revision,out _);
+                return new {ok=true,published=true,revision,origin,message="Publié sur "+new Uri(origin).Host+" · révision "+revision+". "+(saved?"":"Confirmation locale non enregistrée. ")+"Catalogue actif au prochain démarrage de SimHub (production)."};
+            }
+            catch(Exception e)
+            {
+                // No token, response body or transport exception is ever exposed.
+                string detail=e is InvalidOperationException?e.Message:"Le site n’a pas confirmé la publication. Tu peux réessayer sans doublon.";
+                return new {ok=false,message="Validation locale conservée. "+detail};
+            }
+        }
+#endif
         static object Ok(string message = null) => new { ok = true, message };
 
         // The Stream Deck profile's fingerprint, read again only after an export (a file hash, not at each reading).

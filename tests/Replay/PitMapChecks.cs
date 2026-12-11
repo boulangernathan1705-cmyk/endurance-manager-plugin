@@ -180,6 +180,10 @@ namespace EnduranceManager.SimHub.Replay
                 ok &= (double)exported["entry"]==original.entry && (double)exported["span"]==original.span &&
                     (double)exported["slipIn"]==original.slipIn+100 && (double)exported["slipOut"]==original.slipOut+120;
                 ok &= PitSpatialRoute.ReviewedGeometries(fingerprint).Count==1 && PitCatalog.Get("Autre",1001)==null;
+                ok &= PitSpatialRoute.RecordPublication(fingerprint,(JObject)exported,"https://dev.endurance-manager.app",2,out _);
+                var published=JObject.FromObject(PitSpatialRoute.Progress)["layouts"].Single(x=>(string)x["fingerprint"]==fingerprint);
+                ok &= (long)published["publications"]["https://dev.endurance-manager.app"]["revision"]==2;
+                ok &= published["publications"]["https://endurance-manager.app"]==null;
                 var disk=JObject.Parse(System.IO.File.ReadAllText(PitSpatialRoute.FilePath));
                 ok &= (string)disk[fingerprint]["review"]["geometry"]["revision"]==fingerprint;
                 ok &= (bool)JObject.FromObject(PitSpatialRoute.Progress)["layouts"].Single(x=>(string)x["fingerprint"]==fingerprint)["reviewed"];
