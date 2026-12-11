@@ -106,7 +106,8 @@ namespace EnduranceManager.SimHub
 
         // ----- The map -----
         string key;
-        Segment[] road, lane, nearRoad;
+        Segment[] road, lane, nearRoad, displayLane, displayRoad;
+        double displayMinX, displayMaxX, displayMinZ, displayMaxZ;
         double perimeter, scale, start, end, roadSplit, roadJoin, minX, maxX, minZ, maxZ, calMinX, calMaxX, calMinZ, calMaxZ;
         // ----- Placed on the lap -----
         readonly List<double>[] offsets = { new List<double>(), new List<double>(), new List<double>(), new List<double>() };
@@ -248,8 +249,12 @@ namespace EnduranceManager.SimHub
             double perimeter = road.Sum(s => s.Length);
             // The map's track and the game's lap must be the same loop (5 % at most).
             if (!(Math.Abs(perimeter - length) <= length * .05)) { Why = "carte de " + Math.Round(perimeter) + " m pour un tour de " + Math.Round(length) + " m"; return null; }
-            // Keep enough mapped line for a manual extension (lap/line scale may be as low as 0.5).
-            var local = lane.Where(s => s.Start + s.Length >= start - 65 && s.Start <= end + 65).ToArray();
+            var local = lane.Where(s => s.Start + s.Length >= start - 20 && s.Start <= end + 20).ToArray();
+            // The expanded display corridor is separate: the original learning/calibration geometry is unchanged.
+            var extended = lane.Where(s => s.Start + s.Length >= start - 65 && s.Start <= end + 65).ToArray();
+            double exMinX = extended.Min(s => Math.Min(s.A.X, s.B.X)) - 14, exMaxX = extended.Max(s => Math.Max(s.A.X, s.B.X)) + 14;
+            double exMinZ = extended.Min(s => Math.Min(s.A.Z, s.B.Z)) - 14, exMaxZ = extended.Max(s => Math.Max(s.A.Z, s.B.Z)) + 14;
+            var extendedRoad = road.Where(s => Math.Max(s.A.X, s.B.X) >= exMinX - 15 && Math.Min(s.A.X, s.B.X) <= exMaxX + 15 && Math.Max(s.A.Z, s.B.Z) >= exMinZ - 15 && Math.Min(s.A.Z, s.B.Z) <= exMaxZ + 15).ToArray();
             Point At(double along) { var s = lane.First(x => x.Start + x.Length >= along); double f = (along - s.Start) / s.Length; return new Point(s.A.X + f * (s.B.X - s.A.X), s.A.Y + f * (s.B.Y - s.A.Y), s.A.Z + f * (s.B.Z - s.A.Z)); }
             Nearest(road, At(start), out double roadSplit); Nearest(road, At(end), out double roadJoin);
             double minX = local.Min(s => Math.Min(s.A.X, s.B.X)) - 14, maxX = local.Max(s => Math.Max(s.A.X, s.B.X)) + 14;
@@ -264,6 +269,8 @@ namespace EnduranceManager.SimHub
                 key = PitFingerprint.Create(map, length),
                 road = calibration, lane = local, nearRoad = near, perimeter = perimeter, scale = length / perimeter, start = start, end = end, roadSplit = roadSplit, roadJoin = roadJoin,
                 minX = minX, maxX = maxX, minZ = minZ, maxZ = maxZ,
+                displayLane = extended, displayRoad = extendedRoad.Length > 0 ? extendedRoad : near,
+                displayMinX = exMinX, displayMaxX = exMaxX, displayMinZ = exMinZ, displayMaxZ = exMaxZ,
                 calMinX = calibration.Min(s => Math.Min(s.A.X, s.B.X)) - 10, calMaxX = calibration.Max(s => Math.Max(s.A.X, s.B.X)) + 10,
                 calMinZ = calibration.Min(s => Math.Min(s.A.Z, s.B.Z)) - 10, calMaxZ = calibration.Max(s => Math.Max(s.A.Z, s.B.Z)) + 10
             };
@@ -442,15 +449,15 @@ namespace EnduranceManager.SimHub
             var g = DisplayResult;
             if (g == null || g == Result || split == null || join == null) return drawn;
             // Do not assign a car on the main road to the pit path merely because of a longitudinal offset.
-            if (!Finite(p.X) || !Finite(p.Y) || !Finite(p.Z) || p.X < minX || p.X > maxX || p.Z < minZ || p.Z > maxZ) return drawn;
-            double distance = Nearest(lane, p, out along);
+            if (!Finite(p.X) || !Finite(p.Y) || !Finite(p.Z) || p.X < displayMinX || p.X > displayMaxX || p.Z < displayMinZ || p.Z > displayMaxZ) return drawn;
+            double distance = Nearest(displayLane, p, out along);
             if (distance > 144) return drawn;
             double projected = LapAt(along);
             double off = Mod(projected - g.entry + g.slipIn, length) - g.slipIn;
             if (off > g.span + g.slipOut) { display = raw; return false; }
             bool extendsEntry = entryAdjustment < 0 && off < 0;
             bool extendsExit = exitAdjustment > 0 && off > g.span;
-            double roadDistance = Nearest(nearRoad, p, out _);
+            double roadDistance = Nearest(displayRoad, p, out _);
             bool nearerBranch = roadDistance > .25 && roadDistance > distance + .01;
             if (drawn || inPits || (extendsEntry || extendsExit) && nearerBranch)
             { display = projected; return true; }
@@ -529,7 +536,17 @@ namespace EnduranceManager.SimHub
         static JObject AllProgress(string path)
         {
             if (cachedProgress != null && cachedPath == path) return cachedProgress;
-            JObject Read(string file) { try { return File.Exists(file) ? JObject.Parse(File.ReadAllText(file)) : null; } catch { return null; } }
+            JObject Read(string file)
+            {
+                try
+                {
+                    if (!File.Exists(file)) return null;
+                    using (var stream = File.OpenText(file))
+                    using (var reader = new JsonTextReader(stream) { DateParseHandling = DateParseHandling.None })
+                        return JObject.Load(reader);
+                }
+                catch { return null; }
+            }
             cachedPath = path;
             return cachedProgress = Read(path) ?? Read(path + ".bak") ?? new JObject();
         }

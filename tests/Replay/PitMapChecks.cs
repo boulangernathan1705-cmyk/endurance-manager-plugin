@@ -153,7 +153,8 @@ namespace EnduranceManager.SimHub.Replay
                 var original = other.Result;
                 var beforeAdjust=JObject.Parse(System.IO.File.ReadAllText(PitSpatialRoute.FilePath))[fingerprint];
                 ok &= !PitSpatialRoute.AdjustSlips(fingerprint,at,31,0,out _);
-                ok &= PitSpatialRoute.AdjustSlips(fingerprint,at,-5,3,out _);
+                if (!PitSpatialRoute.AdjustSlips(fingerprint,at,-5,3,out string adjustError))
+                { Console.WriteLine("  Ajustement refusé : " + adjustError); return false; }
                 var adjusted=other.DisplayResult;
                 ok &= adjusted.entry==original.entry && adjusted.span==original.span &&
                     adjusted.slipIn==original.slipIn+5 && adjusted.slipOut==original.slipOut+3;
@@ -161,9 +162,14 @@ namespace EnduranceManager.SimHub.Replay
                 ok &= JToken.DeepEquals(beforeAdjust["entries"],afterAdjust["entries"]) &&
                     JToken.DeepEquals(beforeAdjust["exits"],afterAdjust["exits"]) &&
                     JToken.DeepEquals(beforeAdjust["candidate"],afterAdjust["candidate"]);
-                at=(string)afterAdjust["at"];
-                ok &= PitSpatialRoute.Approve(fingerprint,at,out _);
-                var exported=PitSpatialRoute.ReviewedGeometries(fingerprint).Single();
+                // Use the exact API revision token, as the real screen does. JObject.Parse may
+                // convert ISO strings to Date tokens and reformat them when cast back to string.
+                at=(string)JObject.FromObject(PitSpatialRoute.Progress)["layouts"].Single(x=>(string)x["fingerprint"]==fingerprint)["at"];
+                if (!PitSpatialRoute.Approve(fingerprint,at,out string approvalError))
+                { Console.WriteLine("  Validation refusée : " + approvalError); return false; }
+                var exportedRows=PitSpatialRoute.ReviewedGeometries(fingerprint);
+                if (exportedRows.Count!=1) { Console.WriteLine("  Export : une géométrie attendue."); return false; }
+                var exported=exportedRows[0];
                 ok &= (double)exported["entry"]==original.entry && (double)exported["span"]==original.span &&
                     (double)exported["slipIn"]==original.slipIn+5 && (double)exported["slipOut"]==original.slipOut+3;
                 ok &= PitSpatialRoute.ReviewedGeometries(fingerprint).Count==1 && PitCatalog.Get("Autre",1001)==null;
