@@ -152,16 +152,17 @@ namespace EnduranceManager.SimHub.Replay
                 ok &= !PitSpatialRoute.Approve(fingerprint,"stale",out _);
                 var original = other.Result;
                 var beforeAdjust=JObject.Parse(System.IO.File.ReadAllText(PitSpatialRoute.FilePath))[fingerprint];
-                ok &= !PitSpatialRoute.AdjustSlips(fingerprint,at,31,0,out _);
+                // The only restriction is valid geometry, not an arbitrary +/-30 m ceiling.
+                ok &= !PitSpatialRoute.AdjustSlips(fingerprint,at,int.MaxValue,0,out _);
                 // Reproduce the actual browser POST body, including a timestamp string.
-                var wire=SafeFile.ParseObject(new JObject {["do"]="pitReviewAdjust",["key"]=fingerprint,["at"]=at,["entry"]=-5,["exit"]=3}.ToString());
+                var wire=SafeFile.ParseObject(new JObject {["do"]="pitReviewAdjust",["key"]=fingerprint,["at"]=at,["entry"]=-100,["exit"]=120}.ToString());
                 ok &= wire["at"].Type==JTokenType.String && (string)wire["at"]==at;
                 if (!PitSpatialRoute.AdjustSlips((string)wire["key"],(string)wire["at"],(int)wire["entry"],(int)wire["exit"],out string adjustError,out string newAt))
                 { Console.WriteLine("  Ajustement refusé : " + adjustError); return false; }
                 ok &= !string.IsNullOrEmpty(newAt) && newAt!=at;
                 var adjusted=other.DisplayResult;
                 ok &= adjusted.entry==original.entry && adjusted.span==original.span &&
-                    adjusted.slipIn==original.slipIn+5 && adjusted.slipOut==original.slipOut+3;
+                    adjusted.slipIn==original.slipIn+100 && adjusted.slipOut==original.slipOut+120;
                 var afterAdjust=JObject.Parse(System.IO.File.ReadAllText(PitSpatialRoute.FilePath))[fingerprint];
                 ok &= JToken.DeepEquals(beforeAdjust["entries"],afterAdjust["entries"]) &&
                     JToken.DeepEquals(beforeAdjust["exits"],afterAdjust["exits"]) &&
@@ -177,7 +178,7 @@ namespace EnduranceManager.SimHub.Replay
                 if (exportedRows.Count!=1) { Console.WriteLine("  Export : une géométrie attendue."); return false; }
                 var exported=exportedRows[0];
                 ok &= (double)exported["entry"]==original.entry && (double)exported["span"]==original.span &&
-                    (double)exported["slipIn"]==original.slipIn+5 && (double)exported["slipOut"]==original.slipOut+3;
+                    (double)exported["slipIn"]==original.slipIn+100 && (double)exported["slipOut"]==original.slipOut+120;
                 ok &= PitSpatialRoute.ReviewedGeometries(fingerprint).Count==1 && PitCatalog.Get("Autre",1001)==null;
                 var disk=JObject.Parse(System.IO.File.ReadAllText(PitSpatialRoute.FilePath));
                 ok &= (string)disk[fingerprint]["review"]["geometry"]["revision"]==fingerprint;

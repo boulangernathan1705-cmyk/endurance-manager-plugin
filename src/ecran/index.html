@@ -878,9 +878,10 @@ function pitSwitch(){
 const PIT_REVIEW_POINTS=['Entrée de la bretelle','Jonction avec la piste'];
 function pitAdjustmentControls(x){
   const key=esc(x.fingerprint), fmt=v=>(v>0?'+':'')+v+' m', busy=UI.pitAdjustmentBusy===x.fingerprint;
-  const step=(direction,delta,value)=>'<button type="button" class="btn s" aria-label="'+(delta<0?'Avancer':'Retarder')+' la bretelle '+(direction==='entry'?'d’entrée':'de sortie')+' de 1 m" data-pit-review="adjust" data-key="'+key+'" data-direction="'+direction+'" data-delta="'+delta+'" '+(busy||Math.abs(value+delta)>30?'disabled':'')+'>'+(delta<0?'−':'+')+'1 m</button>';
-  const line=(name,direction,value)=>'<div class="row"><span class="t">'+name+'</span>'+step(direction,-1,value)+'<b style="min-width:55px;text-align:center">'+fmt(value)+'</b>'+step(direction,1,value)+'</div>';
-  return '<div class="stack" style="gap:6px"><b>Ajustement des bretelles</b><p class="mut small">− : plus tôt · + : plus tard · pas de 1 m. Application au mur à la prochaine trame. Les bornes du limiteur sont fixes.</p>'+
+  const step=(direction,delta)=>'<button type="button" class="btn s" aria-label="'+(delta<0?'Avancer':'Retarder')+' la bretelle '+(direction==='entry'?'d’entrée':'de sortie')+' de 1 m" data-pit-review="adjust" data-key="'+key+'" data-direction="'+direction+'" data-delta="'+delta+'" '+(busy?'disabled':'')+'>'+(delta<0?'−':'+')+'1 m</button>';
+  const line=(name,direction,value)=>'<div class="row" style="flex-wrap:wrap" data-pit-adjust-row><span class="t">'+name+'</span>'+step(direction,-1)+'<b style="min-width:55px;text-align:center">'+fmt(value)+'</b>'+step(direction,1)+
+    '<input type="number" step="1" style="width:92px" aria-label="Correction '+name.toLowerCase()+' en mètres" data-pit-adjust-input="'+direction+'" value="'+value+'" '+(busy?'disabled':'')+'><button type="button" class="btn s" data-pit-review="setAdjust" data-key="'+key+'" data-direction="'+direction+'" '+(busy?'disabled':'')+'>Appliquer</button></div>';
+  return '<div class="stack" style="gap:6px"><b>Ajustement des bretelles</b><p class="mut small">− : plus tôt · + : plus tard. Saisis directement les mètres souhaités ou utilise les boutons de 1 m. Pas de plafond fixe ; les bornes du limiteur restent fixes.</p>'+
     line('Entrée','entry',Number(x.entryAdjustment)||0)+line('Sortie','exit',Number(x.exitAdjustment)||0)+
     '<div class="btns"><button type="button" class="btn s" data-pit-review="resetAdjust" data-key="'+key+'" '+(busy||!x.entryAdjustment&&!x.exitAdjustment?'disabled':'')+'>Remettre à 0 m</button></div></div>';
 }
@@ -1358,10 +1359,16 @@ document.addEventListener('click', async (e) => {
     const action=d.pitReview,x=S.pitProgress?.layouts?.find(row=>row.fingerprint===d.key),r=UI.pitReview;
     if(action==='exportAll'){await act({do:'pitReviewExport'});return;}
     if(!x||x.validated)return;
-    if(action==='adjust'||action==='resetAdjust'){
+    if(action==='adjust'||action==='resetAdjust'||action==='setAdjust'){
       if(UI.pitAdjustmentBusy||UI.offline)return;
       let entry=Number(x.entryAdjustment)||0,exit=Number(x.exitAdjustment)||0;
-      if(action==='resetAdjust'){entry=0;exit=0;}else if(d.direction==='entry')entry+=Number(d.delta);else if(d.direction==='exit')exit+=Number(d.delta);else return;
+      if(action==='resetAdjust'){entry=0;exit=0;}
+      else if(action==='setAdjust'){
+        const input=t.closest('[data-pit-adjust-row]')?.querySelector('[data-pit-adjust-input]');
+        const value=input?.valueAsNumber;
+        if(!Number.isSafeInteger(value)){toast('Saisis une correction en mètres entiers.',true);return;}
+        if(d.direction==='entry')entry=value;else if(d.direction==='exit')exit=value;else return;
+      }else if(d.direction==='entry')entry+=Number(d.delta);else if(d.direction==='exit')exit+=Number(d.delta);else return;
       UI.pitAdjustmentBusy=x.fingerprint;render();
       const answer=await act({do:'pitReviewAdjust',key:x.fingerprint,at:x.at,entry,exit});
       UI.pitAdjustmentBusy=null;

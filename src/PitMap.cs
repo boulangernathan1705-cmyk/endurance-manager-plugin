@@ -121,7 +121,6 @@ namespace EnduranceManager.SimHub
         readonly Dictionary<int, Last> last = new Dictionary<int, Last>();
         readonly Dictionary<int, double> lastEntry = new Dictionary<int, double>(), lastExit = new Dictionary<int, double>();
         public Geometry Result { get; private set; }
-        public const int MaxSlipAdjustment = 30;
         static int adjustmentVersion;
         int seenAdjustmentVersion = -1, entryAdjustment, exitAdjustment;
         Geometry displaySource, displayGeometry;
@@ -250,8 +249,9 @@ namespace EnduranceManager.SimHub
             // The map's track and the game's lap must be the same loop (5 % at most).
             if (!(Math.Abs(perimeter - length) <= length * .05)) { Why = "carte de " + Math.Round(perimeter) + " m pour un tour de " + Math.Round(length) + " m"; return null; }
             var local = lane.Where(s => s.Start + s.Length >= start - 20 && s.Start <= end + 20).ToArray();
-            // The expanded display corridor is separate: the original learning/calibration geometry is unchanged.
-            var extended = lane.Where(s => s.Start + s.Length >= start - 65 && s.Start <= end + 65).ToArray();
+            // Manual offsets are not capped at a fixed distance. Keep the entire mapped pit line for
+            // display only; the original learning/calibration corridor remains unchanged.
+            var extended = lane;
             double exMinX = extended.Min(s => Math.Min(s.A.X, s.B.X)) - 14, exMaxX = extended.Max(s => Math.Max(s.A.X, s.B.X)) + 14;
             double exMinZ = extended.Min(s => Math.Min(s.A.Z, s.B.Z)) - 14, exMaxZ = extended.Max(s => Math.Max(s.A.Z, s.B.Z)) + 14;
             var extendedRoad = road.Where(s => Math.Max(s.A.X, s.B.X) >= exMinX - 15 && Math.Min(s.A.X, s.B.X) <= exMaxX + 15 && Math.Max(s.A.Z, s.B.Z) >= exMinZ - 15 && Math.Min(s.A.Z, s.B.Z) <= exMaxZ + 15).ToArray();
@@ -448,6 +448,14 @@ namespace EnduranceManager.SimHub
         {
             var g = DisplayResult;
             if (g == null || g == Result || split == null || join == null) return drawn;
+            // Keep the original projection for cars already on the mapped pit line.
+            if (drawn)
+            {
+                double offset = Mod(display - g.entry + g.slipIn, length) - g.slipIn;
+                if (offset <= g.span + g.slipOut) return true;
+                display = raw; return false;
+            }
+            if (entryAdjustment >= 0 && exitAdjustment <= 0) return false;
             // Do not assign a car on the main road to the pit path merely because of a longitudinal offset.
             if (!Finite(p.X) || !Finite(p.Y) || !Finite(p.Z) || p.X < displayMinX || p.X > displayMaxX || p.Z < displayMinZ || p.Z > displayMaxZ) return drawn;
             double distance = Nearest(displayLane, p, out along);
@@ -577,16 +585,15 @@ namespace EnduranceManager.SimHub
         {
             var token = (p?["adjustments"] as JObject)?[direction];
             if (token?.Type != JTokenType.Integer) return 0;
-            long value = (long)token;
-            return value >= -MaxSlipAdjustment && value <= MaxSlipAdjustment ? (int)value : 0;
+            return int.TryParse(token.ToString(Formatting.None), NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) ? value : 0;
         }
         static void ReadAdjustments(JObject p, out int entry, out int exit)
         { entry = Adjustment(p, "entry"); exit = Adjustment(p, "exit"); }
         static bool ValidAdjustment(double length, double span, double slipIn, double slipOut, int entry, int exit)
         {
             double a = slipIn - entry, b = slipOut + exit;
-            return entry >= -MaxSlipAdjustment && entry <= MaxSlipAdjustment && exit >= -MaxSlipAdjustment && exit <= MaxSlipAdjustment &&
-                Finite(a) && Finite(b) && a > 0 && b > 0 && span + a + b < length / 2;
+            // Only the existing catalogue geometry contract applies; no fixed offset limit.
+            return Finite(a) && Finite(b) && a > 0 && b > 0 && span + a + b < length / 2;
         }
         static JObject ReviewGeometry(JObject p)
         {
@@ -653,7 +660,7 @@ namespace EnduranceManager.SimHub
                 if (ReviewGeometry(p) == null || !(p["candidate"] is JObject c))
                 { message = "La collecte concordante 10/10 est requise."; return false; }
                 if (!ValidAdjustment((double)p["length"], (double)c["span"], (double)c["slipIn"], (double)c["slipOut"], entry, exit))
-                { message = "Correction hors limites : les bretelles doivent rester avant/après les bornes du limiteur."; return false; }
+                { message = "Géométrie incohérente : les bretelles doivent rester avant/après les bornes du limiteur et l’ensemble des stands doit couvrir moins d’un demi-tour."; return false; }
                 ReadAdjustments(p, out int oldEntry, out int oldExit);
                 if (entry == oldEntry && exit == oldExit) { revision = (string)p["at"]; message = "Aucun changement."; return true; }
                 p["adjustments"] = new JObject { ["entry"] = entry, ["exit"] = exit };

@@ -359,6 +359,12 @@ try {
  await minus.click();await page.waitForFunction(()=>document.querySelector('[data-pit-review="adjust"][data-direction="entry"][data-delta="-1"]')?.nextElementSibling?.textContent==='-2 m');
  await plusExit.click();await page.waitForFunction(()=>document.querySelector('[data-pit-review="adjust"][data-direction="exit"][data-delta="-1"]')?.nextElementSibling?.textContent==='+1 m');
  check(current.pitProgress.layouts[0].entryAdjustment===-2&&current.pitProgress.layouts[0].exitAdjustment===1,'collecte : clics successifs et deux corrections indépendantes');
+ await page.locator('[data-pit-adjust-input="entry"]').fill('-250');await page.locator('[data-pit-review="setAdjust"][data-direction="entry"]').click();
+ await page.waitForFunction(()=>document.querySelector('[data-pit-review="adjust"][data-direction="entry"][data-delta="-1"]')?.nextElementSibling?.textContent==='-250 m');
+ await minus.click();await page.waitForFunction(()=>document.querySelector('[data-pit-review="adjust"][data-direction="entry"][data-delta="-1"]')?.nextElementSibling?.textContent==='-251 m');
+ await page.locator('[data-pit-adjust-input="exit"]').fill('300');await page.locator('[data-pit-review="setAdjust"][data-direction="exit"]').click();
+ await page.waitForFunction(()=>document.querySelector('[data-pit-review="adjust"][data-direction="exit"][data-delta="-1"]')?.nextElementSibling?.textContent==='+300 m');
+ check(current.pitProgress.layouts[0].entryAdjustment===-251&&current.pitProgress.layouts[0].exitAdjustment===300,'collecte : saisie directe de plusieurs centaines de mètres et pas de plafond fixe');
  await page.locator('[data-pit-review="resetAdjust"]').click();await page.waitForFunction(()=>document.querySelector('[data-pit-review="adjust"][data-direction="entry"][data-delta="-1"]')?.nextElementSibling?.textContent==='0 m'&&document.querySelector('[data-pit-review="adjust"][data-direction="exit"][data-delta="-1"]')?.nextElementSibling?.textContent==='0 m');
  check(current.pitProgress.layouts[0].entryAdjustment===0&&current.pitProgress.layouts[0].exitAdjustment===0,'collecte : remise à zéro confirmée');
   await page.goto(at('diagnostic'));await page.waitForSelector('[data-go="benchmark"]');

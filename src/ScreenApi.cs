@@ -356,11 +356,11 @@ namespace EnduranceManager.SimHub
                     case "pitReviewAdjust":
                     {
                         if (a["entry"]?.Type != JTokenType.Integer || a["exit"]?.Type != JTokenType.Integer ||
-                            (long)a["entry"] < -PitSpatialRoute.MaxSlipAdjustment || (long)a["entry"] > PitSpatialRoute.MaxSlipAdjustment ||
-                            (long)a["exit"] < -PitSpatialRoute.MaxSlipAdjustment || (long)a["exit"] > PitSpatialRoute.MaxSlipAdjustment)
-                            return new {ok=false,message="Corrections entières de -30 à +30 m requises."};
-                        bool ok = PitSpatialRoute.AdjustSlips((string)a["key"], (string)a["at"], (int)a["entry"], (int)a["exit"], out string message, out string revision);
-                        return new {ok,message,at=revision,entryAdjustment=(int)a["entry"],exitAdjustment=(int)a["exit"]};
+                            !int.TryParse(a["entry"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int entryOffset) ||
+                            !int.TryParse(a["exit"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int exitOffset))
+                            return new {ok=false,message="Saisis des corrections en mètres entiers."};
+                        bool ok = PitSpatialRoute.AdjustSlips((string)a["key"], (string)a["at"], entryOffset, exitOffset, out string message, out string revision);
+                        return new {ok,message,at=revision,entryAdjustment=entryOffset,exitAdjustment=exitOffset};
                     }
                     case "pitReviewApprove":
                     {
