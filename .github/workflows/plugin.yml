@@ -78,6 +78,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Tester l'écran du plugin dans le navigateur
         run: NODE_PATH="$RUNNER_TEMP/outils/node_modules" node tests/ecran-navigateur.mjs --photos "$RUNNER_TEMP/ecran"
+      - name: Vérifier la géométrie du moteur de personnalisation
+        run: node tests/layout-engine.mjs
       - name: Tester les six dashs LMU en direct dans Chromium
         run: NODE_PATH="$RUNNER_TEMP/outils/node_modules" node tests/dash-lab-live.mjs
       - name: Tester le mur pilote dans Chromium

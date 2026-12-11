@@ -5,9 +5,11 @@ import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 const { chromium }=createRequire(import.meta.url)('playwright');
 const pageHtml=readFileSync(new URL('../src/ecran/dash-lab.html',import.meta.url));
+const layoutScript=readFileSync(new URL('../src/ecran/layout-engine.js',import.meta.url));
 let fixture=null, trafficFixture=null, fastOverride=null, slowRequests=0, fastRequests=0, streamFrames=0, streams=0, noStream=false, et=0;
 const fastBody=()=>JSON.stringify(fixture?{at:Date.now(),et:(et+=1/60),session:fixture.SessionCode,track:fixture.Track,car:fixture.Model,speed:fixture.Speed,gear:fixture.Gear,rpm:fixture.EngineRpm,rpmMax:fixture.EngineRpmMax,delta:fixture.DashDelta,power:fixture.Dash?.motorPower,lapTime:fixture.Dash?.lapTime,pitLimiter:false,inPits:false,...fastOverride}:null);
 const server=createServer((req,res)=>{
+ if(req.url==='/ecran/layout-engine.js'){res.setHeader('content-type','text/javascript');return res.end(layoutScript)}
  // The plugin pushes each new LMU frame on one open stream (Server-Sent Events); the fixture pushes at 60 Hz.
  if(req.url.startsWith('/ecran/dash-flux')){if(noStream){res.statusCode=404;return res.end()}streams++;res.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-store'});res.write('retry: 500\n\n');const timer=setInterval(()=>{streamFrames++;res.write('data: '+fastBody()+'\n\n')},1000/60);req.on('close',()=>clearInterval(timer));return}
  if(req.url.startsWith('/ecran/dash-fast')){fastRequests++;res.setHeader('content-type','application/json');return res.end(fastBody())}
@@ -195,6 +197,50 @@ try{
  assert.equal(await widget('gear').count(),0);assert.equal(await widget('delta').count(),0);
  fixture={...fixture,Dash:{...fixture.Dash,garage:true}};
  await page.waitForFunction(()=>!document.querySelector('[data-id="service"]'));
+ // Editor uses the same legacy storage geometry, but measures in the chosen 16:9 pixel reference.
+ const editor=await browser.newPage({viewport:{width:1440,height:900}});
+ editor.on('pageerror',e=>errors.push(String(e)));
+ await editor.goto('http://127.0.0.1:'+server.address().port+'/ecran/dash-lab.html');
+ await editor.locator('#simulation').check();await editor.locator('#car').selectOption('hyh');await editor.locator('#edit').click();
+ await editor.evaluate(()=>{
+  items=defaults().map(a=>({...a,visible:['race','weather','timing'].includes(a.id)}));
+  for(const [id,r] of [['race',{x:100,y:100,w:300,h:180}],['weather',{x:500,y:100,w:300,h:180}],['timing',{x:900,y:100,w:300,h:180}]]){
+   applyRect(items.find(a=>a.id===id),r)
+  }
+  choose(null);past=[];future=[];save();render();
+ });
+ const ew=id=>editor.locator('#stage .widget[data-id="'+id+'"]');
+ const near=(a,b)=>Math.abs(a-b)<.001;
+ const readRect=id=>editor.evaluate(id=>toRef(items.find(a=>a.id===id)),id);
+ await ew('race').click({position:{x:10,y:10}});
+ assert.equal(await ew('race').locator('.handle').count(),8);
+ await editor.keyboard.press('ArrowRight');assert.ok(near((await readRect('race')).x,101));
+ await editor.keyboard.press('Shift+ArrowDown');assert.ok(near((await readRect('race')).y,110));
+ await editor.locator('#undo').click();assert.ok(near((await readRect('race')).y,100));
+ await editor.locator('#redo').click();assert.ok(near((await readRect('race')).y,110));
+ await editor.locator('[data-key="x"]').fill('100');await editor.locator('[data-key="x"]').press('Tab');
+ assert.ok(near((await readRect('race')).x,100));
+ await editor.locator('[data-key="y"]').fill('100');await editor.locator('[data-key="y"]').press('Tab');
+ const startBox=await ew('race').boundingBox(),stageBox=await editor.locator('#stage').boundingBox(),u=stageBox.width/1920;
+ await editor.mouse.move(startBox.x+startBox.width/2,startBox.y+startBox.height/2);await editor.mouse.down();
+ await editor.mouse.move(startBox.x+startBox.width/2+94*u,startBox.y+startBox.height/2+2*u,{steps:5});
+ assert.ok(await editor.locator('#layoutGuides line').count()>0);await editor.mouse.up();
+ const snapped=await readRect('race');assert.ok(near(snapped.x,196)&&near(snapped.y,100),JSON.stringify(snapped));
+ await editor.locator('#magnet').uncheck();
+ const right=snapped.x+snapped.w;
+ const west=await ew('race').locator('[data-h="w"]').boundingBox();
+ await editor.mouse.move(west.x+west.width/2,west.y+west.height/2);await editor.mouse.down();await editor.mouse.move(west.x+west.width/2-20*u,west.y+west.height/2,{steps:4});await editor.mouse.up();
+ const resized=await readRect('race');assert.ok(near(resized.x+resized.w,right)&&Math.abs(resized.w-snapped.w-20)<=1,JSON.stringify(resized));
+ await editor.locator('[data-act="lock"]').click();const locked=await readRect('race');await editor.keyboard.press('ArrowRight');assert.deepEqual(await readRect('race'),locked);
+ await editor.locator('[data-act="lock"]').click();
+ await ew('weather').click({modifiers:['Control'],position:{x:10,y:10}});assert.equal(await editor.locator('#stage .widget.selected').count(),2);
+ await editor.locator('[data-align="top"]').click();assert.ok(near((await readRect('race')).y,(await readRect('weather')).y));
+ const saved=await readRect('race');await editor.locator('#editorZoom').selectOption('2');assert.deepEqual(await readRect('race'),saved);
+ await editor.locator('#resolution').selectOption('2560');assert.ok(near((await readRect('race')).w,saved.w*2560/1920));
+ await editor.locator('#resolution').selectOption('1920');await editor.locator('#editorZoom').selectOption('1');
+ await editor.locator('#view').click();assert.equal(await editor.locator('#layoutGuides').count(),0);
+ await editor.reload();await editor.locator('#simulation').check();await editor.locator('#car').selectOption('hyh');await editor.locator('#edit').click();assert.ok(near((await readRect('race')).x,saved.x));
+ await editor.close();
  assert.deepEqual(errors,[]);
  console.log('OK six dashs : catégories, gommes par roue, valeurs live, perte de données et simulation séparée');
 }finally{await browser.close();await new Promise(r=>server.close(r))}

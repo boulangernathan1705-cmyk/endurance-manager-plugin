@@ -5,7 +5,32 @@ body.full .stage-shell::after{content:attr(data-mode);position:absolute;top:3px;
 .em-shift-pulse{animation:emShiftPulse .55s ease-in-out infinite}
 .em-shift-limit{animation:emShiftPulse .36s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){.em-shift-pulse,.em-shift-limit{animation:none}}
-</style></head><body><header><a href="index.html#displays" style="color:var(--muted)">‹ Affichages</a><strong>ENDURANCE MANAGER</strong><span>Dash · laboratoire</span><span class="tag" id="liveTag">DEV · ATTENTE LMU</span><div style="flex:1"></div><button id="save">Enregistrer</button><button id="copy">Copier JSON</button><button id="export" class="primary">Exporter ma configuration</button><button id="import">Importer</button><input id="file" type="file" accept=".json,application/json" hidden></header><main><section class="work"><div class="tools"><button id="edit" aria-pressed="false">Éditer</button><button id="view" aria-pressed="true">Pilotage</button><label><input id="simulation" type="checkbox"> Simulation visuelle</label><label>Voiture <select id="car" disabled><option value="hyh">Hypercar hybride</option><option value="hy">Hypercar non hybride</option><option value="lmp2">LMP2</option><option value="lmp3">LMP3</option><option value="gte">GTE</option><option value="gt3">LMGT3</option><option value="inn">Innovative</option><option value="auto">Autre catégorie</option></select></label><label>Situation <select id="scenario" disabled><option value="race">Course</option><option value="practice">Essais</option><option value="traffic">Trafic</option><option value="flag">Drapeau jaune</option><option value="pit">Approche du box</option><option value="service">Ravitaillement</option><option value="damage">Dégâts / crevaison</option><option value="missing">Aileron et pneu manquants</option><option value="qual">Qualifications</option></select></label><label><input id="snap" type="checkbox" checked> Grille 10 px</label><button id="fullscreen">Plein écran</button><button id="reset">Réinitialiser</button></div><div class="stage-shell" id="shell" data-mode="DEV · ATTENTE LMU"><div class="stage" id="stage"></div></div><div class="legend"><span><i class="dot"></i>Cadre sélectionné : déplacer ou redimensionner par le coin inférieur droit.</span><span>Sélectionner un cadre contextuel dans la bibliothèque pour le régler hors situation.</span></div><div id="status" role="status"></div><p class="notice">Dash DEV : données LMU directes par défaut. Les informations indisponibles restent « — ». La simulation visuelle est une option séparée, réservée à la conception. L’export enregistre les dimensions, positions, options, visibilité et ordre des cadres ; aucune donnée de télémétrie n’est enregistrée. Échap quitte le plein écran.</p></section><aside><h2>Cadre sélectionné</h2><div id="inspector"><p>Sélectionner un cadre.</p></div><h2>Bibliothèque</h2><p>Un cadre retiré garde sa position et ses réglages.</p><div id="catalog" class="catalog"></div></aside></main><script>
+
+/* Editor only: never change the pilot rendering or the default geometry. */
+body:has(.stage.editing) .stage-shell{overflow:auto}
+.stage-space{position:relative;min-width:100%;min-height:100%}
+.stage.editing{background-size:var(--grid-unit,10px) var(--grid-unit,10px)}
+.stage.editing.no-grid{background-image:none}
+.stage.editing .widget.inactive{opacity:.23;pointer-events:none}
+.stage.editing .widget.inactive.selected{pointer-events:auto;z-index:6}
+.stage.editing .widget.selected{outline-offset:0;z-index:5}
+.stage.editing .widget.locked{cursor:not-allowed}
+.widget .handle{display:none;position:absolute;inset:auto;width:var(--handle-size,12px);height:var(--handle-size,12px);transform:translate(-50%,-50%);z-index:9;background:#d4ad60;border:1px solid #080d16;touch-action:none}
+.editing .widget.selected:not(.locked) .handle{display:block}
+.handle[data-h="nw"]{left:0;top:0;cursor:nwse-resize}.handle[data-h="n"]{left:50%;top:0;cursor:ns-resize}.handle[data-h="ne"]{left:100%;top:0;cursor:nesw-resize}
+.handle[data-h="w"]{left:0;top:50%;cursor:ew-resize}.handle[data-h="e"]{left:100%;top:50%;cursor:ew-resize}
+.handle[data-h="sw"]{left:0;top:100%;cursor:nesw-resize}.handle[data-h="s"]{left:50%;top:100%;cursor:ns-resize}.handle[data-h="se"]{left:100%;top:100%;cursor:nwse-resize}
+#layoutGuides{position:absolute;inset:0;pointer-events:none;z-index:20;width:100%;height:100%;overflow:visible}
+#layoutGuides line{stroke:#f472b6;stroke-width:1;vector-effect:non-scaling-stroke;stroke-dasharray:4 3}
+#layoutGuides text{fill:#f9a8d4;paint-order:stroke;stroke:#080d16;stroke-width:3px;stroke-linejoin:round;font:700 11px 'JetBrains Mono',monospace}
+#editorTools{display:none;flex-wrap:wrap;gap:7px;align-items:center;padding:8px 0}
+body:has(.stage.editing) #editorTools{display:flex}
+body.full #editorTools{display:none!important}
+#editorTools label{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
+#editorTools input[type=number]{width:60px;padding:4px}
+#editorTools select,#editorTools button{padding:5px 7px;font-size:12px}
+.fields input{font-variant-numeric:tabular-nums}
+</style></head><body><header><a href="index.html#displays" style="color:var(--muted)">‹ Affichages</a><strong>ENDURANCE MANAGER</strong><span>Dash · laboratoire</span><span class="tag" id="liveTag">DEV · ATTENTE LMU</span><div style="flex:1"></div><button id="save">Enregistrer</button><button id="copy">Copier JSON</button><button id="export" class="primary">Exporter ma configuration</button><button id="import">Importer</button><input id="file" type="file" accept=".json,application/json" hidden></header><main><section class="work"><div class="tools"><button id="edit" aria-pressed="false">Éditer</button><button id="view" aria-pressed="true">Pilotage</button><label><input id="simulation" type="checkbox"> Simulation visuelle</label><label>Voiture <select id="car" disabled><option value="hyh">Hypercar hybride</option><option value="hy">Hypercar non hybride</option><option value="lmp2">LMP2</option><option value="lmp3">LMP3</option><option value="gte">GTE</option><option value="gt3">LMGT3</option><option value="inn">Innovative</option><option value="auto">Autre catégorie</option></select></label><label>Situation <select id="scenario" disabled><option value="race">Course</option><option value="practice">Essais</option><option value="traffic">Trafic</option><option value="flag">Drapeau jaune</option><option value="pit">Approche du box</option><option value="service">Ravitaillement</option><option value="damage">Dégâts / crevaison</option><option value="missing">Aileron et pneu manquants</option><option value="qual">Qualifications</option></select></label><button id="fullscreen">Plein écran</button><button id="reset">Réinitialiser</button></div><div id="editorTools"><label><input id="magnet" type="checkbox" checked> Aimant</label><label><input id="guides" type="checkbox" checked> Guides</label><label><input id="gridOn" type="checkbox" checked> Grille</label><label><input id="snap" type="checkbox"> Accrocher à la grille</label><label title="Les lignes majeures peuvent être espacées au zoom réduit ; le pas numérique reste exact.">Pas <select id="gridStep"><option value="1" selected>1 px</option><option value="5">5 px</option><option value="10">10 px</option><option value="20">20 px</option></select></label><label>Espacement <input id="gap" type="number" min="0" max="100" step="1" value="4"> px</label><label>Distance aimant <input id="threshold" type="number" min="1" max="30" step="1" value="8"> px écran</label><label>Référence <select id="resolution"><option value="1280">1280 × 720</option><option value="1920" selected>1920 × 1080</option><option value="2560">2560 × 1440</option></select></label><label>Zoom <select id="editorZoom"><option value=".5">50 %</option><option value="1" selected>100 % (ajusté)</option><option value="1.5">150 %</option><option value="2">200 %</option></select></label><button id="undo" disabled>Annuler</button><button id="redo" disabled>Rétablir</button></div><div class="stage-shell" id="shell" data-mode="DEV · ATTENTE LMU"><div class="stage-space" id="stageSpace"><div class="stage" id="stage"></div></div></div><div class="legend"><span><i class="dot"></i>Cadre sélectionné : déplacer ou redimensionner par les huit poignées. Alt : aimant temporairement désactivé ; Maj : proportions / pas de 10 px ; Ctrl : multisélection.</span><span>Sélectionner un cadre contextuel dans la bibliothèque pour le régler hors situation.</span></div><div id="status" role="status"></div><p class="notice">Dash DEV : données LMU directes par défaut. Les informations indisponibles restent « — ». La simulation visuelle est une option séparée, réservée à la conception. L’export enregistre les dimensions, positions, options, visibilité et ordre des cadres ; aucune donnée de télémétrie n’est enregistrée. Échap quitte le plein écran.</p></section><aside><h2>Cadre sélectionné</h2><div id="inspector"><p>Sélectionner un cadre.</p></div><h2>Bibliothèque</h2><p>Un cadre retiré garde sa position et ses réglages.</p><div id="catalog" class="catalog"></div></aside></main><script src="/ecran/layout-engine.js"></script><script>
 'use strict';
 const C={panel:'#142135',dark:'#0b1421',line:'#34445a',gold:'#d4ad60',white:'#f3f5f8',muted:'#9daec2',cyan:'#50b8cc',green:'#28d68b',red:'#ff5964',yellow:'#f5c451',purple:'#bd72f2',blue:'#50a7d4'};
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -233,6 +258,27 @@ function rotaryFraction(id){
 // A movable, optional container is not needed for individual rotary controls.
 const ROTARY_IDS=new Set(Object.keys(rotaryKey));
 const KEY0='em-dash-lab-v3';let KEY=KEY0+'-'+carId; const stage=document.getElementById('stage'),shell=document.getElementById('shell');let scenario='race',editing=false,selected=null,scale=1,drag=null,items=[];
+const EL=globalThis.EMLayout, oldCanvas={width:1000,height:600};
+const $ed=id=>document.getElementById(id);
+let selection=new Set(),past=[],future=[],historyKey=null;
+const edRef=()=>{const width=Number($ed('resolution').value)||1920;return {width,height:width*9/16}};
+const toRef=a=>EL.convert(a,oldCanvas,edRef()),fromRef=r=>EL.convert(r,edRef(),oldCanvas);
+const applyRect=(a,r)=>Object.assign(a,fromRef(r));
+const selectedItems=()=>items.filter(a=>selection.has(a.id));
+const snapState=()=>JSON.stringify(items);
+function restoreSnapshot(raw){items=JSON.parse(raw);selection=new Set([...selection].filter(id=>items.some(a=>a.id===id)));selected=selection.has(selected)?selected:[...selection].at(-1)||null;save();render()}
+function historyButtons(){if($ed('undo')){$ed('undo').disabled=!past.length;$ed('redo').disabled=!future.length}}
+function record(before){if(before!==snapState()){past.push(before);if(past.length>100)past.shift();future=[];historyButtons()}}
+function undo(){if(drag||!past.length)return;future.push(snapState());restoreSnapshot(past.pop());historyButtons()}
+function redo(){if(drag||!future.length)return;past.push(snapState());restoreSnapshot(future.pop());historyButtons()}
+function choose(id,add=false){if(!add)selection.clear();if(id){if(add&&selection.has(id))selection.delete(id);else selection.add(id)}selected=selection.has(id)?id:[...selection].at(-1)||null}
+function transact(fn){const before=snapState();fn();record(before);save();render()}
+const handles=['nw','n','ne','w','e','sw','s','se'];
+const edSettingsKey='em.layout.editor.settings.v1';
+const edControls=['magnet','guides','gridOn','snap','gridStep','gap','threshold','resolution','editorZoom'];
+function readEditorSettings(){try{const p=JSON.parse(localStorage.getItem(edSettingsKey));if(p)for(const k of edControls){const e=$ed(k);if(e.type==='checkbox'&&typeof p[k]==='boolean')e.checked=p[k];else if(e.type!=='checkbox'&&p[k]!=null)e.value=String(p[k])}}catch{}}
+function writeEditorSettings(){try{localStorage.setItem(edSettingsKey,JSON.stringify(Object.fromEntries(edControls.map(k=>[k,$ed(k).type==='checkbox'?$ed(k).checked:$ed(k).value]))))}catch{}}
+readEditorSettings();
 function legacyLayoutFor(c){const k=CARS[c],L={};const n=k.rot.length,rw=(300-(n-1)*4)/n;k.rot.forEach((id,i)=>L[id]=[12+i*(rw+4),506,rw,84,true]);
  L.gear=[389,76,222,264,true];L.speed=[390,344,220,62,true];L.rpm=[416,409,168,37,true];L.fuel=[688,490,300,48,true];L.ve=[688,540,300,48,k.ve];
  // Same validated layout for every category: only the settings, the battery and the energy unit change.
@@ -255,7 +301,7 @@ function layoutFor(c){
 }
 const defaults=(c=carId)=>{const L=layoutFor(c);return Object.entries(defs).map(([type,d])=>{const b=L[type]||[...d.box,!d.hidden];return {id:type,type,x:b[0],y:b[1],w:b[2],h:b[3],visible:b[4],options:Object.fromEntries(Object.entries(d.options||{}).map(([k,v])=>[k,v.value]))}})};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)); const validNum=v=>typeof v==='number'&&Number.isFinite(v);let seq=0;
-function validate(raw){if(!raw||raw.schema!=='em.dash.layout'||raw.version!==1||!Array.isArray(raw.widgets)||raw.widgets.length>80)throw Error('Format EM v1 invalide.');const seen=new Set(),out=[];for(let a of raw.widgets){if(!a||!Object.hasOwn(defs,a.type)||typeof a.id!=='string'||!/^[a-zA-Z0-9_-]{1,60}$/.test(a.id)||seen.has(a.id)||![a.x,a.y,a.w,a.h].every(validNum)||typeof a.visible!=='boolean')throw Error('Cadre invalide ou dupliqué.');seen.add(a.id);if(a.type==='delta'&&a.id==='delta'&&a.x===324&&a.y===455&&a.w===352&&a.h===133)a={...a,y:480,h:68};if(a.type==='flag'&&a.id==='flag'&&a.x===324&&a.y===82&&a.w===352&&a.h===40)a={...a,y:448,h:30};if(a.type==='rear'&&a.id==='rear'&&a.x===324&&a.y===465&&a.w===352&&a.h===78)a={...a,y:552,h:36};if(a.type==='front'&&a.id==='front'&&a.x===324&&a.y===12&&a.w===352&&a.h===70)a={...a,h:60};const w=clamp(a.w,40,1000),h=clamp(a.h,24,600);out.push({id:a.id,type:a.type,x:clamp(a.x,0,1000-w),y:clamp(a.y,0,600-h),w,h,visible:a.visible,options:Object.fromEntries(Object.entries(defs[a.type].options||{}).map(([k,v])=>[k,typeof v.value==='number'?(validNum(a.options?.[k])&&a.options[k]>=0&&a.options[k]<=3600?a.options[k]:v.value):typeof a.options?.[k]==='boolean'?a.options[k]:v.value]))})}const original={gear:[393,82,214,256],speed:[394,346,212,57],rpm:[420,408,160,37],fuel:CAR().ve?[688,492,300,44]:[688,492,300,96],ve:[688,544,300,44]};
+function validate(raw){if(!raw||raw.schema!=='em.dash.layout'||raw.version!==1||!Array.isArray(raw.widgets)||raw.widgets.length>80)throw Error('Format EM v1 invalide.');const seen=new Set(),out=[];for(let a of raw.widgets){if(!a||!Object.hasOwn(defs,a.type)||typeof a.id!=='string'||!/^[a-zA-Z0-9_-]{1,60}$/.test(a.id)||seen.has(a.id)||![a.x,a.y,a.w,a.h].every(validNum)||typeof a.visible!=='boolean')throw Error('Cadre invalide ou dupliqué.');seen.add(a.id);if(a.type==='delta'&&a.id==='delta'&&a.x===324&&a.y===455&&a.w===352&&a.h===133)a={...a,y:480,h:68};if(a.type==='flag'&&a.id==='flag'&&a.x===324&&a.y===82&&a.w===352&&a.h===40)a={...a,y:448,h:30};if(a.type==='rear'&&a.id==='rear'&&a.x===324&&a.y===465&&a.w===352&&a.h===78)a={...a,y:552,h:36};if(a.type==='front'&&a.id==='front'&&a.x===324&&a.y===12&&a.w===352&&a.h===70)a={...a,h:60};const w=clamp(a.w,40,1000),h=clamp(a.h,24,600);out.push({id:a.id,type:a.type,x:clamp(a.x,0,1000-w),y:clamp(a.y,0,600-h),w,h,visible:a.visible,locked:a.locked===true,options:Object.fromEntries(Object.entries(defs[a.type].options||{}).map(([k,v])=>[k,typeof v.value==='number'?(validNum(a.options?.[k])&&a.options[k]>=0&&a.options[k]<=3600?a.options[k]:v.value):typeof a.options?.[k]==='boolean'?a.options[k]:v.value]))})}const original={gear:[393,82,214,256],speed:[394,346,212,57],rpm:[420,408,160,37],fuel:CAR().ve?[688,492,300,44]:[688,492,300,96],ve:[688,544,300,44]};
  for(const a of out){const old=original[a.type],next=legacyLayoutFor(carId)[a.type];if(a.id===a.type&&old&&next&&[a.x,a.y,a.w,a.h].every((v,i)=>v===old[i]))[a.x,a.y,a.w,a.h]=next.slice(0,4)}
  // Repair only actual overlaps among visible rotaries in the standard bottom-left strip; retain chosen controls and order.
  const row=out.filter(a=>a.visible&&ROTARY_IDS.has(a.type)&&a.x<312&&a.x+a.w<=320&&a.y>=500).sort((a,b)=>a.x-b.x);if(row.length>1&&row.length<=8&&row.some((a,i)=>i>0&&row[i-1].x+row[i-1].w>a.x+.1)){const rw=(300-(row.length-1)*4)/row.length;row.forEach((a,i)=>{a.x=12+i*(rw+4);a.y=506;a.w=rw;a.h=84})}
@@ -269,26 +315,130 @@ function validate(raw){if(!raw||raw.schema!=='em.dash.layout'||raw.version!==1||
  for(const d of defaults())if(!out.some(a=>a.type===d.type)){if(seen.has(d.id))d.id='default-'+d.id;d.visible=false;out.push(d)}return out}
 const payload=()=>({schema:'em.dash.layout',version:1,canvas:{width:1000,height:600},widgets:items});
 function notify(msg){document.getElementById('status').textContent=msg}function save(){try{localStorage.setItem(KEY,JSON.stringify(payload()));return true}catch{notify('Stockage local indisponible : exporter le JSON pour conserver les réglages.');return false}}
-function load(){KEY=KEY0+'-'+carId;try{items=validate(JSON.parse(localStorage.getItem(KEY)))}catch{items=defaults()}}load();
+function load(){KEY=KEY0+'-'+carId;if(historyKey!==KEY){past=[];future=[];historyKey=KEY;selection.clear();selected=null;historyButtons()}try{items=validate(JSON.parse(localStorage.getItem(KEY)))}catch{items=defaults()}}load();
 function overlap(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
 function flagOccupies(item){return anyYellow()&&items.some(a=>a.type==='flag'&&a.visible&&overlap(a,item))}
 function active(item){let d=defs[item.type];const yellow=localYellow();if(liveMode){if(ROTARY_IDS.has(item.type)&&!rotaryAvailable(item.type))return false;if(item.type==='front'||item.type==='rear')return !['pit','service'].includes(scenario)&&!yellow&&!flagOccupies(item)&&alerts(item.type==='rear').length>0;if(item.type==='shifts'&&(number(F('rpmMax'))===null||yellow||alerts(false).length>0))return false;if(item.type==='flag')return !['pit','service'].includes(scenario)&&anyYellow();if(item.type==='pit')return data?.Dash?.pitState!==3&&pitPhase();if(item.type==='service')return data?.Dash?.garage!==true&&data?.Dash?.pitState===3;}if(!liveMode&&item.type==='shifts'&&['flag','traffic'].includes(scenario))return false;if(d.context&&!d.context.includes(scenario))return false;if(['gear','speed','rpm','shifts','front','rear'].includes(item.type)&&['pit','service'].includes(scenario))return false;if(item.type==='delta'&&['traffic','pit','service'].includes(scenario))return false;if(item.type==='hybrid'&&(!CAR().hybrid||(liveMode&&!data?.Yellow&&!['pit','service'].includes(scenario)&&alerts(false).length>0&&items.some(a=>a.type==='front'&&a.visible&&!flagOccupies(a)&&overlap(a,item)))))return false;if(item.type==='window'&&scenario==='qual')return false;return true}
-function fit(){scale=Math.min(shell.clientWidth/CANVAS_W,shell.clientHeight/600);stage.style.transform=`scale(${scale})`;stage.style.left=(shell.clientWidth-CANVAS_W*scale)/2+'px';stage.style.top=(shell.clientHeight-600*scale)/2+'px'}
+function fit(){
+ const zoom=editing?Number($ed('editorZoom').value)||1:1;
+ const base=Math.min(shell.clientWidth/CANVAS_W,shell.clientHeight/600);
+ scale=base*zoom;
+ const sw=Math.max(shell.clientWidth,CANVAS_W*scale),sh=Math.max(shell.clientHeight,600*scale);
+ Object.assign($ed('stageSpace').style,{width:sw+'px',height:sh+'px'});
+ stage.style.transform='scale('+scale+')';stage.style.left=(sw-CANVAS_W*scale)/2+'px';stage.style.top=(sh-600*scale)/2+'px';
+ const unit=(Number($ed('gridStep').value)||1)*600/edRef().height;
+ // Fine grids are shown as major lines at low zoom, but their numerical snap step stays exact.
+ const major=unit*scale<4?Math.ceil(4/(unit*scale))*unit:unit;
+ stage.style.setProperty('--grid-unit',major+'px');stage.style.setProperty('--handle-size',12/Math.max(.15,scale)+'px');
+ stage.classList.toggle('no-grid',!$ed('gridOn').checked);
+}
 new ResizeObserver(fit).observe(shell);
 function position(el,a){Object.assign(el.style,{left:a.x*WIDE+'px',top:a.y+'px',width:a.w*WIDE+'px',height:a.h+'px'})}
-function render(){stage.classList.toggle('editing',editing);stage.replaceChildren();for(const a of items){if(!a.visible||(!active(a)&&(!editing||a.id!==selected)))continue;let d=defs[a.type],el=document.createElement('div');el.className='widget'+(a.id===selected&&editing?' selected':'')+(!active(a)?' inactive':d.context?' context-active':'');el.dataset.id=a.id;position(el,a);el._svg=d.render(a.options,a.w*WIDE,a.h);el.innerHTML=el._svg+`<span class="name">${esc(d.label)}</span><span class="handle" title="Redimensionner"></span>`;if(editing)el.addEventListener('pointerdown',e=>start(e,a,el));stage.append(el)}renderInspector();catalog();fit()}
-function start(e,a,el){if(e.button!==0)return;e.preventDefault();e.stopPropagation();selected=a.id;stage.querySelectorAll('.widget.selected').forEach(n=>n.classList.remove('selected'));el.classList.add('selected');drag={a,el,sx:e.clientX,sy:e.clientY,x:a.x,y:a.y,w:a.w,h:a.h,resize:e.target.classList.contains('handle'),pointer:e.pointerId};el.setPointerCapture(e.pointerId);renderInspector()}
-function round(v){return document.getElementById('snap').checked?Math.round(v/10)*10:Math.round(v)}
-stage.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.pointer)return;const {a,el,sx,sy,x,y,w,h,resize}=drag;let dx=(e.clientX-sx)/(scale*WIDE),dy=(e.clientY-sy)/scale;if(resize){a.w=clamp(round(w+dx),40,1000-x);a.h=clamp(round(h+dy),24,600-y);el._svg=defs[a.type].render(a.options,a.w*WIDE,a.h);el.querySelector('svg').outerHTML=el._svg}else{a.x=clamp(round(x+dx),0,1000-w);a.y=clamp(round(y+dy),0,600-h)}position(el,a)});
-function stop(e){if(!drag||e.pointerId!==drag.pointer)return;drag=null;save();render()};stage.addEventListener('pointerup',stop);stage.addEventListener('pointercancel',stop);stage.addEventListener('pointerdown',()=>{if(editing){selected=null;render()}});
-function renderInspector(){let root=document.getElementById('inspector');root.replaceChildren();let a=items.find(a=>a.id===selected);if(!a||!editing){root.innerHTML='<p>Sélectionner un cadre en mode édition.</p>';return}let d=defs[a.type];root.innerHTML=`<strong>${esc(d.label)}</strong><div class="focus-preview">${d.render(a.options,a.w*WIDE,a.h)}</div><div class="fields">${[['x','X'],['y','Y'],['w','Largeur'],['h','Hauteur']].map(([k,n])=>`<label>${n}<input type="number" data-key="${k}" value="${Math.round(a[k])}"></label>`).join('')}</div><div class="checks">${Object.entries(d.options||{}).map(([k,o])=>typeof o.value==='number'?`<label>${esc(o.label)}<input type="number" min="0" max="3600" step="0.1" data-numopt="${k}" value="${a.options[k]||''}"></label>`:`<label><input type="checkbox" data-opt="${k}" ${a.options[k]?'checked':''}>${esc(o.label)}</label>`).join('')}</div><div class="actions"><button data-act="hide">Retirer</button><button data-act="duplicate">Dupliquer</button><button data-act="up">Avancer</button><button data-act="down">Reculer</button></div>`;
-root.querySelectorAll('[data-key]').forEach(i=>i.onchange=()=>{let v=Number(i.value);if(!i.value||!Number.isFinite(v))return render();let k=i.dataset.key;a[k]=k==='x'?clamp(v,0,1000-a.w):k==='y'?clamp(v,0,600-a.h):k==='w'?clamp(v,40,1000-a.x):clamp(v,24,600-a.y);save();render()});root.querySelectorAll('[data-numopt]').forEach(i=>i.onchange=()=>{const v=Number(i.value);if(!Number.isFinite(v)||v<0||v>3600)return render();a.options[i.dataset.numopt]=v;save();render()});root.querySelectorAll('[data-opt]').forEach(i=>i.onchange=()=>{a.options[i.dataset.opt]=i.checked;save();render()});root.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{let k=b.dataset.act;if(k==='hide'){a.visible=false;selected=null}else if(k==='duplicate'){if(items.length>=80)return notify('Limite de 80 cadres.');let id;do{id=a.type+'-'+(++seq)}while(items.some(q=>q.id===id));let q={...a,id,x:clamp(a.x+20,0,1000-a.w),y:clamp(a.y+20,0,600-a.h),options:{...a.options}};items.push(q);selected=id}else{let i=items.indexOf(a),j=clamp(i+(k==='up'?1:-1),0,items.length-1);[items[i],items[j]]=[items[j],items[i]]}save();render()})}
+function updateSelection(){for(const el of stage.querySelectorAll('.widget')){el.classList.toggle('selected',editing&&selection.has(el.dataset.id));el.classList.toggle('locked',items.find(a=>a.id===el.dataset.id)?.locked===true)}renderInspector()}
+function render(){
+ stage.classList.toggle('editing',editing);stage.replaceChildren();
+ for(const a of items){
+  if(!a.visible||(!active(a)&&!editing))continue;
+  const d=defs[a.type],el=document.createElement('div');
+  el.className='widget'+(selection.has(a.id)&&editing?' selected':'')+(!active(a)?' inactive':d.context?' context-active':'')+(a.locked?' locked':'');
+  el.dataset.id=a.id;position(el,a);el._svg=d.render(a.options,a.w*WIDE,a.h);
+  el.innerHTML=el._svg+'<span class="name">'+esc(d.label)+'</span>'+handles.map(h=>'<span class="handle" data-h="'+h+'" title="Redimensionner"></span>').join('');
+  if(editing)el.addEventListener('pointerdown',e=>start(e,a,el));stage.append(el)
+ }
+ if(editing){const g=document.createElementNS('http://www.w3.org/2000/svg','svg');g.id='layoutGuides';g.setAttribute('viewBox','0 0 '+edRef().width+' '+edRef().height);stage.append(g)}
+ renderInspector();catalog();fit();historyButtons()
+}
+function drawGuides(gs){
+ const layer=$ed('layoutGuides');if(!layer)return;layer.replaceChildren();
+ if(!$ed('guides').checked)return;
+ const c=edRef();
+ for(const g of gs){
+  const n=document.createElementNS('http://www.w3.org/2000/svg','line');
+  for(const [k,v] of Object.entries(g.axis==='x'?{x1:g.value,x2:g.value,y1:0,y2:c.height}:{x1:0,x2:c.width,y1:g.value,y2:g.value}))n.setAttribute(k,v);
+  layer.append(n);
+  if(g.kind==='gap'||g.kind==='equal'||g.kind==='size'){
+   const t=document.createElementNS('http://www.w3.org/2000/svg','text');
+   t.setAttribute('x',g.axis==='x'?Math.min(c.width-100,g.value+6):12);
+   t.setAttribute('y',g.axis==='y'?Math.max(14,g.value-6):22);
+   t.textContent=g.kind==='gap'?$ed('gap').value+' px':g.kind==='equal'?'Espacement égal':'Même dimension';layer.append(t);
+  }
+ }
+}
+function refreshInspectorFields(){const a=items.find(a=>a.id===selected);if(!a)return;const r=toRef(a);for(const n of $ed('inspector').querySelectorAll('[data-key]'))n.value=Number(r[n.dataset.key].toFixed(2))}
+function start(e,a,el){
+ if(e.button!==0)return;e.preventDefault();e.stopPropagation();
+ if(e.ctrlKey||e.metaKey){choose(a.id,true);updateSelection();return}
+ if(!selection.has(a.id)){choose(a.id);updateSelection()}else{selected=a.id;updateSelection()}
+ if(a.locked)return;
+ const h=e.target.dataset.h||'',members=h?[a]:selectedItems().filter(q=>!q.locked);
+ const original=members.map(q=>({a:q,r:toRef(q)}));
+ const r=h?toRef(a):EL.union(original.map(q=>q.r));
+ drag={a,el,sx:e.clientX,sy:e.clientY,r,original,h,pointer:e.pointerId,before:snapState()};
+ el.setPointerCapture(e.pointerId)
+}
+function targetRects(excluded,source){
+ return items.filter(a=>a.visible&&!excluded.has(a.id)&&(!defs[a.type].context||active(a)&&active(source))).map(a=>({...toRef(a),id:a.id}))
+}
+stage.addEventListener('pointermove',e=>{
+ if(!drag||e.pointerId!==drag.pointer)return;
+ const {r,original,h,sx,sy,a}=drag,c=edRef(),unit=scale*600/c.height;
+ const dx=Math.round((e.clientX-sx)/unit),dy=Math.round((e.clientY-sy)/unit);
+ const excluded=new Set(original.map(q=>q.a.id));
+ const out=EL.manipulate(r,dx,dy,{canvas:c,min:h?{w:40*c.width/1000,h:24*c.height/600}:{w:1,h:1},handle:h,targets:targetRects(excluded,a),threshold:Math.max(1,Math.min(30,Number($ed('threshold').value)||8))/unit,spacing:Math.max(0,Math.min(100,Number($ed('gap').value)||0)),step:Number($ed('gridStep').value)||1,grid:$ed('snap').checked,magnet:$ed('magnet').checked,free:e.altKey,ratio:e.shiftKey});
+ for(const q of original){
+  const v=h?out.rect:{...q.r,x:q.r.x+out.rect.x-r.x,y:q.r.y+out.rect.y-r.y};applyRect(q.a,v);
+  const el=stage.querySelector('[data-id="'+q.a.id+'"]');if(!el)continue;position(el,q.a);
+  if(h){el._svg=defs[q.a.type].render(q.a.options,q.a.w*WIDE,q.a.h);el.querySelector('svg').outerHTML=el._svg}
+ }
+ drawGuides(out.guides);refreshInspectorFields()
+});
+function stop(e,cancel=false){if(!drag||e.pointerId!==drag.pointer)return;const before=drag.before;drag=null;if(cancel){restoreSnapshot(before);return}record(before);save();render()}
+stage.addEventListener('pointerup',e=>stop(e));stage.addEventListener('pointercancel',e=>stop(e,true));
+stage.addEventListener('lostpointercapture',e=>{if(drag&&e.pointerId===drag.pointer)stop(e,true)});
+stage.addEventListener('pointerdown',()=>{if(editing){choose(null);render()}});
+function alignSelection(kind){
+ const as=selectedItems().filter(a=>!a.locked);if(as.length<2)return;
+ transact(()=>{const rs=as.map(a=>({a,r:toRef(a)})),u=EL.union(rs.map(q=>q.r));
+ for(const q of rs){const r=q.r;if(kind==='left')r.x=u.x;if(kind==='center')r.x=u.x+(u.w-r.w)/2;if(kind==='right')r.x=u.x+u.w-r.w;if(kind==='top')r.y=u.y;if(kind==='middle')r.y=u.y+(u.h-r.h)/2;if(kind==='bottom')r.y=u.y+u.h-r.h;applyRect(q.a,r)}
+ if(kind==='distributeX'||kind==='distributeY'){const axis=kind==='distributeX'?'x':'y',dim=axis==='x'?'w':'h';rs.sort((a,b)=>a.r[axis]-b.r[axis]);const gap=(u[dim]-rs.reduce((n,q)=>n+q.r[dim],0))/(rs.length-1);let at=u[axis];for(const q of rs){q.r[axis]=at;at+=q.r[dim]+gap;applyRect(q.a,q.r)}}
+ })
+}
+function renderInspector(){
+ const root=$ed('inspector');root.replaceChildren();let a=items.find(a=>a.id===selected);
+ if(!a||!editing){root.innerHTML='<p>Sélectionner un cadre en mode édition.</p>';return}
+ const d=defs[a.type],r=toRef(a),multi=selection.size>1;
+ root.innerHTML='<strong>'+esc(d.label)+(multi?' · '+selection.size+' cadres':'')+'</strong><div class="focus-preview">'+d.render(a.options,a.w*WIDE,a.h)+'</div><div class="fields">'+[['x','X (px)'],['y','Y (px)'],['w','Largeur (px)'],['h','Hauteur (px)']].map(([k,n])=>'<label>'+n+'<input type="number" step="1" data-key="'+k+'" value="'+Number(r[k].toFixed(2))+'" '+(a.locked?'disabled':'')+'></label>').join('')+'</div><div class="checks">'+Object.entries(d.options||{}).map(([k,o])=>typeof o.value==='number'?'<label>'+esc(o.label)+'<input type="number" min="0" max="3600" step="0.1" data-numopt="'+k+'" value="'+(a.options[k]??'')+'"></label>':'<label><input type="checkbox" data-opt="'+k+'" '+(a.options[k]?'checked':'')+'>'+esc(o.label)+'</label>').join('')+'</div><div class="actions"><button data-act="lock">'+(a.locked?'Déverrouiller':'Verrouiller')+'</button><button data-act="hide">Retirer</button><button data-act="duplicate">Dupliquer</button><button data-act="up">Avancer</button><button data-act="down">Reculer</button></div>'+(multi?'<h2>Aligner la sélection</h2><div class="actions">'+[['left','Gauche'],['center','Centre X'],['right','Droite'],['top','Haut'],['middle','Centre Y'],['bottom','Bas'],['distributeX','Répartir X'],['distributeY','Répartir Y']].map(([k,n])=>'<button data-align="'+k+'">'+n+'</button>').join('')+'</div>':'');
+ root.querySelectorAll('[data-key]').forEach(i=>i.onchange=()=>{let v=Number(i.value);if(!i.value||!Number.isFinite(v)||a.locked)return render();transact(()=>{const q=toRef(a),c=edRef(),k=i.dataset.key;q[k]=k==='x'?clamp(v,0,c.width-q.w):k==='y'?clamp(v,0,c.height-q.h):k==='w'?clamp(v,40*c.width/1000,c.width-q.x):clamp(v,24*c.height/600,c.height-q.y);applyRect(a,q)})});
+ root.querySelectorAll('[data-numopt]').forEach(i=>i.onchange=()=>{const v=Number(i.value);if(!Number.isFinite(v)||v<0||v>3600)return render();transact(()=>a.options[i.dataset.numopt]=v)});
+ root.querySelectorAll('[data-opt]').forEach(i=>i.onchange=()=>transact(()=>a.options[i.dataset.opt]=i.checked));
+ root.querySelectorAll('[data-align]').forEach(b=>b.onclick=()=>alignSelection(b.dataset.align));
+ root.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>transact(()=>{const k=b.dataset.act;
+ if(k==='lock'){const lock=!a.locked;for(const q of selectedItems())q.locked=lock}
+ else if(k==='hide'){for(const q of selectedItems())if(!q.locked)q.visible=false;choose(null)}
+ else if(k==='duplicate'){if(items.length>=80)return notify('Limite de 80 cadres.');let id;do{id=a.type+'-'+(++seq)}while(items.some(q=>q.id===id));const q={...a,id,locked:false,x:clamp(a.x+20,0,1000-a.w),y:clamp(a.y+20,0,600-a.h),options:{...a.options}};items.push(q);choose(id)}
+ else{let i=items.indexOf(a),j=clamp(i+(k==='up'?1:-1),0,items.length-1);[items[i],items[j]]=[items[j],items[i]]}
+ }))
+}
+for(const k of edControls)$ed(k).addEventListener('change',()=>{writeEditorSettings();fit();if(k==='resolution')render();else drawGuides([])});
+$ed('undo').onclick=undo;$ed('redo').onclick=redo;
+document.addEventListener('keydown',e=>{
+ if(!editing||pilotWindow)return;
+ if(e.key==='Escape'&&drag){e.preventDefault();const before=drag.before;drag=null;restoreSnapshot(before);return}
+ if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.target.isContentEditable)return;
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();return}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo();return}
+ if(drag)return;
+ const as=selectedItems().filter(a=>!a.locked);if(!as.length)return;
+ if(e.key==='Delete'){e.preventDefault();transact(()=>{as.forEach(a=>a.visible=false);choose(null)});return}
+ const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!dir)return;e.preventDefault();
+ transact(()=>{const rs=as.map(a=>({a,r:toRef(a)})),u=EL.union(rs.map(q=>q.r)),n=e.shiftKey?10:1,v=EL.bounded({...u,x:u.x+dir[0]*n,y:u.y+dir[1]*n},edRef());for(const q of rs)applyRect(q.a,{...q.r,x:q.r.x+v.x-u.x,y:q.r.y+v.y-u.y})})
+});
 const pendingData={front:'Rattrapage estimé · essai DEV',rear:'Rattrapage estimé · essai DEV',pit:'Repère longitudinal estimé · guidage physique non validé',service:'Quantité nette mesurée · progression non fournie',window:'Fin de relais · retour estimé après arrêt mesuré',stint:'Durée depuis sortie observée',nextstop:'Menu LMU · données selon disponibilité'};
-function catalog(){let root=document.getElementById('catalog');root.replaceChildren();for(const a of items){let b=document.createElement('button');b.disabled=!editing;if(pendingData[a.type])b.title=pendingData[a.type];b.innerHTML=`<span>${esc(defs[a.type].label)}${a.id!==a.type?' · copie':''}${pendingData[a.type]?' <small> · '+esc(pendingData[a.type])+'</small>':''}</span><b>${a.visible?'Modifier':'Ajouter'}</b>`;b.onclick=()=>{a.visible=true;selected=a.id;save();render()};root.append(b)}}
-function editMode(v){if(pilotWindow)return;editing=v;document.getElementById('edit').setAttribute('aria-pressed',String(v));document.getElementById('view').setAttribute('aria-pressed',String(!v));render()}
-document.getElementById('edit').onclick=()=>editMode(true);document.getElementById('view').onclick=()=>editMode(false);document.getElementById('scenario').onchange=e=>{if(!liveMode){scenario=e.target.value;render()}};document.getElementById('car').onchange=e=>{if(!liveMode){carId=e.target.value;selected=null;load();render()}};let resetArmed=false;document.getElementById('reset').onclick=()=>{const btn=document.getElementById('reset');if(!resetArmed){resetArmed=true;btn.textContent='Confirmer la réinitialisation';notify('Clique à nouveau pour restaurer la disposition initiale.');setTimeout(()=>{resetArmed=false;btn.textContent='Réinitialiser'},5000);return}resetArmed=false;btn.textContent='Réinitialiser';items=defaults();selected=null;save();render();notify('Configuration initiale restaurée.');};
+function catalog(){let root=document.getElementById('catalog');root.replaceChildren();for(const a of items){let b=document.createElement('button');b.disabled=!editing;if(pendingData[a.type])b.title=pendingData[a.type];b.innerHTML=`<span>${esc(defs[a.type].label)}${a.id!==a.type?' · copie':''}${pendingData[a.type]?' <small> · '+esc(pendingData[a.type])+'</small>':''}</span><b>${a.visible?'Modifier':'Ajouter'}</b>`;b.onclick=e=>{const before=snapState();a.visible=true;choose(a.id,e.ctrlKey||e.metaKey);record(before);save();render()};root.append(b)}}
+function editMode(v){if(pilotWindow)return;if(drag)return;editing=v;if(!v)choose(null);document.getElementById('edit').setAttribute('aria-pressed',String(v));document.getElementById('view').setAttribute('aria-pressed',String(!v));render()}
+document.getElementById('edit').onclick=()=>editMode(true);document.getElementById('view').onclick=()=>editMode(false);document.getElementById('scenario').onchange=e=>{if(!liveMode){scenario=e.target.value;render()}};document.getElementById('car').onchange=e=>{if(!liveMode){carId=e.target.value;choose(null);load();render()}};let resetArmed=false;document.getElementById('reset').onclick=()=>{const btn=document.getElementById('reset');if(!resetArmed){resetArmed=true;btn.textContent='Confirmer la réinitialisation';notify('Clique à nouveau pour restaurer la disposition initiale.');setTimeout(()=>{resetArmed=false;btn.textContent='Réinitialiser'},5000);return}resetArmed=false;btn.textContent='Réinitialiser';transact(()=>{items=defaults();choose(null)});notify('Configuration initiale restaurée.');};
 document.getElementById('save').onclick=()=>{if(save())notify('Configuration enregistrée localement.')};document.getElementById('copy').onclick=async()=>{const value=JSON.stringify(payload(),null,2);try{await navigator.clipboard.writeText(value);notify('Configuration JSON copiée.')}catch{const t=document.createElement('textarea');t.value=value;t.style.cssText='position:fixed;inset:10%;width:80%;height:80%;z-index:100';t.setAttribute('aria-label','JSON à copier, Échap pour fermer');document.body.append(t);t.focus();t.select();t.onkeydown=e=>{if(e.key==='Escape')t.remove()};notify('Copie manuelle : Ctrl+C puis Échap.')}};
-document.getElementById('export').onclick=()=>{const blob=new Blob([JSON.stringify(payload(),null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='EM-Dash-configuration.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);notify('Configuration JSON exportée.')};document.getElementById('import').onclick=()=>document.getElementById('file').click();document.getElementById('file').onchange=async e=>{try{let f=e.target.files[0];if(!f)return;if(f.size>1000000)throw Error('Fichier trop volumineux.');let next=validate(JSON.parse(await f.text()));items=next;selected=null;save();render();notify('Configuration importée.')}catch(err){notify('Import refusé : '+err.message)}finally{e.target.value=''}};
+document.getElementById('export').onclick=()=>{const blob=new Blob([JSON.stringify(payload(),null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='EM-Dash-configuration.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);notify('Configuration JSON exportée.')};document.getElementById('import').onclick=()=>document.getElementById('file').click();document.getElementById('file').onchange=async e=>{try{let f=e.target.files[0];if(!f)return;if(f.size>1000000)throw Error('Fichier trop volumineux.');let next=validate(JSON.parse(await f.text()));transact(()=>{items=next;choose(null)});notify('Configuration importée.')}catch(err){notify('Import refusé : '+err.message)}finally{e.target.value=''}};
 document.getElementById('fullscreen').onclick=()=>{editMode(false);document.body.classList.add('full');fit();document.documentElement.requestFullscreen?.().catch(()=>{})};document.addEventListener('fullscreenchange',()=>{if(!pilotWindow&&!document.fullscreenElement){document.body.classList.remove('full');fit()}});document.addEventListener('keydown',e=>{if(!pilotWindow&&e.key==='Escape'){document.body.classList.remove('full');fit()}});render();
 
 function statusTag(){const tag=liveMode?(data?(fastNow()?'DEV · LMU EN DIRECT · '+fastRate+' Hz':'DEV · LMU · FLUX NORMAL'):'DEV · ATTENTE LMU'):'DEV · SIMULATION';document.getElementById('liveTag').title=compatibility||'';document.getElementById('liveTag').textContent=tag;shell.dataset.mode=tag}
@@ -308,16 +458,16 @@ function patchFast(a,el){
 function refreshFast(){if(!liveMode||drag)return;const nodes=new Map([...stage.children].map(n=>[n.dataset.id,n]));for(const a of items){if(!['speed','gear','rpm','delta','shifts','hybrid','pit','timing'].includes(a.type))continue;const el=nodes.get(a.id);if(el)patchFast(a,el)}}
 function queueFast(){if(!fastPaint)fastPaint=requestAnimationFrame(()=>{fastPaint=0;refreshFast()})}
 function applyLive(next,traffic=null,state=null){if(!liveMode)return;compatibility=state;trafficFrame=traffic;const old=data;data=next?.Live&&Number.isFinite(next.UpdatedAt)&&Math.abs(Date.now()-next.UpdatedAt)<3500?next:null;
- const target=data?.Dash?.category, carChanged=Object.hasOwn(CARS,target)&&target!==carId;
+ const target=data?.Dash?.category, carChanged=!editing&&!drag&&Object.hasOwn(CARS,target)&&target!==carId;
  const newScenario=data?.Dash?.garage!==true&&data?.Dash?.pitState===3?'service':pitPhase()?'pit':data?.SessionCode>=5&&data?.SessionCode<=8?'qual':data?.SessionCode>=10&&data?.SessionCode<=13?'race':data?'practice':'race';
  const sceneChanged=newScenario!==scenario;scenario=newScenario;document.getElementById('scenario').value=scenario;
  if(carChanged){carId=target;document.getElementById('car').value=carId;selected=null;load()}
  // All default rotary rows follow this car's native maxima. Never replace a saved or actively edited layout.
  const reshaped=!!data&&!editing&&!drag&&capabilities()!==shownCapabilities;if(reshaped){shownCapabilities=capabilities();if(!localStorage.getItem(KEY))items=defaults()}
  statusTag();if(drag)return;
- const expected=items.filter(a=>a.visible&&(active(a)||(editing&&a.id===selected))).map(a=>a.id).join('|'),actual=[...stage.querySelectorAll('.widget')].map(e=>e.dataset.id).join('|');
+ const expected=items.filter(a=>a.visible&&(active(a)||editing)).map(a=>a.id).join('|'),actual=[...stage.querySelectorAll('.widget')].map(e=>e.dataset.id).join('|');
  if(carChanged||reshaped||sceneChanged||!!old!==!!data||expected!==actual){render();return}
- const nodes=new Map([...stage.children].map(n=>[n.dataset.id,n]));for(const a of items){const el=nodes.get(a.id);if(!el)continue;if(['speed','gear','rpm','delta','shifts','hybrid','pit','timing'].includes(a.type)){patchFast(a,el);continue}const current=el.querySelector('svg'),html=defs[a.type].render(a.options,a.w*WIDE,a.h);if(current&&el._svg!==html){current.outerHTML=html;el._svg=html}}
+ const nodes=new Map([...stage.querySelectorAll('.widget')].map(n=>[n.dataset.id,n]));for(const a of items){const el=nodes.get(a.id);if(!el)continue;if(editing)el.classList.toggle('inactive',!active(a));if(['speed','gear','rpm','delta','shifts','hybrid','pit','timing'].includes(a.type)){patchFast(a,el);continue}const current=el.querySelector('svg'),html=defs[a.type].render(a.options,a.w*WIDE,a.h);if(current&&el._svg!==html){current.outerHTML=html;el._svg=html}}
 }
 document.getElementById('simulation').onchange=e=>{if(pilotWindow){e.target.checked=false;return}liveMode=!e.target.checked;data=null;trafficFrame=null;closeFast();fastGeneration++;if(liveMode)openFast();document.getElementById('car').disabled=liveMode;document.getElementById('scenario').disabled=liveMode;scenario='race';document.getElementById('scenario').value=scenario;statusTag();render()};
 async function poll(){if(liveMode&&!document.hidden){const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),1500);try{const r=await fetch('/ecran/dash-vue',{cache:'no-store',signal:controller.signal});if(!r.ok)throw Error('LMU');const payload=await r.json();applyLive(payload.vue,payload.traffic,payload.compatibility)}catch{applyLive(null)}finally{clearTimeout(timeout)}}setTimeout(poll,250)}
