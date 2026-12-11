@@ -656,6 +656,34 @@ namespace EnduranceManager.SimHub.Replay
                 && GameApi.ParseRegenLevel(JObject.Parse("{\"VM_REGEN_LEVEL\":{\"value\":3.5}}")) == null
                 && GameApi.ParseRegenLevel(JObject.Parse("{\"VM_REGEN_LEVEL\":{\"value\":200}}")) == null
                 && GameApi.ParseRegenLevel(new JObject()) == null;
+            var edges = new EnduranceManager.Commands.RegenInputEdges();
+            // Stream Deck/mapper: duplicate notifications for one held role count once; rapid real cycles still count.
+            ok &= edges.Press("plus", 0) && !edges.Press("plus", 1) && !edges.Press("plus", 2);
+            edges.Release("plus");
+            ok &= edges.Press("plus", 3);
+            edges.Release("plus");
+            ok &= edges.Press("minus", 4);
+            edges.Release("minus");
+            // Black Box EM: count the successful direct send, ignore its synchronous and delayed role echoes.
+            ok &= edges.BeginDirect("plus", 10, 200) && !edges.Press("plus", 11);
+            edges.Release("plus"); edges.EndDirect("plus", true);
+            ok &= edges.Press("plus", 12);
+            edges.Release("plus");
+            ok &= edges.BeginDirect("plus", 20, 200);
+            edges.EndDirect("plus", true);
+            ok &= !edges.Press("plus", 25) && !edges.Press("plus", 26);
+            edges.Release("plus");
+            ok &= edges.Press("plus", 27);
+            edges.Release("plus");
+            // No echo: a later real press cannot be suppressed forever. A failed send leaves no pending echo.
+            ok &= edges.BeginDirect("plus", 30, 200);
+            edges.EndDirect("plus", true);
+            ok &= edges.Press("plus", 331);
+            edges.Release("plus");
+            ok &= edges.BeginDirect("plus", 340, 200);
+            edges.EndDirect("plus", false);
+            ok &= edges.Press("plus", 341);
+            edges.Release("plus");
             var regenGame = new GameApi();
             var hybrid = new Sample { Track = "Spa", Car = "test LMH", Session = 10, Id = 1, MotorState = 2, MotorMapMax = 10, ET = 20 };
             string regenKey = GameApi.RegenKey(hybrid);

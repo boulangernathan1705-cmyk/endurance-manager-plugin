@@ -261,7 +261,7 @@ namespace EnduranceManager.SimHub
             var reading = Game.DeckRegen;
             string source = reading == null || !level.HasValue ? null : "estimé depuis la lecture aux stands à " + reading.At.ToString("HH:mm:ss");
             int pitRaw = deckPitScoring;
-            return new { pitRaw, pitRequest = Telemetry.PitRequestStateFromScoring(pitRaw), wiper = sample?.Wipers, garageLevel = level, garageText = GameApi.RegenText(level, sample?.MotorMapMax ?? 0), regenSource = source, regenNote = "Valeur initiale LMU aux stands, puis commandes EM observées. Les clics natifs LMU hors Control Mapper ne sont pas observables ; estimation jusqu’au retour garage.", rawRegen = raw, motorState = sample?.MotorState };
+            return new { pitRaw, pitRequest = Telemetry.PitRequestStateFromScoring(pitRaw), wiper = sample?.Wipers, garageLevel = level, garageText = GameApi.RegenText(level, sample?.MotorMapMax ?? 0), regenSource = source, regenNote = "Valeur initiale LMU aux stands, puis commandes EM observées. Les commandes natives de navigation du MFD LMU ne révèlent pas la ligne modifiée ; seuls les rôles de recharge EM sont suivis jusqu’au retour garage.", rawRegen = raw, motorState = sample?.MotorState };
         }
         // Separate display-only snapshot: a valid scoring sample can precede the driving state.
         volatile int deckPitScoring = -1;

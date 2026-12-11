@@ -15,6 +15,7 @@
   <ItemGroup>
     <Compile Include="..\..\src\*.cs" Exclude="..\..\src\Plugin.cs;..\..\src\Actions.cs;..\..\src\SettingsControl.cs;..\..\src\ProfilesControl.cs;..\..\src\ProfilePopup.cs;..\..\src\Profiles.cs;..\..\src\CommandEngine.cs;..\..\src\BlackBoxRoles.cs;..\..\src\Nettoyage.cs;..\..\src\Repartir.cs;..\..\src\CommandsPage.cs;..\..\src\Guide.cs;..\..\src\Theme.cs;..\..\src\ScreenApi.cs;..\..\src\WebScreen.cs;..\..\src\UpdateWindow.cs;..\..\src\LocalSecret.cs" LinkBase="Plugin" />
     <Compile Include="..\..\src\commands\StopGoDisplay.cs" Link="StopGoDisplay.cs" />
+    <Compile Include="..\..\src\commands\RegenInputEdges.cs" Link="RegenInputEdges.cs" />
     <Compile Include="..\..\src\commands\Catalog.cs;..\..\src\commands\CommandFunction.cs;..\..\src\commands\FunctionKind.cs;..\..\src\commands\ComboRules.cs;..\..\src\commands\Identity.cs;..\..\src\commands\RoleMap.cs" LinkBase="Commands" />
     <Compile Include="..\..\src\commands\PitMenu.cs;..\..\src\commands\PitCommand.cs;..\..\src\commands\PitCommands.cs;..\..\src\commands\PitService.cs;..\..\src\commands\IPitTransport.cs;..\..\src\commands\IMountedTyreTransport.cs;..\..\src\commands\MountedTyreState.cs;..\..\src\commands\ServiceState.cs" LinkBase="Commands" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />

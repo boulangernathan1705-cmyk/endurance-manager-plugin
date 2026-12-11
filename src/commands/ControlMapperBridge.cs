@@ -48,8 +48,8 @@ internal sealed class ControlMapperBridge : IDisposable
 
 	public Action<string> Pressed;
 	public Action<int> RegenStep;
-	private readonly object regenGate = new object();
-	private readonly HashSet<string> directRegenRoles = new HashSet<string>(StringComparer.Ordinal);
+	private readonly RegenInputEdges regenEdges = new RegenInputEdges();
+	private readonly System.Diagnostics.Stopwatch regenClock = System.Diagnostics.Stopwatch.StartNew();
 	private static int RegenDirection(string id) => id == "Key.Regen.Next" ? 1 : id == "Key.Regen.Previous" ? -1 : 0;
 
 	private int RegenRoleDirection(string role)
@@ -67,24 +67,24 @@ internal sealed class ControlMapperBridge : IDisposable
 	private void ObserveRegenInput(string role)
 	{
 		if (RegenStep == null || !output.Usable) return;
-		lock (regenGate) if (directRegenRoles.Contains(role)) return;
 		int direction = RegenRoleDirection(role);
-		if (direction != 0) RegenStep(direction);
+		if (direction != 0 && regenEdges.Press(role, regenClock.ElapsedMilliseconds)) RegenStep(direction);
 	}
 
 	private bool TriggerKey(CommandFunction f, string role, int milliseconds)
 	{
 		int direction = RegenDirection(f.Id);
 		if (direction == 0) return output.Trigger(role, milliseconds);
-		// Direct EM sends count only after TriggerRole succeeds. Suppress synchronous role echoes.
-		lock (regenGate) if (!directRegenRoles.Add(role)) return false;
+		// Explicit sends and role notifications are two views of the same pulse.
+		if (!regenEdges.BeginDirect(role, regenClock.ElapsedMilliseconds, milliseconds)) return false;
+		bool sent = false;
 		try
 		{
-			bool sent = output.Trigger(role, milliseconds);
+			sent = output.Trigger(role, milliseconds);
 			if (sent) RegenStep?.Invoke(direction);
 			return sent;
 		}
-		finally { lock (regenGate) directRegenRoles.Remove(role); }
+		finally { regenEdges.EndDirect(role, sent); }
 	}
 
 	public string Status { get; private set; }
@@ -295,6 +295,8 @@ internal sealed class ControlMapperBridge : IDisposable
 
 	private bool OnReleased(string input)
 	{
+		if (!disposed && input != null && input.StartsWith("ControlMapperPlugin.", StringComparison.Ordinal))
+			regenEdges.Release(input.Substring("ControlMapperPlugin.".Length));
 		if (!disposed && input != null && input.StartsWith("ControlMapperPlugin.", StringComparison.Ordinal))
 			service.EndRefuelHold(input.Substring("ControlMapperPlugin.".Length));
 		if (!disposed && input != null && input.StartsWith("ControlMapperPlugin.", StringComparison.Ordinal) && comboRoles.Contains(input.Substring("ControlMapperPlugin.".Length)) && comboReleased != null)
