@@ -875,17 +875,25 @@ function displayEdit(t){
 function pitSwitch(){
   return '<button class="sw" role="switch" aria-label="Collecte des stands" aria-checked="'+(S.pitEnabled!==false)+'" data-pitrecord><span></span></button>';
 }
-const PIT_REVIEW_POINTS=['Entrée de la bretelle','Début du limiteur','Fin du limiteur','Jonction avec la piste'];
+const PIT_REVIEW_POINTS=['Entrée de la bretelle','Jonction avec la piste'];
+function pitAdjustmentControls(x){
+  const key=esc(x.fingerprint), fmt=v=>(v>0?'+':'')+v+' m';
+  const step=(direction,delta,value)=>'<button type="button" class="btn s" aria-label="'+(delta<0?'Avancer':'Retarder')+' la bretelle '+(direction==='entry'?'d’entrée':'de sortie')+' de 1 m" data-pit-review="adjust" data-key="'+key+'" data-direction="'+direction+'" data-delta="'+delta+'" '+(Math.abs(value+delta)>30?'disabled':'')+'>'+(delta<0?'−':'+')+'1 m</button>';
+  const line=(name,direction,value)=>'<div class="row"><span class="t">'+name+'</span>'+step(direction,-1,value)+'<b style="min-width:55px;text-align:center">'+fmt(value)+'</b>'+step(direction,1,value)+'</div>';
+  return '<div class="stack" style="gap:6px"><b>Ajustement des bretelles</b><p class="mut small">− : plus tôt · + : plus tard · pas de 1 m. Application au mur à la prochaine trame. Les bornes du limiteur sont fixes.</p>'+
+    line('Entrée','entry',Number(x.entryAdjustment)||0)+line('Sortie','exit',Number(x.exitAdjustment)||0)+
+    '<div class="btns"><button type="button" class="btn s" data-pit-review="resetAdjust" data-key="'+key+'" '+(!x.entryAdjustment&&!x.exitAdjustment?'disabled':'')+'>Remettre à 0 m</button></div></div>';
+}
 function pitReviewControls(x){
   if(x.validated||!x.fingerprint||!x.at)return '';
   const key=esc(x.fingerprint), r=UI.pitReview, active=r?.key===x.fingerprint&&r.at===x.at;
   const btn=(action,label,cls='')=>'<button type="button" class="btn s '+cls+'" data-pit-review="'+action+'" data-key="'+key+'">'+label+'</button>';
-  let result='';
-  if(x.reviewed)result='<div class="btns">'+btn('export','Copier pour publication')+'</div><p class="mut small">Validation locale conservée. Le catalogue commun n’a pas encore été modifié.</p>';
+  let result=x.ready&&!x.conflict?pitAdjustmentControls(x):'';
+  if(x.reviewed)result+='<div class="btns">'+btn('export','Copier pour publication')+'</div><p class="mut small">Validation locale conservée. Le catalogue commun n’a pas encore été modifié.</p>';
   else if(x.ready&&!x.conflict){
-    result='<div class="btns">'+btn('test','Tester sur le mur pilote')+btn('open','Contrôler et valider','p')+'</div>';
+    result+='<div class="btns">'+btn('test','Tester sur le mur pilote')+btn('open','Contrôler et valider','p')+'</div>';
     if(active&&r.mode==='approve'){
-      result+='<div class="stack" style="gap:6px"><b>Confirme les quatre repères contrôlés en piste</b>'+
+      result+='<div class="stack" style="gap:6px"><b>Confirme les deux bretelles contrôlées en piste</b>'+
         PIT_REVIEW_POINTS.map((label,i)=>'<label class="row"><input type="checkbox" data-pit-review-check="'+i+'" data-key="'+key+'" '+(r.checks[i]?'checked':'')+'><span>'+label+'</span></label>').join('')+
         '<div class="btns"><button type="button" class="btn s p" data-pit-review="approve" data-key="'+key+'" '+(r.checks.every(Boolean)&&S.game.title!=='En piste'?'':'disabled')+'>Valider localement</button>'+btn('cancel','Annuler')+'</div><p class="mut small">Reviens au garage avant de valider. La publication commune est une étape distincte.</p></div>';
     }
@@ -903,7 +911,7 @@ function pitCollectionPage(){
   const items=rows.map(x=>{
     const status=x.validated?'Validé · catalogue commun':x.reviewed?'Validé localement · à publier':x.conflict?'Incohérence à diagnostiquer':x.ready?'À valider · candidat local':'En collecte';
     const raw=Number(x.rawEntries||0)+Number(x.rawExits||0);
-    return '<section class="card stack"><div class="row"><div class="t"><b>'+esc(x.track||'Tracé LMU')+'</b><div class="mut small">'+(Number.isFinite(x.length)?Math.round(x.length).toLocaleString('fr-FR')+' m':'')+' · '+esc((x.fingerprint||'').slice(0,15))+'</div></div><span class="st '+(x.validated?'ok':x.reviewed?'warn':x.conflict?'warn':'idle')+'">'+esc(status)+'</span></div><div class="grid duo">'+measure('Entrées',x.entries,x.entryMeasured)+measure('Sorties',x.exits,x.exitMeasured)+'</div><p class="mut small">'+raw+' observations conservées. '+(x.reviewed?'Quatre repères contrôlés et validation locale enregistrée.':x.ready?'Quatre repères candidats à contrôler en piste.':'Entrées et sorties indépendantes, toutes catégories confondues.')+'</p>'+pitReviewControls(x)+'</section>';
+    return '<section class="card stack"><div class="row"><div class="t"><b>'+esc(x.track||'Tracé LMU')+'</b><div class="mut small">'+(Number.isFinite(x.length)?Math.round(x.length).toLocaleString('fr-FR')+' m':'')+' · '+esc((x.fingerprint||'').slice(0,15))+'</div></div><span class="st '+(x.validated?'ok':x.reviewed?'warn':x.conflict?'warn':'idle')+'">'+esc(status)+'</span></div><div class="grid duo">'+measure('Entrées',x.entries,x.entryMeasured)+measure('Sorties',x.exits,x.exitMeasured)+'</div><p class="mut small">'+raw+' observations conservées. '+(x.reviewed?'Bretelles contrôlées et validation locale enregistrée.':x.ready?'Bornes limiteur mesurées · bretelles à contrôler en piste.':'Entrées et sorties indépendantes, toutes catégories confondues.')+'</p>'+pitReviewControls(x)+'</section>';
   }).join('');
   const groups=[...new Set(refs.map(r=>r.circuit))];
   const inventory=groups.map(name=>'<div class="stack" style="gap:4px"><b>'+esc(name)+'</b>'+refs.filter(r=>r.circuit===name).map(r=>'<div class="row"><span class="t mut small">'+esc(r.layout)+'</span><span class="mut small">'+esc(r.pack)+'</span></div>').join('')+'</div>').join('');
@@ -1350,8 +1358,14 @@ document.addEventListener('click', async (e) => {
     const action=d.pitReview,x=S.pitProgress?.layouts?.find(row=>row.fingerprint===d.key),r=UI.pitReview;
     if(action==='exportAll'){await act({do:'pitReviewExport'});return;}
     if(!x||x.validated)return;
+    if(action==='adjust'||action==='resetAdjust'){
+      let entry=Number(x.entryAdjustment)||0,exit=Number(x.exitAdjustment)||0;
+      if(action==='resetAdjust'){entry=0;exit=0;}else if(d.direction==='entry')entry+=Number(d.delta);else if(d.direction==='exit')exit+=Number(d.delta);else return;
+      const answer=await act({do:'pitReviewAdjust',key:x.fingerprint,at:x.at,entry,exit});
+      if(answer.ok){UI.pitReview=null;requestRefresh();}return;
+    }
     if(action==='test'){await act({do:'pitReviewTest',key:x.fingerprint});return;}
-    if(action==='open'||action==='reject'){UI.pitReview={key:x.fingerprint,at:x.at,mode:action==='open'?'approve':'reject',checks:[false,false,false,false]};render();return;}
+    if(action==='open'||action==='reject'){UI.pitReview={key:x.fingerprint,at:x.at,mode:action==='open'?'approve':'reject',checks:[false,false]};render();return;}
     if(action==='cancel'){UI.pitReview=null;render();return;}
     if(action==='export'){await act({do:'pitReviewExport',key:x.fingerprint});return;}
     if(r?.key!==x.fingerprint||r.at!==x.at)return;

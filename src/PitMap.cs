@@ -120,6 +120,43 @@ namespace EnduranceManager.SimHub
         readonly Dictionary<int, Last> last = new Dictionary<int, Last>();
         readonly Dictionary<int, double> lastEntry = new Dictionary<int, double>(), lastExit = new Dictionary<int, double>();
         public Geometry Result { get; private set; }
+        public const int MaxSlipAdjustment = 30;
+        static int adjustmentVersion;
+        int seenAdjustmentVersion = -1, entryAdjustment, exitAdjustment;
+        Geometry displaySource, displayGeometry;
+        // Only reload persisted offsets after an edit; no disk reads or lock per scoring frame.
+        void SyncAdjustments()
+        {
+            if (key == null) return;
+            int version = Volatile.Read(ref adjustmentVersion);
+            if (seenAdjustmentVersion == version) return;
+            lock (FileGate)
+            {
+                version = Volatile.Read(ref adjustmentVersion);
+                var p = AllProgress(FilePath)[key] as JObject;
+                ReadAdjustments(p, out entryAdjustment, out exitAdjustment);
+                seenAdjustmentVersion = version;
+                displaySource = null;
+            }
+        }
+        public Geometry DisplayResult
+        {
+            get
+            {
+                SyncAdjustments();
+                var g = Result;
+                if (g == null || !g.ready || (entryAdjustment == 0 && exitAdjustment == 0)) return g;
+                if (displaySource == g) return displayGeometry;
+                displaySource = g;
+                if (!ValidAdjustment(length, g.span, g.slipIn, g.slipOut, entryAdjustment, exitAdjustment))
+                    return displayGeometry = g;
+                return displayGeometry = new Geometry { entry = g.entry, span = g.span,
+                    slipIn = g.slipIn - entryAdjustment, slipOut = g.slipOut + exitAdjustment,
+                    spatial = g.spatial, preview = g.preview, validated = g.validated, limitEstimate = g.limitEstimate,
+                    entries = g.entries, exits = g.exits, entryMeasured = g.entryMeasured, exitMeasured = g.exitMeasured,
+                    ready = g.ready, conflict = g.conflict };
+            }
+        }
 
         static bool Finite(double d) => !double.IsNaN(d) && !double.IsInfinity(d);
         static double Mod(double d, double l) => (d % l + l) % l;
@@ -211,7 +248,8 @@ namespace EnduranceManager.SimHub
             double perimeter = road.Sum(s => s.Length);
             // The map's track and the game's lap must be the same loop (5 % at most).
             if (!(Math.Abs(perimeter - length) <= length * .05)) { Why = "carte de " + Math.Round(perimeter) + " m pour un tour de " + Math.Round(length) + " m"; return null; }
-            var local = lane.Where(s => s.Start + s.Length >= start - 20 && s.Start <= end + 20).ToArray();
+            // Keep enough mapped line for a manual extension (lap/line scale may be as low as 0.5).
+            var local = lane.Where(s => s.Start + s.Length >= start - 65 && s.Start <= end + 65).ToArray();
             Point At(double along) { var s = lane.First(x => x.Start + x.Length >= along); double f = (along - s.Start) / s.Length; return new Point(s.A.X + f * (s.B.X - s.A.X), s.A.Y + f * (s.B.Y - s.A.Y), s.A.Z + f * (s.B.Z - s.A.Z)); }
             Nearest(road, At(start), out double roadSplit); Nearest(road, At(end), out double roadJoin);
             double minX = local.Min(s => Math.Min(s.A.X, s.B.X)) - 14, maxX = local.Max(s => Math.Max(s.A.X, s.B.X)) + 14;
@@ -270,6 +308,9 @@ namespace EnduranceManager.SimHub
             last[id] = current;
             bool drawn = onLane && split != null && join != null && along >= start && along <= end;
             if (drawn) display = LapAt(along);
+            // Once collection is complete, the manual fork/merge changes only the display classification.
+            // Raw onLane, transitions, split/join and limiter consensus are untouched.
+            if (Complete) drawn = AdjustedDisplay(p, onLane, inPits, along, d, drawn, ref display);
             if (!Complete && journal != null && laneDistance <= 900) Journal(et, id, p, d, inPits, pitState, along, laneDistance, onLane, drawn ? display : (double?)null);
             if (Complete || split == null || join == null || before == null) return drawn;
             // Do not count a flag transition alone. Independently prove the corresponding branch:
@@ -396,15 +437,36 @@ namespace EnduranceManager.SimHub
                 ready = measured, conflict = conflict };
         }
 
+        bool AdjustedDisplay(Point p, bool onLane, bool inPits, double along, double raw, bool drawn, ref double display)
+        {
+            var g = DisplayResult;
+            if (g == null || g == Result || split == null || join == null) return drawn;
+            // Do not assign a car on the main road to the pit path merely because of a longitudinal offset.
+            if (!Finite(p.X) || !Finite(p.Y) || !Finite(p.Z) || p.X < minX || p.X > maxX || p.Z < minZ || p.Z > maxZ) return drawn;
+            double distance = Nearest(lane, p, out along);
+            if (distance > 144) return drawn;
+            double projected = LapAt(along);
+            double off = Mod(projected - g.entry + g.slipIn, length) - g.slipIn;
+            if (off > g.span + g.slipOut) { display = raw; return false; }
+            bool extendsEntry = entryAdjustment < 0 && off < 0;
+            bool extendsExit = exitAdjustment > 0 && off > g.span;
+            double roadDistance = Nearest(nearRoad, p, out _);
+            bool nearerBranch = roadDistance > .25 && roadDistance > distance + .01;
+            if (drawn || inPits || (extendsEntry || extendsExit) && nearerBranch)
+            { display = projected; return true; }
+            return false;
+        }
+
         // A car on the pit line now: its distance along the lap from its real place on the line.
         public bool TryProject(double x, double y, double z, double raw, out double corrected, bool inPits = false)
         {
             corrected = raw;
             if (split == null || join == null || !Finite(raw)) return false;
             var p = new Point(x, y, z);
-            if (!Locate(p, out double along, out double distance) || along < start || along > end || !(inPits || Separate(p, distance))) return false;
-            corrected = LapAt(along);
-            return true;
+            bool onLane = Locate(p, out double along, out double distance) && (inPits || Separate(p, distance));
+            bool drawn = onLane && along >= start && along <= end;
+            if (drawn) corrected = LapAt(along);
+            return Complete ? AdjustedDisplay(p, onLane, inPits, along, raw, drawn, ref corrected) : drawn;
         }
 
         public void ResetPassages() { if (prepared != null) prepared.ResetPassages(); last.Clear(); lastEntry.Clear(); lastExit.Clear(); }
@@ -487,6 +549,7 @@ namespace EnduranceManager.SimHub
                         validated = PitCatalog.Get((string)p["track"], (double?)p["length"] ?? 0) != null,
                         rawEntries = (p["entries"] as JArray)?.Count ?? 0, rawExits = (p["exits"] as JArray)?.Count ?? 0,
                         reviewed = ReviewMatches(p), reviewedAt = ReviewMatches(p) ? (string)p["review"]["at"] : null,
+                        entryAdjustment = Adjustment(p, "entry"), exitAdjustment = Adjustment(p, "exit"),
                         candidate = p["candidate"], at = (string)p["at"]
                     }).OrderBy(p => p.track).ThenBy(p => p.length).ToArray();
                     return new { target = RequiredPassages, layouts };
@@ -495,6 +558,21 @@ namespace EnduranceManager.SimHub
         }
         // Local DEV approval is distinct from a distributed catalogue entry. The collector evidence is never
         // edited by approval; the exact four reviewed geometry values are retained with the record.
+        static int Adjustment(JObject p, string direction)
+        {
+            var token = (p?["adjustments"] as JObject)?[direction];
+            if (token?.Type != JTokenType.Integer) return 0;
+            long value = (long)token;
+            return value >= -MaxSlipAdjustment && value <= MaxSlipAdjustment ? (int)value : 0;
+        }
+        static void ReadAdjustments(JObject p, out int entry, out int exit)
+        { entry = Adjustment(p, "entry"); exit = Adjustment(p, "exit"); }
+        static bool ValidAdjustment(double length, double span, double slipIn, double slipOut, int entry, int exit)
+        {
+            double a = slipIn - entry, b = slipOut + exit;
+            return entry >= -MaxSlipAdjustment && entry <= MaxSlipAdjustment && exit >= -MaxSlipAdjustment && exit <= MaxSlipAdjustment &&
+                Finite(a) && Finite(b) && a > 0 && b > 0 && span + a + b < length / 2;
+        }
         static JObject ReviewGeometry(JObject p)
         {
             if (p == null || p["format"]?.Value<int>() != 3 || !(p["candidate"] is JObject c)) return null;
@@ -515,6 +593,9 @@ namespace EnduranceManager.SimHub
             var g = new PitCatalog.Geometry { Track = name, Length = (double?)p["length"] ?? 0, Revision = fingerprint,
                 Entry = (double)c["entry"], Span = (double)c["span"], SlipIn = (double)c["slipIn"], SlipOut = (double)c["slipOut"], Validated = true };
             if (!PitCatalog.Valid(g) || g.Length > 50000) return null;
+            ReadAdjustments(p, out int entryOffset, out int exitOffset);
+            if (!ValidAdjustment(g.Length, g.Span, g.SlipIn, g.SlipOut, entryOffset, exitOffset)) return null;
+            g.SlipIn -= entryOffset; g.SlipOut += exitOffset;
             return new JObject { ["track"] = g.Track, ["length"] = g.Length, ["revision"] = g.Revision, ["entry"] = g.Entry,
                 ["span"] = g.Span, ["slipIn"] = g.SlipIn, ["slipOut"] = g.SlipOut, ["validated"] = true };
         }
@@ -544,6 +625,27 @@ namespace EnduranceManager.SimHub
             if (PitCatalog.Get((string)p["track"], (double?)p["length"] ?? 0) != null)
             { message = "Configuration déjà publiée dans le catalogue commun."; return null; }
             return p;
+        }
+        internal static bool AdjustSlips(string fingerprint, string expectedAt, int entry, int exit, out string message)
+        {
+            lock (FileGate)
+            {
+                var p = ReviewSnapshot(fingerprint, expectedAt, out var all, out message);
+                if (p == null) return false;
+                if (ReviewGeometry(p) == null || !(p["candidate"] is JObject c))
+                { message = "La collecte concordante 10/10 est requise."; return false; }
+                if (!ValidAdjustment((double)p["length"], (double)c["span"], (double)c["slipIn"], (double)c["slipOut"], entry, exit))
+                { message = "Correction hors limites : les bretelles doivent rester avant/après les bornes du limiteur."; return false; }
+                ReadAdjustments(p, out int oldEntry, out int oldExit);
+                if (entry == oldEntry && exit == oldExit) { message = "Aucun changement."; return true; }
+                p["adjustments"] = new JObject { ["entry"] = entry, ["exit"] = exit };
+                p.Remove("review"); // a different geometry needs a new visual confirmation
+                p["at"] = DateTime.UtcNow.ToString("o");
+                if (!PersistReview(all, out message)) return false;
+                Interlocked.Increment(ref adjustmentVersion);
+                message = "Bretelles ajustées. Mesures et bornes limiteur inchangées.";
+                return true;
+            }
         }
         internal static bool Approve(string fingerprint, string expectedAt, out string message)
         {
@@ -577,6 +679,7 @@ namespace EnduranceManager.SimHub
                 all.Remove(fingerprint);
                 if (!PersistReview(all, out message)) return false;
                 Interlocked.Increment(ref resetEpoch);
+                Interlocked.Increment(ref adjustmentVersion);
                 message = "Candidat archivé. Collecte réouverte pour cette configuration uniquement.";
                 return true;
             }
@@ -635,6 +738,8 @@ namespace EnduranceManager.SimHub
                 if (epoch != Volatile.Read(ref resetEpoch)) return; // a rejected route must not restore its archived evidence
                 if (!Pending.TryGetValue(path, out var updates)) Pending[path] = updates = new Dictionary<string, JObject>();
                 var previous = updates.TryGetValue(key, out var queued) ? queued : AllProgress(path)[key] as JObject;
+                if (previous?["adjustments"] is JObject adjustments)
+                    snapshot["adjustments"] = adjustments.DeepClone();
                 if (previous?["review"] is JObject review)
                 {
                     snapshot["review"] = review.DeepClone();

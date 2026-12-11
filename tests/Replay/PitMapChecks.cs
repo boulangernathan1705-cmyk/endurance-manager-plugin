@@ -150,7 +150,22 @@ namespace EnduranceManager.SimHub.Replay
                 var selected=(JObject)rows.Single(x=>(string)x["track"]=="Autre");
                 string fingerprint=(string)selected["fingerprint"], at=(string)selected["at"];
                 ok &= !PitSpatialRoute.Approve(fingerprint,"stale",out _);
+                var original = other.Result;
+                var beforeAdjust=JObject.Parse(System.IO.File.ReadAllText(PitSpatialRoute.FilePath))[fingerprint];
+                ok &= !PitSpatialRoute.AdjustSlips(fingerprint,at,31,0,out _);
+                ok &= PitSpatialRoute.AdjustSlips(fingerprint,at,-5,3,out _);
+                var adjusted=other.DisplayResult;
+                ok &= adjusted.entry==original.entry && adjusted.span==original.span &&
+                    adjusted.slipIn==original.slipIn+5 && adjusted.slipOut==original.slipOut+3;
+                var afterAdjust=JObject.Parse(System.IO.File.ReadAllText(PitSpatialRoute.FilePath))[fingerprint];
+                ok &= JToken.DeepEquals(beforeAdjust["entries"],afterAdjust["entries"]) &&
+                    JToken.DeepEquals(beforeAdjust["exits"],afterAdjust["exits"]) &&
+                    JToken.DeepEquals(beforeAdjust["candidate"],afterAdjust["candidate"]);
+                at=(string)afterAdjust["at"];
                 ok &= PitSpatialRoute.Approve(fingerprint,at,out _);
+                var exported=PitSpatialRoute.ReviewedGeometries(fingerprint).Single();
+                ok &= (double)exported["entry"]==original.entry && (double)exported["span"]==original.span &&
+                    (double)exported["slipIn"]==original.slipIn+5 && (double)exported["slipOut"]==original.slipOut+3;
                 ok &= PitSpatialRoute.ReviewedGeometries(fingerprint).Count==1 && PitCatalog.Get("Autre",1001)==null;
                 var disk=JObject.Parse(System.IO.File.ReadAllText(PitSpatialRoute.FilePath));
                 ok &= (string)disk[fingerprint]["review"]["geometry"]["revision"]==fingerprint;

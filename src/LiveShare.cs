@@ -583,7 +583,7 @@ namespace EnduranceManager.SimHub
             }
  #if EM_DEV
             if(route!=null)route.Retain(seen);
-            var spatialGeometry=experimental?(cached?cache.SpatialGeometry:route?.Result):null;
+            var spatialGeometry=experimental?(cached?cache.SpatialGeometry:route?.DisplayResult):null;
             if(!cached&&cache!=null){cache.SpatialGeometry=spatialGeometry;cache.DisplayOwn=displayOwn;}
 #endif
             // Positions come from the scoring block (5 Hz): they carry its clock mCurrentET, never the 100 Hz telemetry

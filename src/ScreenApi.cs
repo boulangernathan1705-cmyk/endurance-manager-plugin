@@ -352,12 +352,21 @@ namespace EnduranceManager.SimHub
                             string.IsNullOrEmpty((string)a["key"]) || plugin.CurrentPitFingerprint != (string)a["key"])
                             return new {ok=false,message="Entre en piste sur cette configuration, avec la collecte activée, puis ouvre le mur."};
                         if (!plugin.Settings.Wall) plugin.SetWall(true);
-                        plugin.OpenWall(false); return Ok("Mur ouvert : contrôle les quatre repères du candidat en piste.");
+                        plugin.OpenWall(false); return Ok("Mur ouvert : contrôle les deux bretelles. Bornes limiteur conservées.");
+                    case "pitReviewAdjust":
+                    {
+                        if (a["entry"]?.Type != JTokenType.Integer || a["exit"]?.Type != JTokenType.Integer ||
+                            (long)a["entry"] < -PitSpatialRoute.MaxSlipAdjustment || (long)a["entry"] > PitSpatialRoute.MaxSlipAdjustment ||
+                            (long)a["exit"] < -PitSpatialRoute.MaxSlipAdjustment || (long)a["exit"] > PitSpatialRoute.MaxSlipAdjustment)
+                            return new {ok=false,message="Corrections entières de -30 à +30 m requises."};
+                        bool ok = PitSpatialRoute.AdjustSlips((string)a["key"], (string)a["at"], (int)a["entry"], (int)a["exit"], out string message);
+                        return new {ok,message};
+                    }
                     case "pitReviewApprove":
                     {
-                        if (!(a["checks"] is JArray checks) || checks.Count != 4 ||
+                        if (!(a["checks"] is JArray checks) || checks.Count != 2 ||
                             checks.Any(v => v.Type != JTokenType.Boolean || !(bool)v))
-                            return new {ok=false,message="Confirme les quatre repères avant de valider."};
+                            return new {ok=false,message="Confirme les deux bretelles avant de valider."};
                         if (plugin.GameState == "track") return new {ok=false,message="Reviens au garage avant de valider."};
                         bool ok = PitSpatialRoute.Approve((string)a["key"], (string)a["at"], out string message);
                         return new {ok,message};
