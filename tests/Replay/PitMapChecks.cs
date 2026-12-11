@@ -172,6 +172,9 @@ namespace EnduranceManager.SimHub.Replay
             }
             finally
             {
+                // Wait for the collector's pending writes under its own file lock before
+                // restoring the production path or removing the isolated test directory.
+                PitSpatialRoute.FlushProgress();
                 PitSpatialRoute.FilePath=saved;PitSpatialRoute.JournalFolder=savedJournal;
                 if(System.IO.Directory.Exists(temp))System.IO.Directory.Delete(temp,true);
             }
