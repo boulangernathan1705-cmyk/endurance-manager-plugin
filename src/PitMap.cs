@@ -61,7 +61,10 @@ namespace EnduranceManager.SimHub
         readonly string track;
         readonly double length;
         readonly int session;
-        public bool Matches(string name, double metres, int code) => track == name && length == metres && session == code;
+        static int resetEpoch;
+        readonly int epoch = Volatile.Read(ref resetEpoch);
+        public bool Matches(string name, double metres, int code) => epoch == Volatile.Read(ref resetEpoch) && track == name && length == metres && session == code;
+        public string CurrentFingerprint => prepared?.key ?? key;
         volatile PitSpatialRoute prepared;
         int attempts;
         bool loading;
@@ -483,10 +486,110 @@ namespace EnduranceManager.SimHub
                         ready = (bool?)(p["candidate"] as JObject)?["ready"] == true, conflict = (bool?)(p["candidate"] as JObject)?["conflict"] == true,
                         validated = PitCatalog.Get((string)p["track"], (double?)p["length"] ?? 0) != null,
                         rawEntries = (p["entries"] as JArray)?.Count ?? 0, rawExits = (p["exits"] as JArray)?.Count ?? 0,
+                        reviewed = ReviewMatches(p), reviewedAt = ReviewMatches(p) ? (string)p["review"]["at"] : null,
                         candidate = p["candidate"], at = (string)p["at"]
                     }).OrderBy(p => p.track).ThenBy(p => p.length).ToArray();
                     return new { target = RequiredPassages, layouts };
                 }
+            }
+        }
+        // Local DEV approval is distinct from a distributed catalogue entry. The collector evidence is never
+        // edited by approval; the exact four reviewed geometry values are retained with the record.
+        static JObject ReviewGeometry(JObject p)
+        {
+            if (p == null || p["format"]?.Value<int>() != 3 || !(p["candidate"] is JObject c)) return null;
+            if ((bool?)c["ready"] != true || (bool?)c["entryMeasured"] != true || (bool?)c["exitMeasured"] != true ||
+                (bool?)c["conflict"] == true || (bool?)c["limitEstimate"] != false ||
+                (int?)c["entries"] < RequiredPassages || (int?)c["exits"] < RequiredPassages) return null;
+            foreach (var k in new[] { "entry", "span", "slipIn", "slipOut" })
+                if (c[k] == null || (c[k].Type != JTokenType.Float && c[k].Type != JTokenType.Integer)) return null;
+            foreach (var direction in new[] { "entries", "exits" })
+            {
+                if (!(p[direction] is JArray observations) || observations.Count > MaxObservations ||
+                    observations.Any(v => (v.Type != JTokenType.Float && v.Type != JTokenType.Integer) || !Finite((double)v)) ||
+                    !Consensus(observations.Select(v => (double)v).ToList(), out _).HasValue) return null;
+            }
+            string fingerprint = (string)p["fingerprint"], name = (string)p["track"];
+            if (string.IsNullOrWhiteSpace(name) || name != name.Trim() || name.Length > 200 ||
+                fingerprint == null || !System.Text.RegularExpressions.Regex.IsMatch(fingerprint, "^v2:[0-9a-f]{64}$")) return null;
+            var g = new PitCatalog.Geometry { Track = name, Length = (double?)p["length"] ?? 0, Revision = fingerprint,
+                Entry = (double)c["entry"], Span = (double)c["span"], SlipIn = (double)c["slipIn"], SlipOut = (double)c["slipOut"], Validated = true };
+            if (!PitCatalog.Valid(g) || g.Length > 50000) return null;
+            return new JObject { ["track"] = g.Track, ["length"] = g.Length, ["revision"] = g.Revision, ["entry"] = g.Entry,
+                ["span"] = g.Span, ["slipIn"] = g.SlipIn, ["slipOut"] = g.SlipOut, ["validated"] = true };
+        }
+        static bool ReviewMatches(JObject p)
+        {
+            if (!(p?["review"] is JObject review) || !(review["geometry"] is JObject geometry)) return false;
+            var current = ReviewGeometry(p);
+            return current != null && JToken.DeepEquals(current, geometry);
+        }
+        static bool PersistReview(JObject all, out string message)
+        {
+            string error = SafeFile.Save(FilePath, all);
+            if (error != null) { message = "Écriture refusée : " + error; return false; }
+            cachedPath = FilePath; cachedProgress = all;
+            message = null; return true;
+        }
+        static JObject ReviewSnapshot(string fingerprint, string expectedAt, out JObject all, out string message)
+        {
+            all = null; message = null;
+            if (string.IsNullOrEmpty(fingerprint) || string.IsNullOrEmpty(expectedAt)) { message = "Configuration non identifiée."; return null; }
+            FlushPending(FilePath);
+            if (Pending.ContainsKey(FilePath)) { message = "La sauvegarde des observations n'est pas terminée."; return null; }
+            all = (JObject)AllProgress(FilePath).DeepClone();
+            var p = all[fingerprint] as JObject;
+            if (p == null || (string)p["fingerprint"] != fingerprint || (string)p["at"] != expectedAt)
+            { message = "Le candidat a changé. Recharge les mesures et contrôle les repères."; return null; }
+            if (PitCatalog.Get((string)p["track"], (double?)p["length"] ?? 0) != null)
+            { message = "Configuration déjà publiée dans le catalogue commun."; return null; }
+            return p;
+        }
+        internal static bool Approve(string fingerprint, string expectedAt, out string message)
+        {
+            lock (FileGate)
+            {
+                var p = ReviewSnapshot(fingerprint, expectedAt, out var all, out message);
+                if (p == null) return false;
+                var geometry = ReviewGeometry(p);
+                if (geometry == null) { message = "Les 10 passages concordants par sens et les quatre repères sont requis."; return false; }
+                if (!ReviewMatches(p))
+                {
+                    p["review"] = new JObject { ["at"] = DateTime.UtcNow.ToString("o"), ["geometry"] = geometry };
+                    if (!PersistReview(all, out message)) return false;
+                }
+                message = "Validé localement. Non publié dans le catalogue commun.";
+                return true;
+            }
+        }
+        internal static bool Reject(string fingerprint, string expectedAt, out string message)
+        {
+            lock (FileGate)
+            {
+                var p = ReviewSnapshot(fingerprint, expectedAt, out var all, out message);
+                if (p == null) return false;
+                if (!System.Text.RegularExpressions.Regex.IsMatch(fingerprint, "^v2:[0-9a-f]{64}$"))
+                { message = "Empreinte invalide."; return false; }
+                string archive = Path.Combine(Path.GetDirectoryName(FilePath), "Stands-rejets",
+                    fingerprint.Replace(':', '-') + "-" + Guid.NewGuid().ToString("N") + ".json");
+                string error = SafeFile.Save(archive, p);
+                if (error != null) { message = "Sauvegarde du candidat refusée : " + error; return false; }
+                all.Remove(fingerprint);
+                if (!PersistReview(all, out message)) return false;
+                Interlocked.Increment(ref resetEpoch);
+                message = "Candidat archivé. Collecte réouverte pour cette configuration uniquement.";
+                return true;
+            }
+        }
+        internal static JArray ReviewedGeometries(string fingerprint = null)
+        {
+            lock (FileGate)
+            {
+                return new JArray(AllProgress(FilePath).Properties()
+                    .Where(x => fingerprint == null || x.Name == fingerprint)
+                    .Select(x => x.Value as JObject).Where(p => p != null && ReviewMatches(p) &&
+                        PitCatalog.Get((string)p["track"], (double?)p["length"] ?? 0) == null)
+                    .Select(p => p["review"]["geometry"].DeepClone()));
             }
         }
         void LoadLimits()
@@ -529,7 +632,14 @@ namespace EnduranceManager.SimHub
             string path = FilePath;
             lock (FileGate)
             {
+                if (epoch != Volatile.Read(ref resetEpoch)) return; // a rejected route must not restore its archived evidence
                 if (!Pending.TryGetValue(path, out var updates)) Pending[path] = updates = new Dictionary<string, JObject>();
+                var previous = updates.TryGetValue(key, out var queued) ? queued : AllProgress(path)[key] as JObject;
+                if (previous?["review"] is JObject review)
+                {
+                    snapshot["review"] = review.DeepClone();
+                    if (!ReviewMatches(snapshot)) snapshot.Remove("review");
+                }
                 updates[key] = snapshot;
             }
             ThreadPool.QueueUserWorkItem(_ => FlushPending(path));

@@ -238,6 +238,9 @@ namespace EnduranceManager.SimHub
         readonly LiveShare.DashTrafficTracker dashTrafficTracker = new LiveShare.DashTrafficTracker();
         readonly Watched dashFastSeen = new Watched();
         readonly LiveShare.TrafficFieldCache trafficField = new LiveShare.TrafficFieldCache();
+#if EM_DEV
+        internal string CurrentPitFingerprint => trafficField.Spatial?.CurrentFingerprint;
+#endif
         readonly PenaltyTracker penalties = new PenaltyTracker();
         string home;
         // What the game is doing, for the settings screen: closed, in the menus, on track, or « unreadable » (running, its memory not usable).

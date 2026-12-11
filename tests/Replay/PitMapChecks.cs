@@ -145,6 +145,24 @@ namespace EnduranceManager.SimHub.Replay
                     other.Observe(700+i,600+i*20+(x-20)/125.0,LapD(x),x,0,BranchZ(x),x>=75);
                 ok &= other.Result.entries==10 && other.Result.exits==10 && other.Result.ready && !other.Result.validated;
                 PitSpatialRoute.FlushProgress();
+                // The approval is local, exact, persisted across reloads, and cannot publish to the catalogue.
+                var rows=(JArray)JObject.FromObject(PitSpatialRoute.Progress)["layouts"];
+                var selected=(JObject)rows.Single(x=>(string)x["track"]=="Autre");
+                string fingerprint=(string)selected["fingerprint"], at=(string)selected["at"];
+                ok &= !PitSpatialRoute.Approve(fingerprint,"stale",out _);
+                ok &= PitSpatialRoute.Approve(fingerprint,at,out _);
+                ok &= PitSpatialRoute.ReviewedGeometries(fingerprint).Count==1 && PitCatalog.Get("Autre",1001)==null;
+                var disk=JObject.Parse(System.IO.File.ReadAllText(PitSpatialRoute.FilePath));
+                ok &= (string)disk[fingerprint]["review"]["geometry"]["revision"]==fingerprint;
+                ok &= (bool)JObject.FromObject(PitSpatialRoute.Progress)["layouts"].Single(x=>(string)x["fingerprint"]==fingerprint)["reviewed"];
+                ok &= PitSpatialRoute.Reject(fingerprint,at,out _);
+                var remaining=(JArray)JObject.FromObject(PitSpatialRoute.Progress)["layouts"];
+                ok &= !remaining.Any(x=>(string)x["fingerprint"]==fingerprint) && remaining.Count==rows.Count-1;
+                ok &= PitSpatialRoute.ReviewedGeometries(fingerprint).Count==0;
+                ok &= System.IO.Directory.GetFiles(System.IO.Path.Combine(temp,"Stands-rejets")).Length==1;
+                var reset=PitSpatialRoute.Prepare(Map(reversed),1001,"Autre");
+                Track(reset,900);
+                ok &= reset.Result!=null && !reset.Result.ready && reset.Result.entries==0 && reset.Result.exits==0;
                 var few = Enumerable.Repeat(50.0,9).ToList();
                 ok &= !PitSpatialRoute.Consensus(few,out int accepted).HasValue && accepted==9;
                 few.Add(90); ok &= !PitSpatialRoute.Consensus(few,out accepted).HasValue && accepted==9;

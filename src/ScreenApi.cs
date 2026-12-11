@@ -347,6 +347,36 @@ namespace EnduranceManager.SimHub
                     case "record": plugin.SetRecording(on); return Ok();
 #if EM_DEV
                     case "pitrecord": plugin.SetModule(x => x.PitCollect = on); return Ok(on ? "Collecte automatique activée." : "Collecte désactivée.");
+                    case "pitReviewTest":
+                        if (plugin.GameState != "track" || !plugin.Settings.PitCollect ||
+                            string.IsNullOrEmpty((string)a["key"]) || plugin.CurrentPitFingerprint != (string)a["key"])
+                            return new {ok=false,message="Entre en piste sur cette configuration, avec la collecte activée, puis ouvre le mur."};
+                        if (!plugin.Settings.Wall) plugin.SetWall(true);
+                        plugin.OpenWall(false); return Ok("Mur ouvert : contrôle les quatre repères du candidat en piste.");
+                    case "pitReviewApprove":
+                    {
+                        if (!(a["checks"] is JArray checks) || checks.Count != 4 ||
+                            checks.Any(v => v.Type != JTokenType.Boolean || !(bool)v))
+                            return new {ok=false,message="Confirme les quatre repères avant de valider."};
+                        if (plugin.GameState == "track") return new {ok=false,message="Reviens au garage avant de valider."};
+                        bool ok = PitSpatialRoute.Approve((string)a["key"], (string)a["at"], out string message);
+                        return new {ok,message};
+                    }
+                    case "pitReviewReject":
+                    {
+                        if ((bool?)a["confirm"] != true || plugin.GameState != "closed")
+                            return new {ok=false,message="Ferme LMU et confirme la reprise de cette configuration."};
+                        bool ok = PitSpatialRoute.Reject((string)a["key"], (string)a["at"], out string message);
+                        return new {ok,message};
+                    }
+                    case "pitReviewExport":
+                    {
+                        var rows = PitSpatialRoute.ReviewedGeometries((string)a["key"]);
+                        if (rows.Count == 0) return new {ok=false,message="Aucune validation locale à exporter."};
+                        string json = rows.ToString(Newtonsoft.Json.Formatting.Indented);
+                        OnScreen(() => Clipboard.SetText(json));
+                        return Ok(rows.Count + " géométrie(s) copiée(s) pour publication administrative. Rien n'a été publié.");
+                    }
                     case "pitfolder":
                         var pitFolder = System.IO.Path.GetDirectoryName(PitSpatialRoute.FilePath);
                         System.IO.Directory.CreateDirectory(pitFolder);
