@@ -26,8 +26,8 @@ FORMAT_HELPER = re.compile(r"(?<![A-Za-z0-9_])fmt(?![A-Za-z0-9_])")
 CREDIT_FILES = ["docs/credits.md", "*LICENSE*", "*LICENCE*", "*NOTICE*", "*THIRD-PARTY*", "*third-party*"]
 CREDIT_LINE = re.compile(r"copyright|©|\blicen[cs]e\b|\bCC BY|\bSPDX-License|attribution", re.IGNORECASE)
 # Une exception sans texte précis (fichier entier) n'est admise que pour l'historique, les tiers, le contrôle lui-même
-# et le code de compatibilité dédié (dossiers Legacy et Migration).
-WHOLE_FILE_OK = ["docs/*", "maquettes/*", "tools/identite/*", ".claude/*", "*/Legacy/*", "*/Migration/*"]
+# et les références historiques.
+WHOLE_FILE_OK = ["docs/*", "maquettes/*", "tools/identite/*", ".claude/*"]
 TEXT_ENTRY = re.compile(r"\.(txt|md|json|cmd|bat|ps1|html?|css|js|mjs|xml|xaml|csv|ini|cfg|yml|yaml)$", re.IGNORECASE)
 NESTED_ARCHIVE = re.compile(r"\.(zip|streamDeckProfile|streamDeckPlugin)$", re.IGNORECASE)
 REQUIRED_VERSION = {"ProductName": "Endurance Manager", "CompanyName": "Endurance Manager"}

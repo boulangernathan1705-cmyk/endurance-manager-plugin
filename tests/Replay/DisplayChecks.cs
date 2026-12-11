@@ -21,6 +21,8 @@ namespace EnduranceManager.SimHub.Replay
             var autoTrack=DisplayPlan.Validate(new[]{new DisplayAssignment{Tool="wall",Monitor="DISPLAY2",Auto=true,AutoTrack=true}})[0];
             Is(autoTrack.AutoTrack&&!autoTrack.Auto,"un seul mode automatique");
             Is(!DisplayPlan.Validate(new[]{new DisplayAssignment{Tool="wall",Monitor="",AutoTrack=true}})[0].AutoTrack,"pas de lancement piste sans écran");
+            var dash=DisplayPlan.Validate(new[]{new DisplayAssignment{Tool="dash",Monitor="DISPLAY2",AutoTrack=true},new DisplayAssignment{Tool="rotary",Monitor="DISPLAY3"}});
+            Is(dash.Length==2&&dash[0].AutoTrack&&dash[0].Monitor=="DISPLAY2","dash indépendant des rotaries et lancement piste mémorisé");
             var entry=new TrackEntry(); var at=DateTime.UtcNow;
             Is(entry.Update(true,at)&&!entry.Update(true,at.AddSeconds(1)),"un lancement par entrée, fermeture persistante");
             Is(!entry.Update(false,at.AddSeconds(2))&&!entry.Update(true,at.AddSeconds(3)),"pas de relance sur perte brève");

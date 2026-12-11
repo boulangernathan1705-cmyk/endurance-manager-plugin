@@ -86,6 +86,7 @@ namespace EnduranceManager.SimHub
             lock (gate)
             {
                 if (config.Length == 0) return;
+                Expire(now);
                 if (sampled && stamp - last < Math.Max(1, Stopwatch.Frequency / 20)) return;
                 sampled = true;
                 last = stamp;
@@ -141,13 +142,21 @@ namespace EnduranceManager.SimHub
             }
         }
 
+        // Invalidate every configured slot, even if nobody viewed it during the interruption.
+        // Do this before the next snapshot too: an all-released reconnect must not revive an old pulse.
+        void Expire(DateTimeOffset now)
+        {
+            if (!sampled || now - lastObservation <= TimeSpan.FromMilliseconds(500)) return;
+            for (int i = 0; i < config.Length; i++) manager.Observe(i + 1, false, null, now);
+            sampled = false;
+        }
+
         public RotaryView View(int slot, DateTimeOffset now)
         {
             lock (gate)
             {
                 // If SimHub stops calling DataUpdate, do not show an old position indefinitely.
-                if (sampled && now - lastObservation > TimeSpan.FromMilliseconds(500))
-                    manager.Observe(slot, false, null, now);
+                Expire(now);
                 return manager.View(slot, now);
             }
         }

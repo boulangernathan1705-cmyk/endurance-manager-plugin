@@ -47,17 +47,5 @@ namespace EnduranceManager.SimHub
             }
             using(var sha=SHA256.Create())return "v2:"+BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(b.ToString()))).Replace("-","").ToLowerInvariant();
         }
-        // Never guess a layout from length, names or ambiguous existing aliases.
-        public static Dictionary<string,string> Resolve(IEnumerable<(string key,string hash,bool conflict)> observations, IDictionary<string,string> manual)
-        {
-            var result=new Dictionary<string,string>(manual??new Dictionary<string,string>(),StringComparer.Ordinal);
-            foreach(var group in observations.Where(x=>!x.conflict&&!string.IsNullOrEmpty(x.hash)).GroupBy(x=>x.hash))
-            {
-                var ids=group.Where(x=>result.ContainsKey(x.key)&&!string.IsNullOrEmpty(result[x.key])).Select(x=>result[x.key]).Distinct().ToArray();
-                if(ids.Length!=1)continue;
-                foreach(var x in group)if(!result.ContainsKey(x.key))result[x.key]=ids[0];
-            }
-            return result;
-        }
     }
 }

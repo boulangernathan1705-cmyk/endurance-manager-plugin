@@ -233,12 +233,11 @@ namespace EnduranceManager.SimHub
             }
             Add(s.ABSMax > 0, "ABS", "ABS", N(s.ABS), "ABS.Previous", "ABS.Next");
             // As the game (Nathan's captures on the Peugeot, 23/11): migration 0 is « 2.5% F », each step 0.5 % less, the last
-            // « Disabled »; motor map 0 « Off », then 20 kW a step (10 is « 200kW »); regen from the memory, in kW (the garage
-            // value was read only in the pits and stayed on 10). To check on other cars.
-            double migration = (s.MigrationMax - s.Migration) * 0.5;
-            Add(s.MigrationMax > 0, "Migration", "Répartition des freins", migration > 0 ? migration.ToString("0.0", Inv) + "% F" : "Disabled", "Migration.Rearward", "Migration.Forward");
+            // « Disabled »; motor map 0 « Off ». Regen is the estimated selected setting, never raw motor telemetry.
+            double? migration = CarCapabilities.MigrationFrontPercent(s);
+            Add(s.MigrationMax > 0, "Migration", "Répartition des freins", !migration.HasValue ? "—" : migration.Value > 0 ? migration.Value.ToString("0.0", Inv) + "% F" : "Disabled", "Migration.Rearward", "Migration.Forward");
             Add(s.MotorMapMax > 0, "MotorMap", "Cartographie moteur", CarCapabilities.MapText(s), "MotorMap.Previous", "MotorMap.Next");
-            string regen = s.Regen > 0 ? Math.Round(s.Regen).ToString("0", Inv) + "kW" : v?.RegenLevel is int level ? N(level) : "-";
+            string regen = GameApi.RegenText(s.RegenSettingLevel, s.MotorMapMax).Replace(" kW", "kW");
             Add(s.MotorState != 0, "Regen", "Niveau de recharge", regen, "Regen.Previous", "Regen.Next");
             return list;
         }
@@ -645,7 +644,7 @@ namespace EnduranceManager.SimHub
             switch (what)
             {
                 case "Usure": return w.Off ? "—" : Math.Round(w.Wear * 100).ToString("0", Inv) + "%";
-                case "Gomme": string c = i < 2 ? s.FrontCompound : s.RearCompound; return w.Off || string.IsNullOrEmpty(c) ? "" : c.Substring(0, 1).ToUpperInvariant();
+                case "Gomme": string c = s.WheelCompounds != null ? s.WheelCompounds[i] : LmuApi.AxleCompound(s, i); return w.Off || string.IsNullOrEmpty(c) ? "" : c.Substring(0, 1).ToUpperInvariant();
                 case "Pression": return w.Off ? "-" : w.Pressure.ToString("0.0", Inv) + "kPa";
                 // Nathan's captures (23/11): the carcass read 2 °C under the game, the inner layer 3 °C over it; the tread's
                 // three temperatures in between: their mean, to check.
@@ -658,8 +657,8 @@ namespace EnduranceManager.SimHub
                 // The compound's colour, as the game's circles (Nathan's capture): soft white, medium yellow, hard red, wet
                 // light blue.
                 case "GommeCouleur":
-                    string g = ((i < 2 ? s.FrontCompound : s.RearCompound) ?? "").ToLowerInvariant();
-                    return g.StartsWith("s") ? "#FFFFFFFF" : g.StartsWith("h") ? "#FFE4002B" : g.StartsWith("w") || g.StartsWith("r") ? "#FF3EC6E8" : g.StartsWith("i") ? "#FF1FA046" : "#FFFFD400";
+                    string g = ((s.WheelCompounds != null ? s.WheelCompounds[i] : LmuApi.AxleCompound(s, i)) ?? "").ToLowerInvariant();
+                    return g.StartsWith("s") ? "#FFFFFFFF" : g.StartsWith("h") ? "#FFE4002B" : g.StartsWith("w") || g.StartsWith("r") ? "#FF3EC6E8" : g.StartsWith("i") ? "#FF1FA046" : g.StartsWith("m") ? "#FFFFD400" : "#FF9DAEC2";
                 case "Frein": return w.Brake.ToString("0.0", Inv) + "°C";
                 case "Etat": return state;
                 // The ring: white, red when the tyre is gone (worn out, flat or lost).

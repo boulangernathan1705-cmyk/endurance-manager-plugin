@@ -90,6 +90,7 @@ namespace EnduranceManager.SimHub
     {
         // Nothing computed in it: the figures are unknown (LMU gave nothing for a while, Plugin.Stale), never zero.
         public bool Empty { get; internal set; } = true;
+        public int SessionCode;
         public double? VeCurrent, VeLastLap, VeAvg5, VeLapsLeft, VeNeeded, VeToRefill, VeToRefillSafe;
         public double? FuelCurrent, FuelMax, FuelLastLap, FuelAvg5, FuelLapsLeft, FuelNeeded, FuelToRefill, FuelToRefillSafe;
         public double? RatioLastLap, RatioAvg5;
@@ -127,6 +128,7 @@ namespace EnduranceManager.SimHub
         public string MenuFuel, MenuVe, MenuRepair, MenuBrakes, MenuDriver, MenuWing, MenuGrille, MenuAll;
         public string[] MenuTyre = new string[4], MenuPressure = new string[4];
         public double? EstimateTotal, EstimateTyres, EstimateFuel, EstimateVe, EstimateDriver, EstimateBrakes, EstimateDamage;
+        public double? NativeEstimateTotal;
         public string[] Compound = new string[4];
         public double?[] Pressure = new double?[4], TyreTemp = new double?[4], TyreLeft = new double?[4], BrakeTemp = new double?[4];
         public double? Damage, Water, Oil;
@@ -499,12 +501,43 @@ namespace EnduranceManager.SimHub
 
         // Once a second while driving: everything from the same copy of the game's memory, the session recorded so far
         // (its laps and stops), the game's service times and the pit menu.
+        // The overall leader determines the chequered flag in multiclass races. All estimates are in OUR laps.
+        internal static double? ProjectRaceLaps(byte[] b, Sample s, double? pace)
+        {
+            if (s.Session < 10 || s.Session > 13 || b == null || b.Length < ScoringInfo + 108) return null;
+            int count = Math.Max(0, Math.Min(I32(b, ScoringInfo + 104), MaxVehicles));
+            int own = -1, leader = -1;
+            for (int i = 0; i < count; i++)
+            {
+                int at = VehScoring + i * VehSize;
+                if (at + 507 >= b.Length) return null;
+                if (I32(b, at) == s.Id) own = at;
+                if (b[at + 199] == 1 && ((sbyte)b[at + 103] == 0 || (sbyte)b[at + 103] == 1)) leader = at;
+            }
+            if (own < 0) return null;
+            if ((sbyte)b[own + 103] == 1) return 0;
+            if (leader < 0) return null;
+            double length = F64(b, ScoringInfo + 88);
+            if (!(length > 100 && length < 100000)) return null;
+            double ourPos = F64(b, own + 104), leaderPos = F64(b, leader + 104);
+            double best = F64(b, own + 144);
+            if (!(pace > 0) && best > 0 && best < 3600) pace = best;
+            double last = F64(b, leader + 168), leaderBest = F64(b, leader + 144);
+            double? leaderPace = own == leader ? pace : last > 0 && last < 3600 && b[leader + 198] == 0 ? (double?)last : leaderBest > 0 && leaderBest < 3600 ? (double?)leaderBest : null;
+            double et = F64(b, ScoringInfo + 68), end = F64(b, ScoringInfo + 76);
+            double? remaining = end > 0 && end < 1e6 && et >= 0 ? (double?)Math.Max(0,end-et) : null;
+            if (remaining.HasValue && s.SessionLeft >= 0 && Math.Abs(remaining.Value - s.SessionLeft) <= 2) remaining = s.SessionLeft;
+            return EnergyMath.RaceRange(ourPos/length, (sbyte)b[own+103], pace,
+                I16(b,leader+100), leaderPos/length, (sbyte)b[leader+103], leaderPace,
+                I32(b,ScoringInfo+84), remaining, own==leader);
+        }
+
         public void Update(byte[] b, Sample s, LiveSession session, ServiceTimes service, PitMenu menu, GameApi game, JObject refuel,
             Standings standings)
         {
             var view = new CourseView
             {
-                Car = s.Car, Class = s.Class, Track = s.Track, Driver = s.Driver, InPits = s.InPits, InGarage = s.Garage,
+                Car = s.Car, Class = s.Class, Track = s.Track, Driver = s.Driver, SessionCode = s.Session, InPits = s.InPits, InGarage = s.Garage,
                 VeCurrent = R(s.Energy, 2), FuelCurrent = R(s.Fuel, 2), FuelMax = R(s.FuelCapacity, 1),
                 Damage = R(s.Damage / 16.0 * 100, 0), Water = R(s.Water, 1), Oil = R(s.Oil, 1),
                 AirTemp = R(s.AirTemp, 1), TrackTemp = R(s.TrackTemp, 1), Rain = R(s.Rain * 100, 0),
@@ -513,7 +546,7 @@ namespace EnduranceManager.SimHub
             for (int i = 0; i < 4; i++)
             {
                 var w = s.Wheels[i];
-                view.Compound[i] = i < 2 ? s.FrontCompound : (string.IsNullOrEmpty(s.RearCompound) ? s.FrontCompound : s.RearCompound);
+                view.Compound[i] = s.WheelCompounds != null ? s.WheelCompounds[i] : LmuApi.AxleCompound(s, i);
                 view.Pressure[i] = R(w.Pressure, 1);
                 view.TyreTemp[i] = R(w.Temp, 0);
                 view.TyreLeft[i] = R(w.Wear * 100, 1);
@@ -528,7 +561,7 @@ namespace EnduranceManager.SimHub
             view.MigrationText = Level(s.Migration, s.MigrationMax);
             view.BrakeBiasFront = s.RearBrakeBias > 0 && s.RearBrakeBias < 1 ? R((1 - s.RearBrakeBias) * 100, 1) : null;
             view.Battery = Telemetry.BatteryPercent(s);
-            view.Regen = R(s.Regen, 1);
+            view.Regen = GameApi.RegenKw(s.RegenSettingLevel, s.MotorMapMax);
             view.GapAhead = s.GapAhead > 0 ? R(s.GapAhead, 2) : null;
             view.GapBehind = s.GapBehind > 0 ? R(s.GapBehind, 2) : null;
             view.DeltaBest = R(s.DeltaBest, 2);
@@ -583,6 +616,60 @@ namespace EnduranceManager.SimHub
             view.LastLap = last != null && last.Time > 0 ? R(last.Time, 3) : null;
             view.LapTimeAvg10 = R(Mean(timed.Skip(Math.Max(0, timed.Count - 10)).Select(l => l.Time)), 3);
             double? pace = Mean(timed.Skip(Math.Max(0, timed.Count - 5)).Select(l => l.Time)) ?? (view.BestLap > 0 ? view.BestLap : null);
+#if EM_DEV
+            var ve = EnergyMath.Recent(laps, EnergyMath.Ve);
+            var fuel = EnergyMath.Recent(laps, EnergyMath.Fuel);
+            double? veMean = EnergyMath.Average(ve), fuelMean = EnergyMath.Average(fuel);
+            double? vePlan = EnergyMath.Average(EnergyMath.StrategicRecent(laps,EnergyMath.Ve)), fuelPlan = EnergyMath.Average(EnergyMath.StrategicRecent(laps,EnergyMath.Fuel));
+            view.VeLastLap = R(EnergyMath.Latest(ve), 2);
+            view.VeAvg5 = R(veMean, 2);
+            view.FuelLastLap = R(EnergyMath.Latest(fuel), 2);
+            view.FuelAvg5 = R(fuelMean, 2);
+            view.VeAvg5Clear = R(EnergyMath.Average(EnergyMath.Recent(laps.Where(l => !l.Invalid), EnergyMath.Ve)), 2);
+            if (fuelMean > 0 && s.FuelCapacity > 0) view.FuelFraction = R(fuelMean / s.FuelCapacity * 100, 2);
+            var lastPair = laps.LastOrDefault(l => EnergyMath.Usable(l) && EnergyMath.Positive(EnergyMath.Fuel(l)) && EnergyMath.Positive(EnergyMath.Ve(l)));
+            if (lastPair != null) view.RatioLastLap = R(lastPair.Fuel / lastPair.Energy, 3);
+            view.RatioAvg5 = R(EnergyMath.Ratio(laps, out _), 3);
+
+            // What is left to drive, in laps from where the car is: by laps when the race counts them, else by time
+            // (the lap running when the clock ends is finished).
+            double? left = null;
+            if (maxLaps > 0 && maxLaps < 10000) left = Math.Max(0, maxLaps - s.LapsDone - fraction);
+            else if (end > 0 && end < 1e6 && pace > 0)
+            {
+                double time = Math.Max(0, end - et), rest = (1 - fraction) * pace.Value;
+                left = time <= rest ? 1 - fraction : 1 - fraction + Math.Ceiling((time - rest) / pace.Value);
+                view.TimeLeft = R(time, 0);
+            }
+            if (s.Session >= 10 && s.Session <= 13)
+                left = ProjectRaceLaps(b, s, EnergyMath.Pace(laps, false));
+            view.LapsLeft = R(left, 2);
+
+            if (veMean > 0 && s.Energy >= 0 && s.Energy <= 100)
+            {
+                view.VeLapsLeft = R(EnergyMath.Range(s.Energy, veMean), 2);
+                if (left != null && vePlan > 0)
+                {
+                    double needed = left.Value * vePlan.Value;
+                    view.VeNeeded = R(needed, 1);
+                    // What to add, no more than the room left (100 %).
+                    double room = Math.Max(0, 100 - s.Energy);
+                    view.VeToRefill = R(Math.Min(Math.Max(0, needed - s.Energy), room), 1);
+                    view.VeToRefillSafe = R(Math.Min(Math.Max(0, needed + vePlan.Value - s.Energy), room), 1);
+                }
+            }
+            if (fuelMean > 0 && s.Fuel >= 0 && s.FuelCapacity > 0 && s.Fuel <= s.FuelCapacity)
+            {
+                view.FuelLapsLeft = R(EnergyMath.Range(s.Fuel, fuelMean), 2);
+                if (left != null && fuelPlan > 0)
+                {
+                    double needed = left.Value * fuelPlan.Value, room = s.FuelCapacity > 0 ? Math.Max(0, s.FuelCapacity - s.Fuel) : double.MaxValue;
+                    view.FuelNeeded = R(needed, 1);
+                    view.FuelToRefill = R(Math.Min(Math.Max(0, needed - s.Fuel), room), 1);
+                    view.FuelToRefillSafe = R(Math.Min(Math.Max(0, needed + fuelPlan.Value - s.Fuel), room), 1);
+                }
+            }
+#else
             var ve = laps.Where(l => !l.Pit && l.Energy > 0).Select(l => l.Energy).ToList();
             var fuel = laps.Where(l => !l.Pit && l.Fuel > 0).Select(l => l.Fuel).ToList();
             view.VeLastLap = ve.Count > 0 ? R(ve.Last(), 2) : null;
@@ -631,6 +718,10 @@ namespace EnduranceManager.SimHub
                     view.FuelToRefillSafe = R(Math.Min(Math.Max(0, needed + view.FuelAvg5.Value - s.Fuel), room), 1);
                 }
             }
+#endif
+#if EM_DEV
+            if (left == 0) { view.FuelNeeded = view.FuelToRefill = view.FuelToRefillSafe = 0; if (CarCapabilities.Classify(s)==CarCapabilities.Family.Hypercar || CarCapabilities.Classify(s)==CarCapabilities.Family.Gt3 || veMean>0) view.VeNeeded=view.VeToRefill=view.VeToRefillSafe=0; }
+#endif
             var stop = session?.Stops?.LastOrDefault();
             view.LastStop = stop != null ? R(stop.Stationary, 1) : null;
 
@@ -664,7 +755,10 @@ namespace EnduranceManager.SimHub
             var estimate = game?.Estimate;
             if (estimate != null)
             {
-                view.EstimateTotal = R(N(estimate["total"]), 1) ?? view.EstimateTotal;
+                double? nativeTotal = N(estimate["total"]);
+                if (nativeTotal >= 0 && nativeTotal <= 900)
+                    view.NativeEstimateTotal = nativeTotal;
+                view.EstimateTotal = R(view.NativeEstimateTotal, 1) ?? view.EstimateTotal;
                 view.EstimateTyres = R(N(estimate["tires"]), 1);
                 view.EstimateFuel = R(N(estimate["fuel"]), 1);
                 view.EstimateVe = R(N(estimate["ve"]), 1);
@@ -777,6 +871,7 @@ namespace EnduranceManager.SimHub
             for (int i = 1; i < Nodes.Length; i++)
             {
                 var left = TimeSpan.FromSeconds(Math.Max(0, length.Value * i / 4 - now.Value));
+                view.Weather["Weather.TimeUntilSeconds_" + Nodes[i]] = left.TotalSeconds;
                 view.Weather["Weather.TimeUntil_" + Nodes[i]] = $"{(int)left.TotalHours:00}:{left.Minutes:00}";
             }
         }
@@ -804,7 +899,7 @@ namespace EnduranceManager.SimHub
             int? Value(string key) => values?[key] is JObject item && (bool?)item["available"] != false ? (int?)N(item["value"]) : null;
             view.BrakePressure = Value("VM_BRAKE_PRESSURE");
             view.Mixture = Value("VM_ENGINE_MIXTURE");
-            view.RegenLevel = Value("VM_REGEN_LEVEL");
+            view.RegenLevel = s.RegenSettingLevel;
 
         }
 

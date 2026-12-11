@@ -34,10 +34,11 @@ namespace EnduranceManager.SimHub
 
     public sealed class LmuGuard
     {
-        // generic.gameVersion, 14200 = LMU 1.4.2.0.
+        // generic.gameVersion, 14200 = LMU 1.4.2.0, 15000 = LMU 1.5.0.0 (read on Nathan's PC, 08/12/2026).
         internal const int VersionAt = 64;
         // The game versions whose layout was checked with tools/lmu/verifier-offsets.py against the header shipped with them.
-        static readonly HashSet<int> Verified = new HashSet<int> { 14200 };
+        // 15000: header of 08/12/2026, same layout as 1.4.2 (only IP_VehicleClass gained Innovative = 7), 317 reads OK.
+        static readonly HashSet<int> Verified = new HashSet<int> { 14200, 15000 };
         // Readings (ten a second): skipped quietly, before an unknown version is trusted, before it is declared incompatible.
         internal const int Brief = 10, Proof = 20, Wrong = 50;
 
@@ -118,6 +119,13 @@ namespace EnduranceManager.SimHub
         // only when it is of the same verified version as the reading it follows and passes the same technical checks.
         public bool Quick(byte[] b, Sample s)
             => Trusted && s.Realtime && b.Length >= VersionAt + 4 && BitConverter.ToInt32(b, VersionAt) == Version && Structure(b) == null && Values(b, s) == null;
+
+        // Local display may use a proven but not yet officially verified game version, exactly as the slow reader does.
+        // Quick remains strictly verified for the network/team stream; never relax that path.
+        internal bool QuickLocal(byte[] b, Sample s)
+            => (State == LmuState.Compatible || State == LmuState.Unconfirmed) && s.Realtime &&
+                b.Length >= VersionAt + 4 && BitConverter.ToInt32(b, VersionAt) == Version && Structure(b) == null &&
+                Values(b, s) == null && (VersionKnown || Layout(b, s) == null);
 
         static double F64(byte[] b, int at) => BitConverter.ToDouble(b, at);
         static int I32(byte[] b, int at) => BitConverter.ToInt32(b, at);

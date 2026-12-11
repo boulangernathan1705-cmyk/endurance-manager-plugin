@@ -38,8 +38,11 @@ namespace EnduranceManager.SimHub
     {
         public double ET;
         public bool Realtime;
-        public int Session;
+        public int Session, GamePhase;
         public string Track, Car, Class, Driver;
+        // LMU's own class number (TelemInfoV01 mVehicleClass, IP_VehicleClass): 7 = Innovative since LMU 1.5. Only meaningful
+        // when ClassIdRead (a Sample built elsewhere, a test or a replay, leaves both at their default: not read).
+        public byte ClassId; public bool ClassIdRead;
         public double TrackTemp, AirTemp, Rain, Wet;
         public short LapsDone;
         public int OutstandingPenalties;
@@ -54,11 +57,13 @@ namespace EnduranceManager.SimHub
         public bool Detached;
         public bool Invalid;
         public string FrontCompound, RearCompound;
+        public string[] WheelCompounds;
         public Wheel[] Wheels;
         // Where the car is (metres, seen from above: x and z), the pedals and the wheel (0 to 1, -1 to 1), the gear and
         // the ride height front and rear (metres).
         public double X, Z, Throttle, BrakePedal, Steer, RideFront, RideRear;
         public int Gear;
+        public double EngineRpm, EngineRpmMax;
         // How far into the lap (metres from the line, mLapDist): lines two laps up point by point.
         public double LapDist;
         public double Water, Oil;
@@ -68,6 +73,8 @@ namespace EnduranceManager.SimHub
         public string Vehicle;
         public int Control;
         public double IntoLap;
+        // mLapStartET (telemetry): the lap running now, at the telemetry's own rate (IntoLap comes with the slower scoring).
+        public double LapStartET;
         public bool Garage;
         // The settings in the car (levels as the game counts them, with their number of steps), the rear brake share
         // (0 to 1), the hybrid battery (0 to 1) and regeneration (kW), the track limits steps, the gaps to the cars around
@@ -75,6 +82,8 @@ namespace EnduranceManager.SimHub
         public int TC, TCMax, TCSlip, TCSlipMax, TCCut, TCCutMax, ABS, ABSMax, MotorMap, MotorMapMax, Migration, MigrationMax;
         public int AntiSwayFront, AntiSwayFrontMax, AntiSwayRear, AntiSwayRearMax, TrackLimitsSteps;
         public double RearBrakeBias, Battery, Regen, GapAhead, GapBehind, DeltaBest;
+        // Selected regen setting estimated from the garage baseline and observed EM commands, not raw telemetry.
+        public int? RegenSettingLevel;
         // Validated optional SimHub battery in percent (never overwrites raw LMU memory).
         internal double? SimHubBattery;
         // Plugin 2.5, the rest of LMU's telemetry that LMU Drive reads: the aids at work right now, the limiters, the
@@ -167,7 +176,7 @@ namespace EnduranceManager.SimHub
             double vx = F64(b, t + 184), vy = F64(b, t + 192), vz = F64(b, t + 200);
             s = new Sample
             {
-                ET = F64(b, t + 12), Realtime = b[ScoringInfo + 115] != 0, Session = I32(b, ScoringInfo + 64),
+                ET = F64(b, t + 12), LapStartET = F64(b, t + 24), Realtime = b[ScoringInfo + 115] != 0, Session = I32(b, ScoringInfo + 64), GamePhase = b[ScoringInfo + 108],
                 Track = Text(b, ScoringInfo, 64), Driver = Text(b, v + 4, 32), Car = Text(b, v + 36, 64), Class = Text(b, v + 200, 32),
                 TrackTemp = F64(b, ScoringInfo + 236), AirTemp = F64(b, ScoringInfo + 228), Rain = F64(b, ScoringInfo + 220),
                 // How wet the racing line is, between its driest and wettest point (mMinPathWetness, mMaxPathWetness,
@@ -182,7 +191,7 @@ namespace EnduranceManager.SimHub
                 Wheels = new Wheel[4],
                 // mPos, the driver's unfiltered inputs and mGear (rF2 telemetry layout, as above).
                 X = F64(b, t + 160), Z = F64(b, t + 176), Throttle = F64(b, t + 388), BrakePedal = F64(b, t + 396), Steer = F64(b, t + 404),
-                Gear = I32(b, t + 352),
+                Gear = I32(b, t + 352), EngineRpm = F64(b, t + 356), EngineRpmMax = F64(b, t + 532),
                 Water = F64(b, t + 364), Oil = F64(b, t + 372), LapDist = F64(b, v + 104),
                 Id = I32(b, v), Vehicle = Text(b, v + 36, 64), Control = (sbyte)b[v + 197], IntoLap = F64(b, v + 464), Garage = b[v + 507] != 0
             };
@@ -198,6 +207,8 @@ namespace EnduranceManager.SimHub
             s.PitLimiter = b[t + 604] != 0; s.LimiterAvailable = b[t + 656] != 0; s.AntiStall = b[t + 657] != 0; s.Boost = F64(b, t + 672);
             s.MotorTorque = F64(b, t + 712); s.MotorRpm = F64(b, t + 720); s.MotorTemp = F64(b, t + 728); s.MotorWater = F64(b, t + 736); s.MotorState = b[t + 744];
             s.AbsOn = b[t + 746] != 0; s.TcOn = b[t + 747] != 0; s.SpeedLimiter = b[t + 748] != 0; s.Wipers = b[t + 749]; s.LiftCoast = b[t + 766];
+            // IP_VehicleClass after the model (InternalsPlugin.hpp of LMU 1.5.0.0, 08/12/2026): only Innovative (7) is used from it.
+            s.ClassId = b[t + 826]; s.ClassIdRead = true;
             // Not read: 772 (LMU Drive's « SoC », 457 to 9857 on track, not a percent) and 788/792 (« place gaps », -800 to
             // -1200 on track, not seconds): checked on Nathan's PC, 2026-11-19. The battery stays at 704.
             // LMUVehicleScoringInfo: headlights, pit state, the flag shown to the car, yellow, whether the lap counts,
@@ -270,10 +281,149 @@ namespace EnduranceManager.SimHub
         [JsonProperty("wet")] public double Wet;
         [JsonProperty("invalid")] public bool Invalid;
         [JsonProperty("pit")] public bool Pit;
+        // null on legacy recordings; false when attachment, a skipped lap or a telemetry gap made this lap incomplete.
+        [JsonProperty("energyComplete", NullValueHandling = NullValueHandling.Ignore)] public bool? EnergyComplete;
+        [JsonProperty("fuelMeasured", NullValueHandling = NullValueHandling.Ignore)] public bool? FuelMeasured;
+        [JsonProperty("veMeasured", NullValueHandling = NullValueHandling.Ignore)] public bool? VeMeasured;
+        // Green phase (5) versus any observed non-green race phase. Null if unavailable/legacy.
+        [JsonProperty("nonGreen", NullValueHandling = NullValueHandling.Ignore)] public bool? NonGreen;
+        [JsonProperty("nativeWetMean", NullValueHandling = NullValueHandling.Ignore)] public double? NativeWetMean;
         // The setup the game had loaded when the lap ended (LMU's garage), when known.
         [JsonProperty("setup", NullValueHandling = NullValueHandling.Ignore)] public string Setup;
         // Daylight when the lap ended (0 night, 1 full day), when the game told it in the last minutes.
         [JsonProperty("light", NullValueHandling = NullValueHandling.Ignore)] public double? Light;
+    }
+
+    // Shared energy math. Legacy recordings are accepted; new records explicitly tag incomplete laps.
+    internal static class EnergyMath
+    {
+        internal static bool AtLine(Sample s)
+        {
+            double elapsed = s.LapStartET > 0 ? s.ET - s.LapStartET : s.IntoLap;
+            return elapsed >= 0 && elapsed <= .5 && !double.IsInfinity(elapsed);
+        }
+        internal static bool Positive(double value) => value > 0 && !double.IsInfinity(value);
+        internal static bool Usable(LiveLap l) => l != null && !l.Pit && l.EnergyComplete != false;
+        internal static double Fuel(LiveLap l) => l.FuelMeasured == false ? 0 : l.Fuel;
+        internal static double Ve(LiveLap l) => l.VeMeasured == false ? 0 : l.Energy;
+        internal static double[] Recent(IEnumerable<LiveLap> laps, Func<LiveLap,double> pick)
+        {
+            var values = (laps ?? Enumerable.Empty<LiveLap>()).Where(Usable).Select(pick).Where(Positive).ToList();
+            return values.Skip(Math.Max(0, values.Count - 5)).ToArray();
+        }
+        // Keep real consumption history intact. Predict a return to racing speed, never extend a neutralized lap into
+        // a full green stint. Unknown/legacy phases remain usable; no assumed FCY/SC distinction.
+        internal static double[] StrategicRecent(IEnumerable<LiveLap> laps, Func<LiveLap,double> pick)
+            => Recent((laps ?? Enumerable.Empty<LiveLap>()).Where(l=>l.NonGreen != true),pick);
+        // Candidate for replay comparison only, not a production weather model.
+        internal static double[] WeatherCandidate(IEnumerable<LiveLap> laps, Func<LiveLap,double> pick, double wet)
+        {
+            if (!(wet >= 0 && wet <= 1)) return new double[0];
+            return StrategicRecent((laps ?? Enumerable.Empty<LiveLap>()).Where(l=>l.NativeWetMean.HasValue && Math.Abs(l.NativeWetMean.Value-wet)<=.1),pick);
+        }
+        internal static double? Average(double[] values) => values.Length == 0 ? (double?)null : values.Average();
+        internal static double? Latest(double[] values) => values.Length == 0 ? (double?)null : values.Last();
+        internal static double? Ratio(IEnumerable<LiveLap> laps, out int samples)
+        {
+            var pairs = (laps ?? Enumerable.Empty<LiveLap>()).Where(l => Usable(l) && Positive(Fuel(l)) && Positive(Ve(l))).ToList();
+            pairs = pairs.Skip(Math.Max(0,pairs.Count - 5)).ToList(); samples = pairs.Count;
+            return samples < 2 ? (double?)null : pairs.Sum(l => l.Fuel) / pairs.Sum(l => l.Energy);
+        }
+        internal static double? Range(double? quantity, double? usage, double reserve = 0)
+            => quantity >= 0 && usage > 0 && !double.IsInfinity(quantity.Value) && !double.IsInfinity(usage.Value) && reserve >= 0
+                ? Math.Max(0, quantity.Value - reserve) / usage.Value : (double?)null;
+        internal static double? SafeRange(double? fuel, double? fuelUse, bool hasVe, double? ve, double? veUse)
+        {
+            double? f = Range(fuel, fuelUse, 1), e = Range(ve, veUse, 2);
+            return !hasVe ? f : f.HasValue && e.HasValue ? Math.Min(f.Value,e.Value) : (double?)null;
+        }
+        internal static double? Needed(double? laps, double? usage)
+            => laps == 0 ? 0 : laps > 0 && usage > 0 && !double.IsInfinity(laps.Value) && !double.IsInfinity(usage.Value) ? laps * usage : null;
+        internal static int? RequiredStops(double? laps, double? fuel, double? capacity, double? fuelUse, bool hasVe, double? ve, double? veUse)
+        {
+            if (laps == 0) return 0;
+            int? Stops(double? quantity, double? cap, double? use, double reserve)
+            {
+                if (!(laps > 0 && laps < 10000 && quantity >= 0 && quantity <= cap && cap > reserve && use > 0)) return null;
+                double n = Math.Max(0, laps.Value * use.Value - Math.Max(0,quantity.Value-reserve)) / (cap.Value-reserve);
+                return n >= 0 && n < 10000 ? (int?)Math.Ceiling(n-1e-9) : null;
+            }
+            int? f = Stops(fuel,capacity,fuelUse,1), e = Stops(ve,100,veUse,2);
+            return !hasVe ? f : f.HasValue && e.HasValue ? Math.Max(f.Value,e.Value) : (int?)null;
+        }
+        internal static double? Pace(IEnumerable<LiveLap> laps, bool validOnly)
+            => Average(StrategicRecent((laps ?? Enumerable.Empty<LiveLap>()).Where(l => !validOnly || !l.Invalid), l => l.Time));
+        // Estimate the distance our car still drives, not the leader's number of remaining laps.
+        // The flag is shown when the overall leader reaches the line after time / distance expires.
+        internal static double? RaceRange(double ourFraction, int ourFinish, double? ourPace,
+            int leaderLaps, double leaderFraction, int leaderFinish, double? leaderPace, int maxLaps, double? seconds, bool weLead)
+        {
+            if (ourFinish == 1) return 0;
+            if (ourFinish != 0 || !(ourFraction >= 0 && ourFraction < 1) || leaderLaps < 0 ||
+                !(leaderFraction >= 0 && leaderFraction < 1) || leaderFinish < 0 || leaderFinish > 1) return null;
+            double rest = 1 - ourFraction;
+            if (leaderFinish == 1) return rest;
+            bool byLaps = maxLaps > 0 && maxLaps < 10000;
+            if (byLaps && weLead) return Math.Max(0, maxLaps - leaderLaps - ourFraction);
+            if (!(leaderPace > 0 && leaderPace < 3600 && ourPace > 0 && ourPace < 3600)) return null;
+            double untilFlag;
+            if (byLaps) untilFlag = Math.Max(0, maxLaps - leaderLaps - leaderFraction) * leaderPace.Value;
+            else
+            {
+                if (!(seconds >= 0 && seconds < 1e6)) return null;
+                double leaderRest = (1 - leaderFraction) * leaderPace.Value;
+                untilFlag = leaderRest + Math.Max(0, Math.Ceiling((seconds.Value - leaderRest) / leaderPace.Value - 1e-9)) * leaderPace.Value;
+            }
+            return rest + Math.Max(0, Math.Ceiling((untilFlag - rest * ourPace.Value) / ourPace.Value - 1e-9));
+        }
+        // Pit Window B2: five candidate entry laps ending at the last reachable entry.
+        // Each candidate preserves the current minimum stop count, with remaining stints balanced by distance.
+        // Targets are levels AFTER service (not additions); reserve stays inside the calculation.
+        internal sealed class PitOption
+        {
+            public int lap;
+            public double? veTarget, fuelTarget, veAdd, fuelAdd;
+            public bool feasible;
+        }
+        internal static PitOption[] PitOptions(int lap, double position, double length, double? entry,
+            double? remaining, int? stops, double? safeRange, double? fuel, double? capacity,
+            double? fuelUse, bool hasVe, double? ve, double? veUse)
+        {
+            int? end = LastEntry(lap,position,length,entry,safeRange);
+            if (!end.HasValue || !(remaining > 0 && remaining < 10000 && stops > 0 && stops < 10000 &&
+                fuel >= 0 && capacity > 1 && fuel <= capacity && fuelUse > 0) ||
+                hasVe && !(ve >= 0 && ve <= 100 && veUse > 0)) return new PitOption[0];
+            int first = lap + (position > entry.Value ? 1 : 0);
+            double distance = (entry.Value-position+length)%length/length;
+            var options = new List<PitOption>();
+            for(int t=Math.Max(first,end.Value-4);t<=end.Value;t++)
+            {
+                double before = distance + t-first;
+                if (before >= remaining.Value) continue; // no stop after the projected finish
+                double after = (remaining.Value-before)/stops.Value;
+                double fAt = Math.Max(0,fuel.Value-before*fuelUse.Value);
+                double fTarget = Math.Max(fAt,after*fuelUse.Value+1);
+                double? vAt = hasVe ? (double?)Math.Max(0,ve.Value-before*veUse.Value) : null;
+                double? vTarget = hasVe ? (double?)Math.Max(vAt.Value,after*veUse.Value+2) : null;
+                bool feasible = fTarget <= capacity.Value+1e-8 && (!hasVe || vTarget <= 100+1e-8);
+                // round up to avoid suggesting an insufficient integer target
+                double? f = feasible ? (double?)Math.Min(capacity.Value,Math.Ceiling(fTarget*10-1e-8)/10) : null;
+                double? v = feasible && hasVe ? (double?)Math.Min(100,Math.Ceiling(vTarget.Value-1e-8)) : null;
+                options.Add(new PitOption {lap=t,feasible=feasible,fuelTarget=f,veTarget=v,
+                    fuelAdd=f.HasValue?Math.Max(0,f.Value-fAt):(double?)null,
+                    veAdd=v.HasValue?Math.Max(0,v.Value-vAt.Value):(double?)null});
+            }
+            return options.ToArray();
+        }
+
+        // Longitudinal estimate only. A future validated pit geometry supplies the actual route to the box.
+        internal static int? LastEntry(int lap, double position, double length, double? entry, double? safeRange)
+        {
+            if (!(lap >= 1 && length > 100 && position >= 0 && position < length && entry >= 0 && entry < length && safeRange >= 0 && safeRange < 10000)) return null;
+            double distance = (entry.Value - position + length) % length / length;
+            if (safeRange.Value + 1e-9 < distance) return null;
+            return lap + (position > entry.Value ? 1 : 0) + (int)Math.Floor(safeRange.Value - distance + 1e-9);
+        }
     }
 
     // The best clean lap of the session, point by point (about ten a second), one list per measure: what the lap analysis
@@ -428,7 +578,10 @@ namespace EnduranceManager.SimHub
             public double Top, TrackSum, WetSum;
             public double[] Temps = new double[4], Brakes = new double[4];
             public int Count, TrackCount;
-            public bool Pit;
+            public bool Pit, EnergyComplete;
+            public bool PhaseSeen, NonGreen;
+            public int WetCount;
+            public double NativeWetSum;
             public LapTrace Trace = new LapTrace();
         }
 
@@ -480,10 +633,14 @@ namespace EnduranceManager.SimHub
             if (session == null)
             {
                 session = new LiveSession { At = new DateTimeOffset(now()).ToUnixTimeMilliseconds(), Track = s.Track, Car = s.Car, Class = s.Class, Driver = s.Driver, Session = s.Session };
-                lap = new LapState { Start = s };
+                lap = new LapState { Start = s, EnergyComplete = EnergyMath.AtLine(s) };
+                last = default;
                 expert = new ExpertState();
             }
-            if (!verified) session.Unverified = true;
+            if (!verified) { session.Unverified = true; lap.EnergyComplete = false; }
+            if (last.Realtime && (s.ET - last.ET > 2 || s.LapsDone < last.LapsDone || s.LapsDone > last.LapsDone + 1)) lap.EnergyComplete = false;
+            if (s.Session >= 10 && s.Session <= 13 && s.GamePhase >= 1 && s.GamePhase <= 8) { lap.PhaseSeen = true; if(s.GamePhase != 5) lap.NonGreen = true; }
+            if (s.WetAverage >= 0 && s.WetAverage <= 1) { lap.WetCount++; lap.NativeWetSum += s.WetAverage; }
             session.FuelCapacity = s.FuelCapacity;
             if (s.Speed > lap.Top && !s.InPits) lap.Top = s.Speed;
             if (s.InPits) lap.Pit = true;
@@ -510,8 +667,10 @@ namespace EnduranceManager.SimHub
             var output = new LiveLap
             {
                 N = s.LapsDone, Time = Round(s.LastLap, 3), Top = Round(lap.Top, 1), Compound = s.FrontCompound, Rain = Round(s.Rain, 2),
-                AirTemp = Round(s.AirTemp, 1), Invalid = s.Invalid, Pit = lap.Pit, Setup = setup?.Invoke(), Light = light?.Invoke()
+                AirTemp = Round(s.AirTemp, 1), Invalid = s.Invalid, Pit = lap.Pit, EnergyComplete = lap.EnergyComplete && s.LapsDone == start.LapsDone + 1, Setup = setup?.Invoke(), Light = light?.Invoke()
             };
+            output.NonGreen = lap.PhaseSeen ? (bool?)lap.NonGreen : null;
+            output.NativeWetMean = lap.WetCount > 0 ? (double?)Round(lap.NativeWetSum/lap.WetCount,3) : null;
             // The three sectors, only when the game gave all of them for this lap.
             if (s.LastSector1 > 0 && s.LastSector2 > s.LastSector1 && s.LastLap > s.LastSector2)
             {
@@ -526,7 +685,10 @@ namespace EnduranceManager.SimHub
                 output.Wet = Round(lap.WetSum / lap.TrackCount, 2);
             }
             // Used during the lap; nothing when a stop refilled or changed it.
+            output.FuelMeasured = start.FuelCapacity > 0 && s.FuelCapacity > 0 && Math.Abs(start.FuelCapacity - s.FuelCapacity) <= .1 && start.Fuel >= 0 && start.Fuel <= start.FuelCapacity + .05 && s.Fuel >= 0 && s.Fuel <= s.FuelCapacity + .05;
+            // Keep historical recordings intact; the DEV calculation uses the quality metadata above.
             if (start.Fuel - s.Fuel > 0 && !lap.Pit) output.Fuel = Round(start.Fuel - s.Fuel, 3);
+            output.VeMeasured = start.Energy >= 0 && start.Energy <= 100 && s.Energy >= 0 && s.Energy <= 100;
             if (start.Energy - s.Energy > 0 && !lap.Pit) output.Energy = Round(start.Energy - s.Energy, 3);
             for (int i = 0; i < 4; i++)
             {
@@ -552,7 +714,7 @@ namespace EnduranceManager.SimHub
                 lap.Trace.Time = output.Time;
                 session.Trace = lap.Trace;
             }
-            lap = new LapState { Start = s };
+            lap = new LapState { Start = s, EnergyComplete = s.LapsDone == start.LapsDone + 1 && s.ET - last.ET <= 2 && EnergyMath.AtLine(s) };
         }
 
         // A stop: from the pit lane entry to its exit, with the time stopped in the box and what changed meanwhile.

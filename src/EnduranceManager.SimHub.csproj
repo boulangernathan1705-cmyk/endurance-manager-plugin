@@ -52,17 +52,17 @@
   <!-- Les tests et la façade ont leurs propres projets : pas compilés dans la DLL du plugin. -->
   <ItemGroup>
     <Compile Remove="bin\**;obj\**" />
-    <Compile Remove="PitCapture.cs;PitReferenceCatalog.cs;PitFingerprint.cs;PitCalibration.cs;PitPreview.cs;PitEntrySpatial.cs;GuidedBenchmark.cs" Condition="'$(EmEdition)' != 'DEV'" />
+    <Compile Remove="PitFingerprint.cs;PitMap.cs;PitReferenceCatalog.cs;GuidedBenchmark.cs" Condition="'$(EmEdition)' != 'DEV'" />
     <!-- The command engine has its own project (commands/EnduranceManager.Commands.csproj): not compiled into this DLL. -->
     <Compile Remove="commands\**" />
     <None Remove="commands\**" />
     <EmbeddedResource Remove="commands\**" />
-    <!-- The migration's scripts (CommandEngine.Migrate, installer): run outside SimHub. -->
-    <EmbeddedResource Include="migration\*.ps1" LogicalName="migration/%(Filename)%(Extension)" />
+
     <!-- The mur's page, served by WallServer.cs from the DLL. -->
     <EmbeddedResource Include="mur\**\*" LogicalName="mur/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- The plugin's screen as a web page (ScreenApi.cs, WebScreen.cs), served under /ecran/. -->
-    <EmbeddedResource Include="ecran\**\*" LogicalName="ecran/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="ecran\**\*" Exclude="ecran\dash-lab.html" LogicalName="ecran/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="ecran\dash-lab.html" LogicalName="ecran/dash-lab.html" Condition="'$(EmEdition)' == 'DEV'" />
   </ItemGroup>
   <!-- The command engine, built from its code (commands/) and carried inside the plugin: the update gives it to every
        pilot (CommandEngine.cs). -->

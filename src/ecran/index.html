@@ -215,7 +215,6 @@ details.card>summary{margin-top:0}.tile{padding:9px 11px;gap:3px}.section-tabs{m
 .rot-list{border:1px solid var(--line);border-radius:4px;background:var(--panel)}.rot-list .display-row{min-height:44px;padding:7px 10px}.rot-list .display-row+.display-row{border-top:1px solid var(--line)}.rot-list .rot-name{flex:1;min-width:0;justify-content:flex-start;background:none;border-color:transparent;text-align:left}.rot-list .rot-name[aria-expanded=true]{color:var(--accent);border-color:var(--line)}
 .rot-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}.rot-fields label{min-width:0;display:flex;flex-direction:column;gap:3px}.rot-table{width:100%;border-collapse:collapse;table-layout:fixed}.rot-table th,.rot-table td{text-align:left;padding:4px 5px;border-bottom:1px solid var(--line2);font-size:13px}.rot-table th{color:var(--muted);font-weight:500}.rot-table .field{min-height:28px;padding:3px 7px}.rot-table th:first-child{width:36px}.rot-table th:nth-child(3){width:66px;text-align:center}.rot-table th:last-child{width:112px}.rot-table td:nth-child(3){text-align:center}.rot-table td:last-child{text-align:right}.rot-table .btn{min-height:27px}.rot-table .rot-capture{background:var(--panel2)}.rot-table .rot-capture td{text-align:left}.rot-group{border:1px solid var(--line);padding:10px;border-radius:4px;background:var(--panel2)}.rot-progress{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}.rot-progress span{padding:5px;border:1px solid var(--line);text-align:center;border-radius:3px}.rot-progress .done{color:var(--ok)}.rot-progress .next{color:var(--accent);border-color:var(--accent)}.rot-advanced-row{display:grid;grid-template-columns:34px minmax(0,2fr) minmax(0,1fr);align-items:center;gap:5px}.rot-advanced-row .field{min-width:0}.rot-advanced-row label{display:block;min-width:0}
 @media(max-width:700px){.rot-fields{grid-template-columns:1fr}.rot-table th:first-child{width:26px}.rot-table th:nth-child(3){width:45px}.rot-table th:last-child{width:82px}.rot-table th,.rot-table td{padding:3px 2px}.rot-table .btn{padding:0 6px}.rot-progress{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.pit-totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.pit-total strong{display:block;font-size:24px;margin-top:5px}.pit-layout-head{display:flex;align-items:center;text-align:left;gap:12px;width:100%;background:none;color:inherit;border:0;padding:0;cursor:pointer}.pit-layout-head .t{flex:1;min-width:0}.pit-layout-head small{display:block;margin-top:4px}.pit-meter{height:5px;border-radius:4px;background:var(--line);overflow:hidden}.pit-meter i{display:block;height:100%;background:var(--accent);border-radius:4px}.pit-detail{border-top:1px solid var(--line);padding-top:10px}.pit-families{width:100%;border-collapse:collapse}.pit-families td,.pit-families th{padding:5px 4px;border-bottom:1px solid var(--line);text-align:left}.pit-families td:not(:first-child),.pit-families th:not(:first-child){text-align:right}.pit-collection{max-width:1180px}@media(max-width:600px){.pit-totals{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -468,7 +467,7 @@ async function poll() {
   const prefetch = !WIN && !bbPrefetched && !!S?.bb?.running;
   const askBB = wantsCommands() || prefetch;
   const askDash = !WIN && requestedPage === 'relais';
-  const query = [!WIN ? 'lite=1' : '', !WIN && (requestedPage==='profils'||UI.guide||(requestedPage==='home'&&S?.modules?.profils&&!S?.guideFinished)) ? 'profiles=1' : '', !WIN && requestedPage==='collecte' && S?.developerBuild===true ? 'pit=1' : '', askBB ? 'bb=1' : '', askBB && requestedPage === 'bb' ? 'rows=1' : '', askDash ? 'dash=1' : '', !WIN && ['home','displays'].includes(requestedPage) ? 'displays=1' : '', !WIN && ['rotary','commands'].includes(requestedPage) ? 'rotary=1' : '', !WIN && requestedPage === 'diagnostic' && UI.developer ? 'deckdiag=1' : '', !WIN && requestedPage==='diagnostic' && UI.developer && UI.perfOpen ? 'perf=1' : '', !WIN && requestedPage==='benchmark' ? 'guided=1' : '', !WIN && requestedPage==='benchmark' && UI.benchDetails ? 'perf=1' : '', !WIN && requestedPage === 'deck' ? 'deck=1' : '', !WIN ? uiQuery() : ''].filter(Boolean).join('&');
+  const query = [!WIN ? 'lite=1' : '', !WIN && (requestedPage==='profils'||UI.guide||(requestedPage==='home'&&S?.modules?.profils&&!S?.guideFinished)) ? 'profiles=1' : '', askBB ? 'bb=1' : '', askBB && requestedPage === 'bb' ? 'rows=1' : '', askDash ? 'dash=1' : '', !WIN && ['home','displays'].includes(requestedPage) ? 'displays=1' : '', !WIN && ['rotary','commands'].includes(requestedPage) ? 'rotary=1' : '', !WIN && requestedPage === 'diagnostic' && UI.developer ? 'deckdiag=1' : '', !WIN && requestedPage==='diagnostic' && UI.developer && UI.perfOpen ? 'perf=1' : '', !WIN && requestedPage==='collecte' ? 'pit=1' : '', !WIN && requestedPage==='benchmark' ? 'guided=1' : '', !WIN && requestedPage==='benchmark' && UI.benchDetails ? 'perf=1' : '', !WIN && requestedPage === 'deck' ? 'deck=1' : '', !WIN ? uiQuery() : ''].filter(Boolean).join('&');
   const seq = actSeq;
   try {
     const next = await fetchJson('/etat' + (query ? '?' + query : ''), { headers: { 'X-EM': '1' } }, POLL_MS);
@@ -553,60 +552,6 @@ const armed = (key, label, confirmLabel, extra) => UI.arm === key
   ? `<button type="button" class="btn p s" data-confirmact="${key}">${confirmLabel}</button><button type="button" class="btn s" data-arm="${key}">Annuler</button>`
   : `<button type="button" class="btn s" data-arm="${key}" ${extra || ''}>${label}</button>`;
 const plain = (eb, title, lead) => `<div class="head"><div><div class="eb">${eb}</div><h1>${esc(title)}</h1>${lead ? `<p class="lead">${lead}</p>` : ''}</div></div>`;
-function pitSwitch(){
-  return '<button class="sw" role="switch" aria-label="Collecte des stands" aria-checked="'+(S.pitEnabled!==false)+'" data-pitrecord><span></span></button>';
-}
-function pitCalibrationPanel(x){
-  const r=S.pitCalibration, same=r?.key===x.key, busy=r?.phase==='running', locked=UI.offline||S.game?.state==='ok'||S.pitRecording;
-  const n=v=>v==null?'—':Number(v).toLocaleString('fr-FR',{maximumFractionDigits:2});
-  const table=same&&r.points?.length?'<table class="pit-families"><thead><tr><th>Point candidat</th><th>Distance</th><th>Concordants / mesurés</th><th>À ±5 m</th></tr></thead><tbody>'+r.points.map(p=>'<tr><td>'+esc(p.label)+'</td><td>'+n(p.distance)+' m</td><td>'+n(p.inliers??p.count)+' / '+n(p.count)+'</td><td>'+n(p.within5)+' %</td></tr>'+(!p.enough&&p.missing?.length?'<tr><td colspan="4" class="mut small">'+p.missing.map(esc).join(' · ')+'</td></tr>':'')).join('')+'</tbody></table>':'';
-  let drawing='';
-  if(same&&r.traces?.length){
-    const traces=r.traces.filter(t=>Array.isArray(t)&&t.length>1), pts=traces.flat();
-    if(pts.length){
-      const xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]),minX=Math.min(...xs),minZ=Math.min(...zs),scale=Math.min(560/Math.max(1,Math.max(...xs)-minX),260/Math.max(1,Math.max(...zs)-minZ));
-      const xx=x=>(20+(x-minX)*scale).toFixed(1),zz=z=>(280-(z-minZ)*scale).toFixed(1);
-      drawing='<svg viewBox="0 0 600 300" role="img" aria-label="Trajectoires enregistrées et points candidats" style="width:100%;max-height:300px;background:#141922;border-radius:8px">'+traces.map((t,i)=>'<polyline fill="none" stroke="'+(i===0?'#9ca8b8':'#62a8f0')+'" stroke-opacity="'+(i===0?'.8':'.5')+'" stroke-width="1.5" points="'+t.map(p=>xx(p[0])+','+zz(p[1])).join(' ')+'"/>').join('')+(r.points||[]).map((p,i)=>p.x==null||p.z==null?'':'<circle cx="'+xx(p.x)+'" cy="'+zz(p.z)+'" r="5" fill="#efb84e"/><text x="'+xx(p.x)+'" y="'+(Number(zz(p.z))-8)+'" text-anchor="middle" fill="#fff" font-size="12">'+(i+1)+'</text>').join('')+'</svg><p class="mut small">Gris : tours normaux de référence. Bleu : exemples de passages. Jaune : points candidats numérotés.</p>';
-    }
-  }
-  return '<div class="pit-detail stack" data-pit-analysis><h3>Analyse et calibration</h3><div class="btns"><button class="btn p s" data-pit-analyze="'+esc(x.key)+'" '+(locked||busy?'disabled':'')+'>Analyser les captures</button><button class="btn s" data-act="pitAnalysisFolder">Rapports</button></div>'+
-    (locked?'<p class="mut small">Quitte la piste et attends la fermeture de la capture.</p>':'')+
-    (same?'<p class="mut small">'+esc(r.message||'')+'</p>'+(r.phase==='done'?'<p class="mut small">'+n(r.files)+' captures exploitables · '+n(r.rejectedFiles)+' rejetées · '+n(r.normalLaps)+' tours normaux · '+n(r.rejectedEvents)+' fenêtres rejetées</p>'+Object.entries(r.rejectionReasons||{}).map(([reason,count])=>'<p class="mut small">'+esc(reason)+' : '+n(count)+'</p>').join(''):'')+table+drawing+(r.ready&&!r.retained?'<button class="btn s" data-pit-retain="'+esc(x.key)+'" '+(locked?'disabled':'')+'>Retenir la proposition pour contrôle LMU</button>':r.retained?'<p class="mut small">Proposition retenue, catalogue inchangé.</p>':''):'')+
-    '<p class="mut small">Les IA comptent pour la collecte. La proposition exige aussi un passage humain concordant par point, puis un contrôle LMU. Aucun résultat n’est publié automatiquement.</p></div>';
-}
-function pitCollectionPage(){
-  const data=S.pitLayouts, layouts=data?.layouts||[], enabled=S.pitEnabled!==false;
-  const targets=data?.targets||{passages:20,family:5,sessions:2,human:1,agreement:95,tolerance:5,diagnostic:50};
-  const refs=S.pitReferences||[], aliases=S.pitAliases||{};
-  const groupNames=[...new Set(refs.map(r=>r.circuit))];
-  const refOf=x=>refs.find(r=>r.id===aliases[x.key]);
-  const refsByCircuit=name=>refs.filter(r=>r.circuit===name);
-  const related=r=>layouts.filter(x=>aliases[x.key]===r.id);
-  const n=x=>Math.max(0,Number(x)||0), state=x=>x.validated?'Validé':x.countsReady?'À analyser':n(x.entries)+n(x.exits)+n(x.maps)>0?'En collecte':'À commencer';
-  const measure=(label,value,target)=>'<div class="pit-measure"><div class="row"><span class="t mut small">'+label+'</span><b>'+n(value)+' / '+target+'</b></div><div class="pit-meter"><i style="width:'+Math.min(100,n(value)/target*100)+'%"></i></div></div>';
-  const total=(label,value)=>'<div class="card pit-total"><div class="mut small">'+label+'</div><strong>'+value+'</strong></div>';
-  const inventory=groupNames.map(name=>{
-    const group=refsByCircuit(name), open=UI.pitCircuit===name, linked=group.filter(r=>related(r).length>0).length;
-    return '<section class="card stack pit-layout"><button type="button" class="pit-layout-head" data-pit-circuit="'+esc(name)+'" aria-expanded="'+open+'"><span class="t"><b>'+esc(name)+'</b><small class="mut">'+esc(group[0].pack)+'</small></span><span class="mut small">'+linked+' / '+group.length+' associées</span><span aria-hidden="true">'+(open?'▴':'▾')+'</span></button>'+
-      (open?group.map(r=>{const matches=related(r);return '<div class="stack pit-detail"><div class="row"><b class="t">'+esc(r.layout)+'</b><span class="mut small">'+(matches.length===0?'Non identifiée':matches.length===1?state(matches[0]):'Plusieurs noms LMU · à comparer')+'</span></div>'+
-        (matches.length?matches.map(x=>'<div class="mut small">'+esc(x.track)+' · '+n(x.length).toLocaleString('fr-FR')+' m</div><div class="grid duo">'+measure('Entrées',x.entries,targets.passages)+measure('Sorties',x.exits,targets.passages)+'</div>').join(''):'<div class="mut small">Aucun relevé associé.</div>')+'</div>';}).join(''):'')+'</section>';
-  }).join('');
-  const rows=layouts.map((x,i)=>{
-    const open=UI.pitOpen===x.key, active=data.active===x.key, status=state(x), ref=refOf(x);
-    const options='<option value="">Non associée</option>'+groupNames.map(name=>'<optgroup label="'+esc(name)+'">'+refsByCircuit(name).map(r=>'<option value="'+esc(r.id)+'" '+(aliases[x.key]===r.id?'selected':'')+'>'+esc(r.layout)+'</option>').join('')+'</optgroup>').join('');
-    const association='<div class="pit-detail stack">'+(x.fingerprintConflict?'<p class="note">Empreinte modifiée : contrôle géométrique requis.</p>':x.fingerprint?'<p class="mut small">Empreinte enregistrée · '+esc(x.fingerprint.slice(0,15))+'…</p>':'<p class="mut small">Empreinte à relever lors du prochain passage.</p>')+'<label>Configuration de référence<select class="field" id="pit-alias-choice">'+options+'</select></label><div><button class="btn s" data-pit-alias="'+esc(x.key)+'" '+(UI.offline?'disabled':'')+'>Enregistrer l’association</button></div><p class="mut small">Associe uniquement un tracé confirmé. Les compteurs et la géométrie d’origine ne sont ni fusionnés ni modifiés.</p></div>';
-    const families=(x.families||[]).map(f=>'<tr><td>'+esc(f.name)+'</td><td>'+n(f.entries)+' / '+targets.family+'</td><td>'+n(f.exits)+' / '+targets.family+'</td></tr>').join('');
-    return '<section class="card stack pit-layout"><button type="button" class="pit-layout-head" data-pit-layout="'+esc(x.key)+'" aria-expanded="'+open+'"><span class="t"><b>'+esc(x.track)+'</b><small class="mut">'+n(x.length).toLocaleString('fr-FR')+' m'+(ref?' · '+esc(ref.circuit+' / '+ref.layout):' · Non associée')+(active?' · Enregistrement en cours':'')+'</small></span><span class="pill'+(x.validated?' on':'')+'">'+status+'</span><span aria-hidden="true">'+(open?'▴':'▾')+'</span></button>'+
-      '<div class="grid duo">'+measure('Entrées',x.entries,targets.passages)+measure('Sorties',x.exits,targets.passages)+'</div>'+
-      (open?'<div class="pit-detail stack"><div class="grid duo">'+measure('Séances',x.sessions,targets.sessions)+'<div class="row"><span class="t mut small">Voitures distinctes (info)</span><b>'+n(x.cars)+'</b></div>'+'</div><div class="row"><span class="t">Carte du circuit</span><b>'+(x.maps?'Collectée':'Manquante')+'</b></div><table class="pit-families"><thead><tr><th>Catégorie</th><th>Entrées</th><th>Sorties</th></tr></thead><tbody>'+families+'</tbody></table><p class="mut small">Passages humains : '+n(x.humanEntries)+' entrées · '+n(x.humanExits)+' sorties. '+(x.validated?'Géométrie validée.':x.countsReady?'Objectifs atteints, contrôle spatial encore requis.':'Objectifs restants : '+Math.max(0,targets.passages-n(x.entries))+' entrées et '+Math.max(0,targets.passages-n(x.exits))+' sorties au total, plus les minimums par catégorie.')+'</p>'+pitCalibrationPanel(x)+association+'</div>':'')+'</section>';
-  }).join('');
-  return '<div class="page pit-collection">'+plain('Développement','Collecte des circuits','Progression locale par configuration LMU.')+
-    '<section class="card stack"><div class="row"><b class="t">Catalogue commun</b><span>'+esc(S.pitCatalogue?.revision?'Révision '+S.pitCatalogue.revision:'Non vérifié')+'</span></div><div class="mut small">'+esc(S.pitCatalogue?.status||'')+' · '+Number(S.pitCatalogue?.count||0)+' configurations validées'+(S.pitCatalogue?.complete?' · Catalogue complet':'')+'</div></section>'+
-    '<section class="card stack"><div class="row"><div class="t"><b>Collecte automatique</b><div class="mut small">'+esc(enabled?(S.pitRecording?'Enregistrement en cours':'En attente de la piste'):'Désactivée')+'</div></div>'+pitSwitch()+'<button class="btn s" data-act="pitfolder">Captures</button></div><div class="mut small">'+esc(S.pitRecord||'')+'</div></section>'+
-    '<div class="pit-totals">'+total('Configurations recensées',refs.length||layouts.length)+total('En collecte',layouts.filter(x=>state(x)==='En collecte').length)+total('À analyser',layouts.filter(x=>state(x)==='À analyser').length)+total('Validées',layouts.filter(x=>x.validated).length)+'</div>'+
-    (data?'<h2>Configurations détectées par LMU</h2>'+(rows||'<section class="card mut">Aucun tracé détecté. Entre en piste pour commencer la collecte.</section>')+'<h2>Inventaire de référence · '+groupNames.length+' circuits</h2>'+inventory:'<section class="card mut">Chargement des compteurs…</section>')+
-    '<p class="mut small">Inventaire fourni par le pilote, appellations LMU à confirmer. Un tracé non associé n’est pas nécessairement non visité. Aucun regroupement automatique, aucune validation ni envoi au site.</p></div>';
-}
 const stateCard = (title, sub, cls, text, extra) => `<div class="state ${cls}"><div class="top"><b>${esc(title)}</b><b class="st ${cls}">${cls === 'ok' ? '✓ ' : ''}${esc(text)}</b></div><div class="sub">${sub}</div>${extra || ''}</div>`;
 
 // ── What a version changes (Update.cs, src/changements.json) ─────────────────────────────────────────────────────
@@ -876,7 +821,7 @@ function displayPage(){
   const d=S.displays;
   if(!d)return '<div class="page">'+plain('Mon cockpit','Mes affichages','Gestionnaire Windows indisponible ou en cours de chargement.')+'</div>';
   const cfg=UI.displayDraft||d.config||[], busy=UI.offline||UI.displaySaving, dirty=!!UI.displayDraft;
-  const labels={wall:'Mur des stands pilote',rotary:'Rotaries regroupés',rotary1:'Rotary 1',rotary2:'Rotary 2',rotary3:'Rotary 3',rotary4:'Rotary 4'};
+  const labels={wall:'Mur des stands pilote',dash:'Dash EM · pilote (DEV)',rotary:'Rotaries regroupés',rotary1:'Rotary 1',rotary2:'Rotary 2',rotary3:'Rotary 3',rotary4:'Rotary 4'};
   const group=cfg.find(a=>a.Tool==='rotary')?.Monitor;
   const separate=cfg.some(a=>a.Tool!=='rotary'&&a.Tool.startsWith('rotary')&&a.Monitor);
   const options=a=>'<option value="">Non affecté</option>'+d.monitors.map(m=>'<option value="'+esc(m.id)+'" '+(m.id===a.Monitor?'selected':'')+'>'+esc('Écran '+m.number+' · '+m.width+' × '+m.height+(m.primary?' · principal':''))+'</option>').join('')+(a.Monitor&&!d.monitors.some(m=>m.id===a.Monitor)?'<option selected value="'+esc(a.Monitor)+'">Écran absent</option>':'');
@@ -884,29 +829,30 @@ function displayPage(){
   const rows=d.tools.filter(t=>cfg.some(a=>a.Tool===t.id&&a.Monitor)||UI.displayAdd===t.id||UI.displayOpen===t.id).map(t=>{
     const saved=d.config.find(x=>x.Tool===t.id), removing=UI.displayRemoved===t.id;
     const a=cfg.find(x=>x.Tool===t.id)||saved||{Tool:t.id,Monitor:'',Auto:false,AutoTrack:false,Corner:'topRight'};
-    const conflict=t.id==='rotary'?separate:t.id!=='wall'&&!!group;
+    const conflict=t.id==='rotary'?separate:t.id.startsWith('rotary')&&!!group;
     const state=t.error?t.error:t.running?'Actif':t.wanted?'En attente':t.available?'Arrêté':'Module désactivé';
     const editing=UI.displayOpen===t.id, mon=d.monitors.find(m=>m.id===a.Monitor);
     const label=labels[t.id]||t.id, mode=a.AutoTrack?'Entrée en piste':a.Auto?'Démarrage SimHub':'Manuel';
-    const row='<section class="display-item"><div class="display-row"><span class="display-kind">'+svg(t.id==='wall'?'mur':'rotary')+'</span><div class="display-info"><b>'+esc(label)+'</b><span class="mut small">'+(mon?'Écran '+mon.number:a.Monitor?'Écran absent':'Non affecté')+' · '+mode+'</span></div><span class="display-status '+(t.error?'error':t.running?'active':'')+'" title="'+esc(state)+'"><span class="dot '+(t.running?'on':'')+'"></span>'+esc(state)+'</span><div class="display-actions">'+
+    const row='<section class="display-item"><div class="display-row"><span class="display-kind">'+svg((t.id==='wall'||t.id==='dash')?'mur':'rotary')+'</span><div class="display-info"><b>'+esc(label)+'</b><span class="mut small">'+(mon?'Écran '+mon.number:a.Monitor?'Écran absent':'Non affecté')+' · '+mode+'</span></div><span class="display-status '+(t.error?'error':t.running?'active':'')+'" title="'+esc(state)+'"><span class="dot '+(t.running?'on':'')+'"></span>'+esc(state)+'</span><div class="display-actions">'+
       (t.wanted||t.running?displayAction('stop','Fermer '+label,'data-display-close="'+t.id+'"',busy):displayAction('play','Lancer '+label,'data-display-launch="'+t.id+'"',busy||dirty||!t.available||!saved?.Monitor))+
       displayAction(editing?'up':'settings',editing?'Réduire '+label:'Configurer '+label,'data-display-open="'+t.id+'"',busy||dirty,'aria-expanded="'+editing+'"')+'</div></div>';
     if(!editing)return row+'</section>';
     const fields='<label class="mut small">Écran<select class="field" data-display-field="Monitor" data-tool="'+t.id+'" '+(busy||conflict?'disabled':'')+'>'+options(a)+'</select></label>'+
-      (t.id==='wall'?'<span class="mut small display-note">Plein écran sans bordure</span>':'<label class="mut small">Emplacement<select class="field" data-display-field="Corner" data-tool="'+t.id+'" '+(busy||conflict?'disabled':'')+'>'+[['topLeft','Haut gauche'],['topRight','Haut droite'],['bottomLeft','Bas gauche'],['bottomRight','Bas droite'],['free','Placement libre']].map(([v,n])=>'<option value="'+v+'" '+(a.Corner===v?'selected':'')+'>'+n+'</option>').join('')+'</select></label>')+
-      (t.id==='wall'?'':displayPlacement(a,busy||conflict))+
+      ((t.id==='wall'||t.id==='dash')?'<span class="mut small display-note">Plein écran sans bordure</span>':'<label class="mut small">Emplacement<select class="field" data-display-field="Corner" data-tool="'+t.id+'" '+(busy||conflict?'disabled':'')+'>'+[['topLeft','Haut gauche'],['topRight','Haut droite'],['bottomLeft','Bas gauche'],['bottomRight','Bas droite'],['free','Placement libre']].map(([v,n])=>'<option value="'+v+'" '+(a.Corner===v?'selected':'')+'>'+n+'</option>').join('')+'</select></label>')+
+      ((t.id==='wall'||t.id==='dash')?'':displayPlacement(a,busy||conflict))+
       '<label class="mut small">Lancement automatique<select class="field" data-display-field="LaunchMode" data-tool="'+t.id+'" '+(busy||!a.Monitor||conflict?'disabled':'')+'><option value="manual" '+(!a.Auto&&!a.AutoTrack?'selected':'')+'>Manuel</option><option value="startup" '+(a.Auto?'selected':'')+'>Démarrage SimHub</option><option value="track" '+(a.AutoTrack?'selected':'')+'>Entrée en piste</option></select></label>';
     return row+'<div class="display-editor">'+(removing?'<p class="note">Retirer '+esc(label)+' ? Confirme pour enregistrer.</p>':'<div class="display-fields">'+fields+'</div>')+
       '<div class="display-edit-foot">'+(!removing&&saved?displayAction('trash','Retirer cet affichage','data-display-remove="'+t.id+'"',busy):'')+
-      (!removing&&t.id!=='wall'?'<button type="button" class="btn s" data-display-preview="'+t.id+'" '+(busy||conflict||!a.Monitor||S.game.state==='ok'?'disabled':'')+'>Aperçu · 5 s</button>':'')+
+      (!removing&&t.id!=='wall'&&t.id!=='dash'?'<button type="button" class="btn s" data-display-preview="'+t.id+'" '+(busy||conflict||!a.Monitor||S.game.state==='ok'?'disabled':'')+'>Aperçu · 5 s</button>':'')+
       '<button type="button" class="btn s" data-display-cancel '+(busy?'disabled':'')+'>Annuler</button><button type="button" class="btn p s" data-display-save '+(busy||!dirty||(!removing&&!a.Monitor)||(!removing&&conflict)?'disabled':'')+'>'+ (removing?'Confirmer le retrait':'Enregistrer')+'</button></div></div></section>';
   }).join('');
-  const candidates=d.tools.filter(t=>t.available&&!cfg.some(a=>a.Tool===t.id&&a.Monitor)&&UI.displayAdd!==t.id&&!(t.id==='rotary'?separate:t.id!=='wall'&&!!group));
+  const candidates=d.tools.filter(t=>t.available&&!cfg.some(a=>a.Tool===t.id&&a.Monitor)&&UI.displayAdd!==t.id&&!(t.id==='rotary'?separate:t.id.startsWith('rotary')&&!!group));
   const add=UI.displayPicker?'<div class="display-picker">'+(candidates.map(t=>'<button type="button" class="btn s" data-display-add="'+t.id+'">'+esc(labels[t.id])+'</button>').join('')||'<span class="mut small">Aucun autre affichage disponible. Vérifie les modules dans Paramètres.</span>')+'<button type="button" class="btn s ghost" data-display-picker>Annuler</button></div>':'<button class="btn s" type="button" data-display-picker '+(busy||dirty?'disabled':'')+'>+ Ajouter un affichage</button>';
   return '<div class="page display-page"><div class="display-head"><div class="btns" style="align-items:center"><h1>Mes affichages</h1><button class="btn s" data-brightness-open>Luminosité</button></div>'+cockpitButtons(true)+'</div>'+
+    (S.developerBuild===true?'<section class="card"><div class="row"><div class="t"><b>Dash EM · direct (DEV)</b><div class="mut small">Ajoute « Dash EM · pilote (DEV) » dans Mes affichages, choisis son écran et lance-le. Personnalisation séparée, six dispositions automatiques.</div></div><a class="btn p" href="/ecran/dash-lab.html">Personnaliser</a></div></section>':'')+
     '<div class="display-list">'+(rows||'<p class="display-empty">Aucun affichage natif configuré.</p>')+'</div>'+
     '<div class="display-footer">'+add+'<details data-display-monitors '+(UI.displayMonitors?'open':'')+'><summary>'+d.monitors.length+' écrans détectés</summary><div class="stack"><div class="display-monitor-grid">'+tiles+'</div><div><button type="button" class="btn s" data-display-identify '+(busy?'disabled':'')+'>Identifier les écrans</button></div></div></details></div>'+
-    '<details class="display-help"><summary>Commandes volant et compatibilité</summary><p class="mut small">Dans Control Mapper : EM - Mur pilote - Ouvrir/Fermer. Dans Contrôles et événements : MurBasculer (ou MurLancer / MurFermer) pour le mur seul, CockpitLancer / CockpitFermer pour tous les affichages. Les dashs USB restent gérés dans SimHub. Évite l’écran de LMU pour le mur plein écran.</p></details></div>';
+    '<details class="display-help"><summary>Commandes volant et compatibilité</summary><p class="mut small">Dans Control Mapper : EM - Mur pilote - Ouvrir/Fermer'+(S.developerBuild===true?' · EM - Dash pilote - Ouvrir/Fermer.':'.')+' Dans Contrôles et événements : MurBasculer (ou MurLancer / MurFermer) pour le mur seul'+(S.developerBuild===true?', DashBasculer (ou DashLancer / DashFermer) pour le dash seul':'')+', CockpitLancer / CockpitFermer pour tous les affichages. Les dashs USB restent gérés dans SimHub. Évite l’écran de LMU pour le mur plein écran.</p></details></div>';
 }
 function displayPlacement(a,disabled){
   const range=(field,label,min,max,value)=>'<label class="mut small">'+label+' · '+value+' %<input style="width:100%;accent-color:var(--accent)" type="range" min="'+min+'" max="'+max+'" step="1" value="'+value+'" data-display-field="'+field+'" data-tool="'+a.Tool+'" '+(disabled?'disabled':'')+'></label>';
@@ -925,6 +871,62 @@ function displayEdit(t){
   return true;
 }
 
+
+function pitSwitch(){
+  return '<button class="sw" role="switch" aria-label="Collecte des stands" aria-checked="'+(S.pitEnabled!==false)+'" data-pitrecord><span></span></button>';
+}
+const PIT_REVIEW_POINTS=['Entrée de la bretelle','Jonction avec la piste'];
+function pitAdjustmentControls(x){
+  const key=esc(x.fingerprint), fmt=v=>(v>0?'+':'')+v+' m', busy=UI.pitAdjustmentBusy===x.fingerprint;
+  const step=(direction,delta)=>'<button type="button" class="btn s" aria-label="'+(delta<0?'Avancer':'Retarder')+' la bretelle '+(direction==='entry'?'d’entrée':'de sortie')+' de 1 m" data-pit-review="adjust" data-key="'+key+'" data-direction="'+direction+'" data-delta="'+delta+'" '+(busy?'disabled':'')+'>'+(delta<0?'−':'+')+'1 m</button>';
+  const line=(name,direction,value)=>'<div class="row" style="flex-wrap:wrap" data-pit-adjust-row><span class="t">'+name+'</span>'+step(direction,-1)+'<b style="min-width:55px;text-align:center">'+fmt(value)+'</b>'+step(direction,1)+
+    '<input type="number" step="1" style="width:92px" aria-label="Correction '+name.toLowerCase()+' en mètres" data-pit-adjust-input="'+direction+'" value="'+value+'" '+(busy?'disabled':'')+'><button type="button" class="btn s" data-pit-review="setAdjust" data-key="'+key+'" data-direction="'+direction+'" '+(busy?'disabled':'')+'>Appliquer</button></div>';
+  return '<div class="stack" style="gap:6px"><b>Ajustement des bretelles</b><p class="mut small">− : plus tôt · + : plus tard. Saisis directement les mètres souhaités ou utilise les boutons de 1 m. Pas de plafond fixe ; les bornes du limiteur restent fixes.</p>'+
+    line('Entrée','entry',Number(x.entryAdjustment)||0)+line('Sortie','exit',Number(x.exitAdjustment)||0)+
+    '<div class="btns"><button type="button" class="btn s" data-pit-review="resetAdjust" data-key="'+key+'" '+(busy||!x.entryAdjustment&&!x.exitAdjustment?'disabled':'')+'>Remettre à 0 m</button></div></div>';
+}
+function pitReviewControls(x){
+  if(x.validated||!x.fingerprint||!x.at)return '';
+  const key=esc(x.fingerprint), r=UI.pitReview, active=r?.key===x.fingerprint&&r.at===x.at;
+  const btn=(action,label,cls='')=>'<button type="button" class="btn s '+cls+'" data-pit-review="'+action+'" data-key="'+key+'">'+label+'</button>';
+  const origin=S.site?.origin, receipt=origin&&x.publications?.[origin], busy=UI.pitPublishBusy===x.fingerprint;
+  let result=x.ready&&!x.conflict&&!receipt&&!busy?pitAdjustmentControls(x):'';
+  if(receipt)return '<p class="mut small">Publié sur '+esc(origin)+' · révision '+esc(String(receipt.revision))+' · récupération au prochain démarrage (catalogue de production).</p>';
+  if(busy)return '<p class="mut small">Publication en cours…</p>';
+  if(x.reviewed)result+='<div class="btns">'+(origin?btn('publish','Publier sur le site','p'):'')+btn('export','Copier le JSON')+'</div><p class="mut small">Validation locale conservée. '+(origin?'Destination : '+esc(origin):'Relie ton compte administrateur au site pour publier.')+'</p>';
+  else if(x.ready&&!x.conflict){
+    result+='<div class="btns">'+btn('test','Tester sur le mur pilote')+btn('open','Contrôler et valider','p')+'</div>';
+    if(active&&r.mode==='approve'){
+      result+='<div class="stack" style="gap:6px"><b>Confirme les deux bretelles contrôlées en piste</b>'+
+        PIT_REVIEW_POINTS.map((label,i)=>'<label class="row"><input type="checkbox" data-pit-review-check="'+i+'" data-key="'+key+'" '+(r.checks[i]?'checked':'')+'><span>'+label+'</span></label>').join('')+
+        '<div class="btns"><button type="button" class="btn s p" data-pit-review="approve" data-key="'+key+'" '+(r.checks.every(Boolean)&&S.game.title!=='En piste'&&origin?'':'disabled')+'>Valider et publier</button>'+btn('cancel','Annuler')+'</div><p class="mut small">Reviens au garage avant de publier. '+(origin?'Destination : '+esc(origin):'Relie le plugin à ton compte administrateur.')+'</p></div>';
+    }
+  }
+  if(x.ready||x.conflict||x.reviewed){
+    result+='<div class="btns">'+btn('reject','Refuser et recommencer')+'</div>';
+    if(active&&r.mode==='reject')result+='<p class="mut small">Les observations de cette seule configuration seront archivées. Ferme LMU pour confirmer.</p><div class="btns"><button class="btn s" type="button" data-pit-review="confirmReject" data-key="'+key+'" '+(S.game.title==='Fermé'?'':'disabled')+'>Confirmer la reprise</button>'+btn('cancel','Annuler')+'</div>';
+  }
+  return result;
+}
+function pitCollectionPage(){
+  const progress=S.pitProgress, rows=progress?.layouts||[], refs=S.pitReferences||[], target=Number(progress?.target)||10;
+  const count=v=>Math.min(target,Math.max(0,Number(v)||0));
+  const measure=(label,value,measured)=>'<div class="stack" style="gap:4px"><div class="row"><span class="t">'+label+'</span><b>'+count(value)+' / '+target+'</b></div><progress aria-label="'+label+'" value="'+count(value)+'" max="'+target+'" style="width:100%;height:8px;accent-color:var(--accent)"></progress><span class="mut small">'+(measured?'Mesures concordantes':count(value)>=target?'Cohérence à contrôler':(target-count(value))+' restant(s)')+'</span></div>';
+  const items=rows.map(x=>{
+    const receipt=S.site?.origin&&x.publications?.[S.site.origin];
+    const status=x.validated?'Validé · catalogue commun':receipt?'Publié · '+(S.site.origin.includes('://dev')?'DEV':'site lié'):x.reviewed?'Validé localement · à publier':x.conflict?'Incohérence à diagnostiquer':x.ready?'À valider · candidat local':'En collecte';
+    const raw=Number(x.rawEntries||0)+Number(x.rawExits||0);
+    return '<section class="card stack"><div class="row"><div class="t"><b>'+esc(x.track||'Tracé LMU')+'</b><div class="mut small">'+(Number.isFinite(x.length)?Math.round(x.length).toLocaleString('fr-FR')+' m':'')+' · '+esc((x.fingerprint||'').slice(0,15))+'</div></div><span class="st '+(x.validated?'ok':x.reviewed?'warn':x.conflict?'warn':'idle')+'">'+esc(status)+'</span></div><div class="grid duo">'+measure('Entrées',x.entries,x.entryMeasured)+measure('Sorties',x.exits,x.exitMeasured)+'</div><p class="mut small">'+raw+' observations conservées. '+(x.reviewed?'Bretelles contrôlées et validation locale enregistrée.':x.ready?'Bornes limiteur mesurées · bretelles à contrôler en piste.':'Entrées et sorties indépendantes, toutes catégories confondues.')+'</p>'+pitReviewControls(x)+'</section>';
+  }).join('');
+  const groups=[...new Set(refs.map(r=>r.circuit))];
+  const inventory=groups.map(name=>'<div class="stack" style="gap:4px"><b>'+esc(name)+'</b>'+refs.filter(r=>r.circuit===name).map(r=>'<div class="row"><span class="t mut small">'+esc(r.layout)+'</span><span class="mut small">'+esc(r.pack)+'</span></div>').join('')+'</div>').join('');
+  return '<div class="page">'+plain('Développement','Collecte des stands','10 entrées et 10 sorties par configuration LMU. Aucune catégorie ni séance imposée.')+
+    '<section class="card stack"><div class="row"><div class="t"><b>Collecte automatique</b><div class="mut small">Fonctionne même lorsque le mur pilote est fermé.</div></div>'+pitSwitch()+'<button class="btn s" data-act="pitfolder">Données locales</button></div><p class="mut small">Les IA et les pilotes comptent. Les retours au garage ne comptent pas.</p></section>'+
+    '<section class="card stack"><div class="row"><b class="t">Catalogue commun</b><span>'+Number(S.pitCatalogue?.count||0)+' validés</span></div><p class="mut small">'+esc(S.pitCatalogue?.status||'')+' · Publication après confirmation manuelle par un administrateur.</p>'+(rows.some(x=>x.reviewed&&!x.validated)?'<button class="btn s" type="button" data-pit-review="exportAll">Copier toutes les validations locales</button>':'')+'</section>'+
+    '<h2>Configurations observées</h2>'+(progress?(items||'<section class="card mut">Aucun tracé cartographié. Entre en piste avec LMU pour commencer.</section>'):'<section class="card mut">Chargement des compteurs…</section>')+
+    '<details class="card"><summary>Inventaire de référence · '+refs.length+' configurations</summary><div class="stack" style="margin-top:12px">'+inventory+'</div><p class="mut small">Inventaire historique : appellations et nouveaux DLC à confirmer. Aucune association ou validation supposée.</p></details></div>';
+}
+
 const PAGES = {
   collecte: pitCollectionPage,
   displays: displayPage,
@@ -932,7 +934,7 @@ const PAGES = {
   deck: deckPage,
   site() { const s = S.site; return `<div class="page">${plain('Mon équipe','Connexion au site','Facultatif : les outils personnels fonctionnent sans compte.')}${stateCard('Site de l’équipe',esc(s.detail),s.state,s.title)}<section class="card stack"><h2>Associer mon compte</h2><p class="mut">Sur le site, ouvre l’Espace pilote → « Crée ton code », puis reviens ici. Le code enregistré ne confirme pas encore la connexion.</p><div class="btns"><button class="btn p" data-site="/simhub.html#installer">Ouvrir le site</button><button class="btn" data-act="paste">Coller mon code</button></div><p class="mut small">Active uniquement les partages souhaités dans Télémétrie Mémo ou Partage en direct.</p>${s.linked ? '<div class="btns"><button class="btn s" data-act="linkCheck">Vérifier maintenant</button></div>' : ''}</section>${syncCard()}</div>`; },
   benchmark: benchmarkPage,
-  diagnostic() { const b=S.bb||{}, g=b.page; return `<div class="page">${plain('Assistance','Diagnostic et aide','Les états vérifiés par le plugin, sans supposer que tes périphériques fonctionnent.') }<section class="card stack">${health('Plugin', UI.offline ? 'Données figées' : 'Chargé', S.build + (S.commit ? ' · ' + S.commit : ''))}${health('LMU',S.game.title,S.game.detail)}${health('Site',S.site.title,S.site.detail)}${health('Moteur de commandes', !S.modules.bb?'Désactivé':b.pending ? 'Redémarrage requis' : b.running ? 'Démarré' : 'Arrêté',(b.status||'') + (g?.version ? ' · version ' + g.version : '') + (UI.bbError ? ' · ' + UI.bbError : ''))}${b.identity ? health('Noms des commandes', b.migration ? 'Migration à faire' : 'Endurance Manager', b.identityText||'') : ''}${b.canRollback ? '<div class="btns"><button class="btn s" type="button" data-act="migrationRollback">Revenir aux anciens noms (avant de réinstaller une 0.4.x)</button></div>' : ''}${health('Control Mapper',!S.modules.bb?'Désactivé':!UI.bbStale && !UI.offline && g?.mapper?.ready ? 'Accessible' : 'À vérifier',g?.mapper?.status||'Active les commandes si nécessaire')}${health('Mur des stands',S.mur.running?'Serveur démarré':S.modules.mur?'À vérifier':'Désactivé',S.mur.status)}${health('Stream Deck', S.setup?.deckTested && !S.setup.deckTested.stale ? 'Essayé le ' + S.setup.deckTested.at : 'À confirmer sur le matériel', 'L’export ne confirme pas l’import ou le fonctionnement des touches.')}${health('Mises à jour', S.update?'Disponible':S.upd.checkedOk?'À jour':'À vérifier', S.upd.checkError || (S.update ? 'Version ' + S.update + ' disponible.' : S.upd.checkedOk ? 'À jour.' : 'Vérification…'))}${UI.lastError ? health('Dernière erreur','À vérifier',UI.lastError) : ''}
+  diagnostic() { const b=S.bb||{}, g=b.page; return `<div class="page">${plain('Assistance','Diagnostic et aide','Les états vérifiés par le plugin, sans supposer que tes périphériques fonctionnent.') }<section class="card stack">${health('Plugin', UI.offline ? 'Données figées' : 'Chargé', S.build + (S.commit ? ' · ' + S.commit : ''))}${health('LMU',S.game.title,S.game.detail)}${health('Site',S.site.title,S.site.detail)}${health('Moteur de commandes', !S.modules.bb?'Désactivé':b.pending ? 'Redémarrage requis' : b.running ? 'Démarré' : 'Arrêté',(b.status||'') + (g?.version ? ' · version ' + g.version : '') + (UI.bbError ? ' · ' + UI.bbError : ''))}${health('Control Mapper',!S.modules.bb?'Désactivé':!UI.bbStale && !UI.offline && g?.mapper?.ready ? 'Accessible' : 'À vérifier',g?.mapper?.status||'Active les commandes si nécessaire')}${health('Mur des stands',S.mur.running?'Serveur démarré':S.modules.mur?'À vérifier':'Désactivé',S.mur.status)}${health('Stream Deck', S.setup?.deckTested && !S.setup.deckTested.stale ? 'Essayé le ' + S.setup.deckTested.at : 'À confirmer sur le matériel', 'L’export ne confirme pas l’import ou le fonctionnement des touches.')}${health('Mises à jour', S.update?'Disponible':S.upd.checkedOk?'À jour':'À vérifier', S.upd.checkError || (S.update ? 'Version ' + S.update + ' disponible.' : S.upd.checkedOk ? 'À jour.' : 'Vérification…'))}${UI.lastError ? health('Dernière erreur','À vérifier',UI.lastError) : ''}
   <div class="btns"><button class="btn p s" type="button" data-act="diagCopy">Copier mon diagnostic</button><span class="mut small" style="align-self:center">Sans ton code, ton nom ni tes dossiers.</span></div></section>${S.developerBuild===true?`<section class="card stack"><div class="row"><div class="t"><h2>Tests de performance</h2><p class="mut small">Choisis un scénario, lance le test et récupère les résultats automatiquement sauvegardés.</p></div><button class="btn p" data-go="benchmark">Ouvrir les tests</button></div></section>`:''}${S.developerBuild===true&&UI.developer? `<details class="card" data-diag-advanced ${UI.diagAdvanced?'open':''}><summary>Outils développeur · informations techniques</summary><div class="stack" style="margin-top:12px">${syncCard()}${S.deckDiagnostic ? `<section class="card stack"><h2>Valeurs Stream Deck · LMU</h2><p class="mut small">Compare ces données avec le MFD en changeant les réglages dans le jeu, voiture en piste. Le réglage garage n’est pas confirmé en temps réel.</p>${health('Demande stand',S.deckDiagnostic.pitRequest === 1 ? 'ON' : S.deckDiagnostic.pitRequest === 0 ? 'OFF' : '—','Scoring brut : ' + String(S.deckDiagnostic.pitRaw ?? '—') + ' · -1 : joueur non identifié ; 0–4 : état LMU ; autre : inconnu')}${health('Essuie-glaces · état brut',String(S.deckDiagnostic.wiper ?? '—'),'0 OFF · 1 AUTO · 2 LENT · 3 RAPIDE')}${health('Recharge · dernière valeur connue',String(S.deckDiagnostic.garageLevel ?? '—'),(S.deckDiagnostic.garageText || '') + (S.deckDiagnostic.regenSource ? ' · ' + S.deckDiagnostic.regenSource : ' · pas encore lue') + '. ' + (S.deckDiagnostic.regenNote || ''))}${health('mRegen · valeur brute mémoire',S.deckDiagnostic.rawRegen == null ? '—' : String(S.deckDiagnostic.rawRegen)+' kW','Ne pas confondre avec le niveau sélectionné.')}${health('Moteur hybride',String(S.deckDiagnostic.motorState ?? '—'),'0 absent · 1 inactif · 2 propulsion · 3 régénération')}</section>` : ''}${perfCard()}<div><button type="button" class="btn s" data-act="usbDisplayProbe" ${UI.offline||S.game.state==='ok'?'disabled':''}>Copier le diagnostic USB SimHub</button></div><div class="row"><div class="t"><b>Enregistrer une séance de test</b><div class="mut small">${esc(S.record)}</div></div><button class="sw" role="switch" aria-checked="${!!S.recording}" aria-label="Enregistrer une séance" data-record><span></span></button></div><button class="btn s" data-act="folder">Dossier des journaux</button>${moduleRows(['dev'])}</div></details>` : ''}<section class="card stack"><h2>Signaler un problème</h2><textarea id="note" class="field" rows="3" placeholder="Décris le problème…">${esc(UI.note||'')}</textarea><p class="mut small">Joint la version, les modules et le journal du plugin.</p><div><button class="btn p" data-signal>Envoyer</button></div></section><section class="card stack"><h2>Maintenance</h2><div class="btns"><button class="btn s" data-guide>Guide de configuration</button><button class="btn s" data-act="oldScreen">Écran de secours</button></div>${S.developerBuild===true?`<div class="row"><div class="t">Outils développeur</div><button class="sw" role="switch" aria-label="Outils développeur" aria-checked="${!!UI.developer}" data-developer><span></span></button></div>`:''}</section></div>`; },
   home() {
     const game=S.game,site=S.site,d=S.displays, tasks=setupTasks(), pending=tasks.filter(t=>t.state!=='done');
@@ -964,7 +966,7 @@ const PAGES = {
   settings() {
     return '<div class="page">'+plain('Paramètres','Mes modules','Active uniquement ce dont tu as besoin.')+
       '<section class="card"><h2>Mon cockpit</h2>'+moduleRows(SOLO)+'</section><section class="card"><h2>Partages</h2>'+moduleRows(['memo','equipe'])+'</section>'+
-      (S.developerBuild===true?'<section class="card"><div class="row"><div class="t"><b>Collecte automatique des circuits</b><div class="mut small">Captures locales des circuits non validés.</div></div>'+pitSwitch()+'</div></section>':'')+
+      (S.developerBuild===true?'<section class="card"><div class="row"><div class="t"><b>Collecte automatique des circuits</b><div class="mut small">10 entrées et 10 sorties, indépendantes.</div></div>'+pitSwitch()+'</div></section>':'')+
       '</div>';
   },
   support() {
@@ -1025,8 +1027,8 @@ const PAGES = {
     const top = `<div class="page">${head('bb', '', 'Le menu des stands, la voiture, les caméras et le poste sur ton volant ou ton Stream Deck.')}
       
       ${b.pending ? stateCard('Au prochain lancement de SimHub', S.modules.bb ? 'Le module démarre quand SimHub redémarre.' : 'Le module s’arrête quand SimHub redémarre.', 'wait', 'En attente') : ''}
-      ${b.migration ? stateCard('Passer aux noms Endurance Manager', esc(b.identityText||'') + ' Tes boutons, ton Stream Deck et tes réglages sont gardés : sauvegarde, vérification et retour arrière automatiques. Elle se fait toute seule quand tu fermes SimHub, ou tout de suite avec ce bouton.', b.running ? 'warn' : 'bad', 'À faire', '<div class="btns"><button class="btn p" type="button" data-act="migrate">Migrer vers EM</button><button class="btn" type="button" data-act="migrationFolder">Sauvegardes</button></div>') : ''}
-      ${S.modules.bb && !b.running && !b.pending && !b.migration ? stateCard('Commandes indisponibles', 'Ouvre le diagnostic pour identifier le problème.', 'bad', 'À corriger') : ''}`;
+
+      ${S.modules.bb && !b.running && !b.pending ? stateCard('Commandes indisponibles', 'Ouvre le diagnostic pour identifier le problème.', 'bad', 'À corriger') : ''}`;
     if (!b.running) return top + `<p class="mut small">${b.pending ? 'Redémarre SimHub pour appliquer ce réglage.' : S.modules.bb ? 'Le moteur de commandes ne répond pas. Consulte le diagnostic.' : 'Active le module pour utiliser tes commandes.'}</p>${S.modules.bb ? '<button class="btn s" data-go="diagnostic">Diagnostic et aide</button>' : ''}</div>`;
     if (!g || g.error) return top + (unavailable || UI.offline ? `${stateCard('Commandes indisponibles','Impossible de récupérer les informations. Réessaie ou ouvre le diagnostic.','bad','Erreur')}<div class="btns"><button class="btn p" data-refresh>Réessayer</button><button class="btn" data-go="diagnostic">Diagnostic et aide</button><button class="btn" data-act="engineScreen">Ouvrir l’ancien écran</button></div>` : '<div class="card empty" role="status">Chargement des commandes…</div>') + '</div>';
     const lmu = g.lmu, verifiable = lmu.controls === true && g.mapper.ready && g.output.usable && !stale;
@@ -1354,12 +1356,60 @@ document.addEventListener('click', async (e) => {
   if (d.pit) { act({ do: 'pit', i: +d.pit, key: d.key, on: t.checked }, true); return; }
   if (d.site) { act({ do: 'site', path: d.site }); return; }
   if (d.record !== undefined) { S.recording = !S.recording; render(); act({ do: 'record', on: S.recording }, true); return; }
-  if(d.pitCircuit!==undefined){UI.pitCircuit=UI.pitCircuit===d.pitCircuit?null:d.pitCircuit;render();return;}
-  if(d.pitAnalyze!==undefined){const result=await act({do:'pitAnalyze',key:d.pitAnalyze},true);if(result.ok){S.pitCalibration={key:d.pitAnalyze,phase:'running',message:'Analyse en cours…'};render();requestRefresh();}return;}
-  if(d.pitRetain!==undefined){await act({do:'pitRetain',key:d.pitRetain});requestRefresh();return;}
-  if(d.pitAlias!==undefined){const id=$('pit-alias-choice')?.value;if(id===undefined)return;const result=await act({do:'pitAlias',key:d.pitAlias,id},true);if(result.ok){S.pitAliases={...(S.pitAliases||{}),[d.pitAlias]:id};render();}return;}
-  if(d.pitLayout!==undefined){UI.pitOpen=UI.pitOpen===d.pitLayout?null:d.pitLayout;render();return;}
-  if (d.pitrecord !== undefined) { const on=S.pitEnabled===false; const result=await act({ do:'pitrecord', on }, true); if(result.ok) { S.pitEnabled=on; render(); } return; }
+  if(d.pitReviewCheck!==undefined){
+    const r=UI.pitReview;if(r?.key===d.key&&r.mode==='approve'){r.checks[Number(d.pitReviewCheck)]=t.checked;render();}return;
+  }
+  if(d.pitReview){
+    const action=d.pitReview,x=S.pitProgress?.layouts?.find(row=>row.fingerprint===d.key),r=UI.pitReview;
+    if(action==='exportAll'){await act({do:'pitReviewExport'});return;}
+    if(!x||x.validated||UI.pitPublishBusy)return;
+    if(action==='publish'){
+      const origin=S.site?.origin;if(!origin)return;
+      UI.pitPublishBusy=x.fingerprint;render();
+      await act({do:'pitReviewPublish',key:x.fingerprint,origin});
+      UI.pitPublishBusy=null;render();requestRefresh();return;
+    }
+    if(action==='adjust'||action==='resetAdjust'||action==='setAdjust'){
+      if(UI.pitAdjustmentBusy||UI.offline)return;
+      let entry=Number(x.entryAdjustment)||0,exit=Number(x.exitAdjustment)||0;
+      if(action==='resetAdjust'){entry=0;exit=0;}
+      else if(action==='setAdjust'){
+        const input=t.closest('[data-pit-adjust-row]')?.querySelector('[data-pit-adjust-input]');
+        const value=input?.valueAsNumber;
+        if(!Number.isSafeInteger(value)){toast('Saisis une correction en mètres entiers.',true);return;}
+        if(d.direction==='entry')entry=value;else if(d.direction==='exit')exit=value;else return;
+      }else if(d.direction==='entry')entry+=Number(d.delta);else if(d.direction==='exit')exit+=Number(d.delta);else return;
+      UI.pitAdjustmentBusy=x.fingerprint;render();
+      const answer=await act({do:'pitReviewAdjust',key:x.fingerprint,at:x.at,entry,exit});
+      UI.pitAdjustmentBusy=null;
+      if(answer.ok){
+        const row=S.pitProgress?.layouts?.find(v=>v.fingerprint===x.fingerprint);
+        if(row&&typeof answer.at==='string'&&Number.isInteger(answer.entryAdjustment)&&Number.isInteger(answer.exitAdjustment)){
+          const changed=row.entryAdjustment!==answer.entryAdjustment||row.exitAdjustment!==answer.exitAdjustment;
+          Object.assign(row,{at:answer.at,entryAdjustment:answer.entryAdjustment,exitAdjustment:answer.exitAdjustment});
+          if(changed){row.reviewed=false;row.reviewedAt=null;}
+        }
+        UI.pitReview=null;requestRefresh();
+      }
+      render();return;
+    }
+    if(action==='test'){await act({do:'pitReviewTest',key:x.fingerprint});return;}
+    if(action==='open'||action==='reject'){UI.pitReview={key:x.fingerprint,at:x.at,mode:action==='open'?'approve':'reject',checks:[false,false]};render();return;}
+    if(action==='cancel'){UI.pitReview=null;render();return;}
+    if(action==='export'){await act({do:'pitReviewExport',key:x.fingerprint});return;}
+    if(r?.key!==x.fingerprint||r.at!==x.at)return;
+    if(action==='approve'&&r.mode==='approve'&&r.checks.every(Boolean)){
+      const origin=S.site?.origin;if(!origin)return;
+      UI.pitPublishBusy=x.fingerprint;render();
+      await act({do:'pitReviewApprove',key:x.fingerprint,at:r.at,checks:r.checks.slice(),origin});
+      UI.pitPublishBusy=null;UI.pitReview=null;render();requestRefresh();return;
+    }
+    if(action==='confirmReject'&&r.mode==='reject'){
+      const answer=await act({do:'pitReviewReject',key:x.fingerprint,at:r.at,confirm:true});if(answer.ok){UI.pitReview=null;render();}return;
+    }
+    return;
+  }
+  if (d.pitrecord !== undefined) { const on=S.pitEnabled===false; const result=await act({do:'pitrecord',on},true); if(result.ok){S.pitEnabled=on;render();requestRefresh();}return; }
   if (d.signal !== undefined) { const a = await act({ do: 'signal', note: UI.note || '' }); if (a.ok) { UI.note = ''; const n = $('note'); if (n) n.value = ''; } return; }
   if (d.guide !== undefined) { UI.guide = true; UI.step = 0; render(); return; }
   // « Plus tard »: closed for this SimHub run, shown again at the next start (never marked done). « Terminer »: done.

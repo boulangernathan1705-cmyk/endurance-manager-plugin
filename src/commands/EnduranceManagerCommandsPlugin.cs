@@ -84,25 +84,21 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 
 	internal static string BackupRoot => Path.Combine(Documents, "Sauvegardes commandes");
 
-	// Transitional (Identity.Legacy): the properties, actions and settings keep their former owner's name (Legacy/).
 
 	private void Act(string name, Action<PluginManager, string> start)
 	{
-		if (Identity.Legacy) Legacy.LegacyOwner.AddAction(name, start);
-		else this.AddAction(name, start);
+		this.AddAction(name, start);
 	}
 
 	private void Attach<T>(string name, Func<T> get)
 	{
-		if (Identity.Legacy) Legacy.LegacyOwner.Attach(name, get);
-		else this.AttachDelegate(name, get);
+		this.AttachDelegate(name, get);
 	}
 
 	public void Init(PluginManager pluginManager)
 	{
 		PluginManager = pluginManager;
-		if (Identity.Legacy) Legacy.LegacyOwner.Init(pluginManager);
-		Settings = Identity.Legacy ? Legacy.LegacyOwner.Read("Settings", () => new Settings()) : this.ReadCommonSettings("Settings", () => new Settings());
+		Settings = this.ReadCommonSettings("Settings", () => new Settings());
 		if (Settings == null)
 		{
 			Settings = new Settings();
@@ -547,7 +543,7 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 		string directoryName = Path.GetDirectoryName(PluginManager.GetCommonStoragePath("x.json"));
 		if (directoryName != null && Directory.Exists(directoryName))
 		{
-			string[] files = Directory.GetFiles(directoryName, Identity.PluginType + "*.json").Concat(Directory.GetFiles(directoryName, LegacyNames.PluginType + "*.json")).ToArray();
+			string[] files = Directory.GetFiles(directoryName, Identity.PluginType + "*.json");
 			foreach (string text3 in files)
 			{
 				File.Copy(text3, Path.Combine(text, Path.GetFileName(text3)));
@@ -652,11 +648,6 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 					}
 				}
 			}
-		}
-		// The profile carries Endurance Manager's names: a configuration still under the former ones must migrate first.
-		if (Identity.Legacy)
-		{
-			throw new InvalidOperationException("Migre d'abord tes commandes vers Endurance Manager (bouton « Migrer vers EM ») : le profil utilise les noms EM.");
 		}
 		string text = Documents;
 		Directory.CreateDirectory(text);
@@ -846,8 +837,7 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 
 	internal void Save()
 	{
-		if (Identity.Legacy) Legacy.LegacyOwner.Save("Settings", Settings);
-		else this.SaveCommonSettings("Settings", Settings);
+		this.SaveCommonSettings("Settings", Settings);
 	}
 
 	public Control GetWPFSettingsControl(PluginManager manager)
