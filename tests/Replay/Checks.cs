@@ -508,7 +508,22 @@ namespace EnduranceManager.SimHub.Replay
             }
             var before = JsonConvert.DeserializeObject<Dictionary<string, string>>(File.ReadAllText(file));
             report.Is(now.Count == before.Count && before.Keys.All(now.ContainsKey), "chiffres de course : mêmes noms (" + now.Count + " / " + before.Count + ")");
-            foreach (var p in before) report.Is(now.TryGetValue(p.Key, out var h) && h == p.Value, "chiffres de course : mêmes valeurs pour " + p.Key);
+            // The synthetic fixtures have no initial VM_REGEN_LEVEL or observed commands.
+            // The selected setting must therefore be null on EVERY sample, rather than raw motor telemetry.
+            // Keep the historical fingerprints unchanged for all other properties.
+            string unknownRegen;
+            using (var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256))
+            {
+                var unknown = System.Text.Encoding.UTF8.GetBytes("null\n");
+                for (int i = 0; i < run.CourseSamples; i++) hash.AppendData(unknown);
+                unknownRegen = Convert.ToBase64String(hash.GetHashAndReset());
+            }
+            foreach (var p in before)
+            {
+                bool regen = p.Key == "Course.Electronique.Hybride.Recharge_kW" || p.Key == "Course.Electronique.Hybride.RechargeNiveau";
+                report.Is(now.TryGetValue(p.Key, out var h) && (regen ? run.CourseSamples > 0 && h == unknownRegen : h == p.Value),
+                    "chiffres de course : " + (regen ? "recharge inconnue sans lecture initiale pour " : "mêmes valeurs pour ") + p.Key);
+            }
         }
 
         sealed class DeckPitTransport : EnduranceManager.Commands.IPitTransport
