@@ -40,7 +40,7 @@ Référence : ce document, `tools/charte/palette.txt` (sections « Plugin ») et
   (`docs/decisions.md`).
 - **Lisibilité en roulant** : gros chiffres, peu de mots, rien qui clignote pour décorer.
 - **Polices** : Chakra Petch (mots) et JetBrains Mono (chiffres) sur les pages web du plugin. Dans Dash Studio, seules
-  les polices installées chez le pilote marchent : Bahnschrift aujourd'hui (livrée avec Windows), à confirmer par Nathan.
+  les polices installées chez le pilote marchent : Bahnschrift (livrée avec Windows), choix de Nathan du 12/12/2026.
 
 ## Écarts connus dans le plugin (à résorber, pas à copier)
 

@@ -143,3 +143,4 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 
 - Le site et le plugin : une direction commune, avec la particularité de chacun (site « le stand de nuit », plugin
   « le cockpit »). Écran du plugin compris. Détail et écarts : [direction-artistique.md](direction-artistique.md).
+- Police des dashs Dash Studio : Bahnschrift (livrée avec Windows), pas de police à installer chez les pilotes.

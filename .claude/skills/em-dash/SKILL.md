@@ -35,8 +35,8 @@ particularité du plugin, écarts connus). Ne pas copier le site tel quel dans l
 
 - Couleurs `#AARRGGBB` : `#FF` + couleur de la palette pour du plein ; l'opacité est libre (fond d'état ~`#12`, cadre
   ~`#66`), la couleur non. `#00000000` = transparent.
-- Pixels absolus. Seules les polices installées chez le pilote marchent : Bahnschrift aujourd'hui (Windows), Arial en
-  appoint. Ne pas changer de police sans l'accord de Nathan.
+- Pixels absolus. Seules les polices installées chez le pilote marchent : Bahnschrift (Windows, choix de Nathan du
+  12/12/2026), Arial en appoint. Ne pas livrer d'autre police aux pilotes.
 - Formules : JavaScript dès qu'il faut une variable ; `return` obligatoire ; `$prop('…')`. Les formules sont isolées :
   une valeur partagée ou une couleur calculée passe par une propriété du plugin (préférée à une formule).
 - Propriétés : `EnduranceManagerPlugin.*`, noms canoniques dans `src/PluginPropertyNames.cs`.
