@@ -61,6 +61,9 @@ public sealed class IdentityState
 	public static IdentityState Detect(string commonDir, string pendingFile = null)
 	{
 		var state = new IdentityState();
+		// An operation cut in the middle comes first: its files may be half written (an in-place write cut by a power
+		// failure leaves unreadable JSON), and only the restore from its backup makes them readable again (0.4.17).
+		bool pending = pendingFile != null && File.Exists(pendingFile);
 		try
 		{
 			state.Marker = File.Exists(Path.Combine(commonDir, Identity.MarkerFile));
@@ -78,12 +81,12 @@ public sealed class IdentityState
 		{
 			// Unreadable: never guess the former names. The engine waits; the migration says what it cannot read.
 			state.Error = e.Message;
-			state.Kind = IdentityKind.Mixed;
+			state.Kind = pending ? IdentityKind.Interrupted : IdentityKind.Mixed;
 			return state;
 		}
 		bool old = state.OldRoles > 0 || state.LegacySettings;
 		bool modern = state.NewRoles > 0 || state.Settings || state.Marker;
-		if (pendingFile != null && File.Exists(pendingFile)) state.Kind = IdentityKind.Interrupted;
+		if (pending) state.Kind = IdentityKind.Interrupted;
 		else if (!old) state.Kind = state.Marker ? IdentityKind.Migrated : IdentityKind.Fresh;
 		else if (!modern) state.Kind = IdentityKind.Legacy;
 		else state.Kind = IdentityKind.Mixed;

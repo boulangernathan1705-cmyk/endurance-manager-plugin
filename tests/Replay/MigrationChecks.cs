@@ -14,7 +14,7 @@ using Newtonsoft.Json.Linq;
 
 namespace EnduranceManager.SimHub.Replay
 {
-    static class MigrationChecks
+    static partial class MigrationChecks
     {
         static bool ok = true;
 
@@ -171,6 +171,7 @@ namespace EnduranceManager.SimHub.Replay
             RollbackSafety();
             InterruptedRollback();
             ConcurrencyAndCodes();
+            Robustness();
             return ok;
         }
 

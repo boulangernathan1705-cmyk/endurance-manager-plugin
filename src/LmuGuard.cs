@@ -34,10 +34,11 @@ namespace EnduranceManager.SimHub
 
     public sealed class LmuGuard
     {
-        // generic.gameVersion, 14200 = LMU 1.4.2.0.
+        // generic.gameVersion, 14200 = LMU 1.4.2.0, 15000 = LMU 1.5.0.0 (read on Nathan's PC, 08/12/2026).
         internal const int VersionAt = 64;
         // The game versions whose layout was checked with tools/lmu/verifier-offsets.py against the header shipped with them.
-        static readonly HashSet<int> Verified = new HashSet<int> { 14200 };
+        // 15000: header of 08/12/2026, same layout as 1.4.2 (only IP_VehicleClass gained Innovative = 7), every read OK.
+        static readonly HashSet<int> Verified = new HashSet<int> { 14200, 15000 };
         // Readings (ten a second): skipped quietly, before an unknown version is trusted, before it is declared incompatible.
         internal const int Brief = 10, Proof = 20, Wrong = 50;
 

@@ -6,7 +6,9 @@
 //  2. detection (IdentityState) and inventory of the files to change, read and rewritten in memory (ConfigRewriter);
 //  3. conflicts (two output buttons for one role, both settings files, unreadable JSON) stop everything before any write;
 //  4. backup of every file that changes, with its fingerprint, and a journal written before the first write;
-//  5. writes, each one atomic (temporary file then replace) and read back;
+//  4b. preflight (0.4.17): every file to change opened for writing, its rights and attributes checked, the programs
+//      holding it named; a refusal stops everything before any write (FileWriter.cs);
+//  5. writes, each one atomic (temporary file then replace) and read back, transient refusals tried again (FileWriter);
 //  6. final check: every file as planned, Control Mapper's associations kept (ControlMapperFile.Verify), settings kept;
 //  7. marker written last, journal closed. Any failure in 5–7 restores every file from the backup.
 // Run again, it finds nothing to change: no write. Rollback puts the backup back (retour à une version 0.4.x).
@@ -40,6 +42,9 @@ public sealed class MigrationOptions
 
 	public Action<string> Log = _ => { };
 
+	// Tests: the preflight's answer for a file (null: ask Windows).
+	public Func<string, string> PreflightHook;
+
 	public string Common => Path.Combine(SimHub, "PluginsData", "Common");
 
 	public string PendingFile => Path.Combine(BackupRoot, "en-cours.json");
@@ -60,6 +65,13 @@ public sealed class FileChange
 	public string Area;
 
 	public int Changes;
+
+	// Windows attributes before the migration (read-only, hidden…) and how the file was written (0.4.17, for support).
+	public string Attributes;
+
+	public string Route;
+
+	[JsonIgnore] public bool InPlaceFirst;
 
 	[JsonIgnore] public byte[] Original;
 
@@ -89,6 +101,21 @@ public sealed class MigrationReport
 	public int RolesRenamed;
 
 	public int DuplicateRolesRemoved;
+
+	// What stopped the migration, precisely (file, operation, Windows code, attempts, processes, restore). Null if none.
+	public FileFailure Failure;
+
+	// What the preflight found before any change (rights, attributes, routes): one line per file concerned.
+	public List<string> Preflight = new List<string>();
+
+	// Every step with its time, for support (rapport.json).
+	public List<string> Trace = new List<string>();
+
+	internal void Step(MigrationOptions o, string line)
+	{
+		Trace.Add(DateTime.Now.ToString("HH:mm:ss.fff") + " " + line);
+		if (Trace.Count > 2000) Trace.RemoveAt(0);
+	}
 }
 
 public static class Migrator
@@ -253,6 +280,17 @@ public static class Migrator
 				}
 				deck = changes.Any(c => c.Area == "Stream Deck");
 				o.Guard(deck);
+				report.Step(o, "Inventaire : " + changes.Count + " fichier(s), " + changes.Sum(c => c.Changes) + " référence(s), état " + report.State);
+				var problems = Preflight(o, changes, report);
+				if (problems.Count > 0)
+				{
+					report.Result = "bloquée";
+					report.Conflicts.AddRange(problems);
+					o.Log("Migration bloquée avant toute modification :");
+					foreach (string c in problems) o.Log(" - " + c);
+					SaveReport(o, report, null);
+					throw new MigrationBlocked(report);
+				}
 				backup = NewBackupDir(o);
 				report.BackupDir = backup;
 				for (int i = 0; i < changes.Count; i++)
@@ -278,42 +316,52 @@ public static class Migrator
 			WriteJournal(backup, journal);
 			WritePending(o, new JObject { ["kind"] = "migration", ["backup"] = backup });
 			o.Log("Sauvegarde : " + backup);
+			report.Step(o, "Sauvegarde vérifiée (" + changes.Count(c => c.Original != null) + " copie(s) SHA-256) et journal écrit : " + backup);
 
+			string current = null, operation = null;
+			Action<string> trace = line => { report.Step(o, line); o.Log("   " + line); };
 			try
 			{
 				foreach (var c in changes)
 				{
+					current = c.Path;
+					operation = c.Kind == "rewrite" ? "Remplacement" : c.Kind == "create" ? "Création" : "Suppression de l'ancien fichier";
 					Guarded(o, deck);
 					o.BeforeWrite(c.Path);
 					switch (c.Kind)
 					{
 						case "rewrite":
-							if (Hash(File.ReadAllBytes(c.Path)) != c.Before) throw new MigrationException("Fichier modifié pendant la migration : " + c.Path);
-							AtomicWrite(c.Path, c.Result);
+							c.Route = FileWriter.Replace(c.Path, c.Result, c.Before, operation, () => Guarded(o, deck), trace, c.InPlaceFirst);
 							break;
 						case "create":
 							if (File.Exists(c.Path)) throw new MigrationException("Fichier apparu pendant la migration : " + c.Path);
-							WriteNew(c.Path, c.Result);
+							FileWriter.Create(c.Path, c.Result, operation, trace);
+							c.Route = "création";
 							break;
 						case "move":
-							if (Hash(File.ReadAllBytes(c.Path)) != c.Before) throw new MigrationException("Fichier modifié pendant la migration : " + c.Path);
-							File.Delete(c.Path);
+							FileWriter.Delete(c.Path, c.Before, operation, () => Guarded(o, deck), trace);
+							c.Route = "suppression";
 							break;
 					}
+					report.Step(o, operation + " fait (" + c.Route + ") : " + c.Path);
 				}
+				current = null; operation = "Vérification finale";
 				Guarded(o, deck);
 				Check(changes);
+				current = Path.Combine(o.Common, Identity.MarkerFile); operation = "Écriture du repère d'identité";
 				o.BeforeWrite(Path.Combine(o.Common, Identity.MarkerFile));
 				WriteNew(Path.Combine(o.Common, Identity.MarkerFile), Utf8.GetBytes(new JObject
 				{
 					["schema"] = 1, ["identity"] = "EM", ["state"] = "migrated", ["at"] = DateTime.UtcNow.ToString("O"), ["version"] = o.Version,
 					["backup"] = backup, ["files"] = changes.Count, ["roles"] = report.RolesRenamed,
 				}.ToString()), replace: true);
+				current = null; operation = "Contrôle final";
 				var after = IdentityState.Detect(o.Common);
 				if (after.OldRoles > 0 || after.LegacySettings) throw new MigrationException("Contrôle final : anciens noms encore présents (" + after + ").");
 				journal.State = "terminée";
 				WriteJournal(backup, journal);
 				File.Delete(o.PendingFile);
+				report.Step(o, "Migration vérifiée et journal fermé.");
 				report.Result = "migrée";
 				SaveReport(o, report, backup);
 				o.Log(changes.Count + " fichier(s) migré(s), " + report.RolesRenamed + " rôle(s) Control Mapper renommé(s).");
@@ -321,10 +369,14 @@ public static class Migrator
 			}
 			catch (Exception e)
 			{
+				var failure = e is ConcurrentStart ? FileWriter.From(e, current, operation ?? "Écriture") : FileWriter.From(e, current, operation ?? "Écriture");
+				report.Failure = failure;
 				o.Log("Erreur : " + e.Message + " — restauration de la sauvegarde.");
+				foreach (string line in failure.Lines()) o.Log("   " + line);
+				report.Step(o, "Échec : " + e.GetType().Name + " · " + e.Message);
 				try
 				{
-					Restore(o, backup, journal);
+					Restore(o, backup, journal, log: trace);
 					VerifyRestored(o, backup, journal);
 					journal.State = "annulée";
 					WriteJournal(backup, journal);
@@ -333,8 +385,16 @@ public static class Migrator
 				catch (Exception recovery)
 				{
 					// The pending journal stays: the engine waits and the next run restores again before anything else.
+					failure.Restore = "incomplète : " + recovery.GetType().Name + " · " + recovery.Message;
+					report.Result = "restauration incomplète";
+					report.Step(o, "Restauration incomplète : " + recovery.Message);
+					o.Log("   Restauration : " + failure.Restore);
+					SaveReport(o, report, backup);
 					throw new RecoveryFailure("Restauration incomplète : ne relance pas SimHub ni Stream Deck. Sauvegarde : " + backup, recovery);
 				}
+				failure.Restore = "faite et vérifiée à l'octet (" + journal.Files.Count + " fichier(s), SHA-256)";
+				o.Log("   Restauration : " + failure.Restore);
+				report.Step(o, "Restauration " + failure.Restore);
 				report.Result = "annulée";
 				SaveReport(o, report, backup);
 				if (e is ConcurrentStart) throw new MigrationUncertain("SimHub ou Stream Deck a démarré pendant la migration : fichiers remis, mais le logiciel a pu lire une configuration à moitié migrée. Ferme-le, puis relance la migration (elle vérifie tout).", e);
@@ -471,7 +531,7 @@ public static class Migrator
 	}
 
 	// Every file of a migration back as it was before it, newest change first; the marker as it was.
-	static void Restore(MigrationOptions o, string backup, JournalData journal, Action guard = null, Action<string> beforeWrite = null)
+	static void Restore(MigrationOptions o, string backup, JournalData journal, Action guard = null, Action<string> beforeWrite = null, Action<string> log = null)
 	{
 		foreach (var c in journal.Files.AsEnumerable().Reverse())
 		{
@@ -479,20 +539,30 @@ public static class Migrator
 			beforeWrite?.Invoke(c.Path);
 			if (c.Kind == "create")
 			{
-				if (File.Exists(c.Path)) File.Delete(c.Path);
+				if (File.Exists(c.Path)) FileWriter.Delete(c.Path, null, "Restauration (retrait du fichier créé)", guard, log);
 				continue;
 			}
 			byte[] original = File.ReadAllBytes(Path.Combine(backup, c.Backup));
 			if (Hash(original) != c.Before) throw new MigrationException("Sauvegarde abîmée : " + c.Backup);
-			if (File.Exists(c.Path) && Hash(File.ReadAllBytes(c.Path)) == c.Before) continue;
-			if (File.Exists(c.Path)) AtomicWrite(c.Path, original);
-			else WriteNew(c.Path, original);
+			if (File.Exists(c.Path) && Hash(File.ReadAllBytes(c.Path)) == c.Before) { RestoreAttributes(c); continue; }
+			if (File.Exists(c.Path)) FileWriter.Replace(c.Path, original, null, "Restauration", guard, log);
+			else FileWriter.Create(c.Path, original, "Restauration", log);
+			RestoreAttributes(c);
 		}
 		guard?.Invoke();
 		string marker = Path.Combine(o.Common, Identity.MarkerFile);
 		beforeWrite?.Invoke(marker);
 		if (journal.Marker != null) WriteNew(marker, File.ReadAllBytes(Path.Combine(backup, journal.Marker)), replace: true);
 		else if (File.Exists(marker)) File.Delete(marker);
+	}
+
+	// The Windows attributes the file had before the migration (read-only, hidden…), put back as they were.
+	static void RestoreAttributes(FileChange c)
+	{
+		if (string.IsNullOrEmpty(c.Attributes) || !Enum.TryParse(c.Attributes, out FileAttributes before)) return;
+		const FileAttributes kept = FileAttributes.ReadOnly | FileAttributes.Hidden | FileAttributes.System | FileAttributes.Archive;
+		var now = File.GetAttributes(c.Path);
+		if ((now & kept) != (before & kept)) File.SetAttributes(c.Path, (now & ~kept) | (before & kept));
 	}
 
 	// Read back after a restore: each file exactly as before the migration, created files gone, the marker as before.
@@ -546,11 +616,11 @@ public static class Migrator
 		foreach (JObject entry in list)
 		{
 			string path = (string)entry["path"];
-			if (!(bool)entry["exists"]) { if (File.Exists(path)) File.Delete(path); continue; }
+			if (!(bool)entry["exists"]) { if (File.Exists(path)) FileWriter.Delete(path, null, "Remise (retrait)", null, null); continue; }
 			byte[] bytes = File.ReadAllBytes(Path.Combine(dir, (string)entry["copy"]));
 			if (Hash(bytes) != (string)entry["hash"]) throw new MigrationException("Copie abîmée : " + entry["copy"]);
 			if (File.Exists(path) && Hash(File.ReadAllBytes(path)) == (string)entry["hash"]) continue;
-			if (File.Exists(path)) AtomicWrite(path, bytes); else WriteNew(path, bytes);
+			if (File.Exists(path)) FileWriter.Replace(path, bytes, null, "Remise", null, null); else FileWriter.Create(path, bytes, "Remise", null);
 		}
 		foreach (JObject entry in list)
 		{
@@ -613,24 +683,109 @@ public static class Migrator
 		catch { }
 	}
 
+	// The migration's own files (journal, report, pending journal, snapshot index): a full temporary copy then a rename,
+	// or the same safe replace as the pilot's files when one is already there.
 	static void AtomicWrite(string path, byte[] content, bool create = false)
 	{
+		if (File.Exists(path)) { FileWriter.Replace(path, content, null, "Écriture", null, null); return; }
+		if (!create) throw new MigrationException("Fichier disparu : " + path);
 		string temp = path + ".em-" + Guid.NewGuid().ToString("N") + ".tmp";
 		try
 		{
 			using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { stream.Write(content, 0, content.Length); stream.Flush(true); }
-			if (File.Exists(path)) File.Replace(temp, path, null);
-			else if (create) File.Move(temp, path);
-			else throw new MigrationException("Fichier disparu : " + path);
+			File.Move(temp, path);
 		}
 		finally { if (File.Exists(temp)) File.Delete(temp); }
 	}
 
 	static void WriteNew(string path, byte[] content, bool replace = false)
 	{
-		Directory.CreateDirectory(Path.GetDirectoryName(path));
 		if (replace && File.Exists(path)) { AtomicWrite(path, content); return; }
-		using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { stream.Write(content, 0, content.Length); stream.Flush(true); }
+		FileWriter.Create(path, content, "Création", null);
+	}
+
+	// ── Preflight ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+	// Before the backup and the first write: can each planned change be made, by this process, now? Each file to rewrite
+	// is opened for writing (shared, so nothing is disturbed), its attributes read, the right to delete it and to create
+	// a file next to it tested; the file to remove must be deletable; the folders of the new files writable. Returns the
+	// reasons to stop (empty: go), and notes the route each file will take (InPlaceFirst) and its attributes.
+	static List<string> Preflight(MigrationOptions o, List<FileChange> changes, MigrationReport report)
+	{
+		var problems = new List<string>();
+		var folders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+		string Folder(string dir)
+		{
+			if (!folders.TryGetValue(dir, out string error)) { FileWriter.CanCreateIn(dir, out error); folders[dir] = error; }
+			return error;
+		}
+		foreach (var c in changes)
+		{
+			string hook = o.PreflightHook?.Invoke(c.Path);
+			if (hook != null) { problems.Add(hook); continue; }
+			string dir = Path.GetDirectoryName(c.Path);
+			if (c.Kind == "create")
+			{
+				string error = Folder(dir);
+				if (error != null) problems.Add("Droits : impossible de créer un fichier dans " + dir + " (" + error + ").");
+				continue;
+			}
+			FileAttributes attributes;
+			try { attributes = File.GetAttributes(c.Path); }
+			catch (Exception e) { problems.Add("Attributs illisibles : " + c.Path + " (" + FileWriter.Describe(e) + ")."); continue; }
+			c.Attributes = attributes.ToString();
+			if ((attributes & FileAttributes.ReparsePoint) != 0) { problems.Add("Lien symbolique ou fichier en ligne seulement (" + attributes + ") : " + c.Path + " n'est pas modifié par sécurité."); continue; }
+			bool readOnly = (attributes & FileAttributes.ReadOnly) != 0;
+			string note = readOnly ? "lecture seule (levée le temps de l'écriture, puis remise)" : null;
+			if (c.Kind == "move")
+			{
+				bool? delete = FileWriter.CanDelete(c.Path, out int code);
+				if (delete == false) problems.Add(Refusal(c.Path, "supprimer l'ancien fichier", code));
+				if (note != null) report.Preflight.Add(c.Path + " : " + note);
+				continue;
+			}
+			// Opened for writing as another program would allow it (shared): a refusal is the rights, or a program holding
+			// it without sharing (tried again for a few seconds: an antivirus scan ends by itself).
+			Exception open = null;
+			for (int n = 1; n <= 4; n++)
+			{
+				try
+				{
+					using (new FileStream(c.Path, FileMode.Open, readOnly ? FileAccess.Read : FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete)) { }
+					open = null;
+					break;
+				}
+				catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+				{
+					open = e;
+					if (n < 4) System.Threading.Thread.Sleep(FileWriter.Delay(n));
+				}
+			}
+			if (open != null) { problems.Add(Refusal(c.Path, "écrire", FileWriter.Win32Of(open), open)); continue; }
+			bool? canDelete = FileWriter.CanDelete(c.Path, out int deleteError);
+			string folderError = Folder(dir);
+			if (canDelete == false || folderError != null)
+			{
+				// No right to replace (delete) the file or to put a copy next to it: written in place, the file alone open.
+				c.InPlaceFirst = true;
+				note = (note != null ? note + ", " : "") + "écriture sur place (" + (canDelete == false ? "remplacement refusé, code " + deleteError + " " + FileWriter.Win32Name(deleteError) : "dossier : " + folderError) + ")";
+			}
+			if (note != null) report.Preflight.Add(c.Path + " : " + note);
+		}
+		string marker = Path.Combine(o.Common, Identity.MarkerFile);
+		if (!File.Exists(marker) && Folder(o.Common) != null) problems.Add("Droits : impossible de créer le repère dans " + o.Common + " (" + folders[o.Common] + ").");
+		foreach (string line in report.Preflight) report.Step(o, "Contrôle préalable : " + line);
+		report.Step(o, problems.Count == 0 ? "Contrôle préalable : " + changes.Count + " fichier(s) modifiables." : "Contrôle préalable : " + problems.Count + " refus.");
+		return problems;
+	}
+
+	// A refusal said plainly: what, where, why (Windows code), and who holds the file when Windows can tell.
+	static string Refusal(string path, string what, int code, Exception e = null)
+	{
+		var lockers = FileWriter.Lockers(path);
+		string why = code == 5 ? "Windows refuse (droits)" : code == 32 || code == 33 ? "fichier ouvert par un autre programme" : e != null ? FileWriter.Describe(e) : "code " + code + " " + FileWriter.Win32Name(code);
+		return (code == 5 || (e is UnauthorizedAccessException) ? "Droits : " : "Fichier occupé : ") + "impossible de " + what + " " + path + " — " + why
+			+ (code != 0 ? " (code Windows " + code + ")" : "") + (lockers.Count > 0 ? " ; ouvert par : " + string.Join(", ", lockers) : "") + ".";
 	}
 
 	static string Safe(string name) => new string(name.Select(ch => Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch).ToArray());
@@ -699,11 +854,16 @@ public static class Migrator
 					Console.WriteLine("ETAT=" + state.Kind);
 					Console.WriteLine(IdentityState.Text(state.Kind) + " " + state);
 					if (state.Kind == IdentityKind.Interrupted) { Console.WriteLine("DECK=1"); return 0; }
-					var plan = Plan(o);
+					var plan = Prepare(o, out var changes);
 					foreach (var f in plan.Files) Console.WriteLine(" - " + f.Area + " : " + f.Path + " (" + f.Changes + " nom(s))");
 					foreach (var c in plan.Conflicts) Console.WriteLine(" ! " + c);
 					foreach (var u in plan.Unknown) Console.WriteLine(" ? " + u);
-					Console.WriteLine("A_MIGRER=" + plan.Files.Count + " CONFLITS=" + plan.Conflicts.Count + " DECK=" + (plan.Files.Any(f => f.Area == "Stream Deck") ? 1 : 0));
+					// Rights and locks, read only: the installer asks for administrator rights when Windows refuses (DROITS=0).
+					var refused = changes.Count > 0 ? Preflight(o, changes, plan) : new List<string>();
+					foreach (var line in plan.Preflight) Console.WriteLine(" · " + line);
+					foreach (var r in refused) Console.WriteLine(" ! " + r);
+					Console.WriteLine("A_MIGRER=" + plan.Files.Count + " CONFLITS=" + plan.Conflicts.Count + " DECK=" + (plan.Files.Any(f => f.Area == "Stream Deck") ? 1 : 0)
+						+ " ECRITURE=" + (refused.Count == 0 ? 1 : 0) + " DROITS=" + (refused.Any(r => r.StartsWith("Droits")) ? 0 : 1));
 					return plan.Conflicts.Count > 0 ? 1 : 0;
 				}
 				case "apply":
@@ -737,6 +897,7 @@ public static class Migrator
 		catch (MigrationBlocked e)
 		{
 			foreach (var c in e.Report.Conflicts) Console.WriteLine(" ! " + c);
+			if (e.Report.Conflicts.Any(c => c.StartsWith("Droits"))) Console.WriteLine("DROITS=0");
 			return 1;
 		}
 		catch (MigrationCancelled e) { Console.WriteLine(e.Message); return 2; }

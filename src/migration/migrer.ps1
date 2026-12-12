@@ -44,7 +44,7 @@ while (Get-Process SimHubWPF -ErrorAction SilentlyContinue) {
 Start-Sleep -Seconds $(if ($Auto) { 8 } else { 2 })
 if ($Auto -and (Get-Process SimHubWPF -ErrorAction SilentlyContinue)) { Later 'SimHub a redémarré : migration à la prochaine fermeture.' }
 
-$common = @("simhub=$SimHub", "deck=$deckData", "version=$Version")
+$common = @("simhub=$SimHub", "deck=$deckData", "version=$Version", "backup-root=$(Join-Path $env:LOCALAPPDATA 'EnduranceManager\Migration')")
 $deck = Get-Process StreamDeck -ErrorAction SilentlyContinue | Select-Object -First 1
 $deckPath = $null
 if ($deck) { try { $deckPath = $deck.Path } catch { } }
@@ -58,7 +58,10 @@ if ($needsDeck -and (Get-Process StreamDeck -ErrorAction SilentlyContinue)) {
     Get-Process StreamDeck -ErrorAction SilentlyContinue | ForEach-Object { try { $null = $_.CloseMainWindow() } catch { } }
     Start-Sleep -Seconds $(if ($Auto) { 10 } else { 3 })
     if ($Auto -and (Get-Process StreamDeck -ErrorAction SilentlyContinue)) { Later 'Stream Deck ne se ferme pas : migration à la prochaine fermeture de SimHub.' }
-    while (Get-Process StreamDeck -ErrorAction SilentlyContinue) { Read-Host 'Quitte Stream Deck (icône près de l''horloge › Quitter), puis appuie sur Entrée' | Out-Null }
+    # Asked at most twice, never in a loop: Stream Deck still open means nothing is changed and the pilot is told why.
+    for ($try = 1; $try -le 2 -and (Get-Process StreamDeck -ErrorAction SilentlyContinue); $try++) { Read-Host "Quitte Stream Deck (icône près de l'horloge › Quitter), puis appuie sur Entrée ($try/2)" | Out-Null; Start-Sleep -Seconds 2 }
+    $left = @(Get-Process StreamDeck -ErrorAction SilentlyContinue)
+    if ($left) { Finish ("Stream Deck est encore ouvert (PID " + (($left | ForEach-Object { $_.Id }) -join ', ') + ") : rien n'a été modifié. Quitte-le puis relance la migration depuis le plugin.") }
 }
 
 $code = if ($Rollback) { Cli (@('rollback') + $common) } else { Cli (@('apply') + $common) }
