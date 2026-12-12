@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Compte les couleurs écrites en dur dans le plugin (src/) qui ne sont pas dans la charte (tools/charte/palette.txt).
+"""Compte les couleurs écrites en dur dans le plugin (src/) absentes de tools/charte/palette.txt (base commune avec
+le site + palettes du plugin, voir docs/direction-artistique.md).
 
 Le nombre ne peut que baisser, comme les catch muets. Lues : #rrggbb, et #aarrggbb (Dash Studio, WPF) dont seule la
 couleur compte, l'opacité est libre (une teinte d'état à 17 % reste dans la charte). Une couleur entièrement transparente
-(#00……) est ignorée. Pour une nouvelle couleur : prendre une couleur de la charte, ou l'ajouter d'abord au site
-(styles/tokens.css) puis à palette.txt. Voir .claude/skills/em-dash/SKILL.md.
+(#00……) est ignorée. Pour une nouvelle couleur : en prendre une de palette.txt, ou l'ajouter d'abord à
+docs/direction-artistique.md (et au site si elle est commune) puis à palette.txt. Voir .claude/skills/em-dash/SKILL.md.
 Usage : couleurs-hors-charte.py [--liste]
 """
 import pathlib, re, sys
 
-MAX = 441  # 2026-12-12 : dashs, mur et écran écrits avant ce contrôle (à aligner dans un chantier séparé).
+MAX = 407  # 2026-12-12 : écarts connus listés dans docs/direction-artistique.md (à résorber chantier par chantier).
 root = pathlib.Path(__file__).resolve().parents[2]
 palette = set()
 for line in (root / "tools/charte/palette.txt").read_text(encoding="utf-8").splitlines():
