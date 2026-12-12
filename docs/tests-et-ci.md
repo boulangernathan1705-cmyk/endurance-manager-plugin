@@ -40,6 +40,9 @@ Sur une PR, la CI les range dans `maquettes/apercus-plugin/` sur la branche (com
 
 `tests/dash-render.mjs` dessine un dash SimHub en HTML/PNG à partir de ses éléments et de valeurs (Playwright).
 
+`tools/charte/couleurs-hors-charte.py` compte les couleurs écrites en dur dans `src/` absentes de la charte
+(`tools/charte/palette.txt`, copie de `styles/tokens.css` du site). Plafond qui ne peut que baisser, comme les catch muets.
+
 ## La CI (`.github/workflows/plugin.yml`, Windows)
 
 Compilation (façade) → ApiCheck → rejeu .NET Framework 4.8 → rejeu des enregistrements → photos → zip joint
