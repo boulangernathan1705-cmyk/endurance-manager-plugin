@@ -1,0 +1,73 @@
+# Couleurs permises dans le plugin, une par ligne : nom puis valeur #rrggbb. Voir docs/direction-artistique.md.
+#
+# == Commun (site et plugin) ==
+# Copie de styles/tokens.css (et des valeurs de composants de DESIGN.md) du dépôt app-endurance-manager, au 12/12/2026.
+# La source est le site : une couleur commune change là-bas, elle change ici dans la même semaine.
+
+# Surfaces et texte
+bg            #07090a
+panel         #111315
+panel-2       #171a1d
+border        #292d31
+text          #eef3f2
+text-strong   #ffffff
+muted         #9aa6aa
+faint         #5f6a6e
+# Accent de communauté et états
+accent        #52d3d8
+accent-text   #061012
+accent-deep   #1f5f64
+accent-deep-text #eaffff
+ok            #3ecf8e
+warn          #e7b653
+danger        #e4483d
+danger-text   #ff8b82
+danger-bg     #3f1b1a
+danger-bg-text #ffd8d2
+warn-button-text #111111
+# Types de course
+kind-lmu      #e5484d
+kind-iracing  #4f74d8
+kind-event    #f3b33d
+kind-open     #52d3d8
+kind-safe     #e9bb5f
+kind-bouloules #ef8197
+kind-gridfest #f47c57
+kind-stream   #a970ff
+kind-acrally  #c45ad6
+kind-ams2     #f0892a
+record        #e9c46a
+# Noir pur (ombres, transparences)
+black         #000000
+
+# == Plugin · cockpit (mur des stands, dashs, overlays) ==
+# Source : les variables --pw-* de src/mur/pit-wall.css.
+pw-bg         #0a0c10
+pw-card       #131722
+pw-accent     #1e2436
+pw-inset      #0d1017
+pw-line       #262e45
+pw-grid       #1c2233
+pw-text       #f0f3fa
+pw-text2      #9aa5c4
+pw-muted      #6e7a99
+pw-red        #ff3366
+pw-green      #00e676
+pw-blue       #00b0ff
+pw-yellow     #ffea00
+pw-purple     #d500f9
+pw-cyan       #00e5ff
+pw-orange     #ff9100
+pw-lmp2       #2f8cff
+pw-gt3        #ffab00
+
+# == Plugin · couleurs des pilotes (une par pilote, src/Practice.cs) ==
+pilote-1      #ff9a3d
+pilote-2      #45d4d0
+pilote-3      #ff6ad5
+pilote-4      #f2e35c
+pilote-5      #ff5d5d
+pilote-6      #9be15d
+pilote-7      #c9a27a
+pilote-8      #8fa8ff
+pilote-9      #e0e0e0
