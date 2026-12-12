@@ -64,6 +64,8 @@ jobs:
           python3 tools/identite/verifier.py
       - name: Catch muets (le nombre ne peut que baisser)
         run: python3 tools/hygiene/catch-silencieux.py
+      - name: Couleurs hors charte (le nombre ne peut que baisser)
+        run: python3 tools/charte/couleurs-hors-charte.py
       - uses: actions/setup-node@v4
         with:
           node-version: 22
