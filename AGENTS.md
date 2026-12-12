@@ -29,6 +29,8 @@ suprême » : écran le plus simple, textes courts.
 - **Nouvelle fonction ou nouvel écran : proposer d'abord** (maquette dans `maquettes/`), coder après l'accord de Nathan.
   Petite correction : directement.
 - Un seul chantier à la fois sur le plugin (une branche, une PR). Regarder les PR ouvertes avant de commencer.
+- Dash, overlay, mur, écran ou maquette : suivre la charte du site, résumée dans [`.claude/skills/em-dash/SKILL.md`](.claude/skills/em-dash/SKILL.md)
+  (couleurs de `tools/charte/palette.txt`, contrôlées par la CI).
 
 ## Règles qui ne bougent pas
 
