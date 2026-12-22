@@ -1,0 +1,10 @@
+# Une seule PR par mois au plus, pour les outils de la CI (désignés par leur empreinte dans les workflows).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      outils-ci:
+        patterns: ['*']
