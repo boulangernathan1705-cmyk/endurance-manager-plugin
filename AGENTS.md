@@ -43,7 +43,7 @@ suprême » : écran le plus simple, textes courts.
   boutons de la black box (`Profiles.cs`, `CommandEngine.cs`) sans le dire clairement dans la PR : ils sont validés en piste.
 - Moteur de commandes (Black box sur boutons) : son code est dans `src/commands/` (décompilé de l'ancien compagnon 0.5 le 23/11/2026), compilé en DLL à part `EnduranceManager.Commands.dll`, embarquée dans le plugin (`CommandEngine.cs`). Identité : uniquement « Endurance Manager » / « EM » ; les anciens noms ne vivent que dans `src/commands/Legacy/` et la migration (voir `docs/identite-em.md`, contrôle CI `tools/identite`). Garder sa logique de commandes (relire, vérifier, écrire, relire) : elle est validée en piste.
 - Jamais de code copié de Strat Calculator (logiciel payant) ou d'un autre produit.
-- Le format envoyé au site est un contrat : `shared/live.mjs` et `shared/combos.mjs` du dépôt
+- Le format envoyé au site est un contrat : `shared/live.ts` et `shared/combos.ts` du dépôt
   [app-endurance-manager](https://github.com/boulangernathan1705-cmyk/app-endurance-manager). Un changement de format se
   fait des deux côtés, le site d'abord (voir [`docs/lien-avec-le-site.md`](docs/lien-avec-le-site.md)).
 - Pas de barre de défilement horizontale ; textes d'explication réduits au minimum.
