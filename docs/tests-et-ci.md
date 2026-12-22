@@ -29,8 +29,8 @@ Encore « à vérifier » au 22/11/2026 : `IControlMapperInterface`, `GetControl
     de la base du site : Le Mans Peugeot 9X8, 39 tours sec ; Paul Ricard Oreca 07, 29 tours pluie). La mémoire de LMU
     est refaite à 10 Hz (`Synth.cs`), le code du plugin tourne dessus et ~1 350 vérifications sont faites, jusqu'au mur.
   - `-- rejouer <fichier.emrec>` : rejoue un enregistrement, chiffres du dash dans `out/`.
-  - Le salon du mur passe par le vrai code du site : `tests/room-bridge.mjs` importe `shared/live.mjs` du site (dossier
-    `site/` à la racine, ou variable `EM_SITE`). Node 22.
+  - Le salon du mur passe par le vrai code du site : `tests/room-bridge.mjs` importe `shared/live.ts` du site (dossier
+    `site/` à la racine, ou variable `EM_SITE`). Node 22.18 ou plus, qui lit le TypeScript.
 - Les sorties (`*.mur.json`, `*.dash.json`, `*.sessions.json`) sont jointes à chaque exécution de la CI.
 
 ## Photos de l'écran

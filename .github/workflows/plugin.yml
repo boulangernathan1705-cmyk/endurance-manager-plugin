@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # Le dépôt du site : son shared/live.mjs fait tourner le salon du mur dans le rejeu (tests/room-bridge.mjs).
+  # Le dépôt du site : son shared/live fait tourner le salon du mur dans le rejeu (tests/room-bridge.mjs).
   SITE_REPO: boulangernathan1705-cmyk/app-endurance-manager
   SITE_REF: dev
 
@@ -139,7 +139,8 @@ jobs:
           dotnet-version: '8.0.x'
       - uses: actions/setup-node@v4
         with:
-          node-version: '22.13.0'
+          # 22.18 ou plus : lit directement le TypeScript du site (shared/live.ts).
+          node-version: '22'
 
       - name: Tester la navigation des commandes
         run: node tests/command-navigation.mjs
