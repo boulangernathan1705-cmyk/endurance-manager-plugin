@@ -29,8 +29,8 @@ Encore « à vérifier » au 22/11/2026 : `IControlMapperInterface`, `GetControl
     de la base du site : Le Mans Peugeot 9X8, 39 tours sec ; Paul Ricard Oreca 07, 29 tours pluie). La mémoire de LMU
     est refaite à 10 Hz (`Synth.cs`), le code du plugin tourne dessus et ~1 350 vérifications sont faites, jusqu'au mur.
   - `-- rejouer <fichier.emrec>` : rejoue un enregistrement, chiffres du dash dans `out/`.
-  - Le salon du mur passe par le vrai code du site : `tests/room-bridge.mjs` importe `shared/live.mjs` du site (dossier
-    `site/` à la racine, ou variable `EM_SITE`). Node 22.
+  - Le salon du mur passe par le vrai code du site : `tests/room-bridge.mjs` importe `shared/live.ts` du site (dossier
+    `site/` à la racine, ou variable `EM_SITE`). Node 22.18 ou plus, qui lit le TypeScript.
 - Les sorties (`*.mur.json`, `*.dash.json`, `*.sessions.json`) sont jointes à chaque exécution de la CI.
 
 ## Photos de l'écran
@@ -40,7 +40,16 @@ Sur une PR, la CI les range dans `maquettes/apercus-plugin/` sur la branche (com
 
 `tests/dash-render.mjs` dessine un dash SimHub en HTML/PNG à partir de ses éléments et de valeurs (Playwright).
 
+`tools/charte/couleurs-hors-charte.py` compte les couleurs écrites en dur dans `src/` absentes de
+`tools/charte/palette.txt` (base commune avec le site + palettes du plugin, voir `direction-artistique.md`). Plafond qui
+ne peut que baisser, comme les catch muets.
+
 ## La CI (`.github/workflows/plugin.yml`, Windows)
+
+- **Contrôle à exiger sur `main` : « CI du plugin ».** Posé par le job `verdict` sur le dernier commit de la PR, vert quand la
+  compilation, l'écran et le profil le sont. Ne pas exiger un job directement : la CI ajoute parfois un commit de photos
+  sans se relancer, et la PR resterait bloquée.
+- Les actions GitHub sont désignées par leur empreinte. Dependabot propose leurs mises à jour, une PR par mois au plus.
 
 Compilation (façade) → ApiCheck → rejeu .NET Framework 4.8 → rejeu des enregistrements → photos → zip joint
 (*Artifacts*, 30 jours ; sur une PR, aussi en pré-version `pr-N` dans Releases, remplacée à chaque envoi et retirée à la

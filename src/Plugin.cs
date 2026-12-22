@@ -365,13 +365,7 @@ namespace EnduranceManager.SimHub
             wallServer.Start(Settings.Wall);
             var displayDispatcher = System.Windows.Application.Current?.Dispatcher;
             try {
-                // Retire uniquement l'affectation de l'ancien Race Dash lors du retour à la version cockpit.
-                var previousDisplays = Settings.Displays;
-                bool retiredRaceDash = previousDisplays?.Any(a => a?.Tool == "raceDash") == true;
-                Settings.Displays = DisplayManager.Validate(retiredRaceDash
-                    ? previousDisplays.Where(a => a?.Tool != "raceDash").ToArray()
-                    : previousDisplays);
-                if (retiredRaceDash) this.SaveCommonSettings("GeneralSettings", Settings);
+                Settings.Displays = DisplayPlan.Restore(Settings.Displays);
                 if (displayDispatcher != null) Displays = new DisplayManager(this, displayDispatcher);
             } catch (Exception e) { Settings.Displays = new DisplayAssignment[0]; EnduranceManager.SimHub.Report.Error("Configuration écrans", e); }
             // The copies of Lovely Sim Racing's sheets kept by 0.4.x (no longer used): removed, nothing else touched.

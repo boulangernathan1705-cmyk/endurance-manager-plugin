@@ -10,7 +10,7 @@ garde tout le côté serveur. Ce dépôt ne contient que le plugin.
   `EMCOMBO1 <adresse du site> <clé de 64 caractères> EMCOMBO1` (`Sync.cs`, `LinkCode`). Le plugin le détecte aussi dans
   le presse-papiers.
 - Chaque appel envoie `Authorization: Bearer <clé>`. Le 401 suspend la file de cette liaison. Le 403 et les échecs temporaires la conservent pour un nouvel essai.
-- Module du site : `combos` (privé, équipe de Nathan). Côté site : `server/combos.mjs`.
+- Module du site : `combos` (privé, équipe de Nathan). Côté site : `server/combos.ts`.
 
 ## Routes utilisées
 
@@ -35,8 +35,8 @@ réception antérieure (200). Les refus définitifs d’une séance restent dans
 
 ## Formats (contrat)
 
-- Séances : `cleanSession` dans `shared/combos.mjs` du site.
-- Temps réel : `cleanSnapshot`, `FIELD` (ordre des colonnes de chaque voiture) dans `shared/live.mjs` du site. Le rejeu
+- Séances : `cleanSession` dans `shared/combos.ts` du site.
+- Temps réel : `cleanSnapshot`, `FIELD` (ordre des colonnes de chaque voiture) dans `shared/live.ts` du site. Le rejeu
   de ce dépôt télécharge ce fichier depuis la branche `dev` du site (`SITE_REF` dans `.github/workflows/plugin.yml`).
 - Ajouter un champ : d'abord le site (qui l'accepte et l'ignore s'il manque), déployé ; ensuite le plugin.
 

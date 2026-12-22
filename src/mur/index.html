@@ -478,6 +478,9 @@ body.pw-body{min-height:0;background:#090c11;font-size:16px}
 .cockpit .wheel .temps small{font-size:17px}
 .cockpit .inputChart{height:178px}
 #brightnessVeil{position:fixed;inset:0;pointer-events:none;background:#000;opacity:0;z-index:2147483647}
+/* Ce qui défile ou se redessine à chaque image a sa propre couche : la piste entière n'est plus repeinte. */
+.track .sectorBand,.marker{will-change:left}
+#inputChart{will-change:transform}
 
 /* V10 (08/12/2026) — lisibilité, cadre par cadre (classement, en-tête, énergie, commandes). */
 .remainingBox{margin-left:auto;display:grid;justify-items:end;gap:0;line-height:1}
@@ -1104,7 +1107,8 @@ for(const {o,d,x,pitPath} of positions){
  const cls='trafficItem'+(o.own?' us':'')+(onPitPath?' pit':'')+(o.other?' other':'')+(o.leader?' leader':'')+(crowded?' crowded':'')+(hideDistance?' clustered':'')+(o.hazard?' hazard':'');
  if(o.el.className!==cls)o.el.className=cls;
  if(o.el.dataset.category!==o.category)o.el.dataset.category=o.category;
- const transform='translate3d('+x.toFixed(2)+'px,0,0)';if(o.el.style.transform!==transform)o.el.style.transform=transform;
+ // Moins d'un dixième de pixel ne se voit pas : la voiture n'est redessinée qu'au-delà.
+ if(o.drawnX==null||Math.abs(x-o.drawnX)>=.1){o.drawnX=x;o.el.style.transform='translate3d('+x.toFixed(2)+'px,0,0)';}
  const roadTop=o.other?30:crowded?75:PIT.carRoad;
  const blended=entryBlend(o,onPitPath,roadTop,onPitPath?pitPathTop(x,pitLanes,roadTop):roadTop,now);const top=onPitPath?blended.toFixed(1)+'px':'';if(o.el.style.top!==top)o.el.style.top=top;
  if(o.distanceEl.textContent!==label&&(!o.labelAt||now-o.labelAt>=100)){o.distanceEl.textContent=label;o.labelAt=now;}

@@ -5,6 +5,8 @@ fusionne → Release). Jamais de compilation ni de modification dans les dossier
 
 ## Skills de design (`.claude/skills/`, mêmes copies que le dépôt du site)
 
+- `em-dash` (propre au plugin) : la direction artistique du plugin (base commune avec le site + « le cockpit », voir
+  `docs/direction-artistique.md`) pour les dashs Dash Studio, le mur et l'écran, et les contrôles avant une PR.
 - `impeccable` (Apache 2.0, copie de pbakaus/impeccable 4.12.1) : `/impeccable audit|critique|polish|…` pour revoir ou
   améliorer une interface (pages web du mur, maquettes, écrans du plugin). Ses agents sont dans `.claude/agents/impeccable-*`.
   Le hook automatique n'est pas activé.

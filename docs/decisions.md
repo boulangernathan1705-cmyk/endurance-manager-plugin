@@ -142,3 +142,9 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - 08/12/2026 : logos du mur pilote par le modèle de la voiture uniquement (champ `model` ajouté en fin de ligne du
   classement, contrat `shared/live.mjs` du site mis à jour d'abord) ; jamais d'après l'équipe ou l'engagement, rond neutre
   si inconnu. Chaque cadre reste autonome : aucune donnée déplacée d'un cadre à l'autre.
+
+## Direction artistique (12/12/2026)
+
+- Le site et le plugin : une direction commune, avec la particularité de chacun (site « le stand de nuit », plugin
+  « le cockpit »). Écran du plugin compris. Détail et écarts : [direction-artistique.md](direction-artistique.md).
+- Police des dashs Dash Studio : Bahnschrift (livrée avec Windows), pas de police à installer chez les pilotes.
