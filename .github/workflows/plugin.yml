@@ -104,6 +104,8 @@ jobs:
 
   plugin:
     name: compilation et rejeu
+    outputs:
+      photos: ${{ steps.photos.outputs.commit }}
     needs: streamdeck
     if: github.event.action != 'closed'
     runs-on: windows-latest
@@ -599,6 +601,7 @@ jobs:
           ref: ${{ github.head_ref }}
           path: branche
       - name: Ranger les photos sur la branche
+        id: photos
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         continue-on-error: true
         working-directory: branche
@@ -615,6 +618,8 @@ jobs:
           if ($LASTEXITCODE -eq 0) { "Photos inchangées."; exit 0 }
           git commit -m "Photos de l'écran du plugin [skip ci]"
           git push origin "HEAD:refs/heads/$env:HEAD_REF"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "commit=$(git rev-parse HEAD)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
   # Le contrôle à exiger sur main (règle GitHub « Main ») : vert quand tous les autres le sont. Il est posé sur le dernier
   # commit de la PR, même quand c'est celui des photos ou du profil, que la CI ajoute sans se relancer ([skip ci]).
@@ -632,18 +637,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TESTED: ${{ github.event.pull_request.head.sha }}
           BRANCH: ${{ github.head_ref }}
+          PHOTOS: ${{ needs.plugin.outputs.photos }}
+          PROFIL: ${{ needs.streamdeck.outputs.profil }}
           OK: ${{ needs.ecran.result == 'success' && needs.plugin.result == 'success' && needs.streamdeck.result == 'success' }}
         run: |
           repo="repos/$GITHUB_REPOSITORY"
           head=$(gh api "$repo/git/ref/heads/$BRANCH" --jq .object.sha)
-          # Un vrai commit arrivé depuis a sa propre CI : celle-ci ne répond que du commit testé et des ajouts de la CI.
-          others=$(gh api "$repo/compare/$TESTED...$head" --jq '[.commits[] | select(.commit.author.name != "github-actions[bot]" or (.commit.message | contains("[skip ci]") | not))] | length')
-          if [ "$others" != 0 ]; then head=$TESTED; fi
+          # Seuls les commits poussés par cette exécution reprennent son résultat. Le nom de l'auteur ne prouve rien : tout
+          # autre commit laisse le résultat sur le commit testé.
+          known=$(gh api "$repo/compare/$TESTED...$head" | jq --arg a "$PHOTOS" --arg b "$PROFIL" '(.status == "ahead" or .status == "identical") and all(.commits[].sha; . == $a or . == $b)')
+          if [ "$known" != true ]; then head=$TESTED; fi
           if [ "$OK" = true ]; then state=success; else state=failure; fi
           gh api "$repo/statuses/$head" -f state="$state" -f context="CI du plugin" -f description="Compilation, rejeu, écran et profil" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .state
 
   streamdeck:
     name: Générer et vérifier le profil Stream Deck
+    outputs:
+      profil: ${{ steps.profil.outputs.commit }}
     if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     permissions:
@@ -729,6 +739,7 @@ jobs:
             streamdeck/Endurance Manager Racing.streamDeckProfile
             streamdeck/apercu.png
       - name: Ranger le profil généré sur la branche
+        id: profil
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         env:
           HEAD_REF: ${{ github.head_ref }}
@@ -739,3 +750,4 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -m 'Régénérer le profil Stream Deck [skip ci]'
           git push origin "HEAD:refs/heads/$HEAD_REF"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
