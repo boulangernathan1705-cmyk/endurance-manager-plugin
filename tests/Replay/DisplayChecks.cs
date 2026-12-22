@@ -18,9 +18,9 @@ namespace EnduranceManager.SimHub.Replay
             try { DisplayPlan.Validate(new[]{r,new DisplayAssignment{Tool="rotary1",Monitor="DISPLAY4"}}); Is(false,"groupe et individuel simultanés"); } catch(ArgumentException){}
             try { DisplayPlan.Validate(new[]{r,r}); Is(false,"affectation dupliquée"); } catch(ArgumentException){}
             try { DisplayPlan.Validate(new[]{new DisplayAssignment{Tool="arbitrary",Monitor="DISPLAY2"}}); Is(false,"outil non supporté"); } catch(ArgumentException){}
-            // Settings written by another version (DEV dash, old Race Dash): the unknown display goes, the others stay.
+            // Settings written by another version (old Race Dash): the unknown display goes, the others stay, the DEV dash included.
             var restored=DisplayPlan.Restore(new[]{new DisplayAssignment{Tool="dash",Monitor="DISPLAY1"},wall,null,new DisplayAssignment{Tool="raceDash",Monitor="DISPLAY1"},r,r});
-            Is(restored.Length==2 && restored[0].Tool==wall.Tool && restored[1].Tool==r.Tool && restored[1].Monitor==r.Monitor,"réglages d'une autre version : affichages connus gardés");
+            Is(restored.Length==3 && restored[0].Tool=="dash" && restored[0].Monitor=="DISPLAY1" && restored[1].Tool==wall.Tool && restored[2].Tool==r.Tool && restored[2].Monitor==r.Monitor,"réglages d'une autre version : affichages connus gardés");
             Is(DisplayPlan.Restore(null).Length==0,"aucun réglage d'affichage enregistré");
             var autoTrack=DisplayPlan.Validate(new[]{new DisplayAssignment{Tool="wall",Monitor="DISPLAY2",Auto=true,AutoTrack=true}})[0];
             Is(autoTrack.AutoTrack&&!autoTrack.Auto,"un seul mode automatique");

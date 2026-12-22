@@ -62,7 +62,7 @@ namespace EnduranceManager.SimHub
             return result.ToArray();
         }
 
-        // The settings saved by another version may name a display this one does not have (the DEV dash, the old Race
+        // The settings saved by another version may name a display this one does not have (the old Race
         // Dash): it alone is left out, the others are kept.
         public static DisplayAssignment[] Restore(DisplayAssignment[] saved)
         {
