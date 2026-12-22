@@ -46,6 +46,11 @@ ne peut que baisser, comme les catch muets.
 
 ## La CI (`.github/workflows/plugin.yml`, Windows)
 
+- **Contrôle à exiger sur `main` : « CI du plugin ».** Posé par le job `verdict` sur le dernier commit de la PR, vert quand la
+  compilation, l'écran et le profil le sont. Ne pas exiger un job directement : la CI ajoute parfois un commit de photos
+  sans se relancer, et la PR resterait bloquée.
+- Les actions GitHub sont désignées par leur empreinte. Dependabot propose leurs mises à jour, une PR par mois au plus.
+
 Compilation (façade) → ApiCheck → rejeu .NET Framework 4.8 → rejeu des enregistrements → photos → zip joint
 (*Artifacts*, 30 jours ; sur une PR, aussi en pré-version `pr-N` dans Releases, remplacée à chaque envoi et retirée à la
 fermeture de la PR). Sur `main` : Release GitHub si la version est nouvelle.
