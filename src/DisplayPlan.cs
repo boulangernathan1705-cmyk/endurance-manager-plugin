@@ -62,6 +62,19 @@ namespace EnduranceManager.SimHub
             return result.ToArray();
         }
 
+        // The settings saved by another version may name a display this one does not have (the DEV dash, the old Race
+        // Dash): it alone is left out, the others are kept.
+        public static DisplayAssignment[] Restore(DisplayAssignment[] saved)
+        {
+            var kept = new DisplayAssignment[0];
+            foreach (var a in saved ?? new DisplayAssignment[0])
+            {
+                try { kept = Validate(kept.Concat(new[] { a }).ToArray()); }
+                catch (ArgumentException) { }
+            }
+            return kept;
+        }
+
 
         // Screen coordinates may be negative on monitors to the left/above the primary.
         // Clamp padding on small displays, never use the work area (taskbar must be covered).
