@@ -5,11 +5,19 @@
 using System;
 using System.IO;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace EnduranceManager.SimHub
 {
     public static class SafeFile
     {
+        // JSON string values (including ISO timestamps used as opaque revision tokens) must remain strings.
+        internal static JObject ParseObject(string text)
+        {
+            using (var stream = new StringReader(text))
+            using (var reader = new JsonTextReader(stream) { DateParseHandling = DateParseHandling.None })
+                return JObject.Load(reader);
+        }
         // The object read, or null when there is none; note says what happened (restored from the backup…), or null.
         public static T Load<T>(string path, out string note) where T : class
         {

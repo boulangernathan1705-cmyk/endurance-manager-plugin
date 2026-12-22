@@ -144,7 +144,7 @@ namespace EnduranceManager.SimHub
                 displays = query.Contains("displays=1") ? plugin.Displays?.State() : null,
                 rotary = (query ?? "").Contains("rotary=1") ? new { config = s.Rotaries ?? new RotaryConfig[0], captureAvailable = plugin.RotaryCaptureAvailable, capture = plugin.RotaryCapture.View(DateTimeOffset.UtcNow), states = Enumerable.Range(1, RotaryDefinition.MaxRotaries).Select(i => plugin.Rotary.View(i, DateTimeOffset.UtcNow)).ToArray() } : null,
                 deckDiagnostic,
-                bb = new { running = plugin.Commands.Running, pending = s.CommandsOn != plugin.Commands.StartAttempted, status = plugin.Commands.Status, page = bbPage, buttons, migration = plugin.Commands.NeedsMigration, identity = plugin.Commands.Identity, identityText = plugin.Commands.IdentityText, canRollback = plugin.Commands.CanRollback },
+                bb = new { running = plugin.Commands.Running, pending = s.CommandsOn != plugin.Commands.StartAttempted, status = plugin.Commands.Status, page = bbPage, buttons },
                 mur = new
                 {
                     running = server?.Running == true && s.Wall,
@@ -161,13 +161,8 @@ namespace EnduranceManager.SimHub
                 record = Tape.Status,
 #if EM_DEV
                 pitEnabled = s.PitCollect,
-                pitProgress = query.Contains("pit=1") ? PitCapture.Progress : null,
-                pitLayouts = query.Contains("pit=1") ? PitCapture.LayoutProgress : null,
-                pitCalibration = query.Contains("pit=1") ? PitCalibration.State : null,
+                pitProgress = query.Contains("pit=1") ? PitSpatialRoute.Progress : null,
                 pitReferences = query.Contains("pit=1") ? PitReferenceCatalog.All : null,
-                pitAliases = query.Contains("pit=1") ? PitCapture.ResolveAliases(s.PitAliases) : null,
-                pitRecording = PitCapture.Recording,
-                pitRecord = query.Contains("pit=1") ? PitCapture.Status : null,
 #endif
                 profiles,
             };
@@ -242,7 +237,7 @@ namespace EnduranceManager.SimHub
         public object Act(string body)
         {
             JObject a;
-            try { a = JObject.Parse(body); } catch { return new { ok = false, message = "Demande illisible." }; }
+            try { a = SafeFile.ParseObject(body); } catch { return new { ok = false, message = "Demande illisible." }; }
             string what = (string)a["do"] ?? "";
             if(!BuildEdition.Developer && (what.StartsWith("pit",StringComparison.Ordinal) && what!="pit" || what.StartsWith("perf",StringComparison.Ordinal) || what=="record"))
                 return new {ok=false,message="Disponible dans l’édition DEV uniquement."};
@@ -351,24 +346,57 @@ namespace EnduranceManager.SimHub
                     case "folder": System.IO.Directory.CreateDirectory(Report.Folder); Process.Start(new ProcessStartInfo(Report.Folder) { UseShellExecute = true }); return Ok();
                     case "record": plugin.SetRecording(on); return Ok();
 #if EM_DEV
-                    case "pitAnalyze":
+                    case "pitrecord": plugin.SetModule(x => x.PitCollect = on); return Ok(on ? "Collecte automatique activée." : "Collecte désactivée.");
+                    case "pitReviewTest":
+                        if (plugin.GameState != "track" || !plugin.Settings.PitCollect ||
+                            string.IsNullOrEmpty((string)a["key"]) || plugin.CurrentPitFingerprint != (string)a["key"])
+                            return new {ok=false,message="Entre en piste sur cette configuration, avec la collecte activée, puis ouvre le mur."};
+                        if (!plugin.Settings.Wall) plugin.SetWall(true);
+                        plugin.OpenWall(false); return Ok("Mur ouvert : contrôle les deux bretelles. Bornes limiteur conservées.");
+                    case "pitReviewAdjust":
                     {
-                        bool ok=PitCalibration.Start((string)a["key"],()=>plugin.GameState=="track"||PitCapture.Recording,out string message);
+                        if (a["entry"]?.Type != JTokenType.Integer || a["exit"]?.Type != JTokenType.Integer ||
+                            !int.TryParse(a["entry"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int entryOffset) ||
+                            !int.TryParse(a["exit"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int exitOffset))
+                            return new {ok=false,message="Saisis des corrections en mètres entiers."};
+                        bool ok = PitSpatialRoute.AdjustSlips((string)a["key"], (string)a["at"], entryOffset, exitOffset, out string message, out string revision);
+                        return new {ok,message,at=revision,entryAdjustment=entryOffset,exitAdjustment=exitOffset};
+                    }
+                    case "pitReviewApprove":
+                    {
+                        if (!(a["checks"] is JArray checks) || checks.Count != 2 ||
+                            checks.Any(v => v.Type != JTokenType.Boolean || !(bool)v))
+                            return new {ok=false,message="Confirme les deux bretelles avant de valider."};
+                        if (plugin.GameState == "track") return new {ok=false,message="Reviens au garage avant de valider."};
+                        var destination = (string)a["origin"];
+                        if (plugin.Link == null || destination != plugin.Link.Origin)
+                            return new {ok=false,message="Relie le plugin au site administrateur choisi avant de publier."};
+                        bool ok = PitSpatialRoute.Approve((string)a["key"], (string)a["at"], out string message);
+                        if (!ok) return new {ok,message};
+                        return PublishPitReview((string)a["key"],destination);
+                    }
+                    case "pitReviewPublish":
+                        if (plugin.GameState == "track") return new {ok=false,message="Reviens au garage avant de publier."};
+                        return PublishPitReview((string)a["key"],(string)a["origin"]);
+                    case "pitReviewReject":
+                    {
+                        if ((bool?)a["confirm"] != true || plugin.GameState != "closed")
+                            return new {ok=false,message="Ferme LMU et confirme la reprise de cette configuration."};
+                        bool ok = PitSpatialRoute.Reject((string)a["key"], (string)a["at"], out string message);
                         return new {ok,message};
                     }
-                    case "pitRetain":
+                    case "pitReviewExport":
                     {
-                        if(plugin.GameState=="track"||PitCapture.Recording)return new {ok=false,message="Quitter la piste avant de retenir une proposition."};
-                        bool ok=PitCalibration.Retain((string)a["key"],out string message);
-                        return new {ok,message};
+                        var rows = PitSpatialRoute.ReviewedGeometries((string)a["key"]);
+                        if (rows.Count == 0) return new {ok=false,message="Aucune validation locale à exporter."};
+                        string json = rows.ToString(Newtonsoft.Json.Formatting.Indented);
+                        OnScreen(() => Clipboard.SetText(json));
+                        return Ok(rows.Count + " géométrie(s) copiée(s) pour publication administrative. Rien n'a été publié.");
                     }
-                    case "pitAnalysisFolder":
-                        System.IO.Directory.CreateDirectory(PitCalibration.Folder);
-                        Process.Start(new ProcessStartInfo(PitCalibration.Folder){UseShellExecute=true});return Ok();
-                    case "pitAlias":
-                        plugin.SavePitAlias((string)a["key"],(string)a["id"]); return Ok("Association de référence enregistrée.");
-                    case "pitrecord": plugin.SetModule(x => x.PitCollect = on); if (!on) PitCapture.Suspend(); return Ok(on ? "Collecte automatique activée." : "Collecte désactivée.");
-                    case "pitfolder": System.IO.Directory.CreateDirectory(PitCapture.Folder); Process.Start(new ProcessStartInfo(PitCapture.Folder) { UseShellExecute = true }); return Ok();
+                    case "pitfolder":
+                        var pitFolder = System.IO.Path.GetDirectoryName(PitSpatialRoute.FilePath);
+                        System.IO.Directory.CreateDirectory(pitFolder);
+                        Process.Start(new ProcessStartInfo(pitFolder) { UseShellExecute = true }); return Ok();
 #endif
                     case "guideDone": plugin.SetModule(x => x.GuideDone = true); return Ok();
                     case "guideLater": guideLater = true; return Ok();
@@ -403,9 +431,6 @@ namespace EnduranceManager.SimHub
                     case "perfFolder": System.IO.Directory.CreateDirectory(Perf.Folder); Process.Start(new ProcessStartInfo(Perf.Folder) { UseShellExecute = true }); return Ok();
                     case "reportsDelete": Report.DeleteAll(); return Ok("Rapports en attente supprimés.");
                     case "engineScreen": return EngineScreen();
-                    case "migrate": return new { ok = plugin.Commands.NeedsMigration, message = plugin.Commands.Migrate(plugin.GetType().Assembly.GetName().Version.ToString(3)) };
-                    case "migrationRollback": return new { ok = plugin.Commands.CanRollback, message = plugin.Commands.CanRollback ? plugin.Commands.Migrate(plugin.GetType().Assembly.GetName().Version.ToString(3), rollback: true) : "Aucune migration à annuler." };
-                    case "migrationFolder": System.IO.Directory.CreateDirectory(CommandEngine.MigrationRoot); Process.Start(new ProcessStartInfo(CommandEngine.MigrationRoot) { UseShellExecute = true }); return Ok();
                     case "bbDeckFolder":
                         string deckFolder = System.IO.Path.GetDirectoryName(DeckCheck.ExportedFile);
                         System.IO.Directory.CreateDirectory(deckFolder);
@@ -453,6 +478,29 @@ namespace EnduranceManager.SimHub
             return opened ? Ok() : new { ok = false, message = "Ouvre Dash Studio dans le menu de SimHub. Raccourci indisponible sur cette version." };
         }
 
+#if EM_DEV
+        object PublishPitReview(string fingerprint,string origin)
+        {
+            var link=plugin.Link;
+            if(string.IsNullOrEmpty(fingerprint)||link==null||link.Origin!=origin)
+                return new {ok=false,message="Validation locale conservée. Relie le plugin au site administrateur choisi."};
+            var rows=PitSpatialRoute.ReviewedGeometries(fingerprint);
+            if(rows.Count!=1||!(rows[0] is JObject geometry))
+                return new {ok=false,message="Aucune géométrie locale validée à publier."};
+            try
+            {
+                long revision=PitCatalogSync.Publish(link,geometry);
+                bool saved=PitSpatialRoute.RecordPublication(fingerprint,geometry,origin,revision,out _);
+                return new {ok=true,published=true,revision,origin,message="Publié sur "+new Uri(origin).Host+" · révision "+revision+". "+(saved?"":"Confirmation locale non enregistrée. ")+"Catalogue actif au prochain démarrage de SimHub (production)."};
+            }
+            catch(Exception e)
+            {
+                // No token, response body or transport exception is ever exposed.
+                string detail=e is InvalidOperationException?e.Message:"Le site n’a pas confirmé la publication. Tu peux réessayer sans doublon.";
+                return new {ok=false,message="Validation locale conservée. "+detail};
+            }
+        }
+#endif
         static object Ok(string message = null) => new { ok = true, message };
 
         // The Stream Deck profile's fingerprint, read again only after an export (a file hash, not at each reading).
@@ -496,7 +544,6 @@ namespace EnduranceManager.SimHub
                 "Partage direct : " + (s.Share ? plugin.Live?.Status : "coupé"),
                 "Mur local : " + (plugin.WallServer?.Running == true ? "démarré, " + plugin.WallServer.Serving + " connexion(s)" : "arrêté" + (plugin.WallServer?.Error is string e ? " · " + e : "")),
                 "Commandes : " + (plugin.Commands.Running ? "démarré" : "arrêté") + " · " + plugin.Commands.Status,
-                "Noms : " + (plugin.Commands.Identity ?? "?") + " · " + plugin.Commands.IdentityText,
                 "Profils : " + (p == null ? "—" : (p.LastResult ?? "aucune application") + (p.SaveError != null ? " · sauvegarde : " + p.SaveError : "") + (p.LoadNote != null ? " · " + p.LoadNote : "")),
                 "Recharge : " + (plugin.Game.DeckRegen is GameApi.RegenReading r ? "niveau " + r.Level + (r.AtPitExit ? " lu en sortie des stands à " : " lu au stand à ") + r.At.ToString("HH:mm:ss") : "pas encore lue"),
                 "Mise à jour : " + (plugin.Updater.Available?.ToString(3) ?? "aucune") + (plugin.Updater.CheckError != null ? " · " + plugin.Updater.CheckError : "") + (plugin.Updater.ManualOnly ? " · installation manuelle" : ""),

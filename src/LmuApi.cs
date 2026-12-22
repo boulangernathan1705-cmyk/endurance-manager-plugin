@@ -65,6 +65,83 @@ namespace EnduranceManager.SimHub
         // One read at a time: a slow answer never piles up calls to the game.
         public bool Busy => busy != 0;
         int busy;
+        // Catalogue scoped to the actual car and session. Read only on the API worker, never on the telemetry thread.
+        sealed class TyreCatalogue
+        {
+            public string Key;
+            public JObject Source;
+            public System.Collections.Generic.Dictionary<int, string>[] Wheels;
+        }
+        volatile TyreCatalogue tyreCatalogue;
+        public static string TyreKey(Sample s) => s.Track + "|" + s.Session + "|" + s.Vehicle + "|" + s.Car;
+        internal static System.Collections.Generic.Dictionary<int, string>[] ParseTyreCatalogue(JObject answer)
+        {
+            var result = Enumerable.Range(0, 4).Select(_ => new System.Collections.Generic.Dictionary<int, string>()).ToArray();
+            var options = answer?["tireInvGarageOptions"]?["tireOptions"] as JArray;
+            var raw = answer?["pitMenu"]?["pitMenu"];
+            JArray menu = raw as JArray;
+            if (menu == null && raw?.Type == JTokenType.String) try { menu = JArray.Parse((string)raw); } catch (JsonException failure) { Report.Error("LmuApi.ParseTyreCatalogue", failure); return result; }
+            if (options?.Count != 4 || menu == null) return result;
+            var names = new[] { "FL TIRE:", "FR TIRE:", "RL TIRE:", "RR TIRE:" };
+            for (int i = 0; i < 4; i++)
+            {
+                var settings = menu.OfType<JObject>().FirstOrDefault(r => string.Equals((string)r["name"], names[i], StringComparison.OrdinalIgnoreCase))?["settings"] as JArray;
+                if (settings == null || !(options[i] is JArray choices)) continue;
+                foreach (var group in choices.OfType<JObject>().Where(o => o["compoundIndex"]?.Type == JTokenType.Integer && o["index"]?.Type == JTokenType.Integer && o["isUsed"]?.Type == JTokenType.Boolean && !(bool)o["isUsed"]).GroupBy(o => (int)o["compoundIndex"]))
+                {
+                    var labels = group.Select(o => (int)o["index"]).Where(n => n >= 0 && n < settings.Count)
+                        .Select(n => settings[n] as JObject).Where(o => o != null && o["isUsed"]?.Type == JTokenType.Boolean && !(bool)o["isUsed"]).Select(o => (string)o["type"]).Where(n => !string.IsNullOrWhiteSpace(n)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                    if (labels.Length == 1) result[i][group.Key] = labels[0];
+                }
+            }
+            return result;
+        }
+        // Reuse GameApi's existing TireManagement response. No extra REST request for the dash.
+        public void RememberTyreCatalogue(string key, JObject answer)
+        {
+            var current = tyreCatalogue;
+            if (answer == null) { if (current != null && current.Key != key) tyreCatalogue = null; return; }
+            if (current != null && current.Key == key && ReferenceEquals(current.Source, answer)) return;
+            try { tyreCatalogue = new TyreCatalogue { Key = key, Source = answer, Wheels = ParseTyreCatalogue(answer) }; }
+            catch (Exception failure) { tyreCatalogue = null; Report.Error("LmuApi.RememberTyreCatalogue", failure); }
+        }
+        // Use the already acquired, vehicle/session-scoped native estimates. They are NOT the HUD's lap count.
+        internal GameForecast ForecastFor(Sample s)
+        {
+            var current = tyreCatalogue;
+            if (current == null || current.Key != TyreKey(s)) return null;
+            var usage = current.Source?["expectedUsage"];
+            var fuel = Number(usage?["fuelConsumption"]);
+            var fraction = Number(usage?["virtualEnergyFractionPerLap"]);
+            return new GameForecast {
+                Fuel = fuel > 0 && fuel <= s.FuelCapacity ? fuel : null,
+                Energy = fraction > 0 && fraction <= 1 ? fraction * 100 : null
+            };
+        }
+
+        internal static string AxleCompound(Sample s, int i)
+        {
+            if (s.Wheels == null || s.Wheels.Length != 4) return null;
+            var w = s.Wheels[i]; var other = s.Wheels[i ^ 1];
+            return !w.Off && !other.Off && w.CompoundIndex == other.CompoundIndex && w.CompoundType == other.CompoundType
+                ? (i < 2 ? s.FrontCompound : s.RearCompound) : null;
+        }
+        // The compound index is read from the current shared-memory wheel, not from its neighbour or a pending pit choice.
+        public string[] WheelCompounds(Sample s)
+        {
+            var result = new string[4];
+            if (s.Wheels == null || s.Wheels.Length != 4) return result;
+            var c = tyreCatalogue;
+            bool matched = c != null && c.Key == TyreKey(s);
+            for (int i = 0; i < 4; i++)
+            {
+                var w = s.Wheels[i];
+                if (w.Off) continue;
+                if (matched && c.Wheels[i].TryGetValue(w.CompoundIndex, out string label)) { result[i] = label; continue; }
+                result[i] = AxleCompound(s, i);
+            }
+            return result;
+        }
 
         JObject Get(string path)
         {

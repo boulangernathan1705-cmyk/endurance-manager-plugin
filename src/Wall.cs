@@ -21,6 +21,9 @@ namespace EnduranceManager.SimHub
     public class WallView
     {
         public bool Live;
+        public long UpdatedAt, InputAt;
+        public JObject Dash;
+        public double? EngineRpm, EngineRpmMax, DashDelta;
         public Row[] FullStanding = new Row[0];
         public double? TrackLength, VeNeeded, FuelNeeded, SafeLaps, FuelCapacity, EnergyRate, FuelRate, ConnectTime, TyresTime, PitDriveLoss;
         public bool TyresAlong;
@@ -29,10 +32,19 @@ namespace EnduranceManager.SimHub
         public bool DamageKnown;
         public double?[] SuspensionDamage = new double?[4];
         public double[][] MapOutline = new double[0][];
-        public int? CurrentLap, RemainingStops, SessionCode, PredictedPlace, LapsToStart;
+        public int? CurrentLap, RemainingStops, SessionCode, PredictedPlace, LapsToStart, TargetStops;
+        public double? TargetFuel, TargetVe, RatioOptimal;
+        public int RatioSamples;
         public string Model, Pole, GapP1;
         public bool Yellow;
         public int[] SectorFlags = new int[0];
+        // End of our race as LMU reports it (mFinishStatus: 0 racing, 1 flag taken, 2 out, 3 disqualified), seconds left
+        // on the session clock (may be 0 or less), laps left in a race over laps (null otherwise), whether a car has the flag.
+        public int? Finish, RaceLapsLeft;
+        public double? SecondsLeft;
+        public int? EnergyStintLaps;
+        public string DashTimeLeft;
+        public bool FlagOut;
         public string Track, Session, TimeLeft, LapsLeft, Weather, TrackTemp, AirTemp, Driver, Car, Class, ClassColor, Place, Status = "";
         // Ready-made texts for the dash (its formulas only read properties): « P4 », « 4 », « Medium · 7 tours »,
         // « Relais : tour 7 », « Sec · piste 0 %  31° / 22° », « GAZ 100 % », « FREIN 0 % ».
@@ -48,7 +60,7 @@ namespace EnduranceManager.SimHub
         public Row[] Relative = Enumerable.Range(0, 6).Select(_ => new Row()).ToArray();
         public Tyre[] Tyres = Enumerable.Range(0, 4).Select(_ => new Tyre()).ToArray();
         public int[] Dents = new int[8];
-        public bool WingOff, DamageAlert;
+        public bool WingOff, WingKnown, DamageAlert;
         // Energy (VE, or fuel for a car without) and fuel.
         public string EnergyLabel, Energy, EnergyLast, EnergyAvg5, EnergyStint, EnergyLapsLeft, Fuel, FuelLast, FuelAvg5, FuelStint, FuelLapsLeft, Ratio;
         public double? EnergyFill;
@@ -68,8 +80,9 @@ namespace EnduranceManager.SimHub
             public string Pos, Num, Name, Car, Ahead, Leader, Last, BestLap, Stint, Tyres, Pit, PitColor, Gap, ClassColor;
             public string TankSource, ClassName, OverallPos, OverallGap, OverallAhead, Avg5, S1, S2, S3, Tank, StopCount, Id, TankKind, Completed, BestS1, BestS2, BestS3;
             public double? BestSeconds, Damage, PitLane, PitBox, Limits, PitElapsed, PitBoxNow;
-            public int? PitLap;
-            public string SelfGap, Penalty;
+            public int? PitLap, Finish;
+            // Model: the car's model as LMU names it (« Oreca 07 »), never the entry or the team (Car).
+            public string SelfGap, Penalty, Model;
             public string[] Compounds = new string[4];
             public double? X, Z, TankValue, UsePerLap;
         }
@@ -84,7 +97,7 @@ namespace EnduranceManager.SimHub
         public class Tyre
         {
             public string Left, In, Mid, Out, Tread, Carcass, Brake, Pressure, Wear5, Compound, GameCompound;
-            public double? LeftValue, GameTemp, GameBrake;
+            public double? LeftValue, GameTemp, GameBrake, GameOptimalTemp;
             public bool Worn, VeryWorn, Flat, Off;
         }
     }
@@ -124,10 +137,13 @@ namespace EnduranceManager.SimHub
         public void Clear() { View = new WallView(); Status = "Coupé"; }
 
         // Our car's pedals, steering, gear and speed now, for the mur's page between two full updates.
-        public void Inputs(double speed, double throttle, double brake, double steer, int gear)
+        public void Inputs(double speed, double throttle, double brake, double steer, int gear, double? rpm = null, double? delta = null)
         {
             var v = View;
             if (!v.Live) return;
+            v.InputAt = Tape.NowMs;
+            v.EngineRpm = rpm;
+            v.DashDelta = v.Dash != null && !string.IsNullOrEmpty(v.BestLap) && v.BestLap != "—" && delta.HasValue && Math.Abs(delta.Value) < 60 ? delta : null;
             v.Speed = Math.Round(speed).ToString(CultureInfo.InvariantCulture); v.Throttle = Math.Round(throttle); v.Brake = Math.Round(brake); v.Steer = Math.Round(steer);
             v.Gear = gear < 0 ? "R" : gear == 0 ? "N" : gear.ToString(CultureInfo.InvariantCulture);
         }
@@ -190,6 +206,7 @@ namespace EnduranceManager.SimHub
 
         static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
         internal static double? SuspensionFraction(double? n) => n >= 0 && n <= 1 ? n : null;
+        internal static int DentLevel(double? n) => n == 0 || n == 1 || n == 2 ? (int)n.Value : -1;
         // A source gives fractions (0 to 1) or percentages (0 to 100), the same for every car: one car above 1 makes the whole
         // source percentages. Deciding car by car would show a car at 0.8 % as 80 %, just when its tank matters most.
         static double? Level(double? n, bool percent) => percent ? (n >= 0 && n <= 100 ? n : null) : n >= 0 && n <= 1 ? n * 100 : n > 1 && n <= 100 ? n : null;
@@ -240,7 +257,7 @@ namespace EnduranceManager.SimHub
 
         internal static readonly string[] Field = { "id", "place", "cls", "driver", "vehicle", "num", "laps", "dist", "pit", "stops", "pen", "last", "best",
             "ls1", "ls2", "bs1", "bs2", "cs1", "cs2", "behind", "lapsBehind", "next", "lapsNext", "finish", "x", "z", "tank", "cmp", "dmg", "veLap",
-            "wcmp", "pst", "flag", "yellow", "outLaps", "lane", "box", "stopLap", "laneNow", "boxNow" };
+            "wcmp", "pst", "flag", "yellow", "outLaps", "lane", "box", "stopLap", "laneNow", "boxNow", "model" };
         static int F(string name) => Array.IndexOf(Field, name);
         static JToken V(JToken row, string name) { int k = F(name); return row is JArray a && k >= 0 && k < a.Count ? a[k] : null; }
 
@@ -255,7 +272,10 @@ namespace EnduranceManager.SimHub
             var rows = (snap?["field"] as JArray)?.OfType<JArray>().ToList();
             if (snap == null || me == null || rows == null) return v;
             long now = Tape.NowMs;
-            v.Live = now - (D(feed["updated"]) ?? 0) < 20000;
+            v.UpdatedAt = (long)(D(feed["updated"]) ?? 0);
+            v.Live = now - v.UpdatedAt < 20000;
+            v.Dash = snap["wallDash"] as JObject;
+            v.EngineRpm = D(v.Dash?["rpm"]); v.EngineRpmMax = D(v.Dash?["rpmMax"]);
             v.Status = v.Live ? "" : "Plus de données depuis " + Clock((now - (D(feed["updated"]) ?? now)) / 1000.0);
             int myId = (int)(D(me["id"]) ?? -1);
             var mine = rows.FirstOrDefault(r => (int)(D(V(r, "id")) ?? -2) == myId);
@@ -265,7 +285,7 @@ namespace EnduranceManager.SimHub
             bool race = session >= 10 && session <= 13;
             double length = D(snap["length"]) ?? 0, et = D(snap["et"]) ?? 0;
 
-            v.WallRelative = snap["wallRelative"] as JArray; v.WallSettings = snap["wallSettings"] as JArray; v.WallMenu = snap["wallMenu"] as JArray; v.WallPitEstimate = D(snap["wallPitEstimate"]); v.LimitThreshold = D(snap["wallLimitThreshold"]); v.PaceSpread = D(ours["sd5"]); v.DamageKnown = me["dents"] is JArray;
+            v.WallRelative = snap["wallRelative"] as JArray; v.WallSettings = snap["wallSettings"] as JArray; v.WallMenu = snap["wallMenu"] as JArray; v.WallPitEstimate = D(snap["wallPitEstimate"]); v.LimitThreshold = D(snap["wallLimitThreshold"]); v.PaceSpread = D(ours["sd5"]); v.DamageKnown = me["dents"] is JArray dz && dz.Count == 8;
             var suspension = snap["wallSuspension"] as JArray;
             for (int i = 0; i < 4; i++) v.SuspensionDamage[i] = SuspensionFraction(D(suspension?[i]));
             v.TrackLength = length > 0 ? length : (double?)null;
@@ -279,6 +299,18 @@ namespace EnduranceManager.SimHub
             v.Session = race ? "Course" : session >= 5 && session <= 8 ? "Qualifications" : session == 9 ? "Warm-up" : "Essais";
             double? end = D(snap["end"]);
             v.TimeLeft = end.HasValue && end > et && end < 1e6 ? Clock(end.Value - et) : "—";
+            v.SecondsLeft = end.HasValue && end > 0 && end < 1e6 ? end.Value - et : (double?)null;
+            // Accept the native clock when it agrees with the timed session; older LMU builds may expose zero as a placeholder.
+            double? nativeRemaining = D(v.Dash?["sessionRemaining"]);
+            double? dashRemaining = v.SecondsLeft;
+            if (dashRemaining.HasValue && nativeRemaining >= 0 && Math.Abs(nativeRemaining.Value - Math.Max(0, dashRemaining.Value)) <= 2)
+                dashRemaining = nativeRemaining;
+            v.DashTimeLeft = dashRemaining.HasValue ? (dashRemaining.Value <= 0 ? "00:00" : Clock(dashRemaining.Value)) : "—";
+            v.EnergyStintLaps = (int?)D(ours["energyStintLaps"]);
+            double maxLaps = D(snap["maxLaps"]) ?? 0;
+            v.RaceLapsLeft = maxLaps > 0 && maxLaps < 10000 && rows.Count > 0 ? (int?)Math.Max(0, maxLaps - rows.Max(r => D(V(r, "laps")) ?? 0)) : null;
+            v.Finish = (int?)D(V(mine, "finish"));
+            v.FlagOut = rows.Any(r => D(V(r, "finish")) == 1);
             v.Driver = S(me["driver"]); v.Car = S(me["vehicle"]); v.Class = S(me["cls"]); v.ClassColor = ClassColor(v.Class);
             double? rain = D(snap["rain"]), wet = D(snap["wet"]);
             v.Weather = (rain > 0.05 ? "Pluie " + U(rain * 100, 0, "%") : "Sec") + (wet.HasValue ? " · piste " + U(wet * 100, 0, "%") : "");
@@ -355,6 +387,7 @@ namespace EnduranceManager.SimHub
                 string OverallGap(string seconds, string laps) => D(V(car, laps)) is double n && n > 0 ? "+" + n + " T" : D(V(car, seconds)) is double t ? "+" + N(t, 3) : "—";
                 string compound = S(V(car, "cmp"));
                 var row = new WallView.Row { Visible = true, Us = id == myId, Pos = "P" + (group.IndexOf(car) + 1), OverallPos = "P" + (overall.IndexOf(car) + 1), Num = "#" + S(V(car, "num")), Name = S(V(car, "driver")), Car = S(V(car, "vehicle")), ClassName = category, ClassColor = ClassColor(category), Leader = race ? (group.IndexOf(car) == 0 ? "Leader" : Gap("lead", "leadLaps")) : "—", Ahead = race ? Gap("ahead", "aheadLaps") : "—", OverallGap = race ? OverallGap("behind", "lapsBehind") : "—", OverallAhead = race ? OverallGap("next", "lapsNext") : "—", Last = Lap(D(V(car,"last"))), BestLap = Lap(D(V(car,"best"))), Avg5 = Lap(D(info["avg5"])), S1 = N(D(sec?[0]),3), S2 = N(D(sec?[1]),3), S3 = N(D(sec?[2]),3), TankValue = D(V(car,"tank")), Tank = U(D(V(car,"tank")),0,"%"), Stint = N(D(info["sinceStop"]),0), StopCount = N(D(V(car,"stops")),0), Tyres = Letter(compound), X = D(V(car,"x")), Z = D(V(car,"z")), UsePerLap = D(V(car,"veLap")) };
+                row.Finish = (int?)D(V(car,"finish")); string model = S(V(car,"model")); row.Model = !string.IsNullOrEmpty(model) ? model : id == myId ? v.Model : null;
                 row.Damage = D(V(car,"dmg")); row.PitLane = D(V(car,"lane")); row.PitBox = D(V(car,"box")); row.PitLap = (int?)D(V(car,"stopLap")); row.PitElapsed = D(V(car,"laneNow")); row.PitBoxNow = D(V(car,"boxNow"));
                 if (race) { string sign = (bool?)info["selfAhead"] == true ? "−" : "+"; row.SelfGap = row.Us ? "—" : D(info["selfLaps"]) is double lapGap && lapGap > 0 ? sign + N(lapGap,0) + "T" : D(info["self"]) is double selfGap ? sign + (selfGap >= 60 ? Math.Floor(selfGap / 60) + ":" + (selfGap % 60).ToString("00.0", Fr) : N(selfGap,1)) : "—"; if (row.Us) row.Limits = D(me["limits"]); if (liveLevels.TryGetValue(id, out var penaltyRow) || levels.TryGetValue(id, out penaltyRow)) { var penalties = penaltyRow["penalties"] as JObject; var parts = new List<string>(); if (D(penalties?["DT"]) > 0) parts.Add("DT"); if (D(penalties?["SG"]) > 0) parts.Add("SG"); if (D(penalties?["TIME"]) > 0) parts.Add("TEMPS"); if (S(penaltyRow["finishStatus"]) == "DQ") parts.Add("DQ"); row.Penalty = string.Join(" / ", parts); } if (string.IsNullOrEmpty(row.Penalty) && D(V(car,"pen")) > 0) row.Penalty = "PÉN."; }
                 row.Id = id.ToString(); row.Completed = N(D(V(car,"laps")),0); row.BestSeconds = D(V(car,"best"));
@@ -372,11 +405,21 @@ namespace EnduranceManager.SimHub
                     if (codes[w/2*2] == codes[w/2*2+1] && label != "") row.Compounds[w] = label;
                     else if (codeNames.TryGetValue(key, out var labels) && labels.Count == 1) row.Compounds[w] = labels.First();
                 }
+                if (row.Us && snap["wallCompoundNames"] is JArray ownCompounds && ownCompounds.Count == 4)
+                    for (int w = 0; w < 4; w++) row.Compounds[w] = Letter(S(ownCompounds[w]));
                 string categoryKey = (category ?? "").ToLowerInvariant();
-                bool virtualEnergy = row.Us ? D(me["ve"]).HasValue : categoryKey.Contains("hyper") || categoryKey.Contains("lmh") || categoryKey.Contains("lmdh") || categoryKey.Contains("gt3");
-                row.TankKind = virtualEnergy ? "VE" : "FUEL";
+                var family = CarCapabilities.Classify(category);
+                // A class whose energy rule is not known (LMU 1.5 Innovative, a future class): VE or fuel as for our car when it
+                // is our class, otherwise neither is guessed and only the game's tank level is shown, as « NIVEAU ».
+                bool unknownRule = family == CarCapabilities.Family.Unknown || family == CarCapabilities.Family.Innovative;
+                bool ruleUnknown = !row.Us && unknownRule && !CarCapabilities.SameCategory(category, v.Class);
+                bool virtualEnergy = row.Us || unknownRule
+                    ? D(me["ve"]).HasValue
+                    : categoryKey.Contains("hyper") || categoryKey.Contains("lmh") || categoryKey.Contains("lmdh") || categoryKey.Contains("gt3");
+                row.TankKind = ruleUnknown ? "" : virtualEnergy ? "VE" : "FUEL";
                 double? level = null;
                 if (row.Us) { level = virtualEnergy ? D(me["ve"]) : D(me["capacity"]) > 0 ? D(me["fuel"])*100/D(me["capacity"]) : null; row.TankSource = "Télémétrie pilote LMU"; }
+                else if (ruleUnknown) { level = OpponentLevel(null, null, D(V(car,"tank")), out string source); row.TankSource = source; }
                 else {
                     liveLevels.TryGetValue(id, out var liveEntry); levels.TryGetValue(id, out var restEntry);
                     string field = virtualEnergy ? "veFraction" : "fuelFraction";
@@ -461,35 +504,50 @@ namespace EnduranceManager.SimHub
                 t.Flat = w["flat"]?.Type == JTokenType.Boolean && (bool)w["flat"];
                 t.Off = w["off"]?.Type == JTokenType.Boolean && (bool)w["off"];
                 t.GameTemp = D((snap["wallTyreTemps"] as JArray)?[i]); t.GameBrake = D((snap["wallBrakeTemps"] as JArray)?[i]);
+                double? optimal = D(w["optimal"]);
+                t.GameOptimalTemp = !t.Off && optimal > 0 && !double.IsInfinity(optimal.Value) ? optimal : null;
                 var inner = w["inner"] as JArray;
                 if (!t.GameTemp.HasValue && !t.Off && D(w["carcass"]) is double carcass && D(inner?[0]) is double ii && D(inner?[1]) is double im && D(inner?[2]) is double io) t.GameTemp = BlackBoxPages.TyreTemperature(carcass,ii,im,io);
                 if (!t.GameBrake.HasValue) t.GameBrake = D(w["brake"]);
                 t.Compound = Letter(compounds.Length > 1 && i >= 2 ? compounds[1] : compounds[0]); // legacy dash contract
-                t.GameCompound = v.FullStanding.FirstOrDefault(r => r.Us)?.Compounds[i] ?? (S(V(mine,"wcmp")) == null ? t.Compound : null);
+                t.GameCompound = snap["wallCompoundNames"] is JArray ownNames && ownNames.Count == 4 ? Letter(S(ownNames[i])) : v.FullStanding.FirstOrDefault(r => r.Us)?.Compounds[i] ?? (S(V(mine,"wcmp")) == null ? t.Compound : null);
+                if (t.Off) t.GameCompound = "";
+                if (snap["wallCompoundNames"] is JArray) t.Compound = t.GameCompound;
             }
-            if (me["dents"] is JArray dents && dents.Count == 8) for (int i = 0; i < 8; i++) v.Dents[i] = (int)(D(dents[i]) ?? 0);
+            if (me["dents"] is JArray dents && dents.Count == 8) for (int i = 0; i < 8; i++) v.Dents[i] = DentLevel(D(dents[i]));
+            v.WingKnown = me["detached"]?.Type == JTokenType.Boolean;
             v.WingOff = me["detached"]?.Type == JTokenType.Boolean && (bool)me["detached"];
-            v.DamageAlert = v.SuspensionDamage.Any(x => x > 0) || v.Dents.Any(x => x > 0) || v.WingOff || v.Tyres.Any(t => t.Flat);
+            v.DamageAlert = v.SuspensionDamage.Any(x => x > 0) || v.Dents.Any(x => x > 0) || v.WingOff || v.Tyres.Any(t => t.Flat || t.Off);
 
             // ----- Energy and fuel -----
             double? ve = D(me["ve"]), fuel = D(me["fuel"]);
-            double? ve5 = D(ours["ve5"]), fuel5 = D(ours["fuel5"]);
-            v.EnergyLabel = ve.HasValue ? "ÉNERGIE VIRTUELLE" : "CARBURANT";
-            v.Energy = ve.HasValue ? U(ve, 1, "%") : U(fuel, 1, "L");
-            v.EnergyFill = ve.HasValue ? ve / 100 : fuel.HasValue && D(me["capacity"]) > 0 ? fuel / D(me["capacity"]) : null;
-            v.EnergyLast = ve.HasValue ? U(D(ours["lastVe"]), 2, "%") : U(D(ours["lastFuel"]), 2, "L");
-            v.EnergyAvg5 = ve.HasValue ? U(ve5, 2, "%") : U(fuel5, 2, "L");
-            v.EnergyStint = ve.HasValue ? U(D(ours["stintVe"]), 2, "%") : U(D(ours["stintFuel"]), 2, "L");
-            double? lapsLeft = ve.HasValue && ve5 > 0 ? ve / ve5 : !ve.HasValue && fuel5 > 0 ? fuel / fuel5 : null;
+            var energyModel = v.Dash?["energyModel"] as JObject ?? me["energyModel"] as JObject;
+            if ((int?)energyModel?["version"] != 1) energyModel = null;
+            bool hasVe = energyModel != null ? (bool?)energyModel["hasVe"] == true : ve.HasValue;
+            double? ve5 = energyModel != null ? D(energyModel["veAvg"]) : D(ours["ve5"]);
+            double? fuel5 = energyModel != null ? D(energyModel["fuelAvg"]) : D(ours["fuel5"]);
+            double? veLast = energyModel != null ? D(energyModel["veLast"]) : D(ours["lastVe"]);
+            double? fuelLast = energyModel != null ? D(energyModel["fuelLast"]) : D(ours["lastFuel"]);
+            v.EnergyLabel = hasVe ? "ÉNERGIE VIRTUELLE" : "CARBURANT";
+            v.Energy = hasVe ? U(ve, 1, "%") : U(fuel, 1, "L");
+            v.EnergyFill = hasVe ? ve / 100 : fuel.HasValue && D(me["capacity"]) > 0 ? fuel / D(me["capacity"]) : null;
+            v.EnergyLast = hasVe ? U(veLast, 2, "%") : U(fuelLast, 2, "L");
+            v.EnergyAvg5 = hasVe ? U(ve5, 2, "%") : U(fuel5, 2, "L");
+            v.EnergyStint = hasVe ? U(D(ours["stintVe"]), 2, "%") : U(D(ours["stintFuel"]), 2, "L");
+            double? lapsLeft = energyModel != null ? D(energyModel[hasVe ? "veLaps" : "fuelLaps"]) : hasVe && ve5 > 0 ? ve / ve5 : !hasVe && fuel5 > 0 ? fuel / fuel5 : null;
             v.EnergyLapsLeft = N(lapsLeft, 1);
             v.EnergyAlert = lapsLeft.HasValue && lapsLeft < 2;
-            v.Fuel = U(fuel, 1, "L"); v.FuelLast = U(D(ours["lastFuel"]), 2, "L"); v.FuelAvg5 = U(fuel5, 2, "L"); v.FuelStint = U(D(ours["stintFuel"]), 2, "L");
-            v.FuelLapsLeft = N(fuel5 > 0 ? fuel / fuel5 : null, 1);
-            v.Ratio = ve5 > 0 && fuel5 > 0 ? N(fuel5 / ve5, 3) : "—";
+            v.Fuel = U(fuel, 1, "L"); v.FuelLast = U(fuelLast, 2, "L"); v.FuelAvg5 = U(fuel5, 2, "L"); v.FuelStint = U(D(ours["stintFuel"]), 2, "L");
+            v.FuelLapsLeft = N(energyModel != null ? D(energyModel["fuelLaps"]) : fuel5 > 0 ? fuel / fuel5 : null, 1);
+            v.Ratio = energyModel != null ? N(D(energyModel["ratio"]), 3) : ve5 > 0 && fuel5 > 0 ? N(fuel5 / ve5, 3) : "—";
+            v.RatioSamples = (int)(D(energyModel != null ? energyModel["ratioSamples"] : ours["ratioSamples"]) ?? 0);
+            v.RatioOptimal = hasVe && v.RatioSamples >= 2 ? SuggestedRatio(D(energyModel != null ? energyModel["ratio"] : ours["ratioPaired"])) : null;
 
             // ----- Pace -----
-            v.LastLap = Lap(D(V(mine, "last"))); v.BestLap = Lap(D(V(mine, "best"))); v.Avg5 = Lap(D(ours["avg5"]));
+            v.LastLap = Lap(D(V(mine, "last"))); v.BestLap = Lap(D(V(mine, "best"))); v.Avg5 = Lap(energyModel != null ? D(energyModel["pacePerformance"]) : D(ours["avg5"]));
             double? delta = D(me["delta"]);
+            var dashDelta = D(v.Dash?["rawDelta"]);
+            v.DashDelta = D(V(mine,"best")) > 0 && v.Dash?["inPits"]?.Value<bool>() != true && dashDelta.HasValue && Math.Abs(dashDelta.Value) < 60 ? dashDelta : null;
             v.Delta = Signed(delta, 2); v.DeltaColor = delta < 0 ? "#FF00E676" : delta > 0 ? "#FFFF5252" : "#FFFFFFFF";
             v.Optimal = Lap(D(me["optimal"])); v.Predicted = Lap(D(me["predicted"]));
             v.Pole = Lap(classBest > 0 ? (double?)classBest : null); v.GapP1 = v.FullStanding.FirstOrDefault(r=>r.Us)?.Leader;
@@ -499,15 +557,15 @@ namespace EnduranceManager.SimHub
             for (int k = 0; k < 3; k++) { v.LastSectors[k] = N(D(lastSectors?[k]), 3); v.BestSectors[k] = N(D(bestSectors?[k]), 3); }
             v.StintLaps = D(cars[myId.ToString()]?["sinceStop"]) is double st ? st.ToString(Fr) : "—";
             v.Stops = N(D(V(mine, "stops")), 0);
-            double? lapsToGo = race && mine != null ? LapsLeft(snap, rows, mine, pace) : null;
+            double? lapsToGo = race && mine != null ? energyModel != null ? D(energyModel["raceLapsLeft"]) : LapsLeft(snap, rows, mine, pace) : null;
             v.LapsLeft = N(lapsToGo, 1);
             if (!race && mine != null) v.LapsToStart = LapsToStart(snap, mine, pace);
-            v.VeNeeded = ve.HasValue && ve5 > 0 && lapsToGo.HasValue ? lapsToGo * ve5 : null;
-            v.FuelNeeded = fuel5 > 0 && lapsToGo.HasValue ? lapsToGo * fuel5 : null;
+            v.VeNeeded = hasVe && lapsToGo == 0 ? 0 : ve.HasValue && ve5 > 0 && lapsToGo.HasValue ? lapsToGo * ve5 : null;
+            v.FuelNeeded = lapsToGo == 0 ? 0 : fuel5 > 0 && lapsToGo.HasValue ? lapsToGo * fuel5 : null;
             v.FuelCapacity = D(me["capacity"]);
             double? safeVe = ve.HasValue && ve5 > 0 ? Math.Max(0, ve.Value - 2) / ve5 : null;
             double? safeFuel = fuel.HasValue && fuel5 > 0 ? Math.Max(0, fuel.Value - 1) / fuel5 : null;
-            v.SafeLaps = safeVe.HasValue && safeFuel.HasValue ? Math.Min(safeVe.Value, safeFuel.Value) : safeVe ?? safeFuel;
+            v.SafeLaps = energyModel != null ? D(energyModel["safeLaps"]) : safeVe.HasValue && safeFuel.HasValue ? Math.Min(safeVe.Value, safeFuel.Value) : safeVe ?? safeFuel;
             var service = me["service"] as JObject;
             v.EnergyRate = D(service?["energyRate"]); v.FuelRate = D(service?["fuelRate"]); v.ConnectTime = D(service?["connect"]); v.TyresTime = D(service?["tyres4"]);
             v.TyresAlong = service?["tyresAlong"]?.Type == JTokenType.Boolean && (bool)service["tyresAlong"];
@@ -518,6 +576,22 @@ namespace EnduranceManager.SimHub
                 double? fullFuel = v.FuelCapacity > 1 && fuel5 > 0 ? (v.FuelCapacity - 1) / fuel5 : null;
                 double? full = fullVe.HasValue && fullFuel.HasValue ? Math.Min(fullVe.Value, fullFuel.Value) : fullVe ?? fullFuel;
                 if (full > 0) v.RemainingStops = (int)Math.Ceiling(Math.Max(0, lapsToGo.Value - v.SafeLaps.Value) / full.Value);
+                if (v.RemainingStops.HasValue && lapsToGo > 0)
+                {
+                    v.TargetStops = Math.Max(0, v.RemainingStops.Value - 1);
+                    v.TargetFuel = ConsumptionTarget(fuel, v.FuelCapacity, 1, lapsToGo, v.TargetStops);
+                    v.TargetVe = ConsumptionTarget(ve, 100, 2, lapsToGo, v.TargetStops);
+                }
+            }
+
+            if (energyModel != null)
+            {
+                v.VeNeeded = D(energyModel["veNeeded"]);
+                v.FuelNeeded = D(energyModel["fuelNeeded"]);
+                v.RemainingStops = (int?)D(energyModel["remainingStops"]);
+                v.TargetStops = v.RemainingStops.HasValue && lapsToGo > 0 ? (int?)Math.Max(0,v.RemainingStops.Value-1) : null;
+                v.TargetFuel = ConsumptionTarget(fuel,v.FuelCapacity,1,lapsToGo,v.TargetStops);
+                v.TargetVe = hasVe ? ConsumptionTarget(ve,100,2,lapsToGo,v.TargetStops) : null;
             }
 
             // ----- Settings -----
@@ -534,12 +608,30 @@ namespace EnduranceManager.SimHub
             var frame = lastFrames?.LastOrDefault() as JArray;
             if (frame != null && frame.Count >= 6)
             {
+                v.InputAt = now;
                 v.Speed = N(D(frame[1]), 0); v.Throttle = D(frame[2]) ?? 0; v.Brake = D(frame[3]) ?? 0; v.Steer = D(frame[4]) ?? 0;
                 int gear = (int)(D(frame[5]) ?? 0);
                 v.Gear = gear < 0 ? "R" : gear == 0 ? "N" : gear.ToString();
                 v.ThrottleText = "GAZ " + N(v.Throttle, 0) + " %"; v.BrakeText = "FREIN " + N(v.Brake, 0) + " %";
             }
             return v;
+        }
+
+        // Theoretical resource budget to finish with N full refills and a reserve at each stop.
+        // Fuel and virtual energy are independent constraints; no promise that a lower target is achievable.
+        // Rounded upward to the hundredth of a litre per VE point, not a game-provided optimal setting.
+        internal static double? SuggestedRatio(double? measured)
+        {
+            if (!(measured > 0) || double.IsInfinity(measured.Value)) return null;
+            return Math.Ceiling(measured.Value * 100 - 1e-10) / 100;
+        }
+
+        internal static double? ConsumptionTarget(double? current, double? capacity, double reserve, double? laps, int? stops)
+        {
+            if (!current.HasValue || !capacity.HasValue || !laps.HasValue || !stops.HasValue ||
+                !(current >= 0 && current <= capacity && capacity > reserve && laps > 0 && stops >= 0)) return null;
+            double target = (Math.Max(0, current.Value - reserve) + stops.Value * (capacity.Value - reserve)) / laps.Value;
+            return !double.IsNaN(target) && !double.IsInfinity(target) ? target : (double?)null;
         }
 
         static string PitText(JArray car, out string color)

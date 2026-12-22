@@ -72,7 +72,14 @@ namespace EnduranceManager.SimHub.Replay
                 && EnduranceManager.SimHub.Wall.OpponentLevel(.8, null, null, out _, livePercent: true) == .8
                 && EnduranceManager.SimHub.Wall.OpponentLevel(null, .8, null, out _) == 80
                 && EnduranceManager.SimHub.Wall.Percentages(new double?[] { .8, 45, null }) && !EnduranceManager.SimHub.Wall.Percentages(new double?[] { .8, .45, 1 })
-                && EnduranceManager.SimHub.Wall.SuspensionFraction(.296) == .296 && EnduranceManager.SimHub.Wall.SuspensionFraction(2) == null && EnduranceManager.SimHub.Wall.SuspensionFraction(null) == null;
+                && EnduranceManager.SimHub.Wall.SuspensionFraction(.296) == .296 && EnduranceManager.SimHub.Wall.SuspensionFraction(2) == null && EnduranceManager.SimHub.Wall.SuspensionFraction(null) == null
+                && EnduranceManager.SimHub.Wall.DentLevel(null) == -1 && EnduranceManager.SimHub.Wall.DentLevel(255) == -1
+                && EnduranceManager.SimHub.Wall.DentLevel(1.5) == -1 && EnduranceManager.SimHub.Wall.DentLevel(0) == 0
+                && EnduranceManager.SimHub.Wall.DentLevel(1) == 1 && EnduranceManager.SimHub.Wall.DentLevel(2) == 2
+                && !GameApi.ConditionRefreshDue(TimeSpan.FromMilliseconds(999), true)
+                && GameApi.ConditionRefreshDue(TimeSpan.FromSeconds(1), true)
+                && !GameApi.ConditionRefreshDue(TimeSpan.FromSeconds(4), false)
+                && GameApi.ConditionRefreshDue(TimeSpan.FromSeconds(5), false);
             // Stands gardés d'une séance à l'autre : relus depuis le fichier, refusés quand ils sortent du tour.
             string pits = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "em-stands-" + Guid.NewGuid().ToString("N") + ".json");
             EnduranceManager.SimHub.PitMemory.FileOverride = pits;
@@ -213,9 +220,246 @@ namespace EnduranceManager.SimHub.Replay
             return ok;
         }
 
+        static bool MixedTyreCatalogue()
+        {
+            string[] names = { "Soft", "Medium", "Hard", "Wet" };
+            string[] corners = { "FL TIRE:", "FR TIRE:", "RL TIRE:", "RR TIRE:" };
+            var menu = new JArray(corners.Select(name => new JObject { ["name"] = name, ["settings"] = new JArray(names.Select(n => new JObject { ["type"] = n, ["isUsed"] = false })) }));
+            var options = new JArray(corners.Select(_ => new JArray(Enumerable.Range(0,4).Select(i => new JObject { ["index"] = i, ["compoundIndex"] = 10 + i, ["isUsed"] = false }))));
+            var answer = new JObject { ["pitMenu"] = new JObject { ["pitMenu"] = menu.ToString() }, ["tireInvGarageOptions"] = new JObject { ["tireOptions"] = options } };
+            var api = new LmuApi();
+            var sample = new Sample { Car = "Test", Vehicle = "Test #1", Track = "Test", Session = 10, FrontCompound = "Medium", RearCompound = "Hard", Wheels = Enumerable.Range(0,4).Select(i => new Wheel { CompoundIndex = 10+i }).ToArray() };
+            var key = LmuApi.TyreKey(sample);
+            bool ok = api.WheelCompounds(sample).All(x => x == null);
+            api.RememberTyreCatalogue(key, answer);
+            ok &= api.WheelCompounds(sample).SequenceEqual(names);
+            sample.Wheels[1].CompoundIndex = 99;
+            ok &= api.WheelCompounds(sample)[1] == null;
+            sample.Wheels[2].Off = true;
+            ok &= api.WheelCompounds(sample)[2] == null;
+            sample.Car = "Another car";
+            ok &= api.WheelCompounds(sample).All(x => x == null);
+            Console.WriteLine(ok ? "OK gommes montées mixtes par indice et voiture" : "ÉCHEC gommes montées mixtes");
+            return ok;
+        }
+
+        // Fast dash figures: the running lap from the telemetry clock, and the pushed stream (one connection, each new
+        // frame sent once as soon as it is published, nothing cut by the 5 s request deadline, null when the data go).
+        static bool EnergyModelChecks()
+        {
+            var laps = new List<LiveLap> {
+                new LiveLap { N=1,Fuel=9,Energy=9,EnergyComplete=false },
+                new LiveLap { N=2,Fuel=3,Energy=4,Time=120 },
+                new LiveLap { N=3,Fuel=3.1,Energy=4.2,Time=121,Invalid=true },
+                new LiveLap { N=4,Fuel=30,Energy=30,Pit=true },
+                new LiveLap { N=5,Fuel=3.2,Energy=0,Time=122 },
+                new LiveLap { N=6,Fuel=0,Energy=4.4,Time=123 }
+            };
+            var f=EnergyMath.Recent(laps,l=>l.Fuel);var e=EnergyMath.Recent(laps,l=>l.Energy);
+            bool ok=f.Length==3 && e.Length==3 && Math.Abs(EnergyMath.Average(f).Value-3.1)<1e-8
+                && Math.Abs(EnergyMath.Ratio(laps,out int count).Value-6.1/8.2)<1e-8 && count==2
+                && EnergyMath.Pace(laps,true)==(120+122+123)/3.0
+                && EnergyMath.Pace(laps,false)==121.5
+                && EnergyMath.SafeRange(40,3,true,null,4)==null
+                && EnergyMath.SafeRange(40,3,false,null,null)==13
+                && EnergyMath.LastEntry(20,700,1000,950,1.4)==21
+                && EnergyMath.LastEntry(20,990,1000,950,1.1)==21
+                && EnergyMath.LastEntry(20,990,1000,950,.1)==null
+                && EnergyMath.LastEntry(20,700,1000,null,1.4)==null
+                && EnergyMath.RequiredStops(50,42,75,3,true,60,4)==2
+                && EnergyMath.RequiredStops(50,42,75,3,true,null,4)==null
+                && EnergyMath.RequiredStops(0,null,null,null,true,null,null)==0
+                && EnergyMath.Needed(0,null)==0
+                && Math.Abs(EnergyMath.RaceRange(.7,0,120,20,.9,0,100,0,20,false).Value-1.3)<1e-8
+                && Math.Abs(EnergyMath.RaceRange(.7,0,120,99,.7,0,120,100,null,true).Value-.3)<1e-8
+                && EnergyMath.RaceRange(.7,1,null,99,.7,1,null,100,null,false)==0
+                && EnergyMath.RaceRange(.7,2,120,99,.7,0,120,100,null,false)==null
+                && EnergyMath.AtLine(new Sample {ET=100,LapStartET=99.9})
+                && !EnergyMath.AtLine(new Sample {ET=100,LapStartET=50})
+                && LiveShare.DashMotorPower(new Sample {MotorState=4,MotorTorque=100,MotorRpm=3000})==null;
+            var car = new Sample {Track="Spa",Car="GR010",Vehicle="Toyota",Class="Hypercar",Session=10,Fuel=30,FuelCapacity=90,Energy=40};
+            var api = new LmuApi();
+            api.RememberTyreCatalogue(LmuApi.TyreKey(car),JObject.Parse("{\"expectedUsage\":{\"fuelConsumption\":3,\"virtualEnergyFractionPerLap\":0.04}}"));
+            var model=LiveShare.MakeEnergyModel(null,car,new LiveSession(),api,true);
+            ok &= (double?)model["fuelLaps"]==10 && (double?)model["veLaps"]==10 && (string)model["fuelLapsSource"]=="LMU_EXPECTED_USAGE" && model["safeLaps"].Type==JTokenType.Null;
+            car.Track="Fuji";model=LiveShare.MakeEnergyModel(null,car,new LiveSession(),api,true);
+            ok &= model["fuelLaps"].Type==JTokenType.Null;
+            var sectorRow=new object[19];sectorRow[0]=1;sectorRow[17]=32.5;sectorRow[18]=73.5;
+            var snapshot=new LiveShare.Snapshot{Field=new List<object[]>{sectorRow}};
+            var history=new LiveSession();history.Laps.Add(new LiveLap {N=1,S1=33,S2=40,S3=47});
+            car.Id=1;car.Sector=2;car.LapsDone=1;car.ET=100;car.LapStartET=60;
+            var sectors=JArray.FromObject(LiveShare.DashSectors(car,snapshot,history));
+            ok &= (double?)sectors[0]["time"]==32.5 && (double?)sectors[0]["reference"]==33 && sectors[1]["time"].Type==JTokenType.Null;
+            car.Sector=0;sectors=JArray.FromObject(LiveShare.DashSectors(car,snapshot,history));
+            ok &= (double?)sectors[1]["time"]==41;
+            var varied = new List<LiveLap> {
+                new LiveLap {Fuel=3, Energy=4, Time=120, NonGreen=false, NativeWetMean=.02},
+                new LiveLap {Fuel=3.2, Energy=4.2, Time=121, NonGreen=false, NativeWetMean=.03},
+                new LiveLap {Fuel=1, Energy=1.5, Time=220, NonGreen=true, NativeWetMean=.03},
+                new LiveLap {Fuel=20, FuelMeasured=false, Energy=3, VeMeasured=false, NonGreen=false, NativeWetMean=.5}
+            };
+            ok &= EnergyMath.Recent(varied, EnergyMath.Fuel).SequenceEqual(new[]{3.0,3.2,1.0})
+                && EnergyMath.StrategicRecent(varied, EnergyMath.Fuel).SequenceEqual(new[]{3.0,3.2})
+                && EnergyMath.StrategicRecent(varied, EnergyMath.Ve).SequenceEqual(new[]{4.0,4.2})
+                && EnergyMath.WeatherCandidate(varied, EnergyMath.Fuel,.6).Length==0
+                && EnergyMath.WeatherCandidate(varied, EnergyMath.Fuel,.02).Length==2;
+            var profile=Enumerable.Range(0,101).Select(i=>(double)i).ToArray();
+            var stops=new[]{new LiveStop{EntryDist=900,ExitDist=100,Lane=50,Stationary=20},
+                            new LiveStop{EntryDist=900,ExitDist=100,Lane=90,Stationary=50}};
+            ok &= EnduranceManager.SimHub.Computed.PlannedPitLoss(stops,profile,1000,30)==45
+                && EnduranceManager.SimHub.Computed.PlannedPitLoss(stops,profile,1000,0)==15
+                && EnduranceManager.SimHub.Computed.PlannedPitLoss(stops,profile,1000,null)==null
+                && EnduranceManager.SimHub.Computed.PlannedPitLoss(new LiveStop[0],profile,1000,30)==null;
+            // Current lap 8, pit entry at the line (here 950 m), five possible stops through T12.
+            var options=EnergyMath.PitOptions(8,950,1000,950,19.6,1,4.2,45,75,3,true,24,5);
+            ok &= options.Length==5 && options[0].lap==8 && options[4].lap==12
+                && options[0].feasible && options[0].veTarget==100
+                && options[4].feasible && options[4].veTarget==80 && options[4].veAdd==76;
+            var early=EnergyMath.PitOptions(8,950,1000,950,20.6,1,4.2,45,75,3,true,24,5);
+            ok &= early.Length==5 && !early[0].feasible && early[0].veTarget==null && early[1].feasible;
+            ok &= EnergyMath.PitOptions(8,950,1000,950,3,0,4.2,45,75,3,true,24,5).Length==0;
+            ok &= EnergyMath.PitOptions(8,950,1000,950,19.6,1,4.2,45,75,3,true,null,5).Length==0;
+            var fuelOnly=EnergyMath.PitOptions(8,950,1000,950,19.6,1,4.2,45,75,3,false,null,null);
+            ok &= fuelOnly.Length==5 && fuelOnly[0].fuelTarget==59.8 && fuelOnly[0].veTarget==null;
+            Console.WriteLine(ok?"OK moteur énergie : données natives, tours incomplets, limites, drapeau et secteurs":"ÉCHEC moteur énergie");
+            return ok;
+        }
+
+        static bool EnergyStintChecks()
+        {
+            var room = new LocalRoom();
+            long at = 100000;
+            double et = 0;
+            int? Step(int laps, int pit, double? ve, double? fuel, int stops = 0, string track = "Spa")
+            {
+                var row = new JArray(EnduranceManager.SimHub.Wall.Field.Select(_ => (JToken)JValue.CreateNull()));
+                void Set(string name, JToken value) { int i = Array.IndexOf(EnduranceManager.SimHub.Wall.Field, name); if (i >= 0) row[i] = value; }
+                Set("id", 1); Set("laps", laps); Set("pit", pit); Set("stops", stops); Set("cls", "Hyper"); Set("place", 1);
+                var snap = new JObject { ["track"] = track, ["session"] = 10, ["et"] = et += 1, ["end"] = 3600,
+                    ["field"] = new JArray { row }, ["me"] = new JObject { ["id"] = 1, ["vehicle"] = "GR010", ["driver"] = "A",
+                    ["pit"] = pit, ["ve"] = ve, ["fuel"] = fuel, ["capacity"] = 100 } };
+                var result = room.Add(snap, at += 1000);
+                return (int?)result["ours"]?["energyStintLaps"];
+            }
+            bool ok = Step(0,0,100,80) == 0 && Step(5,0,80,65) == 5
+                && Step(5,1,79,64) == 5 && Step(6,0,78,63,1) == 6 // drive through
+                && Step(6,1,77,62,1) == 6 && Step(6,1,77,62,1) == 6 && Step(7,0,76,61,2) == 7 // stop and go
+                && Step(7,1,75,60,2) == 7 && Step(7,1,75,85,2) == 7 && Step(7,0,74,84,3) == 7 // VE car: fuel-only addition
+                && Step(7,1,73,83,3) == 7 && Step(7,1,99,83,3) == 7 && Step(8,0,98,82,4) == 0
+                && Step(9,0,94,79,4) == 1
+                && Step(10,0,null,40,1,"Monza") == null // mid-stint attachment
+                && Step(10,1,null,39,1,"Monza") == null && Step(10,1,null,80,1,"Monza") == null
+                && Step(11,0,null,79,2,"Monza") == 0 && Step(12,0,null,76,2,"Monza") == 1
+                && Step(12,2,null,90,2,"Monza") == null;
+            Console.WriteLine("Relais énergétique : " + (ok ? "OK" : "ECHEC"));
+            return ok;
+        }
+
+        static bool DashFastChecks()
+        {
+            bool ok = LiveShare.DashLapTime(new Sample { ET = 125.5, LapStartET = 40.25, IntoLap = 80 }) == 85.25
+                && LiveShare.DashLapTime(new Sample { ET = 125.5, LapStartET = 0, IntoLap = 80.4 }) == 80.4
+                && LiveShare.DashLapTime(new Sample { ET = 10, LapStartET = 20, IntoLap = -1 }) == null;
+            object frame = null;
+            var server = new WallServer(() => new { }, (x, y, w, h) => { }, dashFast: () => frame) { DashRoutes = true };
+            server.Start();
+            ok &= server.Running;
+            if (server.Running)
+                try
+                {
+                    using (var client = new System.Net.Sockets.TcpClient())
+                    {
+                        client.Connect("127.0.0.1", server.Port);
+                        client.ReceiveTimeout = 8000;
+                        var stream = client.GetStream();
+                        var ask = System.Text.Encoding.ASCII.GetBytes($"GET /ecran/dash-flux HTTP/1.1\r\nHost: localhost:{server.Port}\r\n\r\n");
+                        stream.Write(ask, 0, ask.Length);
+                        var reader = new StreamReader(stream, System.Text.Encoding.UTF8);
+                        string first = reader.ReadLine();
+                        ok &= first == "HTTP/1.1 200 OK";
+                        string Next() { string l; while ((l = reader.ReadLine()) != null) if (l.StartsWith("data: ")) return l.Substring(6); return null; }
+                        ok &= Next() == "null";
+                        frame = new { speed = 187, gear = "3" }; server.DashPulse();
+                        ok &= Next() == "{\"speed\":187,\"gear\":\"3\"}";
+                        // Past the 5 s request deadline the stream stays open and still delivers.
+                        Thread.Sleep(5600);
+                        frame = new { speed = 263, gear = "6" }; server.DashPulse();
+                        ok &= Next() == "{\"speed\":263,\"gear\":\"6\"}";
+                        frame = null; server.DashPulse();
+                        ok &= Next() == "null";
+                    }
+                }
+                catch (Exception e) { Console.WriteLine("  flux rapide : " + e.Message); ok = false; }
+                finally { server.Stop(); }
+            Console.WriteLine(ok ? "OK dash rapide : chrono télémétrie, flux poussé sans délai ni coupure, donnée retirée" : "ÉCHEC dash rapide (chrono ou flux poussé)");
+            return ok;
+        }
+
+        static bool DashTrafficChecks()
+        {
+            var a = LiveShare.DashTrafficTracker.Catch(100, 70, 2);
+            var b = LiveShare.DashTrafficTracker.Catch(-100, -70, 2);
+            bool ok = a == 4.7 && b == 4.7 && LiveShare.DashTrafficTracker.Catch(70, 100, 2) == null
+                && LiveShare.DashTrafficTracker.Catch(100, -10, 2) == null
+                && LiveShare.DashTrafficTracker.Catch(100, 90, .2) == null
+                && LiveShare.DashTrafficTracker.Catch(100, 99, 2) == null
+                && LiveShare.DashTrafficTracker.Catch(500, 400, 2) == 8
+                && LiveShare.DashTrafficTracker.Catch(700, 650, 2) == null
+                && LiveShare.DashTrafficTracker.SignedGap(990, 10, 1000) == 20
+                && LiveShare.DashTrafficTracker.SignedGap(10, 990, 1000) == -20;
+            // Exercise the real scoring reader, not just the arithmetic helper.
+            var raw = new byte[LmuMemory.Size];
+            void D(int offset, double value) => BitConverter.GetBytes(value).CopyTo(raw, offset);
+            void I(int offset, int value) => BitConverter.GetBytes(value).CopyTo(raw, offset);
+            void T(int offset, string value) => System.Text.Encoding.UTF8.GetBytes(value).CopyTo(raw, offset);
+            int m = LmuMemory.VehScoring, f = m + LmuMemory.VehSize, r = f + LmuMemory.VehSize, same = r + LmuMemory.VehSize;
+            I(LmuMemory.ScoringInfo + 104, 4); D(LmuMemory.ScoringInfo + 88, 1000);
+            I(m, 1); I(f, 2); I(r, 3); I(same, 4);
+            T(f + 200, "LMGT3"); T(r + 200, "LMP2"); T(same + 200, "Hypercar");
+            D(f + 288, 45); D(r + 288, 65); D(same + 288, 45);
+            var own = new Sample { Id = 1, Track = "fixture", Session = 10, Class = "Hypercar", Car = "fixture", Speed = 200 };
+            var tracker = new LiveShare.DashTrafficTracker();
+            LiveShare.DashTrafficTracker.Frame result = null;
+            for (int i = 0; i <= 10; i++)
+            {
+                double position = (950 + i * 10) % 1000;
+                D(LmuMemory.ScoringInfo + 68, 10 + i * .2);
+                D(m + 104, position);
+                D(f + 104, (position + 100 - i * 3) % 1000);
+                D(r + 104, (position + 1000 - 100 + i * 3) % 1000);
+                D(same + 104, (position + 80 - i * 3) % 1000);
+                result = tracker.Update(raw, own);
+            }
+            ok &= result?.front.Length == 1 && result.front[0].id == 2 && result.rear.Length == 1 && result.rear[0].id == 3;
+            raw[f + 198] = 1; D(LmuMemory.ScoringInfo + 68, 12.2);
+            result = tracker.Update(raw, own);
+            ok &= result?.front.Length == 0;
+            own.InPits = true; ok &= tracker.Update(raw, own) == null;
+            ok &= EnduranceManager.SimHub.Wall.ConsumptionTarget(42, 75, 1, 25, 1) == 4.6
+                && EnduranceManager.SimHub.Wall.ConsumptionTarget(50, 100, 2, 20, 0) == 2.4
+                && EnduranceManager.SimHub.Wall.ConsumptionTarget(null, 75, 1, 25, 1) == null
+                && EnduranceManager.SimHub.Wall.ConsumptionTarget(42, 75, 1, 0, 1) == null
+                && EnduranceManager.SimHub.Wall.SuggestedRatio(3.12 / 4.20) == .75
+                && EnduranceManager.SimHub.Wall.SuggestedRatio(.8) == .8
+                && EnduranceManager.SimHub.Wall.SuggestedRatio(null) == null;
+            ok &= LiveShare.PitBoxLongitudinal(990, 25, 1000, 900) == 35 && LiveShare.PitBoxLongitudinal(30, 25, 1000, 900) == -5 && LiveShare.PitBoxLongitudinal(500, 25, 1000, 900) == null && LiveShare.PitBoxLongitudinal(990, 25, 1000, null) == null;
+            var delivery = new Computed.PitDelivery(); var pit = new Sample { Track = "test", Car = "test", Session = 10, InPits = true, PitStateScoring = 3, FuelCapacity = 75, Fuel = 10, Energy = 20 };
+            delivery.Update(pit, 1); ok &= delivery.Fuel == null;
+            pit.PitStateScoring = 2; delivery.Update(pit, 2); pit.PitStateScoring = 3; pit.Fuel = 30; pit.Energy = 60; delivery.Update(pit, 3); ok &= delivery.Fuel == 20 && delivery.Ve == 40 && delivery.BoxElapsed == 0;
+            delivery.Update(pit, 3.5); ok &= delivery.BoxElapsed == .5;
+            pit.Garage = true; delivery.Update(pit, 4); ok &= delivery.Fuel == null && delivery.Ve == null;
+            pit.Garage = false; pit.PitStateScoring = 2; pit.Wheels = new Wheel[4]; pit.Dents = new[] { 1, 0, 0, 0, 0, 0, 0, 0 };
+            for (int i=0;i<4;i++) pit.Wheels[i].Wear = .80;
+            delivery.Update(pit, 5); pit.PitStateScoring = 3; pit.Wheels[0].Wear = .99; pit.Wheels[2].CompoundIndex = 1; pit.Dents[0] = 0;
+            delivery.Update(pit, 6); ok &= delivery.Tyres[0] == true && delivery.Tyres[1] == null && delivery.Tyres[2] == true && delivery.Tyres[3] == null && delivery.Repair == true;
+            pit.InPits = false; delivery.Update(pit, 7); ok &= delivery.Tyres.All(x => x == null) && delivery.Repair == null;
+            Console.WriteLine(ok ? "OK estimation trafic : rapprochement, passage ligne, filtrage catégorie/stands, cible consommation" : "ÉCHEC estimation trafic/cible");
+            return ok;
+        }
+
         public static bool RunAll(List<string> fixtures, string outDir)
         {
-            bool allOk = CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & BlackBoxReferenceChecks.Run() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitCaptureChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run() & MigrationChecks.Run() & IndependenceChecks.Run() & LmuGuardChecks.Run();
+            bool allOk = EnergyModelChecks() & EnergyStintChecks() & DashTrafficChecks() & DashFastChecks() & MixedTyreCatalogue() & CommandFeedbackChecks() & ScreenCacheRules() & WallDataSources() & SessionReviewProperties() & PluginPropertyCatalogue() & CoursePropertyNames() & DisplayPropertyNames() & TelemetryNames() & Recorder() & BlackBoxLines() & BlackBoxReferenceChecks.Run() & ProfileCommands() & SessionQueue() & PenaltyAndCartography() & BatteryAndSimHubDiagnostics() & RacingDeckCommands() & Consolidation.RunAll() & RotaryChecks.Run() & DisplayChecks.Run() & BrightnessChecks.Run() & DashStartupChecks.Run() & PitMapChecks.Run() & GuidedBenchmarkChecks.Run() & MirrorComboChecks.Run() & IdentityChecks.Run() & IndependenceChecks.Run() & LmuGuardChecks.Run() & CategoryChecks.Run();
             foreach (var file in fixtures)
             {
                 var f = Fixture.Load(file);
@@ -264,7 +508,22 @@ namespace EnduranceManager.SimHub.Replay
             }
             var before = JsonConvert.DeserializeObject<Dictionary<string, string>>(File.ReadAllText(file));
             report.Is(now.Count == before.Count && before.Keys.All(now.ContainsKey), "chiffres de course : mêmes noms (" + now.Count + " / " + before.Count + ")");
-            foreach (var p in before) report.Is(now.TryGetValue(p.Key, out var h) && h == p.Value, "chiffres de course : mêmes valeurs pour " + p.Key);
+            // The synthetic fixtures have no initial VM_REGEN_LEVEL or observed commands.
+            // The selected setting must therefore be null on EVERY sample, rather than raw motor telemetry.
+            // Keep the historical fingerprints unchanged for all other properties.
+            string unknownRegen;
+            using (var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256))
+            {
+                var unknown = System.Text.Encoding.UTF8.GetBytes("null\n");
+                for (int i = 0; i < run.CourseSamples; i++) hash.AppendData(unknown);
+                unknownRegen = Convert.ToBase64String(hash.GetHashAndReset());
+            }
+            foreach (var p in before)
+            {
+                bool regen = p.Key == "Course.Electronique.Hybride.Recharge_kW" || p.Key == "Course.Electronique.Hybride.RechargeNiveau";
+                report.Is(now.TryGetValue(p.Key, out var h) && (regen ? run.CourseSamples > 0 && h == unknownRegen : h == p.Value),
+                    "chiffres de course : " + (regen ? "recharge inconnue sans lecture initiale pour " : "mêmes valeurs pour ") + p.Key);
+            }
         }
 
         sealed class DeckPitTransport : EnduranceManager.Commands.IPitTransport
@@ -397,6 +656,56 @@ namespace EnduranceManager.SimHub.Replay
                 && GameApi.ParseRegenLevel(JObject.Parse("{\"VM_REGEN_LEVEL\":{\"value\":3.5}}")) == null
                 && GameApi.ParseRegenLevel(JObject.Parse("{\"VM_REGEN_LEVEL\":{\"value\":200}}")) == null
                 && GameApi.ParseRegenLevel(new JObject()) == null;
+            var edges = new EnduranceManager.Commands.RegenInputEdges();
+            // Stream Deck/mapper: duplicate notifications for one held role count once; rapid real cycles still count.
+            ok &= edges.Press("plus", 0) && !edges.Press("plus", 1) && !edges.Press("plus", 2);
+            edges.Release("plus");
+            ok &= edges.Press("plus", 3);
+            edges.Release("plus");
+            ok &= edges.Press("minus", 4);
+            edges.Release("minus");
+            // Black Box EM: count the successful direct send, ignore its synchronous and delayed role echoes.
+            ok &= edges.BeginDirect("plus", 10, 200) && !edges.Press("plus", 11);
+            edges.Release("plus"); edges.EndDirect("plus", true);
+            ok &= edges.Press("plus", 12);
+            edges.Release("plus");
+            ok &= edges.BeginDirect("plus", 20, 200);
+            edges.EndDirect("plus", true);
+            ok &= !edges.Press("plus", 25) && !edges.Press("plus", 26);
+            edges.Release("plus");
+            ok &= edges.Press("plus", 27);
+            edges.Release("plus");
+            // No echo: a later real press cannot be suppressed forever. A failed send leaves no pending echo.
+            ok &= edges.BeginDirect("plus", 30, 200);
+            edges.EndDirect("plus", true);
+            ok &= edges.Press("plus", 331);
+            edges.Release("plus");
+            ok &= edges.BeginDirect("plus", 340, 200);
+            edges.EndDirect("plus", false);
+            ok &= edges.Press("plus", 341);
+            edges.Release("plus");
+            var regenGame = new GameApi();
+            var hybrid = new Sample { Track = "Spa", Car = "test LMH", Session = 10, Id = 1, MotorState = 2, MotorMapMax = 10, ET = 20 };
+            string regenKey = GameApi.RegenKey(hybrid);
+            regenGame.ObserveRegen(hybrid);
+            ok &= regenGame.TryRegenReadToken(regenKey, out long regenToken) && regenGame.AcceptRegenReading(regenKey, regenToken, 6, false);
+            regenGame.StepRegen(regenKey, 1);
+            ok &= regenGame.DeckRegenLevel(regenKey) == 7 && !regenGame.AcceptRegenReading(regenKey, regenToken, 6, false);
+            for (int i = 0; i < 10; i++) regenGame.StepRegen(regenKey, 1);
+            ok &= regenGame.DeckRegenLevel(regenKey) == 10;
+            for (int i = 0; i < 12; i++) regenGame.StepRegen(regenKey, -1);
+            ok &= regenGame.DeckRegenLevel(regenKey) == 0;
+            hybrid.Garage = true; regenGame.ObserveRegen(hybrid);
+            ok &= regenGame.DeckRegenLevel(regenKey) == null;
+            hybrid.Garage = false; hybrid.MotorMapMax = 5; regenGame.ObserveRegen(hybrid);
+            ok &= regenGame.TryRegenReadToken(regenKey, out long newToken) && !regenGame.AcceptRegenReading(regenKey, regenToken, 3, false)
+                && !regenGame.AcceptRegenReading(regenKey, newToken, 6, false) && regenGame.AcceptRegenReading(regenKey, newToken, 3, false)
+                && GameApi.RegenText(3, 5) == "30 kW";
+            hybrid.ET = 1; regenGame.ObserveRegen(hybrid);
+            ok &= regenGame.DeckRegenLevel(regenKey) == null;
+            ok &= regenGame.TryRegenReadToken(regenKey, out long interruptedToken);
+            regenGame.StepRegen(regenKey, 1);
+            ok &= !regenGame.AcceptRegenReading(regenKey, interruptedToken, 3, false) && !regenGame.TryRegenReadToken(regenKey, out _);
             ok &= Telemetry.PitRequestState(null) == -1
                 && Telemetry.PitRequestState(new Sample { PitStateScoring = 0 }) == 0
                 && Telemetry.PitRequestState(new Sample { PitStateScoring = 1 }) == 1
@@ -607,7 +916,7 @@ namespace EnduranceManager.SimHub.Replay
             Is((string)PV("BlackBox.1.Nom") == "Contrôle de traction" && (string)PV("BlackBox.1.Valeur") == "3" && (bool)PV("BlackBox.1.Choisie"), "Électronique : TC en 1re ligne, choisi");
             Is((string)PV("BlackBox.2.Nom") == "Répartition des freins" && (string)PV("BlackBox.2.Valeur") == "52.3:47.7", "Électronique : répartition avant:arrière");
             var peugeot = BlackBoxPages.Settings(new Sample { AntiSwayFront = 4, AntiSwayFrontMax = 15, AntiSwayRear = 0, AntiSwayRearMax = 15, Migration = 1, MigrationMax = 5,
-                MotorMap = 10, MotorMapMax = 10, MotorState = 2, Regen = 60 }, null).ToDictionary(x => x.Key, x => x.Value);
+                MotorMap = 10, MotorMapMax = 10, MotorState = 2, Regen = 999, RegenSettingLevel = 3 }, null).ToDictionary(x => x.Key, x => x.Value);
             foreach (var cls in new[] {"LMP2", "LMP2 WEC", "LMP2_ELMS", "ELMS LMP2", "LMP3"})
             {
                 var proto = BlackBoxPages.Settings(new Sample { Class = cls, AntiSwayFrontMax = 15, AntiSwayRearMax = 15, TCMax = 8 }, null);
@@ -641,6 +950,12 @@ namespace EnduranceManager.SimHub.Replay
             Is((string)PV("BlackBox.2.Valeur") == "+5 Tours  ▴▾", "Carburant : +5 tours au plus, comme le jeu");
             System.Threading.Thread.Sleep(300);
             pages.Turn(-1);
+            // With a lost neighbour and no catalogue, the surviving wheel's compound is not proved.
+            Is((string)PV("BlackBox.Pneus.AVG.Gomme") == "" && (string)PV("BlackBox.Pneus.AVG.GommeCouleur") == "#FF9DAEC2",
+                "Pneus : gomme inconnue et couleur neutre sans correspondance fiable");
+            // Explicit per-wheel identification (catalogue): the surviving wheel still has its own medium compound.
+            car.WheelCompounds = new[] { "Medium", null, "Medium", "Medium" };
+            pages.Update(null, car, cv);
             Is((string)PV("BlackBox.Pneus.AVG.Usure") == "99%" && (string)PV("BlackBox.Pneus.AVG.Gomme") == "M" && (string)PV("BlackBox.Pneus.AVG.Pression") == "122.7kPa"
                 && (string)PV("BlackBox.Pneus.AVG.Temp") == "31.8°C" && (string)PV("BlackBox.Pneus.Jeux") == "∞ Pneus", "Pneus : usure, gomme, pression, température, jeux");
             Is((double)PV("BlackBox.Pneus.AVG.Reste") == 99.0 && (string)PV("BlackBox.Pneus.AVG.GommeCouleur") == "#FFFFD400", "Pneus : anneau qui s'use, medium en jaune");

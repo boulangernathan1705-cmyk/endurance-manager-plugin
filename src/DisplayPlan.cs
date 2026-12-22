@@ -38,7 +38,7 @@ namespace EnduranceManager.SimHub
 
     public static class DisplayPlan
     {
-        public static readonly string[] Tools = { "wall", "rotary", "rotary1", "rotary2", "rotary3", "rotary4" };
+        public static readonly string[] Tools = { "wall", "dash", "rotary", "rotary1", "rotary2", "rotary3", "rotary4" };
         static readonly string[] Corners = { "topLeft", "topRight", "bottomLeft", "bottomRight", "free" };
         public static DisplayAssignment[] Validate(DisplayAssignment[] input)
         {

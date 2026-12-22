@@ -231,6 +231,15 @@ namespace EnduranceManager.SimHub.Benchmark
                     frozen = ok && s.Realtime && s.ET == lastEt ? frozen + 1 : 0;
                     lastEt = s.ET;
                     bool driving = ok && s.Realtime && frozen < 50;
+                    // The synthetic Hyper fixture is the Peugeot LMH, and has no motor fields in its memory.
+                    // Exercise the new tracker with the known synthetic range, without inventing a garage API reply.
+                    if (ok && hybrid && s.MotorState == 0) { s.MotorState = 1; s.MotorMapMax = 10; }
+                    if (ok)
+                    {
+                        game.ObserveRegen(s);
+                        if (s.Garage) regenSchedule.Reset();
+                        s.RegenSettingLevel = game.DeckRegenLevel(GameApi.RegenKey(s));
+                    }
                     Time("Télémétrie Mémo (Recorder.Feed)", () => recorder.Feed(s, driving));
                     if (driving) Time("calculs (Computed.Update)", () => computed.Update(buffer, s, recorder.Current));
                     if (driving) Time("mur : images voiture (LiveShare.Frame)", () => live.Frame(s));
@@ -258,7 +267,7 @@ namespace EnduranceManager.SimHub.Benchmark
                     if (driving && s.InPits && s.Speed < 1 && tick % 300 == 0) Time("API LMU : stand (LmuApi.Read)", () => api.Read(s.FrontCompound));
                     if (driving && tick % 20 == 5) Time("API LMU : menu des stands", () => menu.Read());
                     if (driving && tick % 10 == 7) Time("API LMU : état du jeu (GameApi.Read)", () => game.Read(s.InPits && s.Speed < 1));
-                    RegenTick(game, s, driving, hybrid, tick, ref regenReads);
+                    RegenTick(game, s, driving, ref regenReads);
                     frame.Add((Stopwatch.GetTimestamp() - start) * TickUs);
                     tick++;
                 }
@@ -295,13 +304,16 @@ namespace EnduranceManager.SimHub.Benchmark
             };
         }
 
-        // The hybrid regen reading for the Stream Deck, as Plugin.ReadGame schedules it (counted, answered by the recording).
-        // 0.3.0: RegenSchedule (pits and pit exit only). Before (4baae1a): every second while driving a hybrid.
+        // One accepted garage baseline; failed reads retry only in the same window as Plugin.ReadGame.
         static readonly RegenSchedule regenSchedule = new RegenSchedule();
-        static void RegenTick(GameApi game, Sample s, bool driving, bool hybrid, int tick, ref int reads)
+        static void RegenTick(GameApi game, Sample s, bool driving, ref int reads)
         {
-            if (!driving) return;
-            if (regenSchedule.Due(hybrid || s.MotorState > 0, s.InPits, s.ET, out bool exit)) { reads++; game.ReadDeckRegen(GameApi.RegenKey(s), exit); }
+            if (!driving || s.Garage) return;
+            if (!regenSchedule.Due(s.MotorState > 0, s.InPits, s.ET, out bool exit)) return;
+            string key = GameApi.RegenKey(s);
+            if (!game.TryRegenReadToken(key, out long token)) return;
+            reads++;
+            game.ReadDeckRegen(key, exit, token);
         }
 
         // ── Synthétique : serveur local du mur et de l'écran ────────────────────────────────────────────────────────
