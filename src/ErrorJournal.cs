@@ -57,10 +57,12 @@ namespace EnduranceManager.SimHub
         {
             lock (gate)
             {
-                try { return File.Exists(FilePath) ? File.ReadAllLines(FilePath, Encoding.UTF8).Reverse().Take(count).Reverse().ToList() : new List<string>(); }
+                try { return File.Exists(FilePath) ? LastLines(File.ReadAllLines(FilePath, Encoding.UTF8), count) : new List<string>(); }
                 catch (Exception) { return new List<string>(); }
             }
         }
+
+        static List<string> LastLines(string[] all, int count) => all.Skip(Math.Max(0, all.Length - count)).ToList();
 
         // For the tests: a fresh run.
         public static void Reset() { lock (gate) { seen.Clear(); full = false; } }
