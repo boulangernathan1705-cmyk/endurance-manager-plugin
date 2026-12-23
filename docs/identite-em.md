@@ -1,4 +1,10 @@
-# Identité Endurance Manager (chantier 0.5) : noms, migration, compatibilité
+# Identité Endurance Manager — 0.5 DEV
+
+**Décision du 09/12/2026 :** la branche 0.5 DEV ne transporte plus le système de migration des noms. La 0.4.17 (PR #72) reste le parcours séparé des pilotes non migrés. Installer la 0.5 uniquement après validation de la configuration EM, ou sur une installation neuve. Ne pas distribuer ce ZIP DEV aux pilotes avant validation.
+
+Le moteur enregistre uniquement les rôles EM et les propriétés EnduranceManagerCommandsPlugin. Les anciens rôles fonctionnels du catalogue déjà sous préfixe EM sont conservés (associations des boutons). Le registre exact des rôles se trouve dans `src/commands/RoleMap.cs`. Le nouveau programme d'installation ne modifie aucun fichier de configuration SimHub, ni le Stream Deck ; sauvegarde, empreintes et restauration atomique de la DLL restent présentes. Un journal issu de l'ancien installateur est laissé intact et nécessite son installateur d'origine pour être récupéré. Les sauvegardes de migration déjà présentes sur le PC ne sont pas supprimées. Les paragraphes suivants constituent l'historique de la 0.4.x et ne décrivent plus le fonctionnement de la 0.5.
+
+## Historique — migration des noms en 0.4.x
 
 Le plugin et tout ce qu'il crée s'appellent **Endurance Manager** / **EM**. L'ancien nom du moteur de commandes (le
 compagnon « FMT companion » intégré en novembre 2026) ne reste que là où il faut le lire pour migrer, listé dans

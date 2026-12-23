@@ -1,50 +1,50 @@
 {
-  "version": "0.4.15",
+  "version": "0.5.0",
   "changes": [
+    {
+      "type": "nouveau",
+      "text": "LMU 1.5 reconnue. Une version du jeu pas encore vérifiée reste lue sur ce PC, mais rien n'est envoyé au site.",
+      "page": "relais"
+    },
     {
       "type": "mieux",
       "text": "Tout s'appelle Endurance Manager : commandes « EM - … », propriétés EnduranceManagerCommandsPlugin, profil Stream Deck Racing.",
       "page": "bb"
     },
     {
-      "type": "nouveau",
-      "text": "Migration unique et vérifiée des anciens noms (boutons, réglages, Stream Deck), toute seule à la fermeture de SimHub, avec sauvegarde et retour arrière.",
+      "type": "mieux",
+      "text": "Repartir de zéro, Restaurer et Nettoyer vérifient d'abord le Control Mapper de SimHub : s'il a changé, rien n'est touché.",
       "page": "bb"
     },
     {
-      "type": "mieux",
-      "text": "Chiffres de course publiés seulement sous les noms Endurance Manager (Course.…) : les noms NeoRed et le convertisseur de dash sont retirés.",
-      "page": "relais"
+      "type": "nouveau",
+      "text": "Les erreurs sont toujours notées sur ce PC (erreurs.log), même sans Aide au développement, et jointes au diagnostic copié.",
+      "page": "diagnostic"
     },
     {
       "type": "mieux",
-      "text": "Plus aucun téléchargement chez Lovely Sim Racing : les 8 chiffres de course tirés de ses fiches (virages, temps de référence des stands, régime par rapport) sont retirés, l'ancien cache est effacé.",
-      "page": "relais"
+      "text": "Mur pilote plus léger : la piste n'est plus redessinée à chaque image.",
+      "page": "mur"
     },
     {
       "type": "corrige",
-      "text": "Redémarrage SimHub : confirmation de l'assistant externe, arrêt complet vérifié et journal de chaque étape.",
-      "page": "maj"
+      "text": "Mes affichages ne se vident plus après l'essai d'une autre version.",
+      "page": "mur"
     },
     {
       "type": "nouveau",
       "text": "Mur pilote : un seul bouton Ouvrir/Fermer dans Control Mapper, indépendant des autres écrans.",
-      "page": "displays"
+      "page": "mur"
+    },
+    {
+      "type": "mieux",
+      "text": "Chiffres de course publiés seulement sous les noms Endurance Manager (Course.…) ; plus aucun téléchargement chez Lovely Sim Racing.",
+      "page": "relais"
     },
     {
       "type": "corrige",
-      "text": "Ancien mur Dash Studio : reconnaissance du modèle historique même si SimHub l'a réenregistré, avec sauvegarde.",
-      "page": "displays"
-    },
-    {
-      "type": "mieux",
-      "text": "DEV de test : stands analysés par empreinte de circulation, essai géométrique Imola, diagnostic des raccourcis rétroviseurs.",
-      "page": "bb"
-    },
-    {
-      "type": "mieux",
-      "text": "Ancien mur Dash Studio retiré du plugin (ses propriétés Mur.* aussi) : le mur s'ouvre dans sa page, fenêtre ou tablette.",
-      "page": "mur"
+      "text": "Redémarrage de SimHub après une mise à jour : arrêt complet vérifié et journal de chaque étape.",
+      "page": "maj"
     }
   ]
 }

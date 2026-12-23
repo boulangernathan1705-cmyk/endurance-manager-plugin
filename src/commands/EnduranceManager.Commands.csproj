@@ -1,8 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Moteur de commandes d'Endurance Manager (origine : docs/identite-em.md). La DLL produite
        (EnduranceManager.Commands.dll) est embarquée dans celle du plugin et lancée par CommandEngine.cs : SimHub ne voit
-       qu'un plugin. Le nom de la classe EnduranceManagerCommandsPlugin donne celui de ses propriétés et actions SimHub.
-       Contient aussi la migration unique des anciens noms (Migration/), appelée hors de SimHub par l'installeur. -->
+       qu'un plugin. Le nom de la classe EnduranceManagerCommandsPlugin donne celui de ses propriétés et actions SimHub. -->
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
     <UseWPF Condition="'$(OS)' == 'Windows_NT'">true</UseWPF>

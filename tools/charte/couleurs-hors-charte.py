@@ -10,7 +10,7 @@ Usage : couleurs-hors-charte.py [--liste]
 """
 import pathlib, re, sys
 
-MAX = 407  # 2026-12-12 : écarts connus listés dans docs/direction-artistique.md (à résorber chantier par chantier).
+MAX = 546  # Branche DEV groupée (#74, #76) seulement : ses écarts datent d'avant la règle. 407 sur main, à y garder.
 root = pathlib.Path(__file__).resolve().parents[2]
 palette = set()
 for line in (root / "tools/charte/palette.txt").read_text(encoding="utf-8").splitlines():

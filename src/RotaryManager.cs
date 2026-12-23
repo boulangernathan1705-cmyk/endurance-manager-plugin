@@ -1,5 +1,5 @@
 // Display-only rotary state. No SimHub roles, virtual buttons or game commands.
-// An input adapter supplies the current physical snapshot, never a guessed position.
+// A connected rotary retains its last unambiguous observation across a released pulse; no guessed startup position.
 using System;
 using System.Collections.Generic;
 
@@ -84,8 +84,9 @@ namespace EnduranceManager.SimHub
             lock (gate) slots[i] = definition == null ? null : new Slot { Definition = definition };
         }
 
-        // Positions in the physical snapshot are one-based. Zero/multiple active inputs,
-        // unavailable device, or out-of-range input => unknown (never preserve a stale label).
+        // Positions in the physical snapshot are one-based. A complete all-released snapshot retains
+        // the last confirmed position (pulse or break-before-make selector). Missing input,
+        // conflicting positions, or out-of-range input invalidate it until a new confirmation.
         // Duplicate notifications of the same valid position do not restart a popup.
         public void Observe(int rotary, bool connected, IEnumerable<int> activePositions, DateTimeOffset now)
         {
@@ -97,8 +98,10 @@ namespace EnduranceManager.SimHub
                 int? next = null;
                 if (connected && activePositions != null)
                 {
+                    bool any = false;
                     foreach (var position in activePositions)
                     {
+                        any = true;
                         if (position < 1 || position > slot.Definition.Count ||
                             (next.HasValue && next.Value != position))
                         {
@@ -107,6 +110,7 @@ namespace EnduranceManager.SimHub
                         }
                         next = position;
                     }
+                    if (!any) return; // Released pulse: neither a new position nor a popup restart.
                 }
                 if (slot.Position == next) return;
                 slot.Position = next;

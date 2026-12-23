@@ -169,6 +169,8 @@ namespace EnduranceManager.SimHub.Replay
                 Is(!g.Quick(broken.B, s3), "lecture rapide de structure fausse : refusée");
                 var u = new LmuGuard(); Feed(u, Game(14300), LmuGuard.Proof + 1); var mu = Game(14300); LmuMemory.Read(mu.B, out var s4);
                 Is(u.State == LmuState.Unconfirmed && !u.Quick(mu.B, s4), "lecture rapide d'une version non vérifiée : jamais au site");
+                Is(u.QuickLocal(mu.B, s4), "lecture locale rapide de version non vérifiée après preuve : autorisée");
+                Is(!u.QuickLocal(m.B, s0), "lecture locale rapide d'une autre version : refusée");
             }
 
             // Frozen data and short gaps (LmuClock): the last image stays through a gap under 3 s, goes once after, and
@@ -188,6 +190,10 @@ namespace EnduranceManager.SimHub.Replay
                 s.ET += 0.1;
                 Is(c.Driving(true, s, out stale) && !stale, "données qui repartent : retour automatique");
             }
+
+            // LMU 1.5.0.0 (08/12/2026): layout checked against its header, trusted at once like 1.4.2.0.
+            guard = new LmuGuard();
+            Is(Feed(guard, Game(15000)) && guard.State == LmuState.Compatible && guard.Trusted && guard.VersionKnown && guard.VersionText == "1.5.0.0", "LMU 1.5.0.0 vérifiée : " + guard.State);
 
             // An unknown version with the same layout: proved first, then used here, never sent.
             guard = new LmuGuard();

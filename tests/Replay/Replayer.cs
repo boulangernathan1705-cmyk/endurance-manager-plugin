@@ -15,6 +15,7 @@ namespace EnduranceManager.SimHub.Replay
     public class Run
     {
         public int Frames;
+        public int CourseSamples;
         public LmuGuard Lmu = new LmuGuard();
         public List<LiveSession> Sessions = new List<LiveSession>();
         public List<string> Errors = new List<string>();
@@ -106,6 +107,7 @@ namespace EnduranceManager.SimHub.Replay
                         Guard("Telemetry", () => { foreach (var (_, get) in Telemetry.Properties) get(s); });
                         Guard("Course.Properties", () =>
                         {
+                            run.CourseSamples++;
                             foreach (var (name, get) in Course.Properties)
                             {
                                 if (!run.CourseValues.TryGetValue(name, out var hash)) run.CourseValues[name] = hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);

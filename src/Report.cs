@@ -62,9 +62,12 @@ namespace EnduranceManager.SimHub
         }
 
         // An error the plugin went past: each kind once in full, then only counted.
+        // Always noted on this PC too (ErrorJournal.cs), even with the module off.
         public static void Error(string where, Exception e)
         {
-            if (!On || e == null) return;
+            if (e == null) return;
+            ErrorJournal.Error(where, e);
+            if (!On) return;
             string key = where + ":" + e.GetType().Name + ":" + e.Message;
             int seen;
             lock (gate)

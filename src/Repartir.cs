@@ -79,6 +79,8 @@ namespace EnduranceManager.SimHub
         {
             if (!plugin.Commands.Running) { Say("Le moteur de commandes n'est pas lancé : redémarre SimHub, puis recommence."); return; }
             if(plugin.GameState!="menu"){Say("Ouvre LMU au menu principal. Rien n’a été changé.");return;}
+            string shape=null;OnScreen(()=>shape=MapperShape.Check(Mapper(plugin)));
+            if(shape!=null){Say(shape);return;}
             OnScreen(()=>{var settings=MapperSettings(plugin);string mode=Nettoyage.Member(settings,"OutputMode")?.ToString();if(mode!="Bridge"&&mode!="VJoy")throw new InvalidOperationException("Active une sortie manette Control Mapper avant la remise à zéro.");});
             string player = LmuPlayer();
             if (player == null) { Report.Log("repartir", "dossier LMU introuvable : " + LmuFolder.Diagnose()); Say("Dossier de LMU introuvable (LMU ouvert ?). Rien n'a été changé."); return; }
@@ -200,6 +202,8 @@ namespace EnduranceManager.SimHub
                 if(player==null||!Directory.Exists(player)||!string.Equals(Path.GetFullPath(player),Path.GetFullPath(LmuPlayer()??""),StringComparison.OrdinalIgnoreCase))return new {ok=false,message="Dossier LMU différent de la sauvegarde : rien restauré."};
                 // Verify complete topology and output mode BEFORE changing either LMU files or Control Mapper.
                 string error=null;
+                OnScreen(()=>error=MapperShape.Check(Mapper(plugin)));
+                if(error!=null)return new {ok=false,message=error};
                 OnScreen(()=>{
                     var settings=MapperSettings(plugin);
                     if(settings==null){error="Control Mapper absent.";return;}
@@ -291,7 +295,7 @@ namespace EnduranceManager.SimHub
         }
 
         // ── Control Mapper ──────────────────────────────────────────────────────────────────────────────────────────
-        static object Mapper(EnduranceManagerPlugin plugin)
+        internal static object Mapper(EnduranceManagerPlugin plugin)
         {
             var pm = plugin.PluginManager;
             var type = AppDomain.CurrentDomain.GetAssemblies().Select(a => { try { return a.GetType(PluginType, false); } catch { return null; } }).FirstOrDefault(t => t != null);
@@ -338,7 +342,7 @@ namespace EnduranceManager.SimHub
             engine?.GetType().GetMethod("Save", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic, null, Type.EmptyTypes, null)?.Invoke(engine, null);
         }
 
-        static void OnScreen(Action action)
+        internal static void OnScreen(Action action)
         {
             var dispatcher = System.Windows.Application.Current?.Dispatcher;
             if (dispatcher == null || dispatcher.CheckAccess()) action(); else dispatcher.Invoke(action);
