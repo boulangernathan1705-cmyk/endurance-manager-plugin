@@ -292,6 +292,7 @@ namespace EnduranceManager.SimHub
 
         public void Init(PluginManager pluginManager)
         {
+            ErrorJournal.Started(Updater.Build);
             Settings = this.ReadCommonSettings("GeneralSettings", () => new Settings { Enabled = false, Share = false });
             // Written back at once: a code read in clear from an older version goes encrypted (Settings.Code, DPAPI).
             this.SaveCommonSettings("GeneralSettings", Settings);
@@ -580,7 +581,20 @@ namespace EnduranceManager.SimHub
             Updater.Tidy(home);
             updateTimer = new Timer(_ => UpdateTick(), null, 8000, 30000);
             Displays?.AutoStart();
+            // Once, a minute after start (the Control Mapper is loaded by then): does this SimHub still have what the
+            // maintenance tools write (MapperShape.cs)? Only noted; each tool checks again before changing anything.
+            if (Settings.CommandsOn || Settings.Profiles)
+                mapperCheck = new Timer(_ =>
+                {
+                    try { System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        try { string shape = MapperShape.Check(Repartir.Mapper(this)); if (shape != null) ErrorJournal.Note("control mapper", shape); }
+                        catch (Exception e) { EnduranceManager.SimHub.Report.Error("Vérification Control Mapper", e); }
+                    })); }
+                    catch (Exception e) { EnduranceManager.SimHub.Report.Error("Vérification Control Mapper", e); }
+                }, null, 60000, Timeout.Infinite);
         }
+        Timer mapperCheck;
 
         Timer updateTimer;
         // Notifications belong to the embedded plugin page, never a separate Windows window.
@@ -685,6 +699,7 @@ namespace EnduranceManager.SimHub
             rotaryPressHandler = null;
             running = false;
             updateTimer?.Dispose();
+            mapperCheck?.Dispose();
             try { popup?.Stop(); } catch { }
             try { wallServer?.Stop(); } catch { }
             live?.Stop();

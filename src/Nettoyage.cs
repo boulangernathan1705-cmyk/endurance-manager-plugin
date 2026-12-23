@@ -32,6 +32,10 @@ namespace EnduranceManager.SimHub
                 bool engine = plugin.Commands.Running;
                 if(!engine)return new {ok=false,message="Moteur de commandes arrêté : aucune liaison n’a été retirée."};
                 var ours = Ours(plugin);
+                // This SimHub's Control Mapper has every name written below: checked before LMU or the mapper change.
+                string shape = null;
+                Repartir.OnScreen(() => shape = MapperShape.Check(Repartir.Mapper(plugin)));
+                if (shape != null) { Report.Log("nettoyage", shape); return new { ok = false, message = shape }; }
                 // Full recoverable snapshot before the existing destructive action.
                 Repartir.BackupForMaintenance(plugin);
                 if(!page.UndoForCleanup(out string reason))return new {ok=false,message=reason+" Sauvegarde conservée."};
@@ -80,26 +84,8 @@ namespace EnduranceManager.SimHub
             finally { Volatile.Write(ref cleaning,0); }
         }
 
-        static int Depth(Type type) { int depth = 0; for (; type != null; type = type.BaseType) depth++; return depth; }
-
-        internal static object Member(object target, string name)
-        {
-            if (target == null) return null;
-            var type = target.GetType();
-            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-            var field = type.GetField(name, flags);
-            if (field != null) return field.GetValue(target);
-            return type.GetProperties(flags).Where(p => p.Name == name && p.GetIndexParameters().Length == 0)
-                .OrderByDescending(p => Depth(p.DeclaringType)).FirstOrDefault()?.GetValue(target);
-        }
-
-        internal static void Set(object target, string name, object value)
-        {
-            var type = target.GetType();
-            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-            var field = type.GetField(name, flags);
-            if (field != null) { field.SetValue(target, value); return; }
-            type.GetProperties(flags).Where(p => p.Name == name && p.CanWrite).OrderByDescending(p => Depth(p.DeclaringType)).FirstOrDefault()?.SetValue(target, value);
-        }
+        // The reading and writing by name are MapperShape's (checked before any change).
+        internal static object Member(object target, string name) => MapperShape.Member(target, name);
+        internal static void Set(object target, string name, object value) => MapperShape.Set(target, name, value);
     }
 }

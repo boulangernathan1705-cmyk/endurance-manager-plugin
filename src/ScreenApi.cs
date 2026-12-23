@@ -551,6 +551,9 @@ namespace EnduranceManager.SimHub
             try { var compatibility = plugin.CompatibilityDiagnostic(); if (compatibility != null) lines.Add("Comparaison SimHub : " + Newtonsoft.Json.JsonConvert.SerializeObject(compatibility)); }
             catch { lines.Add("Comparaison SimHub : indisponible"); }
             if (includePerf && Perf.StartedAt != null) lines.Add("Mesure avancée : " + Newtonsoft.Json.JsonConvert.SerializeObject(Perf.State()));
+            var errors = ErrorJournal.Last(15);
+            lines.Add("Dernières erreurs notées sur ce PC : " + (errors.Count == 0 ? "aucune" : ""));
+            lines.AddRange(errors.Select(x => "  " + x));
             return Report.Clean(string.Join("\r\n", lines));
         }
 
