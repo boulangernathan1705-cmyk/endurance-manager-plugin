@@ -3,12 +3,12 @@
   "changes": [
     {
       "type": "nouveau",
-      "text": "Profil Stream Deck redessiné : onglet de couleur, grosse valeur. Nouvelles pages Stand, Stand suite et Énergie.",
+      "text": "Profil Stream Deck redessiné : onglet de couleur, grosse valeur, pneus aux couleurs du jeu. Nouvelles pages Stand, Stand suite et Énergie.",
       "page": "bb"
     },
     {
       "type": "nouveau",
-      "text": "Énergie à 25, 75 ou 100 % en une touche, et « Minimum » met au menu l'énergie pour finir la course.",
+      "text": "Énergie à 25, 75 ou 100 % en une touche, ±10 % par appui long, et « Minimum » met au menu l'énergie pour finir.",
       "page": "bb"
     },
     {

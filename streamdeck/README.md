@@ -15,16 +15,20 @@ Stream Deck d'exemple : https://claude.ai/artifact/HVenvrqK7bwcjsoJ9sDDpv (avant
 
 ## Ce qu'il montre
 
-- Style : onglet de couleur en haut, valeur blanche au milieu, petit mot de couleur dessous. Les pneus, réparations,
-  écopes, ailerons et calandre sont des touches pleines. Les dossiers sont pleins de la couleur de leur famille.
+- Style : onglet de couleur en haut, valeur blanche au milieu, petit mot de couleur dessous. Réparations, écopes,
+  ailerons et calandre sont des touches pleines. Pneus : touche sombre, lettre dans un rond et bord de la couleur de la
+  gomme, comme dans le jeu (soft blanc, medium jaune, hard rouge, pluie bleu clair, garder gris).
+- Stream Deck met toujours la touche retour en haut à gauche d'une sous-page (vu sur le MK.2 de Nathan) : le profil l'y
+  place, et `build.py` refuse un retour ailleurs. Les dossiers sont pleins de la couleur de leur famille.
 - Accueil : les 3 profils (vert = actif, or = conseillé), limiteur, demande d'arrêt, phares, essuie-glace, pénalités,
   réparations, appel de phares, et les dossiers Voiture, Stand, Énergie, Caméra, Poste.
 - Stand : Accueil, gomme de chaque pneu et des 4 pneus (lettre de la gomme dans le rond), réparations, écopes AV et AR,
-  énergie minimum (appui = la mettre au menu), temps d'arrêt estimé, énergie −1 / niveau et tours / +1, page suivante.
-- Stand suite : temps d'arrêt, PIT (demande d'arrêt), pneus neufs restants (rouge sous 4), énergie minimum, aileron AV
-  (gris : LMU ne le propose pas), freins, énergie, calandre, ratio −0,01 / valeur / +0,01, aileron AR en boucle.
-- Énergie : 0, 25, 75, 100 % et MAX (contour blanc sur le niveau du menu), temps d'arrêt, énergie, minimum, pilote,
-  pressions des 4 pneus.
+  énergie minimum (appui = la mettre au menu), temps d'arrêt estimé, énergie −1 / niveau et tours / +1 (appui long : ±10 %), page suivante.
+- Stand suite : retour, PIT (demande d'arrêt), pneus neufs restants (rouge et bord qui clignote sous 4), énergie
+  minimum, aileron AV (gris : LMU ne le propose pas), freins, énergie, calandre, temps d'arrêt, ratio −0,01 / valeur /
+  +0,01, aileron AR en boucle.
+- Énergie : retour, 0, 25, 75, 100 % (contour blanc sur le niveau du menu), temps d'arrêt, énergie, minimum, PIT,
+  pilote, pressions des 4 pneus.
 - Électronique : Adhérence (TC, coupure, glisse, ABS), Châssis (ARB, répartition, migration), Moteur (cartographie, recharge), dans l'ordre LMU.
 - Pénalités : type SG/DT/TEMPS, échéance exacte issue du menu STOP/GO si disponible, sinon estimation sur trois tours observés (préfixe ~). Aucune échéance inventée si le plugin démarre avec une pénalité active. Appui = effectuer/reporter le Stop & Go. Les freins restent sur la page Stands. Le décompte natif et la cartographie thermique restent à confirmer en jeu.
 - Phares : ON/OFF ; le mode auto/manuel doit être vérifié en jeu. Essuie-glaces : OFF/AUTO/LENT/RAPIDE.
@@ -42,7 +46,9 @@ Stream Deck d'exemple : https://claude.ai/artifact/HVenvrqK7bwcjsoJ9sDDpv (avant
 
 ## Refaire le profil
 
-`python3 streamdeck/build.py` (avec `cairosvg` et `pillow`) réécrit le profil et `apercu.png`. Les touches sont
+`python3 streamdeck/build.py` (avec `cairosvg`, `pillow` et la police Liberation Sans) réécrit le profil et
+`apercu.png`. L'aperçu écrit le texte en direct à la taille mesurée sur le MK.2 (taille 16 de SimHub = 39 px sur 144,
+Arial gras) et le coupe aux espaces comme SimHub : `build.py` échoue si un texte déborde de sa touche. Les touches sont
 décrites dans `PAGES` de `build.py`.
 
 Format d'une touche : celui des boutons exportés par SimHub (`.shsdb`), gardé dans les réglages de l'action Stream

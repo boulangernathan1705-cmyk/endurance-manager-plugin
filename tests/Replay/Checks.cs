@@ -580,6 +580,10 @@ namespace EnduranceManager.SimHub.Replay
                 EnduranceManager.Commands.PitCommands.NeededEnergy = () => 63.2;
                 commands["Refuel.Needed"].Apply(levels);
                 ok &= levels.Value("VIRTUAL ENERGY:") == "64%";
+                // 63.04 % is published as 63.0: the menu still goes to 64 %.
+                EnduranceManager.Commands.PitCommands.NeededEnergy = () => 63.0;
+                commands["Refuel.Needed"].Apply(levels);
+                ok &= levels.Value("VIRTUAL ENERGY:") == "64%";
                 EnduranceManager.Commands.PitCommands.NeededEnergy = () => 140;
                 commands["Refuel.Needed"].Apply(levels);
                 ok &= levels.Value("VIRTUAL ENERGY:") == "100%";

@@ -271,7 +271,8 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 			if (ve < 0) return "—";
 			double? avg = PluginNumber("EnduranceManagerPlugin.Course.Energie.VE.ConsommationMoyenne5ToursClairs_Pct")
 				?? PluginNumber("EnduranceManagerPlugin.Course.Energie.VE.ConsommationMoyenne5Tours_Pct");
-			string laps = avg == null || avg <= 0 ? "— TOURS" : ((int)Math.Floor(ve / avg.Value)).ToString(CultureInfo.InvariantCulture) + " TOURS";
+			// « T » for tours: « — TOURS » was cut on three lines over the key's tab on Nathan's MK.2 (27/12/2026).
+			string laps = avg == null || avg <= 0 ? "— T" : ((int)Math.Floor(ve / avg.Value)).ToString(CultureInfo.InvariantCulture) + " T";
 			return ve.ToString("0", CultureInfo.InvariantCulture) + " %\n" + laps;
 		});
 		Show("Deck.DriverSolo", () => {

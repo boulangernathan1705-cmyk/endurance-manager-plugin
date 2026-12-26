@@ -1004,7 +1004,10 @@ namespace EnduranceManager.SimHub
                             bool blackBox = Settings.CommandsOn && blackBoxSeen.Now;
                             bool standsShown = blackBox && BlackBoxPages.Page == BlackBoxPages.Stands;
                             bool murLocal = (Settings.Wall && wallSeen.Now) || (BuildEdition.Developer && dashSeen.Now);
-                            bool course = (CourseOn && courseSeen.Now) || blackBox || murLocal;
+                            // The Stream Deck alone (Black box sur boutons on, overlays and wall off) reads the race figures too:
+                            // its energy key (laps) and « Minimum » need them (PR #81).
+                            bool deck = Settings.CommandsOn && courseSeen.Now;
+                            bool course = (CourseOn && courseSeen.Now) || deck || blackBox || murLocal;
                             bool dashFast = BuildEdition.Developer && dashFastSeen.Now;
                             courseWanted = course;
                             if (tick % 10 == 0) linked = Settings.Share && Link != null;

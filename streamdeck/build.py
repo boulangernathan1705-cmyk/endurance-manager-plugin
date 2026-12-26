@@ -231,12 +231,15 @@ def sid(*parts):
     return str(uuid.uuid5(uuid.NAMESPACE_URL, "em-streamdeck-dyn/" + "/".join(parts)))
 
 
-def dynamic(key, off_svg, r="", formula="", on_svg=None, on_when="", size=26, sample="", variants=(), margin=None, ink="#FFFFFFFF"):
+def dynamic(key, off_svg, r="", formula="", on_svg=None, on_when="", size=26, sample="", variants=(), margin=None, ink="#FFFFFFFF", long_r=""):
     """One dynamic button: base image, optional live text at the bottom (NCalc formula), optional second image while
-    on_when is true, press = Control Mapper role r."""
+    on_when is true, press = Control Mapper role r. long_r: a long press runs that role, a short one runs r (Nathan,
+    27/12/2026). A variant (image, condition, True) blinks its red edge while the condition holds."""
     def make(p):
         first = {"actionMode": 0, "labelMode": 3 if formula else 0, "iconMode": 0,
-                 "OnPress": {"ActionMode": 3, "ControlMapperRoleName": r} if r else {}, "OnShortPress": {}, "OnLongPress": {},
+                 "OnPress": {"ActionMode": 3, "ControlMapperRoleName": r} if r and not long_r else {},
+                 "OnShortPress": {"ActionMode": 3, "ControlMapperRoleName": r} if r and long_r else {},
+                 "OnLongPress": {"ActionMode": 3, "ControlMapperRoleName": long_r} if long_r else {},
                  "HasActionOverrides": False, "ButtonRenderer": {"IconStyle": icon_style(off_svg, font_size=size, live=bool(formula), margin=margin, text_color=ink)}, "StaticLabel": "",
                  "Uid": sid(key, "0"), "StateTitle": "Button state", "DisplayStateTitle": "Default state",
                  "IsEnabledExpression": {"Expression": ""}, "IsConditional": False}
@@ -244,9 +247,14 @@ def dynamic(key, off_svg, r="", formula="", on_svg=None, on_when="", size=26, sa
             first["RichLabel"] = [{"Formula": {"Expression": formula}, "Format": 0, "Size": 100.0}]
         states = [first]
         conditional_states = ([(on_svg, on_when)] if on_svg and on_when else []) + list(variants)
-        for index, (variant_svg, variant_when) in enumerate(conditional_states, 1):
+        for index, (variant_svg, variant_when, *blink) in enumerate(conditional_states, 1):
             # SimHub conditional states inherit the default label in mode 2.
             on_style = {"Overrides": ["Image"], "Image": b64svg(variant_svg)}
+            if blink and blink[0]:
+                # An alert (penalty to serve this lap, fewer than 4 new sets): SimHub blinks the key's red edge.
+                on_style = {"Overrides": ["Image", "EnableBlinking", "UseBlinkingBorderColor", "BorderThickness", "BlinkingBorderColor"],
+                            "Image": b64svg(variant_svg), "EnableBlinking": True, "UseBlinkingBorderColor": True, "BorderThickness": 6,
+                            "BlinkingBorderColor": "#FFFF1A1A"}
             active = {"actionMode": 0, "labelMode": 2, "iconMode": 0, "HasActionOverrides": False,
                       "ButtonRenderer": {"IconStyle": on_style},
                       "Uid": sid(key, str(index)), "StateTitle": "Button state", "DisplayStateTitle": "Button state",
@@ -263,7 +271,7 @@ def dynamic(key, off_svg, r="", formula="", on_svg=None, on_when="", size=26, sa
                 # Leave the action icon at its default; artwork belongs exclusively to SimHub.
                 "States": [{k: v for k, v in state(None).items() if k != "Image"}], "LinkedTitle": False,
                 "UUID": "com.wotever.simhubdynamicbutton", "ActionID": sid(key, "action"),
-                "EMPreview": {"off": p.image(off_svg), "size": size, "sample": sample, "formula": formula, "on_when": on_when, "on": p.image(on_svg) if on_svg and on_when else None,
+                "EMPreview": {"off": p.image(off_svg), "size": size, "sample": sample, "formula": formula, "on_when": on_when, "on": p.image(on_svg) if on_svg and on_when else None, "variants": [(p.image(v[0]), v[1]) for v in variants],
                                "margin": margin if margin is not None else (26 if formula else 10), "ink": ink}}
     return make
 
@@ -319,7 +327,7 @@ def step_label(r):
     return name.split()[0]
 
 
-def step_button(r, fam, icon, sub=""):
+def step_button(r, fam, icon, sub="", long_r=""):
     label = step_label(r)
     props = {"TC": "TC", "COUPURE": "CoupureTC", "GLISSE": "GlisseTC", "ABS": "ABS",
              "ARB AV": "AntiroulisAV", "ARB AR": "AntiroulisAR", "RÉPARTITION": "Repartition",
@@ -405,7 +413,7 @@ def penalty_key():
     native, native_text, serve = [ENGINE + "Pit.StopGo." + x for x in ("LapsLeft", "DeckText", "Serve")]
     formula = f"if([{typ}] = 'SG', if(isnull([{native}],-1) >= 0, [{native_text}], [{label}] + if([{serve}] = 1, ' OUI', if([{serve}] = 0, ' NON', ''))), [{label}])"
     urgent = f"if([{typ}] = 'SG' and isnull([{native}],-1) >= 0, [{native}] <= 1, isnull([{estimate}],-1) >= 0 and [{estimate}] <= 1)"
-    return dynamic("penalties", svg_key(None, "Pénalités", "", "w", live=True), r=S + "Stop & Go effectuer ou reporter", formula=formula, size=11, sample="SG\n2 T\nNON", on_svg=svg_key(None, "Pénalités", "", "stand", "warning", live=True), on_when=f"[{pending}] and not ({urgent})", variants=[(svg_key(None, "Pénalités", "", "danger", "danger", live=True), f"[{pending}] and ({urgent})"), (svg_key(None, "Pénalités", "", "w", "active", live=True), f"[{typ}] = 'RAS'")])
+    return dynamic("penalties", svg_key(None, "Pénalités", "", "w", live=True), r=S + "Stop & Go effectuer ou reporter", formula=formula, size=9, sample="SG\n2 T\nNON", on_svg=svg_key(None, "Pénalités", "", "stand", "warning", live=True), on_when=f"[{pending}] and not ({urgent})", variants=[(svg_key(None, "Pénalités", "", "danger", "danger", live=True), f"[{pending}] and ({urgent})", True), (svg_key(None, "Pénalités", "", "w", "active", live=True), f"[{typ}] = 'RAS'")])
 
 
 def tag(text, fam):
@@ -417,21 +425,33 @@ def tag(text, fam):
 TYRE_LETTER = {0: "=", 1: "S", 2: "M", 3: "H", 4: "W"}
 
 
-def tyre_art(pos, letter, kind=""):
-    fill, ink = (FAM["tyre"], "#111111") if kind != "disabled" else ("#3A3F44", "#7C878C")
-    circle = (f'<g transform="translate(30 42)"><rect x="3" y="2" width="30" height="48" rx="12" fill="{ink}"/>'
-              f'<ellipse cx="22" cy="26" rx="5" ry="16" fill="none" stroke="{fill}" stroke-width="3"/>'
-              f'<circle cx="62" cy="26" r="19" fill="none" stroke="{ink}" stroke-width="4"/>'
-              f'<text x="62" y="33" {FONT} font-size="20" fill="{ink}" text-anchor="middle">{letter}</text></g>')
-    return card(txt(72, 30, pos, 16, ink, italic=True) + circle, fill=fill, edge="#3A3320")
+# The game's compound colours (Nathan's capture, also the black box: BlackBoxPages.cs GommeCouleur): soft white, medium
+# yellow, hard red, wet light blue; « = » (keep) grey.
+GOMME = {0: "#9DAEC2", 1: "#FFFFFF", 2: "#FFD400", 3: "#E4002B", 4: "#3EC6E8"}
+
+
+def tyre_art(pos, letter, kind="", code=None):
+    # Nathan, 27/12/2026: dark key, the letter in a circle of the compound's colour, edge of the same colour.
+    if kind == "disabled":
+        ring, letter_ink, edge, title = "#5F6A6E", "#7C878C", "#262F3B", "#7C878C"
+    elif code is None:
+        ring, letter_ink, edge, title = "#E6EBF1", "#E6EBF1", EDGE, "#FFFFFF"
+    else:
+        ring, letter_ink, edge, title = GOMME[code], "#FFFFFF" if code == 3 else "#111111", GOMME[code], "#FFFFFF"
+    filled = code is not None and kind != "disabled"
+    art = (f'<g transform="translate(30 42)"><rect x="3" y="2" width="30" height="48" rx="12" fill="#2B3543"/>'
+           f'<ellipse cx="22" cy="26" rx="5" ry="16" fill="none" stroke="{ring}" stroke-width="3"/>'
+           f'<circle cx="62" cy="26" r="19" fill="{ring if filled else "none"}" stroke="{ring}" stroke-width="4"/>'
+           f'<text x="62" y="33" {FONT} font-size="20" fill="{letter_ink if filled else ring}" text-anchor="middle">{letter}</text></g>')
+    return card(txt(72, 30, pos, 16, title, italic=True) + art, edge=edge, edge_w=3 if code is not None else 2)
 
 
 def tyre_key(wheel, pos, r):
     # Live compound name at the bottom (black on yellow); the letter in the circle follows the menu's compound.
     compound = ENGINE + f"Pit.Tyre.{wheel}.Compound"
     return dynamic("pneu-" + wheel, tyre_art(pos, "?"), r=r, formula=f"isnull([{ENGINE}Pit.Tyre.{wheel}.Name], '—')", size=9,
-                   sample="MEDIUM", margin=12, ink="#FF111111",
-                   variants=[(tyre_art(pos, letter), f"[{compound}] = {code}") for code, letter in TYRE_LETTER.items()]
+                   sample={"FL": "MEDIUM", "FR": "SOFT", "RL": "HARD", "RR": "SOFT"}[wheel], margin=12,
+                   variants=[(tyre_art(pos, letter, code=code), f"[{compound}] = {code}") for code, letter in TYRE_LETTER.items()]
                    + [(tyre_art(pos, "—", "disabled"), f"isnull([{compound}], -1) < 0")])
 
 
@@ -494,7 +514,7 @@ def value_key(key, label, fam, formula, sub, sample, r="", missing="", size=16, 
             return card(tab(label, GREY) + (txt(72, 128, sub.upper(), fit(sub, 120, 13), GREY) if sub else ""), edge="#262F3B")
         c = FAM["danger"] if kind == "low" else color
         return card(tab(label, c) + (txt(72, 128, sub.upper(), fit(sub, 120, 13), sub_color or c) if sub else ""))
-    variants = [(art("low"), low)] if low else []
+    variants = [(art("low"), low, True)] if low else []
     return dynamic(key, art(), r=r, formula=formula, size=size, sample=sample, margin=34 if sub else 22,
                    on_svg=art("disabled") if missing else None, on_when=missing, variants=variants)
 
@@ -517,13 +537,15 @@ def minimum_key():
 
 def energy_value_key():
     # The level chosen in the menu and, under it, the laps it gives (commands engine, Deck.VE.Text: two lines).
-    return value_key("energie-valeur", "Énergie", "energy", f"isnull([{ENGINE}Deck.VE.Text], '—')", "", "100 %\n37 TOURS",
+    return value_key("energie-valeur", "Énergie", "energy", f"isnull([{ENGINE}Deck.VE.Text], '—')", "", "100 %\n37 T",
                      missing=NO_VE, size=11)
 
 
 def energy_step(sign):
+    # Short press ±1 %, long press ±10 % (Nathan, 27/12/2026).
     r = S + ("Énergie suivante" if sign > 0 else "Énergie précédente")
-    return step_button(r, "energy", "up" if sign > 0 else "down", "+1 %" if sign > 0 else "-1 %")
+    return step_button(r, "energy", "up" if sign > 0 else "down", "+1 % · long 10" if sign > 0 else "-1 % · long 10",
+                       long_r=S + ("Énergie +10" if sign > 0 else "Énergie -10"))
 
 
 def level_key(r, value, sub, when):
@@ -579,7 +601,7 @@ PAGES = {
         "2,1": folder("Énergie", "energy", "Énergie", "Niveaux", "energy"),
         "3,1": folder("Caméra", "cam", "Caméra", "", "cam"),
         "4,1": folder("Poste", "seat", "Poste", "", "post"),
-        "0,2": dynamic("phares", svg_key(None, "Phares", "", "car", live=True), r=V + "Phares", formula=f"isnull([{EM}StreamDeck.HeadlightsText], '—')", size=12, sample="OFF/AUTO", on_svg=svg_key(None, "Phares", "", "car", "active", live=True), on_when=f"[{EM}StreamDeck.HeadlightsText] = 'ON'", variants=[(svg_key(None, "Phares", "", "auto", "auto", live=True), f"[{EM}StreamDeck.HeadlightsText] = 'OFF/AUTO'")]),
+        "0,2": dynamic("phares", svg_key(None, "Phares", "", "car", live=True), r=V + "Phares", formula=f"isnull([{EM}StreamDeck.HeadlightsText], '—')", size=10, sample="OFF/AUTO", on_svg=svg_key(None, "Phares", "", "car", "active", live=True), on_when=f"[{EM}StreamDeck.HeadlightsText] = 'ON'", variants=[(svg_key(None, "Phares", "", "auto", "auto", live=True), f"[{EM}StreamDeck.HeadlightsText] = 'OFF/AUTO'")]),
         "1,2": wiper_key(),
         "2,2": penalty_key(),
         "3,2": live(ENGINE + "Pit.Damage.Short", None, "Réparations", "stand", r=S + "Réparations choix suivant en boucle", size=16),
@@ -600,22 +622,23 @@ PAGES = {
         "4,2": next_page("Stand suite"),
     },
     "Stand suite": {
-        "0,0": pit_time_key(), "1,0": pit_request_key(), "2,0": new_tyres_key(), "3,0": minimum_key(), "4,0": front_wing_key(),
+        "0,0": back(), "1,0": pit_request_key(), "2,0": new_tyres_key(), "3,0": minimum_key(), "4,0": front_wing_key(),
         "0,1": brakes_key(), "1,1": energy_step(-1), "2,1": energy_value_key(), "3,1": energy_step(1),
         "4,1": coloured_key("grille", "GRILLE", FAM["grille"], S + "Calandre suivante en boucle", ENGINE + "Deck.GRILLE", "1", icon_svg=GRILLE),
-        "0,2": back(),
+        "0,2": pit_time_key(),
         "1,2": step_button(S + "Ratio précédent", "ratio", "down", "-0.01"), "2,2": ratio_value_key(),
         "3,2": step_button(S + "Ratio suivant", "ratio", "up", "+0.01"),
         "4,2": coloured_key("aileron-ar", "AILERON AR", FAM["wing"], S + "Aileron suivant en boucle", ENGINE + "Deck.RWING", "P1", icon_svg=WING_REAR),
     },
     "Énergie": {
-        "0,0": level_key(S + "Énergie minimum", "0 %", "VIDE (0%)", f"[{VE}] = 0"),
-        "1,0": level_key(S + "Énergie à 25", "25 %", "QUART", f"[{VE}] = 25"),
-        "2,0": level_key(S + "Énergie à 75", "75 %", "3/4", f"[{VE}] = 75"),
-        "3,0": level_key(S + "Énergie à 100", "100 %", "PLEIN", f"[{VE}] = 100"),
-        "4,0": level_key(S + "Énergie maximum", "MAX", "100 %", f"[{VE}] = 100"),
+        # Stream Deck always puts its back key top left (Nathan's MK.2, 27/12/2026); MAX left (it was 100 % twice).
+        "0,0": back(),
+        "1,0": level_key(S + "Énergie minimum", "0 %", "VIDE", f"[{VE}] = 0"),
+        "2,0": level_key(S + "Énergie à 25", "25 %", "QUART", f"[{VE}] = 25"),
+        "3,0": level_key(S + "Énergie à 75", "75 %", "3/4", f"[{VE}] = 75"),
+        "4,0": level_key(S + "Énergie à 100", "100 %", "PLEIN", f"[{VE}] = 100"),
         "0,1": pit_time_key(), "1,1": energy_step(-1), "2,1": energy_value_key(), "3,1": energy_step(1), "4,1": minimum_key(),
-        "0,2": back(), "1,2": driver_key(),
+        "0,2": pit_request_key(), "1,2": driver_key(),
         "2,2": step_button(S + "Pressions 4 roues précédentes", "press", "down", "-1 cran"), "3,2": pressure_value_key(),
         "4,2": step_button(S + "Pressions 4 roues suivantes", "press", "up", "+1 cran"),
     },
@@ -768,6 +791,9 @@ def build():
         assert len(actions) <= 15
         if page_id != pid("Accueil"):
             assert any(a["UUID"] == "com.elgato.streamdeck.profile.backtoparent" for a in actions.values()), manifest["Name"]
+            # Stream Deck puts its own back key top left of a folder page and drops one placed elsewhere (27/12/2026).
+            backs = [pos for pos, a in actions.items() if a["UUID"] == "com.elgato.streamdeck.profile.backtoparent"]
+            assert backs == ["0,0"], (manifest["Name"], "retour ailleurs qu'en haut à gauche", backs)
         for action in actions.values():
             assert action["ActionID"] not in ids
             ids.add(action["ActionID"])
@@ -776,7 +802,7 @@ def build():
             states = action["Settings"]["StreamDeckButtonSetting"]["States"]
             for conditional in states[1:]:
                 assert conditional["labelMode"] == 2 and "RichLabel" not in conditional, action["Name"]
-                assert conditional["ButtonRenderer"]["IconStyle"]["Overrides"] == ["Image"], action["Name"]
+                assert conditional["ButtonRenderer"]["IconStyle"]["Overrides"][0] == "Image", action["Name"]
     manifests[default_page] = {"Controllers": [{"Actions": None, "Type": "Keypad"}], "Icon": "", "Name": ""}
     root = {"Pages": {"Current": pid("Accueil"), "Default": default_page, "Pages": [pid("Accueil")]},
             "Name": "Endurance Manager · Racing", "Version": "3.0", "Device": {"Model": "20GBA9901", "UUID": ""}}
@@ -817,11 +843,19 @@ SAMPLE = {EM + "Profils.1.Titre": "Sec", EM + "Profils.2.Titre": "Inter\nconseil
           ENGINE + "Pit.Tyre.FL.Name": "GARDER", ENGINE + "Pit.Tyre.FR.Name": "GARDER", ENGINE + "Pit.Tyre.RL.Name": "GARDER", ENGINE + "Pit.Tyre.RR.Name": "GARDER",
           ENGINE + "Pit.Tyres.Name": "GARDER", ENGINE + "Deck.RWING": "P10", ENGINE + "Deck.GRILLE": "5", ENGINE + "Deck.FBRAKEDUCT": "Ouvert", ENGINE + "Deck.RBRAKEDUCT": "20 %"}
 ON = {EM + "Profils.1.Actif", GD + "HeadlightsActive"}
+SHOWN = {f"[{ENGINE}Pit.Tyre.{w}.Compound] = {c}" for w, c in (("FL", 2), ("FR", 1), ("RL", 3), ("RR", 1))}
+
+
+TEXT_WIDTH = 128
 
 
 def preview(p, manifests, path):
     from PIL import Image, ImageDraw, ImageFont
-    font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    # Arial's metrics (SimHub's LabelFont): Liberation Sans, shipped with Ubuntu's Chrome on the CI runner.
+    font_path = "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
+    if not os.path.exists(font_path):
+        raise SystemExit("Police Liberation Sans Bold absente (sudo apt-get install fonts-liberation) : l'aperçu mesure les textes avec elle.")
+    overflow = []
     order = list(PAGES)
     tiles = []
     for name in order:
@@ -832,25 +866,42 @@ def preview(p, manifests, path):
             meta = p.preview.get(a["ActionID"], {})
             on = meta.get("on") and meta.get("on_when", "").strip("[]") in ON
             image_name = meta["on"] if on else meta.get("off") or a["States"][0]["Image"]
+            # The tyres as on Nathan's photo (27/12/2026): medium, soft, hard, soft.
+            for variant_image, variant_when in meta.get("variants", []):
+                if variant_when in SHOWN:
+                    image_name = variant_image
             img = Image.open(io.BytesIO(p.images[image_name])).convert("RGB")
             prop = re.sub(r"^isnull\(\[|^format\(\[|^\[|\].*$", "", meta.get("formula") or "")
             title = meta.get("sample") or SAMPLE.get(prop, "")
             if title:
                 d = ImageDraw.Draw(img)
-                lines = title.split("\n")
-                # The physical MK.2 showed roughly twice the requested font size in the 144px design.
-                px = round(meta.get("size", 15) * 1.9)
+                # Measured on Nathan's MK.2 (27/12/2026): SimHub size 16 = 39 px of 144 in Arial bold, and a line wider
+                # than the key is cut at its spaces (« — TOURS » went on two lines over the tab).
+                px = round(meta.get("size", 15) * 39 / 16)
                 font = ImageFont.truetype(font_path, px)
-                # Do not hide clipping in previews by silently shrinking the text.
-                if max(d.textlength(line, font=font) for line in lines) > 124:
-                    print("A vérifier :", name, a["Name"], repr(title), px)
+                lines = []
+                for line in title.split("\n"):
+                    current = ""
+                    for word in line.split(" "):
+                        joined = (current + " " + word).strip()
+                        if current and d.textlength(joined, font=font) > TEXT_WIDTH:
+                            lines.append(current)
+                            current = word
+                        else:
+                            current = joined
+                    lines.append(current)
+                if len(lines) > len(title.split("\n")) or max(d.textlength(line, font=font) for line in lines) > TEXT_WIDTH:
+                    overflow.append(f"{name} · {a['Name']} : {title!r} déborde ({px} px)")
                 # SimHub writes the live text from the bottom, above the margin left for the small word under it.
                 ink = "#" + meta.get("ink", "#FFFFFFFF")[3:]
-                y = 144 - meta.get("margin", 26) - (px + 3) * len(lines)
+                step = round(px * 1.1)
+                y = 144 - meta.get("margin", 26) - step * len(lines)
+                if y < 30:
+                    overflow.append(f"{name} · {a['Name']} : {title!r} monte sur le haut de la touche")
                 for line in lines:
                     w = d.textlength(line, font=font)
                     d.text(((144 - w) / 2, y), line, font=font, fill=ink)
-                    y += px + 3
+                    y += step
             sheet.paste(img, (8 + c * 152, 8 + r * 152))
         tiles.append(sheet)
     w, h = tiles[0].size
@@ -858,6 +909,9 @@ def preview(p, manifests, path):
     for i, t in enumerate(tiles):
         out.paste(t, ((i % 2) * (w + 24), (i // 2) * (h + 24)))
     out.save(path)
+    # The CI fails on a text the real Stream Deck would cut (D5, 27/12/2026).
+    if overflow:
+        raise SystemExit("Texte trop grand pour sa touche :\n" + "\n".join(overflow))
 
 
 if __name__ == "__main__":

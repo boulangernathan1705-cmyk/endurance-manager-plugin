@@ -527,6 +527,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install cairosvg pillow
+      # L'aperçu mesure le texte en direct avec la police d'Arial (Liberation Sans) : il échoue si une touche déborde.
+      - run: test -f /usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf || (sudo apt-get update -q && sudo apt-get install -y -q fonts-liberation)
       - name: Générer le profil et son aperçu
         run: python streamdeck/build.py
       - name: Identité du profil généré

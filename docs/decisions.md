@@ -163,3 +163,12 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
   l'énergie choisie = niveau du menu ÷ moyenne des 5 tours propres, arrondi au tour inférieur.
 - Aileron AR en une touche (boucle). Aileron AV : LMU n'a pas cette ligne dans le menu des stands, touche grise avec un
   tiret. « Pneus neufs » passe au rouge sous 4 jeux.
+
+- Après l'essai sur le MK.2 (27/12/2026, page de choix tour 2, même adresse) : la touche retour reste en haut à gauche
+  de chaque sous-page, car Stream Deck y met la sienne et efface la touche qui s'y trouve (Temps pit passe en bas à
+  gauche de Stand suite ; MAX quitte la page Énergie, il doublait 100 %, et PIT prend la case du bas). Pneus : touche
+  sombre, rond et bord de la couleur de la gomme du jeu. « 37 T » au lieu de « 37 TOURS ». Les tours et « Minimum »
+  marchent avec le Stream Deck seul (Black box sur boutons allumé) ; « Minimum » ajoute un demi-dixième avant
+  d'arrondir, le besoin publié étant arrondi au dixième. Appui long ±10 % sur énergie − et +. Bord rouge qui clignote
+  pour une pénalité à servir et sous 4 jeux neufs. Aperçu calibré sur la photo, il échoue si un texte déborde.
+  Refusés : profil ouvert tout seul au lancement de LMU, préparer tout l'arrêt en une touche.

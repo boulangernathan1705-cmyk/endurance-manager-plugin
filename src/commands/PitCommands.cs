@@ -258,7 +258,9 @@ public static class PitCommands
 			{
 				throw new InvalidOperationException("Énergie pour finir inconnue : il faut un tour propre.");
 			}
-			SetEnergy(m, (decimal)Math.Min(100.0, Math.Ceiling(needed.Value)), roundUp: true);
+			// The plugin publishes the need rounded to 0.1 (Course.cs): 63.04 % reads 63.0. Half a tenth more before rounding
+			// up never aims below the real need (63.0 -> 64 %), at worst 1 % above it.
+			SetEnergy(m, (decimal)Math.Min(100.0, Math.Ceiling(needed.Value + 0.05)), roundUp: true);
 		}));
 		string[][] array3 = new string[4][]
 		{
