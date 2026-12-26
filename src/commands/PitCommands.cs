@@ -237,6 +237,29 @@ public static class PitCommands
 		{
 			CycleRow(m, "R BRAKE DUCT:");
 		}));
+		list.Add(new PitCommand("Wing.Cycle", delegate(PitMenu m)
+		{
+			CycleRow(m, "R WING:");
+		}));
+		// Stream Deck « Énergie » page (Nathan, 26/12/2026): one key per level, as LMU's menu gives it (the level to reach).
+		foreach (int level in new int[3] { 25, 75, 100 })
+		{
+			int target = level;
+			list.Add(new PitCommand("Refuel.Set" + target, delegate(PitMenu m)
+			{
+				SetEnergy(m, target, roundUp: false);
+			}));
+		}
+		// The energy to finish the race (plugin figure), put in the menu, rounded up to the next level LMU offers.
+		list.Add(new PitCommand("Refuel.Needed", delegate(PitMenu m)
+		{
+			double? needed = NeededEnergy?.Invoke();
+			if (needed == null || double.IsNaN(needed.Value) || needed.Value < 0)
+			{
+				throw new InvalidOperationException("Énergie pour finir inconnue : il faut un tour propre.");
+			}
+			SetEnergy(m, (decimal)Math.Min(100.0, Math.Ceiling(needed.Value)), roundUp: true);
+		}));
 		string[][] array3 = new string[4][]
 		{
 			new string[2] { "Wing", "R WING:" },
@@ -367,6 +390,33 @@ public static class PitCommands
 			throw new InvalidOperationException("Choix Stop & Go absent ou ambigu.");
 		}
 		menu.Set("STOP/GO:", array[0]);
+	}
+
+	// Set by the plugin: the energy (%) needed to finish the race, or null when unknown.
+	public static Func<double?> NeededEnergy;
+
+	private static void SetEnergy(PitMenu menu, decimal target, bool roundUp)
+	{
+		if (!menu.Rows.Any((JObject r) => (string?)r["name"] == "VIRTUAL ENERGY:"))
+		{
+			throw new InvalidOperationException("Pas d'énergie virtuelle sur cette voiture.");
+		}
+		JArray choices = (JArray)menu.Find("VIRTUAL ENERGY:")["settings"];
+		int[] available = (from i in Enumerable.Range(0, choices.Count)
+			where PitMenu.IsAvailableChoice(choices[i])
+			select i).ToArray();
+		int[] exact = available.Where((int i) => Number(choices[i]) == target).ToArray();
+		if (exact.Length == 1)
+		{
+			menu.Set("VIRTUAL ENERGY:", exact[0]);
+			return;
+		}
+		int[] above = (roundUp ? available.Where((int i) => Number(choices[i]) >= target).OrderBy((int i) => Number(choices[i])).ToArray() : new int[0]);
+		if (above.Length == 0)
+		{
+			throw new InvalidOperationException("Ce niveau n'est pas proposé par LMU : " + target.ToString(CultureInfo.InvariantCulture) + " %");
+		}
+		menu.Set("VIRTUAL ENERGY:", above[0]);
 	}
 
 	private static void CycleRow(PitMenu menu, string name)

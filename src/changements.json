@@ -1,50 +1,20 @@
 {
-  "version": "0.5.0",
+  "version": "0.5.1",
   "changes": [
     {
       "type": "nouveau",
-      "text": "LMU 1.5 reconnue. Une version du jeu pas encore vérifiée reste lue sur ce PC, mais rien n'est envoyé au site.",
-      "page": "relais"
-    },
-    {
-      "type": "mieux",
-      "text": "Tout s'appelle Endurance Manager : commandes « EM - … », propriétés EnduranceManagerCommandsPlugin, profil Stream Deck Racing.",
-      "page": "bb"
-    },
-    {
-      "type": "mieux",
-      "text": "Repartir de zéro, Restaurer et Nettoyer vérifient d'abord le Control Mapper de SimHub : s'il a changé, rien n'est touché.",
+      "text": "Profil Stream Deck redessiné : onglet de couleur, grosse valeur. Nouvelles pages Stand, Stand suite et Énergie.",
       "page": "bb"
     },
     {
       "type": "nouveau",
-      "text": "Les erreurs sont toujours notées sur ce PC (erreurs.log), même sans Aide au développement, et jointes au diagnostic copié.",
-      "page": "diagnostic"
-    },
-    {
-      "type": "mieux",
-      "text": "Mur pilote plus léger : la piste n'est plus redessinée à chaque image.",
-      "page": "mur"
-    },
-    {
-      "type": "corrige",
-      "text": "Mes affichages ne se vident plus après l'essai d'une autre version.",
-      "page": "mur"
+      "text": "Énergie à 25, 75 ou 100 % en une touche, et « Minimum » met au menu l'énergie pour finir la course.",
+      "page": "bb"
     },
     {
       "type": "nouveau",
-      "text": "Mur pilote : un seul bouton Ouvrir/Fermer dans Control Mapper, indépendant des autres écrans.",
-      "page": "mur"
-    },
-    {
-      "type": "mieux",
-      "text": "Chiffres de course publiés seulement sous les noms Endurance Manager (Course.…) ; plus aucun téléchargement chez Lovely Sim Racing.",
-      "page": "relais"
-    },
-    {
-      "type": "corrige",
-      "text": "Redémarrage de SimHub après une mise à jour : arrêt complet vérifié et journal de chaque étape.",
-      "page": "maj"
+      "text": "Le Stream Deck montre les tours que donne l'énergie choisie, et les pneus neufs restants (rouge sous 4).",
+      "page": "bb"
     }
   ]
 }

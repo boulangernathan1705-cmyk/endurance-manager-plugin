@@ -668,15 +668,17 @@ namespace EnduranceManager.SimHub
         }
 
         // « ∞ Pneus » as in the game when the session does not limit the sets (practice); otherwise the new sets left.
-        string Sets()
+        string Sets() => (LimitedNewSets(view, sample is Sample s ? s.Session : 0) is int k ? k.ToString(Inv) : "∞") + " Pneus";
+
+        // The new sets left, or null when the session does not limit them (shown « ∞ »). Also the Stream Deck's key.
+        public static int? LimitedNewSets(CourseView view, int session)
         {
             object limit = view?.Session != null && view.Session.TryGetValue("TiresAvailable", out var x) ? x : null;
             // The sets count from qualifying on (Nathan): practice is unlimited. rF2's sessions: 1-4 practice, 5-8
             // qualifying, 9 warm-up, 10-13 race.
-            int session = sample is Sample s ? s.Session : 0;
             bool counted = session >= 5 && session != 9;
             bool limited = counted && limit is double l && l > 0 && l < 100;
-            return (limited && view?.NewTyres is int k && k >= 0 ? k.ToString(Inv) : "∞") + " Pneus";
+            return limited && view?.NewTyres is int k && k >= 0 ? k : (int?)null;
         }
 
         // ── For SimHub ──────────────────────────────────────────────────────────────────────────────────────────────

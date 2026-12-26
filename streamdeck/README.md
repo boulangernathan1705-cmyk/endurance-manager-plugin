@@ -1,6 +1,7 @@
 # Profil Stream Deck « Endurance Manager · Racing »
 
-Stream Deck MK.2 (15 touches). Maquette validée par Nathan le 24/11/2026 : https://claude.ai/artifact/Gi7MJDFribekYZYFzec85g
+Stream Deck MK.2 (15 touches). Style et pages Stand, Stand suite, Énergie validés par Nathan le 26/12/2026, d'après un
+Stream Deck d'exemple : https://claude.ai/artifact/HVenvrqK7bwcjsoJ9sDDpv (avant : maquette du 24/11/2026).
 
 ![Aperçu](apercu.png)
 
@@ -14,10 +15,16 @@ Stream Deck MK.2 (15 touches). Maquette validée par Nathan le 24/11/2026 : http
 
 ## Ce qu'il montre
 
-- Accueil : les 3 profils (vert = actif, « conseillé » quand l'humidité de la piste le demande), demande d'arrêt,
-  limiteur, phares, essuie-glace, pénalités, réparations, appel de phares, et les dossiers Voiture, Stand, Pneus, Caméra,
-  Poste.
-- Identité bleu nuit, or EM et le logo Endurance Manager (`em-logo.jpg`, image fournie par Nathan le 26/11/2026).
+- Style : onglet de couleur en haut, valeur blanche au milieu, petit mot de couleur dessous. Les pneus, réparations,
+  écopes, ailerons et calandre sont des touches pleines. Les dossiers sont pleins de la couleur de leur famille.
+- Accueil : les 3 profils (vert = actif, or = conseillé), limiteur, demande d'arrêt, phares, essuie-glace, pénalités,
+  réparations, appel de phares, et les dossiers Voiture, Stand, Énergie, Caméra, Poste.
+- Stand : Accueil, gomme de chaque pneu et des 4 pneus (lettre de la gomme dans le rond), réparations, écopes AV et AR,
+  énergie minimum (appui = la mettre au menu), temps d'arrêt estimé, énergie −1 / niveau et tours / +1, page suivante.
+- Stand suite : temps d'arrêt, PIT (demande d'arrêt), pneus neufs restants (rouge sous 4), énergie minimum, aileron AV
+  (gris : LMU ne le propose pas), freins, énergie, calandre, ratio −0,01 / valeur / +0,01, aileron AR en boucle.
+- Énergie : 0, 25, 75, 100 % et MAX (contour blanc sur le niveau du menu), temps d'arrêt, énergie, minimum, pilote,
+  pressions des 4 pneus.
 - Électronique : Adhérence (TC, coupure, glisse, ABS), Châssis (ARB, répartition, migration), Moteur (cartographie, recharge), dans l'ordre LMU.
 - Pénalités : type SG/DT/TEMPS, échéance exacte issue du menu STOP/GO si disponible, sinon estimation sur trois tours observés (préfixe ~). Aucune échéance inventée si le plugin démarre avec une pénalité active. Appui = effectuer/reporter le Stop & Go. Les freins restent sur la page Stands. Le décompte natif et la cartographie thermique restent à confirmer en jeu.
 - Phares : ON/OFF ; le mode auto/manuel doit être vérifié en jeu. Essuie-glaces : OFF/AUTO/LENT/RAPIDE.

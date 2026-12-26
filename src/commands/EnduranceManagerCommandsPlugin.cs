@@ -98,6 +98,7 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 	public void Init(PluginManager pluginManager)
 	{
 		PluginManager = pluginManager;
+		PitCommands.NeededEnergy = () => PluginNumber("EnduranceManagerPlugin.Course.Strategie.VE.NecessaireArrivee_Pct");
 		Settings = this.ReadCommonSettings("Settings", () => new Settings());
 		if (Settings == null)
 		{
@@ -256,6 +257,22 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 		Show("Deck.Ratio", () => {
 			double ratio = Number("FUEL RATIO:");
 			return ratio < 0 ? "—" : ratio.ToString("0.00", CultureInfo.GetCultureInfo("fr-FR"));
+		});
+		// Stream Deck (Nathan, 26/12/2026): the energy chosen in the menu and the laps it gives, from the plugin's clean-lap
+		// average (5 laps). A dash until there is an average; rounded down.
+		Show("Deck.VE.Laps", () => {
+			double ve = Number("VIRTUAL ENERGY:");
+			double? avg = PluginNumber("EnduranceManagerPlugin.Course.Energie.VE.ConsommationMoyenne5ToursClairs_Pct")
+				?? PluginNumber("EnduranceManagerPlugin.Course.Energie.VE.ConsommationMoyenne5Tours_Pct");
+			return ve < 0 || avg == null || avg <= 0 ? -1 : (int)Math.Floor(ve / avg.Value);
+		});
+		Show("Deck.VE.Text", () => {
+			double ve = Number("VIRTUAL ENERGY:");
+			if (ve < 0) return "—";
+			double? avg = PluginNumber("EnduranceManagerPlugin.Course.Energie.VE.ConsommationMoyenne5ToursClairs_Pct")
+				?? PluginNumber("EnduranceManagerPlugin.Course.Energie.VE.ConsommationMoyenne5Tours_Pct");
+			string laps = avg == null || avg <= 0 ? "— TOURS" : ((int)Math.Floor(ve / avg.Value)).ToString(CultureInfo.InvariantCulture) + " TOURS";
+			return ve.ToString("0", CultureInfo.InvariantCulture) + " %\n" + laps;
 		});
 		Show("Deck.DriverSolo", () => {
 			var menu = Service.State.Menu;
@@ -623,6 +640,23 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 		{
 			return null;
 		}
+	}
+
+	// A number another plugin publishes in SimHub (the main plugin's race figures), or null.
+	private double? PluginNumber(string name)
+	{
+		object value = PluginManager?.GetPropertyValue(name);
+		double d;
+		switch (value)
+		{
+		case double x: d = x; break;
+		case float x: d = x; break;
+		case int x: d = x; break;
+		case long x: d = x; break;
+		case decimal x: d = (double)x; break;
+		default: return null;
+		}
+		return double.IsNaN(d) || double.IsInfinity(d) ? (double?)null : d;
 	}
 
 	internal string ExportStreamDeckProfile()

@@ -43,6 +43,8 @@ namespace EnduranceManager.SimHub
             ["StreamDeck.Penalty.Text"] = "Commandes.StreamDeck.Penalites.ResumeTexte",
             ["StreamDeck.Penalty.Pending"] = "Commandes.StreamDeck.Penalites.EnAttente",
             ["StreamDeck.Penalty.EstimatedLaps"] = "Commandes.StreamDeck.Penalites.ToursEstimesBrut",
+            ["StreamDeck.PneusNeufs"] = "Commandes.StreamDeck.Pneus.NeufsRestantsTexte",
+            ["StreamDeck.PneusNeufsBas"] = "Commandes.StreamDeck.Pneus.NeufsRestantsBas",
             ["Voiture.TourOptimal"] = "Calculs.Chronometrage.TourOptimal_s",
             ["Voiture.TourPrevu"] = "Calculs.Chronometrage.TourPrevu_s",
             ["Voiture.ChocsRelais"] = "Calculs.Incidents.NombreChocsRelais",

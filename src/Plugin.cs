@@ -550,6 +550,9 @@ namespace EnduranceManager.SimHub
             AttachNamedProperty("StreamDeck.Penalty.Text", () => Settings.CommandsOn && GameState == "track" ? penalties.View.Text : "—");
             AttachNamedProperty("StreamDeck.Penalty.Pending", () => Settings.CommandsOn && GameState == "track" && penalties.View.Pending);
             AttachNamedProperty("StreamDeck.Penalty.EstimatedLaps", () => Settings.CommandsOn && GameState == "track" ? penalties.View.EstimatedLaps ?? -1 : -1);
+            // Stream Deck « Pneus neufs » key (Nathan, 26/12/2026): the sets left as the black box shows them, red under 4.
+            AttachNamedProperty("StreamDeck.PneusNeufs", () => { courseSeen.Seen(); return BlackBoxPages.LimitedNewSets(Course.View, latest is Sample s ? s.Session : 0) is int k ? k.ToString(System.Globalization.CultureInfo.InvariantCulture) : "∞"; });
+            AttachNamedProperty("StreamDeck.PneusNeufsBas", () => { courseSeen.Seen(); return BlackBoxPages.LimitedNewSets(Course.View, latest is Sample s ? s.Session : 0) is int k && k < 4; });
             AttachNamedProperty("Voiture.TourOptimal", () => Computed.Optimal);
             AttachNamedProperty("Voiture.TourPrevu", () => Computed.Predicted);
             AttachNamedProperty("Voiture.ChocsRelais", () => Computed.Impacts);

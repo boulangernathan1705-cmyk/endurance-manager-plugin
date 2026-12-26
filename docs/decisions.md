@@ -148,3 +148,18 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - Le site et le plugin : une direction commune, avec la particularité de chacun (site « le stand de nuit », plugin
   « le cockpit »). Écran du plugin compris. Détail et écarts : [direction-artistique.md](direction-artistique.md).
 - Police des dashs Dash Studio : Bahnschrift (livrée avec Windows), pas de police à installer chez les pilotes.
+
+## Stream Deck (26/12/2026)
+
+- Tout le profil prend le style d'un Stream Deck d'exemple reçu par Nathan : onglet de couleur en haut, valeur blanche au
+  milieu, petit mot de couleur dessous ; touches pleines pour les pneus (jaune), réparations (rouge), écopes (orange),
+  ailerons et calandre. Remplace le style bleu nuit et or du 24/11. Page de choix :
+  https://claude.ai/artifact/HVenvrqK7bwcjsoJ9sDDpv
+- Pages Stand, Stand suite et Énergie comme l'exemple ; elles remplacent Stand, Pneus et Aéro. Touche Accueil en haut à
+  gauche de la page Stand, PIT (demande d'arrêt) dans la case vide de la page 2. Pilote et pressions sur la ligne du bas
+  de la page Énergie. L'Accueil ouvre la page Énergie à la place de Pneus.
+- « Minimum » = l'énergie pour finir la course (`Course.Strategie.VE.NecessaireArrivee_Pct`) ; un appui la met au menu,
+  arrondie au-dessus. Niveaux 25, 75, 100 % en une touche ; contour blanc sur le niveau du menu. Tours donnés par
+  l'énergie choisie = niveau du menu ÷ moyenne des 5 tours propres, arrondi au tour inférieur.
+- Aileron AR en une touche (boucle). Aileron AV : LMU n'a pas cette ligne dans le menu des stands, touche grise avec un
+  tiret. « Pneus neufs » passe au rouge sous 4 jeux.

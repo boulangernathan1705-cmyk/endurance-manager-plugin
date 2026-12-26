@@ -152,7 +152,7 @@ namespace EnduranceManager.SimHub.Replay
                 .Concat(Course.Properties.Select(p => p.Name))
                 .Concat(new BlackBoxPages(new BlackBox()).Properties().Select(p => p.name))
                 .Concat(SessionReview.Properties.Select(p => p.Name)).Concat(names.Keys).Concat(names.Values).ToArray();
-            bool ok = names.Count == 150
+            bool ok = names.Count == 152
                 && all.Distinct(StringComparer.OrdinalIgnoreCase).Count() == all.Length
                 && names["Rotary.4.Position"] == "Commandes.Rotaries.Rotary4.Position"
                 && names["Profils.6.Nom"] == "Reglages.Profils.Profil6.Nom"
@@ -566,6 +566,40 @@ namespace EnduranceManager.SimHub.Replay
             ok &= menu.Value("VIRTUAL ENERGY:") == "94%";
             menu.Step("VIRTUAL ENERGY:", -200);
             ok &= menu.Value("VIRTUAL ENERGY:") == "0%";
+            // Page Énergie (26/12/2026): one key per level, « Minimum » rounded up, rear wing in a loop.
+            var levels = before.Copy();
+            commands["Refuel.Set25"].Apply(levels);
+            ok &= levels.Value("VIRTUAL ENERGY:") == "25%";
+            commands["Refuel.Set75"].Apply(levels);
+            ok &= levels.Value("VIRTUAL ENERGY:") == "75%";
+            commands["Refuel.Set100"].Apply(levels);
+            ok &= levels.Value("VIRTUAL ENERGY:") == "100%";
+            var oldNeeded = EnduranceManager.Commands.PitCommands.NeededEnergy;
+            try
+            {
+                EnduranceManager.Commands.PitCommands.NeededEnergy = () => 63.2;
+                commands["Refuel.Needed"].Apply(levels);
+                ok &= levels.Value("VIRTUAL ENERGY:") == "64%";
+                EnduranceManager.Commands.PitCommands.NeededEnergy = () => 140;
+                commands["Refuel.Needed"].Apply(levels);
+                ok &= levels.Value("VIRTUAL ENERGY:") == "100%";
+                EnduranceManager.Commands.PitCommands.NeededEnergy = () => null;
+                bool refused = false;
+                try { commands["Refuel.Needed"].Apply(levels); } catch (InvalidOperationException) { refused = true; }
+                ok &= refused && levels.Value("VIRTUAL ENERGY:") == "100%";
+            }
+            finally { EnduranceManager.Commands.PitCommands.NeededEnergy = oldNeeded; }
+            var wing = new EnduranceManager.Commands.PitMenu(new JArray(new JObject { ["name"] = "R WING:", ["currentSetting"] = 2,
+                ["settings"] = new JArray("P1", "P2", "P3") }).ToString());
+            commands["Wing.Cycle"].Apply(wing);
+            ok &= wing.Value("R WING:") == "P1";
+            commands["Wing.Cycle"].Apply(wing);
+            ok &= wing.Value("R WING:") == "P2";
+            var fuelOnly = new EnduranceManager.Commands.PitMenu(new JArray(new JObject { ["name"] = "FUEL:", ["currentSetting"] = 0,
+                ["settings"] = new JArray("0 L", "10 L") }).ToString());
+            bool noVe = false;
+            try { commands["Refuel.Set25"].Apply(fuelOnly); } catch (InvalidOperationException) { noVe = true; }
+            ok &= noVe;
             var transport = new DeckPitTransport { Menu = before.Copy() };
             using (var service = new EnduranceManager.Commands.PitService(transport))
             {
@@ -577,7 +611,7 @@ namespace EnduranceManager.SimHub.Replay
                     () => ++checks == 1).GetAwaiter().GetResult();
                 ok &= checks == 2 && transport.Writes == 0 && transport.Menu.Value("VIRTUAL ENERGY:") == "100%";
             }
-            Console.WriteLine((ok ? "OK    " : "ÉCHEC ") + "Racing : pilote unique sans perte du menu, pas natifs et annulation avant écriture.");
+            Console.WriteLine((ok ? "OK    " : "ÉCHEC ") + "Racing : pilote unique sans perte du menu, pas natifs, niveaux d'énergie, aileron en boucle et annulation avant écriture.");
             return ok;
         }
 
