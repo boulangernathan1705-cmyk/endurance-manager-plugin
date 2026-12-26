@@ -74,6 +74,14 @@ function Start-SimHub {
     Start-User (Join-Path $simhub 'SimHubWPF.exe')
 }
 
+# A process Windows still lists after it ended (a "zombie": another program keeps a handle on it) holds no file any
+# more: Windows closed them all when it ended, and nothing can stop it again. Never counted as open; one this window
+# cannot read (more rights) is counted as open.
+function Running {
+    param([string[]]$Name, [int[]]$Id)
+    $found = if ($Id) { Get-Process -Id $Id -ErrorAction SilentlyContinue } else { Get-Process -Name $Name -ErrorAction SilentlyContinue }
+    foreach ($p in @($found)) { $ended = $false; try { $ended = $p.HasExited } catch { }; if (-not $ended) { $p } }
+}
 # Every process of one program closed, politely then by force, each step bounded and checked: never a loop without end.
 # Returns 'ok', 'droits' (Windows refuses: the program runs with more rights than this window), 'session' (it runs in
 # another Windows session: not ours to stop), 'revient' (it starts again by itself) or 'bloque'; the detail, with PIDs,
@@ -97,14 +105,17 @@ function Parent-Of($procs) {
 function Wait-Gone($ids, $seconds) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
     while ($clock.Elapsed.TotalSeconds -lt $seconds) {
-        if (@(Get-Process -Id $ids -ErrorAction SilentlyContinue).Count -eq 0) { return $true }
+        if (@(Running -Id $ids).Count -eq 0) { return $true }
         Start-Sleep -Milliseconds 500
     }
-    return @(Get-Process -Id $ids -ErrorAction SilentlyContinue).Count -eq 0
+    return @(Running -Id $ids).Count -eq 0
 }
 function Close-App($name, $label) {
     $script:closeDetail = $null
-    $procs = @(Get-Process -Name $name -ErrorAction SilentlyContinue)
+    $listed = @(Get-Process -Name $name -ErrorAction SilentlyContinue)
+    $procs = @(Running $name)
+    $ended = @($listed | Where-Object { $procs.Id -notcontains $_.Id })
+    if ($ended.Count -gt 0) { Write-Host "$label déjà terminé, encore listé par Windows ($(($ended | ForEach-Object { "PID $($_.Id)" }) -join ', ')) : plus aucun fichier ouvert, ignoré." }
     if ($procs.Count -eq 0) { return 'ok' }
     $me = (Get-Process -Id $PID).SessionId
     Write-Host "Fermeture de $label ($(Describe-Procs $procs))..."
@@ -121,11 +132,11 @@ function Close-App($name, $label) {
             catch {
                 $inner = $_.Exception.InnerException
                 $code = if ($inner -is [ComponentModel.Win32Exception]) { $inner.NativeErrorCode } else { 0 }
-                if (Get-Process -Id $id -ErrorAction SilentlyContinue) { $refused += "PID $id : $($_.Exception.Message)$(if ($code) { " (code Windows $code)" })" }
+                if (Running -Id $id) { $refused += "PID $id : $($_.Exception.Message)$(if ($code) { " (code Windows $code)" })" }
             }
         }
         if (-not (Wait-Gone $ids 10)) {
-            $left = @(Get-Process -Id $ids -ErrorAction SilentlyContinue)
+            $left = @(Running -Id $ids)
             $script:closeDetail = "$label ($(Describe-Procs $left)) ne s'arrête pas" + $(if ($refused) { ' : ' + ($refused -join ' ; ') } else { '' }) + '.'
             if (-not $isAdmin) { return 'droits' }
             return 'bloque'
@@ -133,7 +144,7 @@ function Close-App($name, $label) {
     }
     # A program that starts again by itself (a watchdog, a scheduled task): seen within a few seconds, never fought.
     Start-Sleep -Seconds 4
-    $back = @(Get-Process -Name $name -ErrorAction SilentlyContinue)
+    $back = @(Running $name)
     if ($back.Count -gt 0) { $script:closeDetail = "$label s'est relancé tout seul ($(Describe-Procs $back)$(Parent-Of $back))."; return 'revient' }
     Write-Host "$label fermé."
     return 'ok'
@@ -173,7 +184,7 @@ function Elevate($why) {
     $r = $null
     try { $r = Get-Content -LiteralPath $c.result -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json } catch { }
     if (-not $r) { Done "La fenêtre administrateur s'est fermée sans résultat$(if ($p) { " (code $($p.ExitCode))" }). Ne lance pas SimHub : relance cet installeur, il vérifie et reprend où il en était."; return $true }
-    if ($r.deckPath -and -not (Get-Process StreamDeck -ErrorAction SilentlyContinue)) { Start-User $r.deckPath }
+    if ($r.deckPath -and -not (Running StreamDeck)) { Start-User $r.deckPath }
     if ($r.restartSimHub) { Start-SimHub; if ($site -match '^https://') { Start-Process "$site/simhub.html#installer" } }
     Done $r.text
     return $true
@@ -342,7 +353,7 @@ function Backups { if (Test-Path -LiteralPath $migrationRoot) { @(Get-ChildItem 
 # Only when every file is checked: Stream Deck was closed by this installer, it comes back. Never after codes 3 and 4 or
 # an undo that did not finish.
 function Restart-Deck {
-    if (-not $deckPath -or (Get-Process StreamDeck -ErrorAction SilentlyContinue)) { return }
+    if (-not $deckPath -or (Running StreamDeck)) { return }
     if ($mode -eq 'eleve') { $script:restartDeck = $deckPath } else { Start-User $deckPath }
 }
 # After codes 3 and 4: nothing is started again. The pilot can ask for the files saved before to be put back.
@@ -354,7 +365,7 @@ function Repair($what) {
             Done "Rien n'a été relancé. Relance cet installeur plus tard (il reprend), ou envoie une capture de cette fenêtre au support ; sauvegardes dans $local\EnduranceManager."
             return
         }
-        if (Get-Process SimHubWPF, StreamDeck -ErrorAction SilentlyContinue) { Write-Host "SimHub ou Stream Deck est ouvert : quitte-les d'abord."; continue }
+        if (Running SimHubWPF, StreamDeck) { Write-Host "SimHub ou Stream Deck est ouvert : quitte-les d'abord."; continue }
         if ((Migration (@('recover') + $names)) -eq 0) { Done 'Fichiers remis et vérifiés. Relance cet installeur pour reprendre.'; return }
         Write-Host "La remise n'a pas abouti."
     }
@@ -417,8 +428,8 @@ $rights = [bool]($script:migrationLines | Where-Object { $_ -match 'DROITS=0' })
 if ($rights -or -not (Can-Write $simhub) -or ($quiet -and $env:EM_TEST_ELEVATION -eq '1')) {
     if (Elevate 'Windows demande les droits administrateur pour modifier les fichiers de SimHub.') { return }
 }
-if (($script:migrationLines | Where-Object { $_ -match 'DECK=1' }) -and (Get-Process StreamDeck -ErrorAction SilentlyContinue)) {
-    try { $deckPath = (Get-Process StreamDeck | Select-Object -First 1).Path } catch { }
+if (($script:migrationLines | Where-Object { $_ -match 'DECK=1' }) -and (Running StreamDeck)) {
+    try { $deckPath = (Running StreamDeck | Select-Object -First 1).Path } catch { }
     Write-Host 'Stream Deck doit être fermé (ses pages changent).'
     if (-not (Close-Or-Stop 'StreamDeck' 'Stream Deck')) { return }
 }

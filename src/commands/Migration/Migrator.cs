@@ -912,7 +912,7 @@ public static class Migrator
 	{
 		foreach (string name in deck ? new[] { "SimHubWPF", "StreamDeck" } : new[] { "SimHubWPF" })
 		{
-			var running = Process.GetProcessesByName(name);
+			var running = FileWriter.Running(name);
 			try { if (running.Length > 0) throw new MigrationException((name == "StreamDeck" ? "Stream Deck" : "SimHub") + " est ouvert : le fermer complètement (icône près de l'horloge › Quitter)."); }
 			finally { foreach (var p in running) p.Dispose(); }
 		}

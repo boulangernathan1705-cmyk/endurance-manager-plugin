@@ -494,8 +494,19 @@ jobs:
           Install
           if ((Get-FileHash $mapper).Hash -ne $snap -or $out -notmatch 'rien . changer|rien . migrer|D.j. migr') { throw 'Deuxieme passage : quelque chose a change.' }
           Final-Ok 'Deuxieme passage'
+
+          "== 21. SimHub termine mais encore liste par Windows (un autre programme garde son handle) : ignore, installation"
+          Reset-Old
+          $z = Start-Process (Join-Path $fakes 'SimHubWPF.exe') -ArgumentList '-n', '1', '127.0.0.1' -WindowStyle Hidden -PassThru
+          $null = $z.Handle; $z.WaitForExit()
+          $listed = [bool](Get-Process -Id $z.Id -ErrorAction SilentlyContinue)
+          "Processus termine encore liste par Windows : $listed"
+          try { Install } finally { $z.Dispose() }
+          if ($out -match 'ne s.arr.te pas' -or $out -match 'arr.t forc') { throw 'SimHub termine : pris pour un SimHub ouvert.' }
+          if ($listed -and $out -notmatch 'd.j. termin') { throw 'SimHub termine : non signale.' }
+          Final-Ok 'SimHub termine'
           $env:EM_TEST_PAS_DE_RELANCE = ''
-          'Installeur : échec de copie, installation, reprise, coupures, journal, états non vérifiables, verrou, processus, droits et lecture seule OK'
+          'Installeur : échec de copie, installation, reprise, coupures, journal, états non vérifiables, verrou, processus (dont termines), droits et lecture seule OK'
 
       - name: Préparer le zip
         id: zip

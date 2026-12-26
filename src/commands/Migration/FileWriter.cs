@@ -336,6 +336,23 @@ public static class FileWriter
 		_ => "voir la documentation Windows",
 	};
 
+	// The processes of one program still running. One Windows still lists after it ended (a "zombie": another program
+	// keeps a handle on it) holds no file any more, Windows closed them all: left out. One that cannot be read (more
+	// rights) is kept. The caller disposes them.
+	public static Process[] Running(string name)
+	{
+		var live = new List<Process>();
+		foreach (var p in Process.GetProcessesByName(name))
+		{
+			bool ended = false;
+			try { ended = p.HasExited; }
+			catch (InvalidOperationException) { ended = true; }
+			catch (System.ComponentModel.Win32Exception) { }
+			if (ended) p.Dispose(); else live.Add(p);
+		}
+		return live.ToArray();
+	}
+
 	// SimHub and Stream Deck as Windows sees them now: PID and session of each process.
 	public static string Processes()
 	{
@@ -343,7 +360,7 @@ public static class FileWriter
 		foreach (string name in new[] { "SimHubWPF", "StreamDeck" })
 		{
 			Process[] running;
-			try { running = Process.GetProcessesByName(name); }
+			try { running = Running(name); }
 			catch (Exception e) { parts.Add(name + " : illisible (" + e.Message + ")"); continue; }
 			try { parts.Add(name + " : " + (running.Length == 0 ? "fermé" : string.Join(", ", running.Select(p => "PID " + p.Id + Session(p))))); }
 			finally { foreach (var p in running) p.Dispose(); }
