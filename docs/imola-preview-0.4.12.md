@@ -1,4 +1,6 @@
 # Imola — essai local 0.4.12 DEV
+
+> **Retiré le 08/12/2026** : méthode remplacée par [stands-carte-lmu.md](stands-carte-lmu.md). Document gardé pour l’historique.
 Proposition retenue le 4 décembre 2026, empreinte v2:e3ac0ff866b2c33b31dfe4a1522c057ba7b06f61bee4add63953e2dfe9131689.
 Configuration Autodromo Enzo e Dino Ferrari, longueur 4900.67431640625 m. Séparation candidate 4493.04 m ; transition inPits entrée 4570.84 m ; sortie 220.72 m ; jonction candidate 327.14 m. Concordance 30/30 à l'entrée, 32/32 à la sortie, à ±5 m. Les transitions inPits ne sont pas des limites physiques officiellement vérifiées.
 Le mur DEV reçoit ces quatre repères via /pits, seulement pour cette clé LMU ; réponse preview=true, validated=false. Le catalogue administratif a priorité, reste intact et ne peut déclencher de suppression à cause de cette proposition. Aucun fichier personnel ni trajectoire brute dans le dépôt. La correspondance de la clé et longueur ne constitue pas un contrôle d'empreinte en temps réel : essai temporaire sur la configuration observée uniquement.

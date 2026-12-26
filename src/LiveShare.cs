@@ -206,7 +206,7 @@ namespace EnduranceManager.SimHub
         public JObject Local(byte[] b, Sample s, Recorder recorder, LmuApi api, Computed computed = null, bool read = true)
             => LocalShared(b,s,recorder,api,computed,read,null);
 
-        internal JObject LocalShared(byte[] b, Sample s, Recorder recorder, LmuApi api, Computed computed, bool read, Snapshot shared)
+        internal JObject LocalShared(byte[] b, Sample s, Recorder recorder, LmuApi api, Computed computed, bool read, Snapshot shared, CourseView course = null)
         {
             if (s.Control < 0 || s.Control > 1) return null;
             var snap = shared ?? Build(b, s, recorder, api, computed, false);
@@ -221,9 +221,275 @@ namespace EnduranceManager.SimHub
             all["wallTyreTemps"] = JArray.FromObject(s.Wheels.Select(w => w.Off ? (double?)null : R(BlackBoxPages.TyreTemperature(w.Temp, w.InnerIn, w.InnerMid, w.InnerOut), 1)).ToArray());
             all["wallBrakeTemps"] = JArray.FromObject(s.Wheels.Select(w => R(w.Brake, 1)).ToArray());
             all["me"]["underYellow"] = s.UnderYellow;
+            all["wallCompoundNames"] = JArray.FromObject(s.WheelCompounds ?? api.WheelCompounds(s));
+#if EM_DEV
+            string dashClass = CarCapabilities.DashCategory(s);
+            bool rpmKnown = s.EngineRpmMax >= 1000 && s.EngineRpmMax <= 30000 && s.EngineRpm >= 0 && s.EngineRpm <= s.EngineRpmMax * 1.2;
+            object forecast = null, pitPlan = null;
+            double? pitEntry = null;
+            double? plannedService = null;
+            var energyModel = (JObject)snap.Me["energyModel"];
+            double? safe = (double?)energyModel["safeLaps"];
+            var sectorLive = DashSectors(s, snap, recorder.Current);
+            if (course != null && !course.Empty && course.Track == s.Track && course.Car == s.Car && course.SessionCode == s.Session)
+            {
+                pitEntry = course.PitEntryDist;
+                plannedService = course.NativeEstimateTotal ?? course.EstimateTotal;
+                object W(string k) => course.Weather.TryGetValue("Weather." + k, out var value) ? value : null;
+                var nodes = new[] { "START", "NODE_25", "NODE_50", "NODE_75", "FINISH" };
+                int current = Array.IndexOf(nodes, W("CurrentNodeName") as string);
+                pitPlan = new { fuel = course.MenuFuel, energy = course.MenuVe, ratio = course.MenuRatioNumber, tyres = course.MenuTyreType, repairs = course.MenuRepair, estimate = course.EstimateTotal, repairTime = course.EstimateDamage };
+                forecast = nodes.Select((node, i) => new {
+                    phase = new[] { "DÉBUT", "25%", "50%", "75%", "FIN" }[i],
+                    current = i == current, index = i, seconds = W("TimeUntilSeconds_" + node),
+                    rain = W(node + "_WNV_RAIN_CHANCEStr"), sky = W(node + "_WNV_SKYStr")
+                }).Where(n => current < 0 || n.index >= current).ToArray();
+            }
+            int? pitEndLap = !s.InPits && !s.Garage ? EnergyMath.LastEntry(s.LapsDone + 1, s.LapDist, F64(b, ScoringInfo + 88), pitEntry, safe) : null;
+            bool hasVe = (bool?)energyModel["hasVe"] == true;
+            var pitOptions = !s.InPits && !s.Garage && s.Session>=10 && s.Session<=13
+                ? EnergyMath.PitOptions(s.LapsDone+1,s.LapDist,F64(b,ScoringInfo+88),pitEntry,
+                    (double?)energyModel["raceLapsLeft"],(int?)energyModel["remainingStops"],safe,
+                    s.Fuel,s.FuelCapacity,(double?)energyModel["fuelStrategic"],hasVe,
+                    snap.Me.TryGetValue("ve",out var pitVeKnown)&&pitVeKnown!=null?(double?)s.Energy:null,
+                    (double?)energyModel["veStrategic"]) : new EnergyMath.PitOption[0];
+            var nextStop = Computed.ProjectNextStop(b,s,recorder.Current,plannedService);
+            all["wallDash"] = JObject.FromObject(new {
+                energyModel, pitEndLap, pitOptions, sectorLive, invalid = s.Invalid, motorState = s.MotorState,
+                category = dashClass, rejoinLoss = nextStop.loss, rejoinPlace = nextStop.place, wet = s.WetAverage >= 0 && s.WetAverage <= 1 ? R(s.WetAverage * 100, 1) : null, maxLaps = snap.Top.TryGetValue("maxLaps", out var ml) ? ml : null, rawDelta = R(s.DeltaBest, 3), inPits = s.InPits, garage = s.Garage, pitPlan, tyresRenewed = computed?.TyresRenewed, repairObserved = computed?.RepairObserved, fuelDelivered = computed?.FuelDelivered, veDelivered = snap.Me.TryGetValue("ve", out var energyKnown) && energyKnown != null ? computed?.VeDelivered : null, stintSeconds = computed?.StintSeconds(s.Id), boxElapsed = s.PitStateScoring == 3 && !s.Garage ? computed?.ServiceElapsed : null, rpm = rpmKnown ? R(s.EngineRpm, 0) : null, rpmMax = rpmKnown ? R(s.EngineRpmMax, 0) : null, forecast, water = R(s.Water, 1), oil = R(s.Oil, 1), rain = s.Rain >= 0 && s.Rain <= 1 ? R(s.Rain * 100, 1) : null,
+                timeOfDay = s.TimeOfDay >= 0 && s.TimeOfDay < 86400 ? R(s.TimeOfDay, 0) : null,
+                sessionRemaining = s.SessionLeft >= 0 && s.SessionLeft < 1e6 ? R(s.SessionLeft, 2) : null,
+                lapTime = DashLapTime(s), fuelFill = s.FuelCapacity > 0 ? R(s.Fuel / s.FuelCapacity, 4) : null,
+                pitLimiter = s.PitLimiter, pitState = s.PitStateScoring, map = CarCapabilities.DashMapText(s), hybridMap = CarCapabilities.DashHybridMap(s), migrationText = CarCapabilities.DashMigrationText(s),
+                tcMax = s.TCMax, cutMax = s.TCCutMax, slipMax = s.TCSlipMax, absMax = s.ABSMax, mapMax = s.MotorMapMax, migrationMax = s.MigrationMax,
+                mapLevel = s.MotorMapMax > 0 && s.MotorMap >= 0 && s.MotorMap <= s.MotorMapMax ? (int?)s.MotorMap : null,
+                motorPowerScale = s.MotorState > 0 && s.MotorMapMax == 5 ? (int?)50 : s.MotorState > 0 && s.MotorMapMax == 10 ? (int?)200 : null,
+                motorPower = DashMotorPower(s)
+            });
+#endif
             var levels = localLevels;
             if (levels != null && levels.Track == s.Track && levels.Session == s.Session && DateTime.UtcNow-levels.At <= TimeSpan.FromSeconds(25)) all["wallLevels"] = levels.Rows.DeepClone();
             return all;
+        }
+
+        // Immutable, small local snapshot: no standings, strategy or wheel calculations.
+        // Versioned payload shared by the DEV dash, local wall and (after site compatibility update) team wall.
+        internal static JObject MakeEnergyModel(byte[] b, Sample s, LiveSession session, LmuApi api, bool veKnown)
+        {
+            var laps = session?.Laps;
+            var fuelUses = EnergyMath.Recent(laps, EnergyMath.Fuel);
+            var veUses = EnergyMath.Recent(laps, EnergyMath.Ve);
+            double? fuelUse = EnergyMath.Average(fuelUses), veUse = EnergyMath.Average(veUses);
+            var strategicFuel = EnergyMath.StrategicRecent(laps,EnergyMath.Fuel);
+            var strategicVe = EnergyMath.StrategicRecent(laps,EnergyMath.Ve);
+            double? fuelPlan = EnergyMath.Average(strategicFuel), vePlan = EnergyMath.Average(strategicVe);
+            double? ratio = EnergyMath.Ratio(laps, out int ratioSamples);
+            var nativeForecast = api.ForecastFor(s);
+            double? fuelNow = s.Fuel >= 0 && s.FuelCapacity > 0 && s.Fuel <= s.FuelCapacity ? (double?)s.Fuel : null;
+            var family = CarCapabilities.Classify(s);
+            bool hasVe = veKnown || family == CarCapabilities.Family.Hypercar || family == CarCapabilities.Family.Gt3 || nativeForecast?.Energy > 0;
+            double? veNow = veKnown && s.Energy >= 0 && s.Energy <= 100 ? (double?)s.Energy : null;
+            double? safe = EnergyMath.SafeRange(fuelNow, fuelPlan, hasVe, veNow, vePlan);
+            double? pace = EnergyMath.Pace(laps, false);
+            double? raceLaps = Course.ProjectRaceLaps(b, s, pace);
+            return JObject.FromObject(new {
+                version = 1, fuelAvg = fuelUse, veAvg = veUse, fuelLast = EnergyMath.Latest(fuelUses), veLast = EnergyMath.Latest(veUses),
+                ratio, ratioSamples, hasVe, fuelSamples = fuelUses.Length, veSamples = veUses.Length,
+                fuelStrategic = fuelPlan, veStrategic = vePlan, fuelStrategicSamples = strategicFuel.Length, veStrategicSamples = strategicVe.Length,
+                // Both are estimates until the exact HUD fields are identified. The game's own expectedUsage is the startup fallback.
+                fuelLaps = EnergyMath.Range(fuelNow, fuelUse ?? nativeForecast?.Fuel),
+                veLaps = EnergyMath.Range(veNow, veUse ?? nativeForecast?.Energy),
+                fuelLapsSource = fuelUse.HasValue ? "EM" : nativeForecast?.Fuel > 0 ? "LMU_EXPECTED_USAGE" : null,
+                veLapsSource = veUse.HasValue ? "EM" : nativeForecast?.Energy > 0 ? "LMU_EXPECTED_USAGE" : null,
+                safeLaps = safe, pacePerformance = EnergyMath.Pace(laps, true), paceStrategic = pace,
+                raceLapsLeft = raceLaps, fuelNeeded = EnergyMath.Needed(raceLaps, fuelPlan), veNeeded = hasVe ? EnergyMath.Needed(raceLaps,vePlan) : null,
+                remainingStops = EnergyMath.RequiredStops(raceLaps, fuelNow, s.FuelCapacity, fuelPlan, hasVe, veNow, vePlan)
+            });
+        }
+
+        // Sector times from scoring, against the valid PERSONAL references that existed before this lap.
+        // Leave purple/class-best out until the native sector semantics have been verified.
+        internal static object DashSectors(Sample s, Snapshot snap, LiveSession session)
+        {
+            var laps = session?.Laps ?? new List<LiveLap>();
+            var row = snap.Field.FirstOrDefault(x => Convert.ToInt32(x[0]) == s.Id);
+            var last = laps.LastOrDefault(l => l.N == s.LapsDone && l.S1 > 0 && l.S2 > 0 && l.S3 > 0);
+            double? time = DashLapTime(s);
+            bool showLast = last != null && time >= 0 && time <= 2.5;
+            var current = new double?[3];
+            if (showLast) current = new[] {last.S1,last.S2,last.S3};
+            else if (row != null && row.Length > 18 && (s.Sector == 2 || s.Sector == 0))
+            {
+                double? first = row[17] as double?, second = row[18] as double?;
+                if (first > 0 && first < 3600) current[0] = first;
+                if (s.Sector == 0 && first > 0 && second > first && second < 3600) current[1] = second-first;
+            }
+            int beforeLap = showLast ? s.LapsDone : s.LapsDone+1;
+            var valid = laps.Where(l => l.N < beforeLap && !l.Pit && !l.Invalid).ToList();
+            double? Best(int i)
+            {
+                var values = valid.Select(l => i == 0 ? l.S1 : i == 1 ? l.S2 : l.S3).Where(v => v > 0 && v < 3600).ToArray();
+                return values.Length > 0 ? values.Min() : null;
+            }
+            return Enumerable.Range(0,3).Select(i => new {
+                time = current[i], reference = Best(i), invalid = showLast ? last.Invalid : s.Invalid
+            }).ToArray();
+        }
+
+        // UTC stamp is the read time, ET is the game's own clock. Never interpolate gear or speed.
+        internal static object DashFast(Sample s, byte[] memory = null, CourseView course = null, object shift = null)
+        {
+            bool rpmKnown = s.EngineRpmMax >= 1000 && s.EngineRpmMax <= 30000 && s.EngineRpm >= 0 && s.EngineRpm <= s.EngineRpmMax * 1.2;
+            double? boxGap = memory != null && course != null && !course.Empty && course.Track == s.Track && course.Car == s.Car && course.SessionCode == s.Session && s.InPits && !s.Garage && s.PitStateScoring == 2 ? PitBoxLongitudinal(s.LapDist, s.PitLapDist, F64(memory, ScoringInfo + 88), course.PitEntryDist) : null;
+            return new {
+                boxGap, shift, pitLimiter = s.PitLimiter, inPits = s.InPits, lapTime = DashLapTime(s), at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), et = R(s.ET, 6), track = s.Track, session = s.Session, car = s.Car,
+                speed = s.Speed >= 0 && s.Speed <= 600 ? R(s.Speed, 0) : null,
+                gear = s.Gear >= -1 && s.Gear <= 12 ? (s.Gear < 0 ? "R" : s.Gear == 0 ? "N" : s.Gear.ToString(System.Globalization.CultureInfo.InvariantCulture)) : null,
+                rpm = rpmKnown ? R(s.EngineRpm, 0) : null, rpmMax = rpmKnown ? R(s.EngineRpmMax, 0) : null,
+                delta = !s.InPits && Math.Abs(s.DeltaBest) < 60 ? R(s.DeltaBest, 3) : null,
+                power = DashMotorPower(s), motorState = s.MotorState
+            };
+        }
+
+        internal static double? DashMotorPower(Sample s)
+        {
+            if (s.MotorState < 1 || s.MotorState > 3) return null;
+            // Keep the measured sign until the game's separate state and torque convention are verified on track.
+            return R(s.MotorTorque * s.MotorRpm * Math.PI / 30000, 1);
+        }
+
+        // The lap running now from the telemetry clock (mElapsedTime - mLapStartET), as fast as speed and gear; the
+        // scoring's mTimeIntoLap only when the telemetry gives no lap start.
+        internal static double? DashLapTime(Sample s)
+        {
+            double t = s.ET - s.LapStartET;
+            if (s.LapStartET > 0 && t >= 0 && !double.IsNaN(t) && !double.IsInfinity(t)) return R(t, 3);
+            return s.IntoLap >= 0 ? R(s.IntoLap, 3) : null;
+        }
+
+        // Native scoring coordinates are longitudinal track references, NOT the physical pit-lane path.
+        // Require an official entry reference and plausible positions in the same forward half-lap.
+        internal static double? PitBoxLongitudinal(double position, double box, double length, double? entry)
+        {
+            if (!(length > 100 && length < 100000 && entry >= 0 && entry < length && box > 0 && box < length && position >= 0 && position < length)) return null;
+            double FromEntry(double p) => (p - entry.Value + length) % length;
+            double target = FromEntry(box), current = FromEntry(position);
+            if (!(target > 0 && target < Math.Min(length / 2, 1500) && current < Math.Min(length / 2, 1700))) return null;
+            return R(target - current, 0);
+        }
+
+        // Dash-only catch alerts. Use scoring clock and measured change of signed distance,
+        // never the instantaneous difference in speed in a corner. No additional LMU read.
+        internal sealed class DashTrafficTracker
+        {
+            internal sealed class Alert
+            {
+                public int id;
+                public string badge, color, name;
+                public double seconds, metres;
+            }
+            internal sealed class Frame
+            {
+                public long at;
+                public string track, car;
+                public int session;
+                public Alert[] front, rear;
+            }
+            sealed class History
+            {
+                public double time, gap;
+                public string cls;
+            }
+            readonly Dictionary<int, Queue<History>> histories = new Dictionary<int, Queue<History>>();
+            readonly Dictionary<int, (double et, double gap, Alert alert)> lastGood = new Dictionary<int, (double, double, Alert)>();
+            string key;
+            double lastEt = -1;
+            Frame last;
+            public void Clear() { histories.Clear(); lastGood.Clear(); key = null; lastEt = -1; last = null; }
+            static bool Finite(double x) => !double.IsNaN(x) && !double.IsInfinity(x);
+            internal static double SignedGap(double own, double other, double length)
+            {
+                double d = (other - own) % length;
+                if (d > length / 2) d -= length;
+                if (d < -length / 2) d += length;
+                return d;
+            }
+            internal static double? Catch(double previous, double current, double elapsed)
+            {
+                if (!Finite(previous) || !Finite(current) || elapsed < 1.2 || elapsed > 4 || Math.Sign(previous) != Math.Sign(current)
+                    || Math.Abs(current) < 3 || Math.Abs(current) > 780) return null;
+                double closing = (Math.Abs(previous) - Math.Abs(current)) / elapsed;
+                if (closing < 2 || closing > 65) return null;
+                double eta = Math.Abs(current) / closing;
+                return eta <= 12 ? Math.Round(eta, 1) : (double?)null;
+            }
+            public Frame Update(byte[] b, Sample s)
+            {
+                if (s.InPits || s.Garage || s.PitStateScoring >= 2 || s.UnderYellow == 1) { Clear(); return null; }
+                double length = F64(b, ScoringInfo + 88), et = F64(b, ScoringInfo + 68);
+                string nowKey = s.Track + "|" + s.Session + "|" + s.Id + "|" + s.Car;
+                if (!Finite(et) || !Finite(length) || length < 100 || !Finite(s.Speed) || s.Speed < 50) { Clear(); return null; }
+                if (nowKey != key || et < lastEt || et - lastEt > 1.5) { Clear(); key = nowKey; }
+                if (et == lastEt) return last;
+                lastEt = et;
+                int count = Math.Max(0, Math.Min(I32(b, ScoringInfo + 104), MaxVehicles));
+                int mine = -1;
+                for (int i = 0; i < count; i++) if (I32(b, VehScoring + i * VehSize) == s.Id) { mine = VehScoring + i * VehSize; break; }
+                if (mine < 0) { Clear(); return null; }
+                double own = F64(b, mine + 104);
+                // Another category: another known family, or an unknown class with another name (LMU 1.5 Innovative, a
+                // future class). A car whose class is not read is never an alert.
+                if (!Finite(own) || string.IsNullOrWhiteSpace(s.Class)) { Clear(); return null; }
+                var present = new HashSet<int>();
+                var front = new List<Alert>(); var rear = new List<Alert>();
+                for (int i = 0; i < count; i++)
+                {
+                    int p = VehScoring + i * VehSize, id = I32(b, p);
+                    if (id == s.Id || b[p + 198] != 0 || b[p + 507] != 0 || b[p + 457] >= 2 || (sbyte)b[p + 103] != 0) continue;
+                    string cls = Text(b, p + 200, 32);
+                    if (string.IsNullOrWhiteSpace(cls) || CarCapabilities.SameCategory(cls, s.Class)) continue;
+                    double pos = F64(b, p + 104);
+                    if (!Finite(pos)) continue;
+                    double gap = SignedGap(own, pos, length);
+                    if (Math.Abs(gap) > 900 || Math.Abs(gap) < 3) continue;
+                    // Discard any stopped or extremely slow car: this is a closing-traffic alert, not a yellow flag.
+                    double vx = F64(b, p + 288), vy = F64(b, p + 296), vz = F64(b, p + 304);
+                    double speed = Math.Sqrt(vx * vx + vy * vy + vz * vz) * 3.6;
+                    if (!Finite(speed) || speed < 50 || speed > 600) continue;
+                    present.Add(id);
+                    if (!histories.TryGetValue(id, out var q)) histories[id] = q = new Queue<History>();
+                    if (q.Count > 0 && (q.Peek().cls != cls || Math.Sign(q.Peek().gap) != Math.Sign(gap))) { q.Clear(); lastGood.Remove(id); }
+                    q.Enqueue(new History { time = et, gap = gap, cls = cls });
+                    while (q.Count > 1 && et - q.Peek().time > 3) q.Dequeue();
+                    var old = q.Peek(); var eta = Catch(old.gap, gap, et - old.time);
+                    // Both halves of the observation must be closing: reject transient braking/oscillation.
+                    bool stable = false;
+                    if (eta.HasValue && q.Count >= 4)
+                    {
+                        var mid = q.ElementAt(q.Count / 2);
+                        stable = Math.Abs(old.gap) > Math.Abs(mid.gap) && Math.Abs(mid.gap) > Math.Abs(gap);
+                    }
+                    Alert alert;
+                    if (stable)
+                    {
+                        var (badge, color) = BlackBoxPages.Badge(cls);
+                        alert = new Alert { id = id, badge = badge, color = color, name = BlackBoxPages.Short(Text(b, p + 4, 32)), seconds = eta.Value, metres = Math.Round(Math.Abs(gap)) };
+                        lastGood[id] = (et, gap, alert);
+                    }
+                    else if (lastGood.TryGetValue(id, out var previous) && et-previous.et <= .5 && Math.Sign(previous.gap)==Math.Sign(gap)
+                        && Math.Abs(gap) <= Math.Abs(previous.gap)+5)
+                    {
+                        // Brief anti-flicker hold only for a still-present car, not a passed/stopped/in-pit rival.
+                        alert = new Alert { id=id, badge=previous.alert.badge, color=previous.alert.color, name=previous.alert.name,
+                            seconds=Math.Round(Math.Max(.1,previous.alert.seconds-(et-previous.et)),1), metres=Math.Round(Math.Abs(gap)) };
+                    }
+                    else { lastGood.Remove(id); continue; }
+                    (gap > 0 ? front : rear).Add(alert);
+                }
+                foreach (int id in histories.Keys.Where(id => !present.Contains(id)).ToArray()) { histories.Remove(id); lastGood.Remove(id); }
+                return last = new Frame { at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), track = s.Track, session = s.Session, car = s.Car,
+                    front = front.OrderBy(a => a.seconds).Take(2).ToArray(), rear = rear.OrderBy(a => a.seconds).Take(2).ToArray() };
+            }
         }
 
         // Lightweight local traffic only; no room calculations, no network sharing.
@@ -236,10 +502,30 @@ namespace EnduranceManager.SimHub
             internal double? Entry, Own;
             internal List<object[]> Cars;
             internal object Pit;
-            public void Clear(){Cars=null;Pit=null;Own=null;}
+#if EM_DEV
+            internal PitSpatialRoute Spatial;
+            internal PitSpatialRoute.Geometry SpatialGeometry;
+            internal double? DisplayOwn;
+#endif
+            public void Clear(){Cars=null;Pit=null;Own=null;
+#if EM_DEV
+                Spatial?.ResetPassages();SpatialGeometry=null;DisplayOwn=null;
+#endif
+            }
         }
 
-        public static object LocalTraffic(byte[] b, Sample s, double? pitEntry = null, BlackBoxRow[] relative = null, TrafficFieldCache cache = null)
+        public static bool NeedsPitCollection(byte[] b, Sample s, TrafficFieldCache cache)
+        {
+#if EM_DEV
+            double length = F64(b, ScoringInfo + 88);
+            return length > 100 && !double.IsInfinity(length) && PitCatalog.Get(s.Track, length) == null
+                && (cache.Spatial == null || !cache.Spatial.Matches(s.Track, length, s.Session) || !cache.Spatial.CollectionFinished);
+#else
+            return false;
+#endif
+        }
+
+        public static object LocalTraffic(byte[] b, Sample s, double? pitEntry = null, BlackBoxRow[] relative = null, TrafficFieldCache cache = null, bool allowSpatial = true)
         {
             double length = F64(b, ScoringInfo + 88);
             if (!(length > 0) || double.IsInfinity(length)) return null;
@@ -251,7 +537,14 @@ namespace EnduranceManager.SimHub
             double? own = cached?cache.Own:null, farthestBox = null;
             bool entryKnown = pitEntry >= 0 && pitEntry < length;
 #if EM_DEV
-            var entryMap=!cached&&PitPreview.Matches(s.Track,length)&&PitCatalog.Get(s.Track,length)==null?PitEntrySpatial.GetOrLoad():null;
+            // A published layout always wins. Never reopen collection for a validated geometry.
+            bool experimental=allowSpatial&&cache!=null&&PitCatalog.Get(s.Track,length)==null;
+            if(!experimental&&cache!=null&&cache.Spatial!=null){cache.Spatial.ResetPassages();cache.Spatial=null;cache.SpatialGeometry=null;cache.DisplayOwn=null;cached=false;cars=new List<object[]>(count);own=null;}
+            if(experimental&&(!cached&&(cache.Spatial==null||!cache.Spatial.Matches(s.Track,length,s.Session)||et<cache.Et)))
+                cache.Spatial=new PitSpatialRoute(s.Track,length,s.Session);
+            var route=experimental&&!cached?cache.Spatial.GetOrLoad():null;
+            var seen=route!=null?new HashSet<int>():null;
+            double? displayOwn=experimental&&cached?cache.DisplayOwn:null;
 #endif
             if(!cached)for (int i = 0; i < count; i++)
             {
@@ -266,29 +559,40 @@ namespace EnduranceManager.SimHub
                 double vx = F64(b, at + 288), vy = F64(b, at + 296), vz = F64(b, at + 304), v = Math.Sqrt(vx * vx + vy * vy + vz * vz) * 3.6;
                 int id = I32(b, at);
 #if EM_DEV
-                bool spatialEntry=false;
-                if(entryMap!=null && b[at+457]!=4 && d>=PitPreview.Separation-150 && d<=PitPreview.Entry+45)
+                double display=d;
+                bool spatialRoute=false;
+                if(route!=null && (sbyte)b[at+197]>=0 && (sbyte)b[at+197]<=2)
                 {
-                    if(entryMap.TryProject(F64(b,at+264),F64(b,at+272),F64(b,at+280),d,out double corrected))
-                    { d=corrected; spatialEntry=true; }
+                    // Map of LMU (PitMap.cs): every car seen places the map on the lap and shows the limiter lines;
+                    // a car on the pit line is drawn from its real place on it.
+                    double x=F64(b,at+264),y=F64(b,at+272),z=F64(b,at+280);bool inPits=b[at+198]!=0;
+                    seen.Add(id);spatialRoute=route.Observe(id,et,d,x,y,z,inPits,b[at+457],out display);
                 }
 #endif
                 if (id == s.Id) own = d;
+#if EM_DEV
+                if(id==s.Id&&spatialRoute)displayOwn=display;
+#endif
                 // mPitState (+457), already used in Field(): 0 none, 1 asked, 2 entering, 3 stopped, 4 leaving.
                 // Append it to the local wall only; the existing six fields retain their indices.
 #if EM_DEV
-                if(spatialEntry) cars.Add(new object[] { id, R(d, 1), b[at + 198] != 0, b[at + 505] == 1, (sbyte)b[at + 102], double.IsNaN(v) || double.IsInfinity(v) ? (double?)null : R(v, 1), b[at + 457], true });
+                if(spatialRoute) cars.Add(new object[] { id, R(d, 1), b[at + 198] != 0, b[at + 505] == 1, (sbyte)b[at + 102], double.IsNaN(v) || double.IsInfinity(v) ? (double?)null : R(v, 1), b[at + 457], false, R(display,1), true });
                 else
 #endif
                 cars.Add(new object[] { id, R(d, 1), b[at + 198] != 0, b[at + 505] == 1, (sbyte)b[at + 102], double.IsNaN(v) || double.IsInfinity(v) ? (double?)null : R(v, 1), b[at + 457] });
             }
+ #if EM_DEV
+            if(route!=null)route.Retain(seen);
+            var spatialGeometry=experimental?(cached?cache.SpatialGeometry:route?.DisplayResult):null;
+            if(!cached&&cache!=null){cache.SpatialGeometry=spatialGeometry;cache.DisplayOwn=displayOwn;}
+#endif
             // Positions come from the scoring block (5 Hz): they carry its clock mCurrentET, never the 100 Hz telemetry
             // clock, so a frame whose positions did not move keeps the same time and the page skips it.
             object pit = cached?cache.Pit:entryKnown ? new { entry = R(pitEntry.Value, 1), boxes = farthestBox.HasValue ? R(farthestBox.Value, 1) : (double?)null } : null;
             if(!cached && cache!=null){cache.Track=s.Track;cache.Session=s.Session;cache.Player=s.Id;cache.Length=length;cache.Et=et;cache.Entry=pitEntry;cache.Own=own;cache.Cars=cars;cache.Pit=pit;}
             return new { track = s.Track, session = s.Session, et = R(et, 3), length, me = s.Id, dist = R(own ?? s.LapDist, 1), pit,
 #if EM_DEV
-                entrySpatial = PitPreview.Matches(s.Track,length)&&PitCatalog.Get(s.Track,length)==null?PitEntrySpatial.Status:null,
+                spatialPit=spatialGeometry, spatialStatus=experimental?cache.Spatial?.Status:null, spatialWhy=experimental?cache.Spatial?.Refusal:null, displayDist=displayOwn.HasValue?R(displayOwn.Value,1):(double?)null,
 #endif
                 yellow = s.UnderYellow == 1, sectors = s.SectorFlags, cars, relative, inputs = new[] { R(s.Throttle * 100, 1), R(s.BrakePedal * 100, 1), R(s.Steer * 100, 1), R(s.Speed, 1) } };
         }
@@ -322,7 +626,7 @@ namespace EnduranceManager.SimHub
             {
                 int at = VehScoring + i * VehSize, id = I32(b, at);
                 string vehicle = Text(b, at + 36, 64), driver = Text(b, at + 4, 32);
-                string compound = null, wheels = null;
+                string compound = null, wheels = null, model = null;
                 double? damage = null;
                 if (telemetry.TryGetValue(id, out int t))
                 {
@@ -333,6 +637,10 @@ namespace EnduranceManager.SimHub
                     int dents = 0;
                     for (int d = 0; d < 8; d++) dents += b[t + 544 + d];
                     damage = R(dents / 16.0 * 100, 0);
+                    // The car's model as LMU names it (« Oreca 07 »), same place as our own car's (Live.cs), for its logo.
+                    // The entry name above is often the team's: a logo is never taken from it.
+                    string named = Text(b, t + 796, 30);
+                    model = named == "" ? null : named;
                 }
                 field.Add(new object[]
                 {
@@ -350,7 +658,9 @@ namespace EnduranceManager.SimHub
                     // Computed.cs: laps since the car left the pits, its last lane and box times (s).
                     computed?.OutLaps(id, I16(b, at + 100)), computed?.Pit(id)?.Lane, computed?.Pit(id)?.Box,
                     // Plugin mur: lap of the last stop, and while in the lane, lane and box times so far (s).
-                    computed?.StopLap(id), computed?.LaneNow(id), computed?.BoxNow(id)
+                    computed?.StopLap(id), computed?.LaneNow(id), computed?.BoxNow(id),
+                    // Plugin mur and site: the car's model (FIELD « model » of shared/live.mjs, after the three above).
+                    model
                 });
             }
             // A car without virtual energy (LMP2) shows its fuel instead: energy counts once the game gave some.
@@ -380,6 +690,9 @@ namespace EnduranceManager.SimHub
             };
             var me = new Dictionary<string, object>
             {
+#if EM_DEV
+                ["energyModel"] = MakeEnergyModel(b, s, session, api, hasEnergy),
+#endif
                 ["id"] = s.Id, ["driver"] = s.Driver, ["car"] = s.Car, ["vehicle"] = s.Vehicle, ["cls"] = s.Class,
                 ["compound"] = string.IsNullOrEmpty(s.RearCompound) || s.RearCompound == s.FrontCompound ? s.FrontCompound : s.FrontCompound + " / " + s.RearCompound,
                 ["cur"] = R(s.IntoLap, 2), ["pit"] = s.Garage ? 2 : s.InPits ? 1 : 0, ["ve"] = hasEnergy ? R(s.Energy, 2) : null,
@@ -413,7 +726,7 @@ namespace EnduranceManager.SimHub
                     ["bias"] = s.RearBrakeBias > 0 && s.RearBrakeBias < 1 ? R((1 - s.RearBrakeBias) * 100, 1) : null
                 },
                 ["limits"] = b[ScoringInfo + 352] > 0 ? R((double)s.TrackLimitsSteps / b[ScoringInfo + 352], 2) : null,
-                ["battery"] = Telemetry.BatteryPercent(s), ["regen"] = R(s.Regen, 1), ["delta"] = R(s.DeltaBest, 2),
+                ["battery"] = Telemetry.BatteryPercent(s), ["regen"] = GameApi.RegenKw(s.RegenSettingLevel, s.MotorMapMax), ["regenSource"] = s.RegenSettingLevel.HasValue ? "estimated" : null, ["delta"] = R(s.DeltaBest, 2),
                 ["water"] = R(s.Water, 1), ["oil"] = R(s.Oil, 1),
                 // Plugin 2.5: the aids at work, limiters, wipers, lift and coast, the hybrid motor, the game's gaps to the
                 // cars ahead and behind (s), the last impact, the flag shown to us.

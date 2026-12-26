@@ -46,6 +46,38 @@ namespace EnduranceManager.SimHub
                 return new {status,revision=a?.manifest?.revision,count=PitCatalog.LayoutKeys().Length,complete=PitCatalog.Complete,pending=d!=null&&d.manifest.revision!=a?.manifest?.revision};
             }
         }
+#if EM_DEV
+        internal static long Publish(LinkCode link, JObject geometry)
+        {
+            if(link==null||!LinkCode.TrustedOrigin(link.Origin))throw new InvalidOperationException("Relie le plugin à ton compte administrateur sur le site.");
+            using(var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(8)))
+            using(var client=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false}){Timeout=TimeSpan.FromSeconds(8)})
+            using(var request=new HttpRequestMessage(HttpMethod.Post,link.Origin+"/api/combos/plugin/pit-catalogue"))
+            {
+                request.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",link.Token);
+                request.Content=new StringContent(geometry.ToString(Formatting.None),Encoding.UTF8,"application/json");
+                using(var response=client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,timeout.Token).GetAwaiter().GetResult())
+                {
+                    if(response.Content.Headers.ContentLength>MaxManifest)throw new IOException("Réponse du site trop volumineuse.");
+                    using(var input=response.Content.ReadAsStreamAsync().GetAwaiter().GetResult())
+                    using(var output=new MemoryStream())
+                    {
+                        byte[] buffer=new byte[2048];int n;
+                        while((n=input.ReadAsync(buffer,0,buffer.Length,timeout.Token).GetAwaiter().GetResult())>0)
+                        {if(output.Length+n>MaxManifest)throw new IOException("Réponse du site trop volumineuse.");output.Write(buffer,0,n);}
+                        JObject answer;
+                        try{answer=JObject.Parse(new UTF8Encoding(false,true).GetString(output.ToArray()));}
+                        catch{throw new IOException("Le site ne confirme pas la publication.");}
+                        if(!response.IsSuccessStatusCode)
+                            throw new InvalidOperationException((int)response.StatusCode==403?"Publication réservée aux administrateurs de la plateforme.":(int)response.StatusCode==409?"Configuration déjà publiée avec une autre géométrie.":"Publication refusée par le site (HTTP "+(int)response.StatusCode+").");
+                        if(answer["published"]?.Type!=JTokenType.Boolean||!(bool)answer["published"]||answer["revision"]?.Type!=JTokenType.Integer||(long)answer["revision"]<1)
+                            throw new IOException("Le site ne confirme pas la publication.");
+                        return (long)answer["revision"];
+                    }
+                }
+            }
+        }
+#endif
         static bool ValidManifest(Manifest m)=>m!=null&&m.format==1&&m.revision>=1&&m.count>=0&&m.count<=1000&&(!m.allKnownValidated||m.count>0)&&m.size>0&&m.size<=MaxBody&&m.sha256!=null&&Regex.IsMatch(m.sha256,"^[0-9a-f]{64}$");
         static Manifest ParseManifest(byte[] bytes)
         {

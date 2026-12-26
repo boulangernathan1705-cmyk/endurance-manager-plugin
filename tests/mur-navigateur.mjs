@@ -7,12 +7,12 @@ const root = new URL('../src/mur/', import.meta.url);
 const photos = process.argv.includes('--photos') ? process.argv[process.argv.indexOf('--photos')+1] : null;
 const make = (session=10, cls='Hypercar', ve=true) => ({ setup:'Spa_Endurance_V3', vue:{
   Live:true, SessionCode:session, Session:session===10?'Course':session===5?'Qualifications':'Essais', Track:'Spa-Francorchamps', Class:cls, Model:'Toyota GR010 Hybrid', Driver:'Pilote test', TimeLeft:'01:42:18', CurrentLap:18, Place:'P4', TrackTemp:'28°', AirTemp:'21°',
-  FullStanding:Array.from({length:24},(_,i)=>({Id:String(i),Visible:true,Us:i===3,Pos:'P'+(i+1),OverallPos:'P'+(i+1),Name:'Pilote '+i,Car:'Toyota GR010 Hybrid',Num:'#'+(i+7),ClassName:cls,ClassColor:'#FFE4002B',Leader:i?'+'+i+'.2':'Leader',OverallGap:i?'+'+i+'.2':'Leader',SelfGap:i===3?'—':String(i-3),BestSeconds:124+i*.1,BestLap:'2:04.123',Last:'2:04.456',Avg5:'2:04.500',S1:'34.123',S2:'53.101',S3:'36.163',Completed:18,Stint:'12',StopCount:'1',Tank:'45 %',TankValue:45,TankKind:ve?'VE':'FUEL',Compounds:['M','M','H','H'],Limits:i===3?1:null,PitLap:i===1?10:null,PitBox:i===1?41.2:null,PitLane:i===1?65.8:null,Penalty:i===2?'DT':null})),
+  FullStanding:Array.from({length:24},(_,i)=>({Id:String(i),Visible:true,Us:i===3,Pos:'P'+(i+1),OverallPos:'P'+(i+1),Name:'Pilote '+i,Car:'Toyota GR010 Hybrid',Model:'Toyota GR010 Hybrid',Num:'#'+(i+7),ClassName:cls,ClassColor:'#FFE4002B',Leader:i?'+'+i+'.2':'Leader',OverallGap:i?'+'+i+'.2':'Leader',SelfGap:i===3?'—':String(i-3),BestSeconds:124+i*.1,BestLap:'2:04.123',Last:'2:04.456',Avg5:'2:04.500',S1:'34.123',S2:'53.101',S3:'36.163',Completed:18,Stint:'12',StopCount:'1',Tank:'45 %',TankValue:45,TankKind:ve?'VE':'FUEL',Compounds:['M','M','H','H'],Limits:i===3?1:null,PitLap:i===1?10:null,PitBox:i===1?41.2:null,PitLane:i===1?65.8:null,Penalty:i===2?'DT':null})),
   WallRelative:Array.from({length:7},(_,i)=>({Pos:String(i+1),Classe:'HY',Couleur:'#FFE4002B',Nom:'Pilote '+i,Moi:i===3,Valeur:i===3?'':String(i-3)})),
   WallSettings:['TC','TC Power cut','TC Slip','Répartition des freins','Migration','Cartographie moteur','Niveau de recharge','ARB avant','ARB arrière'].map((Name,i)=>({Key:String(i),Name,Value:String(i+1)})),
   WallMenu:['VIRTUAL ENERGY','FUEL RATIO','FL TIRE','FR TIRE','RL TIRE','RR TIRE','DAMAGE','R WING','GRILLE','F BRAKE DUCT','R BRAKE DUCT','REPLACE BRAKES','DRIVER'].map(Name=>({Name,Text:Name==='RL TIRE'||Name==='RR TIRE'?'Hard':'Medium'})), WallPitEstimate:41.2,
   Tyres:Array.from({length:4},()=>({LeftValue:87,GameTemp:89.2,GameBrake:480,GameCompound:'M',Wear5:'1.2 %'})), Dents:[0,1,0,0,0,0,0,0],DamageKnown:true,
-  EnergyLabel:ve?'ÉNERGIE VIRTUELLE':'CARBURANT',Energy:ve?'24.8 %':'18.4 L',EnergyLast:ve?'4.12 %':'3.08 L',EnergyAvg5:ve?'4.20 %':'3.12 L',EnergyStint:ve?'4.18 %':'3.10 L',Fuel:'18.4 L',FuelLast:'3.08 L',FuelAvg5:'3.12 L',FuelStint:'3.10 L',FuelCapacity:75,VeNeeded:207,FuelNeeded:153,RemainingStops:2,SafeLaps:5,LapsLeft:'50',LimitThreshold:3,BestLap:'2:04.123',Avg5:'2:04.500',Speed:'246',Gear:'6',Throttle:87,Brake:0,Steer:-12
+  EnergyLabel:ve?'ÉNERGIE VIRTUELLE':'CARBURANT',Energy:ve?'24.8 %':'18.4 L',EnergyLast:ve?'4.12 %':'3.08 L',EnergyAvg5:ve?'4.20 %':'3.12 L',EnergyStint:ve?'4.18 %':'3.10 L',EnergyLapsLeft:ve?'5.9':'5.9',FuelLapsLeft:'5.9',Fuel:'18.4 L',FuelLast:'3.08 L',FuelAvg5:'3.12 L',FuelStint:'3.10 L',FuelCapacity:75,VeNeeded:207,FuelNeeded:153,RemainingStops:2,TargetStops:1,TargetFuel:1.828,TargetVe:2.416,SafeLaps:5,LapsLeft:'50',LimitThreshold:3,BestLap:'2:04.123',Avg5:'2:04.500',Speed:'246',Gear:'6',Throttle:87,Brake:0,Steer:-12
 }});
 let current=make(), traffic=null, et=0;
 const browser=await chromium.launch({headless:true});
@@ -28,9 +28,42 @@ try {
   try{return route.fulfill({body:readFileSync(new URL(file,root)),contentType:file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css':file.endsWith('.woff2')?'font/woff2':'application/octet-stream'});}catch{return route.fulfill({status:404});}
  });
  await page.goto('http://mur.test/');await page.waitForFunction(()=>document.querySelectorAll('#board tr').length===10);await page.evaluate(()=>document.fonts.ready);
+ // Cartes : identité conservée, remontée au-dessus de la voiture dépassée, pas de réanimation sur filtre.
+ const motion=await page.evaluate(d=>{
+  render(d);const before=document.querySelector('#board tr[data-id="3"]');const next=structuredClone(d);
+  const a=next.vue.FullStanding;[a[2],a[3]]=[a[3],a[2]];a[2].Pos=a[2].OverallPos='P3';a[3].Pos=a[3].OverallPos='P4';
+  render(next);const up=document.querySelector('#board tr[data-id="3"]'),down=document.querySelector('#board tr[data-id="2"]');
+  const result=[up===before,up.dataset.move,down.dataset.move,up.style.zIndex,down.style.zIndex,up.getAnimations().length>0];
+  filter='all';render(next);result.push(!up.dataset.move);filter='class';render(d);return result;
+ },current);assert.deepEqual(motion,[true,'up','down','5','1',true,true]);
+ const records=await page.evaluate(d=>{
+  const q=structuredClone(d);q.vue.SessionCode=5;const a=q.vue.FullStanding;
+  a.forEach((r,i)=>{r.BestSeconds=125+i;r.BestLap='2:'+String(5+i).padStart(2,'0')+'.000';r.BestS1=35+i*.1;r.S1=String(r.BestS1);});
+  a[23].BestS1=32;a[23].S1='32.000';a[0].BestSeconds=120;a[0].BestLap='2:00.000';render(q);
+  const best=document.querySelector('#board tr[data-id="0"] .sectorPurple'),me=document.querySelector('#board tr[data-id="3"]');
+  const result=[best?.textContent,me?.querySelectorAll('.sectorGreen').length,document.querySelector('#board tr[data-id="0"] td:nth-child(6)').classList.contains('sectorPurple')];
+  render(d);return result;
+ },current);assert.deepEqual(records,['2:00.000',2,false]);
  const learned=await page.evaluate(()=>{const p={entry:6900,span:300,validated:true,slipIn:230,slipOut:90};return [slipIn(p),slipOut(p),pitOffset(6700,p,7000),pitOffset(250,p,7000)];});assert.deepEqual(learned,[230,90,-200,350]);
  const preview=await page.evaluate(()=>{const p={entry:4570.84,span:550.55431640625,validated:false,preview:true,slipIn:77.8,slipOut:106.42};return [slipIn(p),slipOut(p)];});assert.deepEqual(preview,[77.8,106.42]);
- const spatialPath=await page.evaluate(()=>{const l=4900.67431640625,p={entry:4570.84,span:550.55431640625,validated:false,preview:true,slipIn:77.8,slipOut:106.42},d=4530;const path=(flag,g)=>pitPathAt({samples:[{et:1,d,pit:false,state:0,spatialEntry:flag}]},d,l,g,1).path;return [path(true,p),path(false,p),path(true,{...p,preview:false,validated:true})];});assert.deepEqual(spatialPath,[true,false,false]);
+ const universalSpatial=await page.evaluate(()=>{
+  const l=1000,p={entry:20,span:110,slipIn:35,slipOut:35,spatial:true,preview:true,validated:false};
+  const path=(d,flag,g=p)=>pitPathAt({samples:[{et:1,d,pit:false,state:0,spatialRoute:flag}]},d,l,g,1).path;
+  const samples=[];appendSample(samples,1,160,false,0,false,150,true);
+  return [path(995,true),path(145,true),path(145,false),path(170,true),path(145,true,{...p,spatial:false,preview:false,validated:true}),samples[0].d,samples[0].rawD];
+ });assert.deepEqual(universalSpatial,[true,true,false,false,false,150,160]);
+ const universalPriority=await page.evaluate(()=>{
+  const previousTraffic=traffic,previousLocked=pitLocked;
+  try {
+   const catalog={entry:800,span:100,validated:true,slipIn:20,slipOut:20};
+   const candidate={entry:20,span:110,slipIn:35,slipOut:35,spatial:true,preview:true,validated:false};
+   pitLocked=catalog;traffic={spatialPit:candidate};const dev=pitSpan(1000);
+   traffic={};const fallback=pitSpan(1000);
+   return [dev===candidate,fallback===catalog,catalog.entry,catalog.validated];
+  }finally{traffic=previousTraffic;pitLocked=previousLocked;}
+ });assert.deepEqual(universalPriority,[true,true,800,true]);
+
+
  const sizes=await page.evaluate(()=>{
   const dims=s=>{const e=document.querySelector(s);return [e.offsetWidth,e.offsetHeight]};
   const scroll=document.querySelector('.timing .scroll').getBoundingClientRect();
@@ -44,12 +77,35 @@ try {
    current=make(session,cls,ve);await page.evaluate(d=>render(d),current);
    const v=await page.evaluate(()=>({headers:[...document.querySelectorAll('#thead th')].map(e=>e.textContent),wear:document.querySelectorAll('#tyres .wear').length,energy:document.querySelector('#energy78').textContent,ve:!!document.querySelector('#energy78 .ve'),strategy:document.querySelector('#context').textContent,counts:[...document.querySelectorAll('#board tr')].every(e=>e.cells.length===document.querySelectorAll('#thead th').length)}));
    assert.equal(v.headers.includes('LIMITES'),session===10);if(session===10)assert.equal(v.headers.at(-1),'LIMITES');
-   assert.ok(v.headers.includes(ve?'VE':'CARBURANT'));assert.equal(v.wear>0,session===0);assert.equal(v.ve,ve);assert.equal(v.energy.includes('Moyenne relais'),session!==5);assert.ok(!v.energy.includes('Autonomie'));assert.equal(v.strategy.includes('Marge'),session===10);assert.ok(v.counts);
+   assert.ok(v.headers.includes(ve?'VE':'CARBURANT'));assert.equal(v.wear>0,session===0);assert.equal(v.ve,ve);assert.equal(v.energy.includes('Moyenne relais'),session!==5);assert.ok(v.energy.includes('Autonomie'));assert.equal(v.strategy.includes('Marge'),session===10);assert.ok(v.counts);
  }
- current=make(10);current.vue.FullStanding[0].Pit='AUX STANDS';current.vue.FullStanding[0].PitBoxNow=8.2;current.vue.FullStanding[0].PitElapsed=23.4;current.vue.FullStanding[1].PitLap=12;current.vue.FullStanding[1].PitBox=28.6;current.vue.FullStanding[1].PitLane=65.8;current.vue.FullStanding[1].Penalty='SG';current.vue.FullStanding[0].TankSource='watch/standings LMU';current.vue.SuspensionDamage=[.296,.223,null,.026];current.vue.FullStanding[0].Car='BMW M Team WRT 2026 #15:WEC';current.vue.WallMenu[0].Text='100% 49 laps';await page.evaluate(d=>render(d),current);
+ current=make(10);current.vue.FullStanding[0].Pit='AUX STANDS';current.vue.FullStanding[0].PitBoxNow=8.2;current.vue.FullStanding[0].PitElapsed=23.4;current.vue.FullStanding[1].PitLap=12;current.vue.FullStanding[1].PitBox=28.6;current.vue.FullStanding[1].PitLane=65.8;current.vue.FullStanding[1].Penalty='SG';current.vue.FullStanding[0].TankSource='watch/standings LMU';current.vue.SuspensionDamage=[.296,.223,null,.026];current.vue.FullStanding[0].Car='BMW M Team WRT 2026 #15:WEC';current.vue.FullStanding[0].Model='BMW M Hybrid V8';current.vue.FullStanding[0].Finish=1;current.vue.FullStanding[1].Finish=2;current.vue.FullStanding[2].Car='Proton Competition #9:ELMS';current.vue.FullStanding[2].Model='Oreca 07';current.vue.FullStanding[2].Finish=3;current.vue.FullStanding[4].Car='Proton Competition #99:WEC';current.vue.FullStanding[4].Model='';current.vue.WallMenu[0].Text='100% 49 laps';await page.evaluate(d=>render(d),current);
  const first=page.locator('#board tr').first(),second=page.locator('#board tr').nth(1);
  assert.match(await first.locator('td').nth(2).getAttribute('title'),/BMW M Hybrid V8/);
  assert.ok(!(await first.textContent()).includes('Team WRT'));
+ // Logos (08/12/2026) : la marque vient du modèle seulement. Oreca de Proton = logo Oreca ; sans modèle = rond neutre, jamais Porsche.
+ const rowN=n=>page.locator('#board tr').nth(n);
+ assert.equal(await rowN(2).locator('.carBrand img').getAttribute('alt'),'ORE');
+ assert.equal(await rowN(4).locator('.carBrand img').count(),0);assert.equal(await rowN(4).locator('.carBrand .brandUnknown').count(),1);
+ assert.ok(!(await rowN(4).locator('td').nth(2).getAttribute('title')).includes('Porsche'));
+ // Arrivées : damier pour l'arrivée confirmée (1), jamais pour l'abandon (2) ni la disqualification (3), sans nouvelle colonne.
+ assert.equal(await first.locator('.finishFlag').getAttribute('aria-label'),'Course terminée');
+ assert.equal(await rowN(1).locator('.finishFlag').count(),0);assert.equal(await rowN(2).locator('.finishFlag').count(),0);
+ assert.match(await rowN(2).locator('.carline').textContent(),/Oreca 07/);
+ // En-tête : arrivée de notre voiture, abandon, disqualification, chrono à zéro ; « Détails » ajoute puis retire les colonnes.
+ const headerFor=async patch=>{current=structuredClone(current);Object.assign(current.vue,patch);return page.evaluate(d=>{render(d);return document.querySelector('#remainingBox').textContent;},current);};
+ assert.match(await headerFor({}),/Temps de course restant/);
+ // Nouvelle séance (autre code de course) : aucun damier ne passe d'une séance à l'autre.
+ const fresh=await page.evaluate(()=>last.vue.FullStanding.map(r=>({...r,Finish:0})));
+ assert.match(await headerFor({SessionCode:11,SecondsLeft:-3,FlagOut:false,FullStanding:fresh}),/Temps écoulé.*0:00:00/);await page.waitForFunction(()=>last.vue.SessionCode===11&&document.querySelectorAll('#board .finishFlag').length===0);
+ assert.match(await headerFor({SecondsLeft:-3,FlagOut:true}),/Dernier tour/);
+ assert.match(await headerFor({Finish:2}),/Abandon/);assert.match(await headerFor({Finish:3}),/Disqualifié/);
+ assert.match(await headerFor({Finish:1}),/Course terminée/);
+ assert.match(await headerFor({Finish:0,RaceLapsLeft:12}),/Tours de course restants.*12 T/);
+ const before=await page.locator('#thead th').count();await page.locator('[data-details]').click();
+ assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#thead th')].slice(5,8).map(e=>e.textContent)),['DERNIER','MEILLEUR','MOY 5T']);
+ if(photos){current.vue.Finish=1;await page.waitForFunction(()=>document.querySelector('#remainingBox').textContent.includes('terminée'));await page.screenshot({path:photos+'/mur-v10-arrivees-details.png'});delete current.vue.Finish;await page.waitForFunction(()=>!document.querySelector('#remainingBox').textContent.includes('terminée'));}
+ await page.locator('[data-details]').click();assert.equal(await page.locator('#thead th').count(),before);await headerFor({Finish:0});
  assert.equal(await first.locator('.pilotline').locator(':scope > *').first().getAttribute('class'),'carBrand');
  assert.equal(await first.locator('.carBrand img').getAttribute('alt'),'BMW');
  assert.equal(await first.locator('td').nth(3).textContent(),'—');
@@ -63,10 +119,15 @@ try {
  assert.equal(await page.locator('#board tr').first().locator('.tank').getAttribute('title'),'VE · watch/standings LMU');
  assert.equal(await page.locator('#board tr').first().locator('.compounds4').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
  assert.equal(await page.locator('#pitBox .pitTyreGrid .line').count(),4);
- assert.equal(await page.locator('#pitPanel>.heading').evaluate(e=>getComputedStyle(e).display),'none');
+ assert.equal(await page.locator('#pitPanel>.heading').evaluate(e=>getComputedStyle(e).display),'flex');
+  assert.equal(await page.locator('#pitBox .pitTyreGrid .line span').count(),0);
+  assert.deepEqual(await page.locator('#pitBox .pitTyreGrid .line').evaluateAll(es=>es.map(e=>e.dataset.k)),['FL TIRE','FR TIRE','RL TIRE','RR TIRE']);
  assert.match(await page.locator('#pitBox .line[data-k="EST"]').textContent(),/Durée du pit78.4 s/);
  {const same=structuredClone(current);same.vue.WallMenu.forEach(r=>{if(/ TIRE$/.test(r.Name))r.Text='Medium';});await page.evaluate(d=>render(d),same);assert.equal(await page.locator('#pitBox .pitTyreGrid .line').count(),4);await page.evaluate(d=>render(d),current);}
  assert.equal(await page.locator('#pitBox .pitTyreGrid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
+ // The normal 13-line menu must fit the fixed frame, with its heading and 2x2 tyres intact.
+ assert.deepEqual(await page.locator('#pitBox .pitTyreGrid .line b').allTextContents(),['Medium','Medium','Hard','Hard']);
+ assert.equal(await page.locator('#pitBox .line').count(),current.vue.WallMenu.length+1);
  assert.equal(await page.locator('#pitBox').evaluate(e=>getComputedStyle(e).overflowY),'hidden');
  assert.ok(await page.locator('#pitBox').evaluate(e=>[...e.querySelectorAll('.line')].every(x=>x.getBoundingClientRect().bottom<=e.getBoundingClientRect().bottom+1)));
  assert.equal(await page.locator('.damageCar [data-dent]').count(),8);
@@ -77,8 +138,9 @@ try {
  assert.match(await page.locator('.suspensionMark[data-corner="ARG"] title').textContent(),/indisponible/);
  assert.equal(await page.locator('.damageCar span').count(),0);
  assert.equal(await page.locator('#electronicsBox .line').count(),current.vue.WallSettings.length);assert.ok(await page.locator('#electronicsBox .group').count()>0);assert.equal(await page.locator('#electronicsPanel').evaluate(e=>e.parentElement.className),'right');assert.ok(await page.locator('#pitBox .group').count()>0);
+ await headerFor({SessionCode:10,Finish:0,FlagOut:false,RaceLapsLeft:null});
  traffic={track:'Spa-Francorchamps',session:10,length:7000,me:3,dist:1000,sector:0,sectors:[0,0,0],yellow:false,cars:[[3,1000,0,false,0],[1,1400,0,false,0],[2,900,1,false,0]],inputs:[72,19,-8,220]};
- await page.waitForFunction(()=>document.querySelectorAll('.trafficItem').length===3&&document.querySelector('#inputStats').textContent.includes('72'));
+ await page.waitForFunction(()=>document.querySelectorAll('.trafficItem').length===3&&document.querySelector('#pedals').textContent.includes('72'));
  // Fast relative must update without changing the slower vue snapshot, and survive a slow redraw.
  traffic.relative=current.vue.WallRelative.map(r=>({...r}));
  traffic.relative[2].Valeur='-0.7';

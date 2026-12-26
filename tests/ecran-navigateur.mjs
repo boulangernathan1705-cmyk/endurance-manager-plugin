@@ -67,7 +67,6 @@ const state = (over = {}) => Object.assign({
     mapper: { ready: true, roles: 40, status: null }, output: { usable: true, name: 'vJoy 1', bridge: false }, prepare: { summary: null, busy: false, log: [] } } },
   mur: { running: true, address: 'http://192.168.1.23:8686/?k=AbCdEfGhJk', local: 'http://localhost:8686/', network: 'http://192.168.1.23:8686/?k=AbCdEfGhJk', serving: 1, status: 'Mur prêt.' },
   memo: 'Dernière séance : Le Mans, 18 tours.', equipe: 'Partage actif · dernier envoi à 21:00:01', dev: 'Journal en cours.', recording: false, record: 'Coupé.',
-  pitEnabled:true, pitProgress:{track:'Le Mans',entries:12,exits:9,maps:1,sessions:1,cars:3,humanEntries:2,humanExits:1,families:[{name:'Hypercar',entries:7,exits:6},{name:'LMP2',entries:5,exits:3},{name:'LMP3',entries:0,exits:0},{name:'GT',entries:0,exits:0}],complete:false}, pitRecording:false,
   profiles: { car: 'Porsche 963', track: 'Le Mans', tracks: ['Le Mans'], here: 'Le Mans', other: false, driving: false, active: 'Sec', wet: 0, notes: [],
     applying: null, result: 'partiel', resultMs: 2300, savedAt: '20:59:01', saveError: null, loadNote: null,
     slots: [{ i: 0, name: 'Sec', active: true, drive: [{ k: 'TC', v: '5' }, { k: 'ABS', v: '4' }], pit: [] }, { i: 1, name: 'Inter', active: false, drive: [], pit: [] }, { i: 2, name: 'Pluie', active: false, drive: [], pit: [] }] },
@@ -86,7 +85,7 @@ const server = createServer((req, res) => {
   }
   if (url.pathname === '/action') {
     let body = ''; req.on('data', (c) => { body += c; });
-    req.on('end', () => { const a = JSON.parse(body); actions.push(a); let result={ok:true}; if(a.do==='commandMethod')current.commandMethod=a.method;if(a.do==='zero'){if(a.confirm!==true)result={ok:false};else {current.commandMethod='existing';current.bb.buttons={busy:true,status:'Sauvegarder…',backup:null};delete current.setup.bb;}} if(a.do==='rotaryLearn'){const ticket=current.rotary.capture.ticket+1;current.rotary.capture={ticket,armed:false,property:'InputStatus.JoystickPlugin.GT_Neo_B'+String(ticket).padStart(2,'0')};result.ticket=ticket;} if(a.do==='pitrecord')current.pitEnabled=a.on; if(a.do==='bbCheck')current.bb.page.rows=current.bb.page.rows.map(r=>r.id===a.id?{...r,on:a.on}:r); if(a.do==='setup'&&a.on)current.setup[a.key]={at:'maintenant',stale:false}; if(a.do==='displaySave')current.displays.config=a.config; if(a.do==='displayLaunch')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'&&current.displays.config.some(c=>c.Tool===t.id&&c.Monitor)){t.wanted=true;t.running=true;}}); if(a.do==='displayClose')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'){t.wanted=false;t.running=false;}}); if(a.do==='rotarySave')current.rotary.config=a.config; if(a.do==='rotaryCancel')current.rotary.capture={ticket:current.rotary.capture.ticket,armed:false,property:null}; setTimeout(() => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(result)); }, a.do === 'slow' ? 400 : 150); });
+    req.on('end', () => { const a = JSON.parse(body); actions.push(a); let result={ok:true}; if(a.do==='pitReviewApprove'||a.do==='pitReviewPublish'){const row=current.pitProgress?.layouts?.find(r=>r.fingerprint===a.key);if(!row||!a.origin)result={ok:false};else {row.reviewed=true;row.publications={[a.origin]:{revision:2}};result={ok:true,published:true,origin:a.origin,revision:2};}} if(a.do==='pitReviewAdjust'){const row=current.pitProgress?.layouts?.find(r=>r.fingerprint===a.key);if(!row||row.at!==a.at)result={ok:false,message:'Candidat modifié'};else {row.entryAdjustment=a.entry;row.exitAdjustment=a.exit;row.at=new Date(Date.parse(row.at)+1000).toISOString();row.reviewed=false;result={ok:true,at:row.at,entryAdjustment:row.entryAdjustment,exitAdjustment:row.exitAdjustment};}} if(a.do==='commandMethod')current.commandMethod=a.method;if(a.do==='zero'){if(a.confirm!==true)result={ok:false};else {current.commandMethod='existing';current.bb.buttons={busy:true,status:'Sauvegarder…',backup:null};delete current.setup.bb;}} if(a.do==='rotaryLearn'){const ticket=current.rotary.capture.ticket+1;current.rotary.capture={ticket,armed:false,property:'InputStatus.JoystickPlugin.GT_Neo_B'+String(ticket).padStart(2,'0')};result.ticket=ticket;} if(a.do==='bbCheck')current.bb.page.rows=current.bb.page.rows.map(r=>r.id===a.id?{...r,on:a.on}:r); if(a.do==='setup'&&a.on)current.setup[a.key]={at:'maintenant',stale:false}; if(a.do==='displaySave')current.displays.config=a.config; if(a.do==='displayLaunch')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'&&current.displays.config.some(c=>c.Tool===t.id&&c.Monitor)){t.wanted=true;t.running=true;}}); if(a.do==='displayClose')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'){t.wanted=false;t.running=false;}}); if(a.do==='rotarySave')current.rotary.config=a.config; if(a.do==='rotaryCancel')current.rotary.capture={ticket:current.rotary.capture.ticket,armed:false,property:null}; setTimeout(() => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(result)); }, a.do === 'slow' ? 400 : 150); });
     return;
   }
   const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
@@ -348,7 +347,31 @@ try {
   await page.goto(at('diagnostic'));await page.waitForSelector('#main .page');
   check(await page.locator('[data-go="benchmark"], [data-developer], [data-go="collecte"]').count()===0,'PUBLIC : aucun outil de développement');
   // DEV guided flow is available without the developer switch.
-  current=state({developerBuild:true,perf:null});
+  current=state({developerBuild:true,perf:null,pitEnabled:true,pitProgress:{target:10,layouts:[{track:'Le Mans',length:13626,entries:3,exits:10,exitMeasured:true,rawEntries:3,rawExits:10}]},pitReferences:[]});
+   await page.goto(at('collecte'));await page.waitForSelector('progress');
+   check(await page.locator('progress[aria-label="Entrées"]').getAttribute('value')==='3' && await page.locator('progress[aria-label="Sorties"]').getAttribute('value')==='10','collecte : deux compteurs indépendants');
+   check(queries.some(q=>q.includes('pit=1')),'collecte : état dédié demandé');
+ current.pitProgress.layouts=[{track:'Spa',length:6982,fingerprint:'v2:'+'a'.repeat(64),at:'2026-12-11T11:00:00.123Z',entries:10,exits:10,entryMeasured:true,exitMeasured:true,rawEntries:10,rawExits:10,ready:true,entryAdjustment:0,exitAdjustment:0}];
+ await page.goto(at('collecte'));await page.waitForSelector('[data-pit-review="adjust"]');
+ const minus=page.locator('[data-pit-review="adjust"][data-direction="entry"][data-delta="-1"]');
+ const plusExit=page.locator('[data-pit-review="adjust"][data-direction="exit"][data-delta="1"]');
+ await minus.click();await page.waitForFunction(()=>document.querySelector('[data-pit-review="adjust"][data-direction="entry"][data-delta="-1"]')?.nextElementSibling?.textContent==='-1 m');
+ await minus.click();await page.waitForFunction(()=>document.querySelector('[data-pit-review="adjust"][data-direction="entry"][data-delta="-1"]')?.nextElementSibling?.textContent==='-2 m');
+ await plusExit.click();await page.waitForFunction(()=>document.querySelector('[data-pit-review="adjust"][data-direction="exit"][data-delta="-1"]')?.nextElementSibling?.textContent==='+1 m');
+ check(current.pitProgress.layouts[0].entryAdjustment===-2&&current.pitProgress.layouts[0].exitAdjustment===1,'collecte : clics successifs et deux corrections indépendantes');
+ await page.locator('[data-pit-adjust-input="entry"]').fill('-250');await page.locator('[data-pit-review="setAdjust"][data-direction="entry"]').click();
+ await page.waitForFunction(()=>document.querySelector('[data-pit-review="adjust"][data-direction="entry"][data-delta="-1"]')?.nextElementSibling?.textContent==='-250 m');
+ await minus.click();await page.waitForFunction(()=>document.querySelector('[data-pit-review="adjust"][data-direction="entry"][data-delta="-1"]')?.nextElementSibling?.textContent==='-251 m');
+ await page.locator('[data-pit-adjust-input="exit"]').fill('300');await page.locator('[data-pit-review="setAdjust"][data-direction="exit"]').click();
+ await page.waitForFunction(()=>document.querySelector('[data-pit-review="adjust"][data-direction="exit"][data-delta="-1"]')?.nextElementSibling?.textContent==='+300 m');
+ check(current.pitProgress.layouts[0].entryAdjustment===-251&&current.pitProgress.layouts[0].exitAdjustment===300,'collecte : saisie directe de plusieurs centaines de mètres et pas de plafond fixe');
+ await page.locator('[data-pit-review="resetAdjust"]').click();await page.waitForFunction(()=>document.querySelector('[data-pit-review="adjust"][data-direction="entry"][data-delta="-1"]')?.nextElementSibling?.textContent==='0 m'&&document.querySelector('[data-pit-review="adjust"][data-direction="exit"][data-delta="-1"]')?.nextElementSibling?.textContent==='0 m');
+ check(current.pitProgress.layouts[0].entryAdjustment===0&&current.pitProgress.layouts[0].exitAdjustment===0,'collecte : remise à zéro confirmée');
+ await page.locator('[data-pit-review="open"]').click();
+ await page.locator('[data-pit-review-check="0"]').check();await page.locator('[data-pit-review-check="1"]').check();
+ await page.locator('[data-pit-review="approve"]').click();
+ await page.waitForFunction(()=>document.querySelector('#main').textContent.includes('Publié sur https://endurance-manager.app'));
+ check(actions.some(a=>a.do==='pitReviewApprove'&&a.origin==='https://endurance-manager.app'&&a.checks.every(Boolean)),'collecte : validation et publication explicites sur le site lié');
   await page.goto(at('diagnostic'));await page.waitForSelector('[data-go="benchmark"]');
   await page.click('[data-go="benchmark"]');await page.waitForSelector('[data-benchscenario]');
   await page.selectOption('[data-benchscenario]','D');
@@ -365,23 +388,6 @@ try {
   await page.waitForSelector('[data-benchopen]');actions.length=0;await page.locator('[data-benchopen]').first().click();await page.click('[data-benchall]');await page.waitForTimeout(300);
   check(actions.some(a=>a.do==='perfGuideOpen'&&a.id==='test-D')&&actions.some(a=>a.do==='perfGuideAll'),'test guidé : récupération individuelle et groupée');
   current=state();
-  // Dedicated collection page, including previously validated and same-name layouts.
-  current.developerBuild=true;
-  current.pitReferences=[{id:'lemans.24h',circuit:'Le Mans',layout:'24 Heures',pack:'Jeu de base'},{id:'spa.wec',circuit:'Spa',layout:'WEC',pack:'Jeu de base'},{id:'spa.elms',circuit:'Spa',layout:'ELMS',pack:'Jeu de base'}];
-  current.pitAliases={'Le Mans|13626':'lemans.24h'};
-  current.pitLayouts={active:'Le Mans|13626',targets:{passages:20,family:5,sessions:2,human:1,agreement:95,tolerance:5,diagnostic:50},layouts:[{key:'Le Mans|13626',track:'Le Mans',length:13626,entries:12,exits:9,sessions:1,cars:3,maps:1,families:[{name:'Hypercar',entries:7,exits:6}],humanEntries:2,humanExits:1},{key:'Le Mans|4000',track:'Le Mans',length:4000,entries:20,exits:20,countsReady:true,families:[]},{key:'Spa|7004',track:'Spa',length:7004,validated:true,families:[]}]};
-  await page.goto(at('diagnostic'));await page.waitForSelector('[data-developer]');await page.click('[data-developer]');
-  await page.click('#nav [data-go="collecte"]');await page.waitForSelector('[data-pit-layout]');
-  check(await page.locator('[data-pit-layout]').count()===3&&/Validé/.test(await page.textContent('#main'))&&/À analyser/.test(await page.textContent('#main')),'collecte : toutes les configurations et états');
-  await page.locator('[data-pit-layout]').first().click();check(/Hypercar/.test(await page.textContent('#main'))&&/8 entrées/.test(await page.textContent('#main'))&&/11 sorties/.test(await page.textContent('#main'))&&/7\s*\/\s*5/.test(await page.textContent('#main')),'collecte : détail par famille');
-  check(await page.locator('[data-pit-circuit]').count()===2,'collecte : inventaire distinct des observations');
-  await page.locator('[data-pit-circuit="Spa"]').click();check(/Non identifiée/.test(await page.textContent('#main')),'collecte : tracé jamais associé visible');
-  check(await page.locator('#pit-alias-choice option').count()===4,'collecte : association explicite, aucun nom déduit');
-  await page.selectOption('#pit-alias-choice','lemans.24h');await page.locator('[data-pit-alias]').click();
-  check(actions.some(a=>a.do==='pitAlias'&&a.key==='Le Mans|13626'&&a.id==='lemans.24h'),'collecte : alias enregistré séparément');
-  check(queries.some(q=>q.includes('pit=1')),'collecte : requête détaillée seulement dans onglet');
-  await page.click('[data-pitrecord]');await page.waitForFunction(()=>document.querySelector('[data-pitrecord]')?.getAttribute('aria-checked')==='false');
-  check(actions.some(a=>a.do==='pitrecord'&&a.on===false),'collecte : désactivable');
   current=state({developerBuild:true});
   // Mesure avancée: six folded parts that never overflow, opened all at once at 860 px.
   for (const width of [1280, 860]) {
@@ -391,7 +397,7 @@ try {
     check(await page.locator('[data-perfopen]').count()===0,'assistance : benchmark masqué par défaut');
     await page.click('[data-developer]');
     await page.waitForSelector('[data-perfopen]', {state:'attached'});
-    check(await page.locator('[data-pitrecord]').count()===0 && await page.locator('#nav [data-go="collecte"]').count()===1,'collecte : onglet dédié en mode développeur, pas de doublon assistance');
+    check(await page.locator('#nav [data-go="collecte"]').count()===1,'DEV : onglet collecte restauré');
     await page.locator('[data-diag-advanced] > summary').click();
     await page.locator('[data-perfopen] > summary').click();
     await page.waitForSelector('[data-perfsection="6. Stabilité"]', {state:'attached'});

@@ -12,7 +12,9 @@ namespace EnduranceManager.SimHub
     {
         const string Root = "http://localhost:6397/";
         readonly HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
-        int busy;
+        int busy, conditionRequested;
+        public void RequestConditionRefresh() => System.Threading.Interlocked.Exchange(ref conditionRequested, 1);
+        internal static bool ConditionRefreshDue(TimeSpan elapsed, bool requested) => elapsed >= TimeSpan.FromSeconds(5) || (requested && elapsed >= TimeSpan.FromSeconds(1));
         // An answer kept through a failed request, this long at most: older, it is unknown, not « still the same ».
         internal static readonly TimeSpan Keep = TimeSpan.FromSeconds(10);
         DateTime stateOk, estimateOk, conditionOk, infoOk;
@@ -39,15 +41,15 @@ namespace EnduranceManager.SimHub
         }
         // Once per session: forecast, session settings, car and track, tyres (optimal temperatures, inventory).
         public volatile JObject Weather, Settings, Loading, Tyres;
+        volatile Tuple<string, JObject> tyreReading;
+        public JObject TyresFor(string key) { var reading = tyreReading; return reading != null && reading.Item1 == key ? reading.Item2 : null; }
         // The setup screen (about 45 KB), once per session with the car standing in the pits or the garage.
         public volatile JObject Setup;
         string setupKey;
 
-        // Hybrid regen level (VM_REGEN_LEVEL of rest/garage/UIScreen/CarSetupOverview), for the Stream Deck.
-        // LMU updates this value when the car is in the pits and as it leaves them, NOT while driving (Nathan, 28/11/2026):
-        // a change made on track shows only at the next pit exit. So it is read only in the pits and in the 20 s after the
-        // pit exit (RegenSchedule), then kept as « last known at pit exit » until the car or the session changes. Never
-        // presented as a live value (StreamDeck.RegenSource says where it comes from).
+        // Initial garage reading, then an estimated setting from observed EM commands. Raw Sample.Regen
+        // is not the selected level. Native LMU mouse/keyboard commands outside the mapper are not observable.
+        // A generation protects against a late HTTP answer after a new car/session/garage or a command.
         public sealed class RegenReading
         {
             public string Key;
@@ -55,10 +57,16 @@ namespace EnduranceManager.SimHub
             public DateTime At;
             public bool AtPitExit;
         }
+        readonly object regenGate = new object();
         volatile RegenReading deckRegen;
         public RegenReading DeckRegen => deckRegen;
+        string regenKey;
+        int regenMax;
+        double regenEt;
+        long regenGeneration;
+        bool regenBlocked;
         int regenBusy;
-        public bool RegenBusy => regenBusy != 0;
+        public bool RegenBusy => System.Threading.Volatile.Read(ref regenBusy) != 0;
 
         internal static string RegenKey(Sample s) => s.Track + "|" + s.Car + "|" + s.Session + "|" + s.Id;
 
@@ -74,32 +82,100 @@ namespace EnduranceManager.SimHub
             return (int)level;
         }
 
-        // The 20 kW/step conversion is the requested scale, to be confirmed against the in-game regen MFD.
-        internal static string RegenText(int? level) => level.HasValue && level.Value >= 0 && level.Value <= 10
-            ? level.Value == 0 ? "OFF" : (level.Value * 20).ToString(System.Globalization.CultureInfo.InvariantCulture) + " kW"
-            : "—";
+        // The established LMH/LMDh scales; do not guess for unknown ranges.
+        internal static int? RegenKw(int? level, int max)
+        {
+            if ((max != 5 && max != 10) || !level.HasValue || level.Value < 0 || level.Value > max) return null;
+            return level.Value * (max == 5 ? 10 : 20);
+        }
+        internal static string RegenText(int? level, int max = 10)
+        {
+            int? kw = RegenKw(level, max);
+            return !kw.HasValue ? "—" : kw.Value == 0 ? "OFF" : kw.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) + " kW";
+        }
 
-        // The last level read for this car and session (kept after the pits), else null.
         public int? DeckRegenLevel(string key)
         {
             var reading = deckRegen;
             return reading != null && reading.Key == key ? (int?)reading.Level : null;
         }
 
-        public void ClearDeckRegen() => deckRegen = null;
+        void ClearRegenLocked()
+        {
+            deckRegen = null;
+            regenKey = null;
+            regenMax = 0;
+            regenBlocked = false;
+            regenGeneration++;
+        }
+        public void ClearDeckRegen() { lock (regenGate) ClearRegenLocked(); }
 
-        // One independent read at a time, on the pool, never on the game or SimHub callback thread. A failed read keeps
-        // the previous value of the same car and session (it is still the last known one); another key clears it.
-        public void ReadDeckRegen(string key, bool atPitExit = false)
+        internal void ObserveRegen(Sample s)
+        {
+            lock (regenGate)
+            {
+                if (s.Garage || s.MotorState <= 0 || (s.MotorMapMax != 5 && s.MotorMapMax != 10))
+                {
+                    if (regenKey != null) ClearRegenLocked();
+                    return;
+                }
+                string key = RegenKey(s);
+                if (regenKey != key || regenMax != s.MotorMapMax || s.ET + 0.5 < regenEt)
+                {
+                    ClearRegenLocked();
+                    regenKey = key;
+                    regenMax = s.MotorMapMax;
+                }
+                regenEt = s.ET;
+            }
+        }
+
+        internal bool TryRegenReadToken(string key, out long token)
+        {
+            lock (regenGate)
+            {
+                token = regenGeneration;
+                return regenKey != null && regenKey == key && deckRegen == null && !regenBlocked;
+            }
+        }
+
+        internal bool AcceptRegenReading(string key, long token, int level, bool atPitExit)
+        {
+            lock (regenGate)
+            {
+                if (regenKey == null || regenKey != key || token != regenGeneration || regenBlocked || deckRegen != null
+                    || !RegenKw(level, regenMax).HasValue) return false;
+                deckRegen = new RegenReading { Key = key, Level = level, At = DateTime.Now, AtPitExit = atPitExit };
+                return true;
+            }
+        }
+
+        internal void StepRegen(string key, int direction)
+        {
+            if (direction != 1 && direction != -1) return;
+            lock (regenGate)
+            {
+                if (regenKey == null || regenKey != key) return;
+                regenGeneration++;
+                var reading = deckRegen;
+                // A command before a trustworthy baseline cannot be reconstructed from a stale garage answer.
+                if (reading == null) { regenBlocked = true; return; }
+                deckRegen = new RegenReading { Key = key, Level = Math.Max(0, Math.Min(regenMax, reading.Level + direction)),
+                    At = reading.At, AtPitExit = reading.AtPitExit };
+            }
+        }
+
+        // Initial read only, on the pool; failures can retry within the existing pit window.
+        public void ReadDeckRegen(string key, bool atPitExit, long token)
         {
             if (System.Threading.Interlocked.Exchange(ref regenBusy, 1) == 1) return;
             try
             {
+                if (!TryRegenReadToken(key, out long current) || current != token) return;
                 var level = ParseRegenLevel(Get("rest/garage/UIScreen/CarSetupOverview"));
-                if (level.HasValue) deckRegen = new RegenReading { Key = key, Level = level.Value, At = DateTime.Now, AtPitExit = atPitExit };
-                else if (deckRegen?.Key != key) deckRegen = null;
+                if (level.HasValue) AcceptRegenReading(key, token, level.Value, atPitExit);
             }
-            catch { if (deckRegen?.Key != key) deckRegen = null; }
+            catch (Exception failure) { Report.Error("GameApi.ReadDeckRegen", failure); }
             finally { System.Threading.Volatile.Write(ref regenBusy, 0); }
         }
 
@@ -111,6 +187,9 @@ namespace EnduranceManager.SimHub
         {
             State = Estimate = Condition = Info = null;
             freshCondition = null;
+            System.Threading.Interlocked.Exchange(ref conditionRequested, 0);
+            tyreReading = null; Weather = Settings = Loading = Tyres = Setup = null;
+            sessionKey = setupKey = null; staticAt = stateAt = conditionAt = infoAt = DateTime.MinValue;
             stateOk = estimateOk = conditionOk = infoOk = DateTime.MinValue;
         }
 
@@ -122,42 +201,46 @@ namespace EnduranceManager.SimHub
 
         // Once a second while driving: what is due, one read after the other. standing: the car stands in the pits, the
         // setup screen can be read. Never throws: it runs on a pool thread.
-        public void Read(bool standing = false)
+        public void Read(bool standing = false, string carKey = null)
         {
             if (System.Threading.Interlocked.Exchange(ref busy, 1) == 1) return;
             try
             {
                 var now = DateTime.Now;
+                // One request at most per second, only on the existing worker. Prioritize a detected impact or repair.
+                if (ConditionRefreshDue(now - conditionAt, System.Threading.Volatile.Read(ref conditionRequested) != 0))
+                {
+                    System.Threading.Interlocked.Exchange(ref conditionRequested, 0);
+                    conditionAt = now;
+                    var condition = Get("rest/garage/getVehicleCondition");
+                    if (condition != null) freshCondition = new ConditionReading { Data = condition, At = DateTime.UtcNow };
+                    Condition = Fresh(condition, Condition, ref conditionOk, now);
+                }
                 if (now - stateAt >= TimeSpan.FromSeconds(2))
                 {
                     stateAt = now;
                     State = Fresh(Get("rest/sessions/GetGameState"), State, ref stateOk, now);
                     Estimate = Fresh(Get("rest/strategy/pitstop-estimate"), Estimate, ref estimateOk, now);
                 }
-                if (now - conditionAt >= TimeSpan.FromSeconds(5))
-                {
-                    conditionAt = now;
-                    var condition = Get("rest/garage/getVehicleCondition");
-                    if (condition != null) freshCondition = new ConditionReading { Data = condition, At = DateTime.UtcNow };
-                    Condition = Fresh(condition, Condition, ref conditionOk, now);
-                }
+
                 if (now - infoAt >= TimeSpan.FromSeconds(5))
                 {
                     infoAt = now;
                     Info = Fresh(Get("rest/watch/sessionInfo"), Info, ref infoOk, now);
                 }
                 // A new session, or what failed, again 30 s later: the answers that do not change during it.
-                string key = Info != null ? (string)Info["session"] + "|" + (string)Info["trackName"] : null;
+                string key = Info != null ? (string)Info["session"] + "|" + (string)Info["trackName"] + "|" + carKey : null;
                 bool missing = Weather == null || Settings == null || Loading == null || Tyres == null;
                 if (key != null && (key != sessionKey || (missing && now - staticAt >= TimeSpan.FromSeconds(30))))
                 {
-                    if (key != sessionKey) Weather = Settings = Loading = Tyres = null;
+                    if (key != sessionKey) { tyreReading = null; Weather = Settings = Loading = Tyres = null; }
                     sessionKey = key;
                     staticAt = now;
                     Weather = Weather ?? Get("rest/sessions/weather");
                     Settings = Settings ?? Get("rest/sessions");
                     Loading = Loading ?? Get("navigation/GetLoadingScreen");
                     Tyres = Tyres ?? Get("rest/garage/UIScreen/TireManagement");
+                    if (Tyres != null && carKey != null) tyreReading = Tuple.Create(carKey, Tyres);
                 }
                 if (standing && key != null && key != setupKey)
                 {

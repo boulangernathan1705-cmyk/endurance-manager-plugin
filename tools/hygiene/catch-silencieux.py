@@ -7,7 +7,7 @@ presse-papiers, clics d'ouverture, sondes optionnelles. Voir docs/catch-silencie
 """
 import pathlib, re, sys
 
-MAX = 68  # 2026-12-06 : 92 lignes avant l'étape 9 de la consolidation 0.5.
+MAX = 64  # 2026-12-08 : collecte des stands retirée (68 avant, 92 avant la consolidation 0.5).
 root = pathlib.Path(__file__).resolve().parents[2]
 pattern = re.compile(r"catch\s*\{\s*\}")
 found = []

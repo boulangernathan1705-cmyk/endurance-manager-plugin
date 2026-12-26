@@ -56,6 +56,8 @@ namespace EnduranceManager.SimHub.Replay
                 ("Suivi de configuration : confirmations gardées, à refaire si le profil Stream Deck change, versions", SetupRules),
                 ("Mesure avancée : coupée ne coûte rien, précise, figée à l'arrêt, concurrence, compteurs, export", PerfRules),
                 ("Partage : files bornées aux images récentes, rien de l'ancien code après un changement", LiveQueues),
+                ("Journal local des erreurs : toujours actif, une fois par sorte, secrets masqués, taille bornée", LocalErrors),
+                ("Garde du Control Mapper : noms internes de SimHub vérifiés avant toute écriture", MapperGuard),
             })
             {
                 failures = 0;
@@ -64,6 +66,70 @@ namespace EnduranceManager.SimHub.Replay
                 ok &= failures == 0;
             }
             return ok;
+        }
+
+        // ── Garde du Control Mapper (MapperShape.cs, audit du 23/12/2026) ─────────────────────────────────────────────
+        // Copies réduites des classes internes de SimHub, avec les noms que les outils de maintenance lisent et écrivent.
+        class FakeButton { public string TargetRole; public int ButtonId; }
+        class FakeReadOnlyButton { public string TargetRole { get; } = "EM - Profil 1"; public int ButtonId; }
+        class FakeIdButton { public int TargetRole; public int ButtonId; }
+        class FakeMap { public List<object> Buttons = new List<object>(); public List<object> POVDirections; public List<object> AxisToButtons = new List<object>(); public List<object> VirtualButtons = new List<object>(); }
+        class FakeSource { public FakeMap ControllerMapping = new FakeMap(); }
+        class FakeOutput { public FakeMap ControllerMapping = new FakeMap(); }
+        class FakeSettings { public string OutputMode = "VJoy"; public List<FakeSource> ControllerMappings = new List<FakeSource>(); public FakeOutput OutputMapping = new FakeOutput(); }
+        class FakeMapper { public FakeSettings controlMapperPluginSettings = new FakeSettings(); public void SaveSettings() { } }
+        class FakeMapperNoSave { public FakeSettings controlMapperPluginSettings = new FakeSettings(); }
+        static FakeMapper Mapper(object sourceButton = null, object outputButton = null)
+        {
+            var m = new FakeMapper();
+            var source = new FakeSource(); source.ControllerMapping.Buttons.Add(sourceButton ?? new FakeButton { TargetRole = "EM - Black box - Plus" });
+            m.controlMapperPluginSettings.ControllerMappings.Add(source);
+            m.controlMapperPluginSettings.OutputMapping.ControllerMapping.Buttons.Add(outputButton ?? new FakeButton { ButtonId = 3 });
+            return m;
+        }
+        static void MapperGuard()
+        {
+            Is(MapperShape.Check(Mapper()) == null, "forme actuelle du Control Mapper acceptée");
+            Is(MapperShape.Check(null) != null, "Control Mapper absent refusé");
+            Is(MapperShape.Check(new FakeMapperNoSave()) is string a && a.Contains("SaveSettings"), "sans SaveSettings : refusé, le nom manquant est dit");
+            Is(MapperShape.Check(Mapper(new FakeReadOnlyButton())) is string b && b.Contains("TargetRole"), "TargetRole en lecture seule : refusé");
+            Is(MapperShape.Check(Mapper(null, new FakeIdButton())) is string c && c.Contains("TargetRole"), "TargetRole d'un autre type : refusé");
+            var renamed = Mapper(); renamed.controlMapperPluginSettings = null;
+            Is(MapperShape.Check(renamed) is string d && d.Contains("controlMapperPluginSettings"), "réglages introuvables : refusé");
+            var button = new FakeButton { TargetRole = "EM - Black box - Plus" };
+            MapperShape.Set(button, "TargetRole", null);
+            Is(button.TargetRole == null && (string)MapperShape.Member(new FakeButton { TargetRole = "x" }, "TargetRole") == "x", "lecture et écriture par nom inchangées");
+        }
+
+        // ── Journal local des erreurs (ErrorJournal.cs, audit du 23/12/2026) ─────────────────────────────────────────
+        static void LocalErrors()
+        {
+            string home = Temp();
+            bool wasOn = Report.On;
+            try
+            {
+                ErrorJournal.FolderOverride = home;
+                ErrorJournal.Reset();
+                Report.On = false;
+                Report.Error("Lecture du jeu", new InvalidOperationException("copie instable"));
+                Report.Error("Lecture du jeu", new InvalidOperationException("copie instable"));
+                Report.Error("Partage", new Exception("Bearer " + new string('b', 64) + " EMCOMBO1 https://endurance-manager.app " + new string('c', 64) + " EMCOMBO1"));
+                var lines = System.IO.File.ReadAllLines(ErrorJournal.FilePath);
+                Is(lines.Length == 2, "module coupé : deux sortes d'erreurs notées une fois chacune (" + lines.Length + " lignes)");
+                Is(lines[0].Contains("Lecture du jeu") && lines[0].Contains("copie instable"), "la première erreur est lisible");
+                Is(!lines[1].Contains(new string('b', 64)) && !lines[1].Contains(new string('c', 64)) && !lines[1].Contains("EMCOMBO1"), "jeton et code de liaison masqués");
+                Is(ErrorJournal.Last(1).Count == 1 && ErrorJournal.Last(1)[0] == lines[1], "dernières lignes pour le diagnostic");
+                for (int i = 0; i < 400; i++) ErrorJournal.Error("Charge " + i, new Exception(new string('x', 2000)));
+                Is(new System.IO.FileInfo(ErrorJournal.FilePath).Length <= ErrorJournal.MaxBytes, "fichier borné à 256 Ko");
+                Is(System.IO.File.Exists(ErrorJournal.PreviousPath), "l'ancien fichier est gardé à côté");
+                Is(ErrorJournal.Last(1)[0].Contains("plus de 200 sortes"), "au-delà de 200 sortes, une seule ligne le dit");
+                string blocked = System.IO.Path.Combine(home, "bloque");
+                System.IO.File.WriteAllText(blocked, "un fichier à la place du dossier");
+                ErrorJournal.FolderOverride = blocked;
+                ErrorJournal.Reset();
+                Report.Error("Disque", new Exception("rien")); // ne doit jamais lever
+            }
+            finally { Report.On = wasOn; ErrorJournal.FolderOverride = null; ErrorJournal.Reset(); try { Directory.Delete(home, true); } catch { } }
         }
 
         // ── Connexion au site (LinkCheck.cs, Sync.cs) ────────────────────────────────────────────────────────────────

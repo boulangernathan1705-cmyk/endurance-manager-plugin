@@ -42,7 +42,7 @@ namespace EnduranceManager.SimHub.Replay
                         Is(KnownHosts.Contains(m.Groups[1].Value.ToLowerInvariant()), "adresse réseau inconnue dans " + name + " : " + m.Value);
                 }
                 // Mechanisms retired during the 0.5 consolidation: never back (docs/credits.md, docs/neored.md, docs/identite-em.md).
-                foreach (var gone in new[] { "LovelyData.cs", "TrackCarData.cs", "Lovely.cs", "WallDash.cs", "Companion.cs", "Convertir un dash NeoRed.ps1", "RoleNames.cs" })
+                foreach (var gone in new[] { "LovelyData.cs", "TrackCarData.cs", "Lovely.cs", "WallDash.cs", "Convertir un dash NeoRed.ps1", "RoleNames.cs" })
                     Is(!File.Exists(Path.Combine(src, gone)), "mécanisme retiré revenu : src/" + gone);
             }
             Is(Type.GetType("EnduranceManager.SimHub.LovelyData") == null && Type.GetType("EnduranceManager.SimHub.ITrackCarData") == null, "types Lovely encore compilés");

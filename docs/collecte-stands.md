@@ -1,5 +1,7 @@
 # Collecte communautaire des stands — phase 1 (02/12/2026)
 
+> **Retiré le 08/12/2026** : méthode remplacée par [stands-carte-lmu.md](stands-carte-lmu.md). Document gardé pour l’historique.
+
 Décision validée : base commune par configuration LMU. Deux limites déjà observées + séparation et jonction réelles. 50 entrées et 50 sorties, au moins 10 par direction dans chacune des 4 familles (Hypercar LMH/LMDh, LMP2 WEC/ELMS, LMP3, GT GTE/LMGT3), 3 sessions, 5 voitures, 95 % à ±5 m (seuil initial à éprouver). IA incluses ; quelques passages humains et déduplication des sessions multi-observateurs avant validation. Arrêter apprentissage/envoi après validation administrative, réouvrir si circuit modifié. Site et contrat à réaliser séparément, aucun envoi dans cette PR.
 
 ## Capture locale de calibration

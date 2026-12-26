@@ -15,7 +15,7 @@ Préparation du futur chantier télémétrie, stratégie et stands. Rien n'est c
 | Vitesse de remplissage carburant et énergie, branchement, 2 et 4 pneus, freins, pilote, aileron, réparations, radiateur, pression ; ce qui se fait en même temps (« …Along ») et l'aléa (« …Random ») | API locale du jeu (`ServiceTimes`, `LmuApi.cs`) | `Course.Stands.Estimation.*` |
 | Durée de l'arrêt réglé selon le jeu | API locale (`pitStopLength`) | `Course.Stands.DureeHistoriqueOuEstimee_s` |
 | Durée de chaque arrêt fait, décomposé | Mémoire `LMU_Data` + enregistreur de séance | `Live.cs`, sessions envoyées au site |
-| Entrée et sortie de la voie des stands (tracé) | API `/rest/watch/trackmap` (voie des stands = type 1) | `PitCapture.cs`, `PitEntrySpatial.cs` |
+| Entrée et sortie de la voie des stands (tracé) | API `/rest/watch/trackmap` (voie des stands = type 1) | `PitMap.cs` (DEV, voir stands-carte-lmu.md) |
 | Limiteur engagé, dans les stands, dans le garage | Mémoire `LMU_Data` | `Live.cs` |
 
 ## Ce qui manque (retiré avec Lovely le 06/12/2026)

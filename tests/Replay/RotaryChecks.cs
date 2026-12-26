@@ -46,8 +46,23 @@ namespace EnduranceManager.SimHub.Replay
             Is(!m.View(1, now).Known && m.View(1, now).WidgetId == null, "déconnexion efface le réglage actif");
             m.Observe(1, true, new[] {2}, now);
             Is(m.View(1, now).Label == "Volume radio", "reconnexion");
-            m.Observe(1, true, new int[0], now);
-            Is(!m.View(1, now).Known, "aucune entrée active");
+            m.Observe(1, true, new int[0], now.AddMilliseconds(100));
+            Is(m.View(1, now.AddSeconds(3)).Position == 2 && m.View(1, now.AddSeconds(3)).WindowVisible, "impulsion relâchée : position permanente conservée");
+            m.Observe(1, true, new[] {1,2}, now.AddSeconds(4));
+            m.Observe(1, true, new int[0], now.AddSeconds(4));
+            Is(!m.View(1, now.AddSeconds(4)).Known, "ambiguïté suivie d'un relâchement : pas de position devinée");
+            m.Observe(1, true, new[] {12}, now.AddSeconds(5));
+            m.Observe(1, true, new int[0], now.AddSeconds(5));
+            Is(m.View(1, now.AddSeconds(5)).Position == 12, "nouvelle impulsion confirmée");
+            m.Observe(2, true, new[] {2}, now.AddSeconds(10));
+            m.Observe(2, true, new int[0], now.AddSeconds(11));
+            Is(!m.View(2, now.AddSeconds(12)).WindowVisible && m.View(2, now.AddSeconds(12)).Position == 2, "relâchement ne relance pas le popup temporaire");
+            m.Observe(3, true, new int[0], now.AddSeconds(12));
+            Is(m.View(3, now.AddSeconds(12)).Position == 1 && !m.View(3, now.AddSeconds(12)).WindowVisible, "dash seul conserve la position");
+            Is(m.View(4, now.AddSeconds(12)).Position == 12, "autres rotaries non affectés");
+            m.Observe(1, false, new int[0], now.AddSeconds(13));
+            m.Observe(1, true, new int[0], now.AddSeconds(14));
+            Is(!m.View(1, now.AddSeconds(14)).Known, "reconnexion sans impulsion : position inconnue");
             m.Configure(1, new RotaryDefinition("Autre", new[] {"X","Y"}));
             Is(!m.View(1, now).Known, "reconfiguration invalide la position");
             m.Configure(4, null);
@@ -88,8 +103,8 @@ namespace EnduranceManager.SimHub.Replay
             Is(inputs.BlackBoxCount == 1 && inputs.BlackBoxLabel(0, now) == "—", "bandeau sélectionné, position inconnue");
             inputs.Tick(read, now, stamp + 6 * step);
             Is(inputs.BlackBoxLabel(0, now) == "TC" && inputs.BlackBoxView(0, now).RecentlyChanged && !inputs.BlackBoxView(0, now).WindowVisible, "bandeau indépendant du mode fenêtre");
-            inputs.Tick(read, now.AddSeconds(2), stamp + 8 * step);
-            Is(inputs.BlackBoxLabel(0, now.AddSeconds(2)) == "TC" && !inputs.BlackBoxView(0, now.AddSeconds(2)).RecentlyChanged, "nom permanent, surlignage expiré");
+            for (int j = 1; j <= 20; j++) inputs.Tick(p => false, now.AddMilliseconds(j * 100), stamp + 6 * step + j * step / 10);
+            Is(inputs.BlackBoxLabel(0, now.AddSeconds(2)) == "TC" && !inputs.BlackBoxView(0, now.AddSeconds(2)).RecentlyChanged, "impulsion relâchée : nom permanent, surlignage expiré");
             Is(inputs.BlackBoxLabel(0, now.AddSeconds(3)) == "—", "bandeau stable si signal expiré");
             var selected = Enumerable.Range(0, 4).Select(i => new RotaryConfig {
                 ShowInBlackBox = i == 1 || i == 3,
@@ -99,6 +114,12 @@ namespace EnduranceManager.SimHub.Replay
             inputs.Tick(p => p.EndsWith("A"), now, stamp + 9 * step);
             Is(inputs.BlackBoxCount == 2 && inputs.BlackBoxView(0, now).Label == "Fonction longue 1" && inputs.BlackBoxView(1, now).Label == "Fonction longue 3", "deux rotaries choisis dans leur ordre");
             Is(inputs.BlackBoxLabel(0, now) == "Fonctio…", "nom long compacté");
+            inputs.Tick(p => false, now.AddMilliseconds(100), stamp + 10 * step);
+            Is(Enumerable.Range(1, 4).All(i => inputs.View(i, now.AddMilliseconds(100)).Known), "quatre positions conservées après relâchement");
+            inputs.Tick(p => false, now.AddSeconds(1), stamp + 11 * step);
+            Is(Enumerable.Range(1, 4).All(i => !inputs.View(i, now.AddSeconds(1)).Known), "interruption sans consultation : quatre positions invalidées avant reprise");
+            inputs.Tick(p => p.EndsWith("B"), now.AddSeconds(1.1), stamp + 12 * step);
+            Is(Enumerable.Range(1, 4).All(i => inputs.View(i, now.AddSeconds(1.1)).Position == 2), "quatre nouvelles positions confirmées après reprise");
             selected[0].ShowInBlackBox = true;
             try { inputs.Configure(selected); Is(false, "troisième sélection refusée"); } catch (ArgumentException) { }
             Is(inputs.BlackBoxCount == 2, "sélection précédente conservée");
