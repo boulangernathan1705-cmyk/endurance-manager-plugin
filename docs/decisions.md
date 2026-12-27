@@ -209,3 +209,6 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - Réglages en roulant à deux touches (27/12/2026, carte de choix) : + et − montrent chacun la valeur, plus de touche
   valeur seule. Deux pages au lieu de trois : Électronique (TC, TC cut, TC slip, ABS, migration, répartition) puis
   Châssis et moteur (ARB AV, ARB AR, carto, recharge, batterie).
+- Lisibilité (27/12/2026, page « Lisibilité du Stream Deck ») : une touche du MK.2 fait 72 pixels, nos dessins 144.
+  « SUR n » passe en taille 16, les mots gris des touches éteintes en `#9AA6B2` (contraste 7,3 pour 1). Refusés :
+  retirer ou agrandir les petits mots sous les valeurs, page test de lisibilité.

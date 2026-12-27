@@ -104,6 +104,8 @@ def esc(t):
 # values over the image, in the space the drawing leaves free.
 CARD, EDGE, EMPTY = "#101720", "#2B3543", "#151B24"
 GREEN, GOLD, GREY = "#3ECF8E", "#E7B653", "#5F6A6E"
+# Words on a switched-off key: light enough to read on the dark key (4.5:1 at least, Nathan, 27/12/2026).
+MUTED = "#9AA6B2"
 FONT = 'font-family="Verdana, DejaVu Sans, Arial" font-weight="bold"'
 
 
@@ -396,7 +398,7 @@ def pair_key(r, label, prop, sign, top="", prefix="", missing="", key=""):
     variants = []
     if top:
         mx = f"isnull([{EM}StreamDeck.Max.{top}], -1)"
-        variants = [(art("", txt(72, 134, f"SUR {prefix}{m}", 10, c)), f"{mx} = {m}") for m in range(1, 21)]
+        variants = [(art("", txt(72, 136, f"SUR {prefix}{m}", 16, c)), f"{mx} = {m}") for m in range(1, 21)]
     return dynamic(key or r + label, art(), r=r, formula=f"isnull([{prop}], '—')", size=15, sample="", margin=24,
                    on_svg=art("disabled"), on_when=missing, variants=variants)
 
@@ -449,7 +451,7 @@ def pit_request_key():
                         fill=FAM["stand"], edge=FAM["stand"])
         if kind == "off":
             return card(tab("Stand", FAM["stand"]) + txt(72, 96, "PIT", 46, "#FFFFFF") + txt(72, 128, "APPUI = DEMANDER", 12, FAM["wing"]))
-        return card(tab("Stand", GREY) + txt(72, 96, "PIT", 46, "#7C878C") + txt(72, 128, "INDISPONIBLE", 12, GREY), edge="#262F3B")
+        return card(tab("Stand", GREY) + txt(72, 96, "PIT", 46, "#7C878C") + txt(72, 130, "INDISPONIBLE", 16, MUTED), edge="#262F3B")
     prop = EM + "StreamDeck.PitRequestState"
     return dynamic("demande-stand", art(""), r=V + "Demande d'arrêt",
                    on_svg=art("on"), on_when=f"[{prop}] = 1",
@@ -644,7 +646,7 @@ def front_wing_key():
     # LMU's pit menu has no front wing row (rear wing only, read 26/12/2026): a grey key with a dash, no press.
     # Nathan, 27/12/2026: say it, « pas dispo avec cette voiture ».
     art = card(txt(72, 30, "AILERON AV", 14, "#7C878C") + WING_FRONT.replace("INK", "#5F6A6E")
-               + txt(72, 114, "PAS DISPO", 13, "#9DAEC2") + txt(72, 131, "AVEC CETTE VOITURE", 10, "#7C878C"), fill="#2A2F34", edge="#2A2F34")
+               + txt(72, 114, "PAS DISPO", 13, "#9DAEC2") + txt(72, 131, "AVEC CETTE VOITURE", 10, MUTED), fill="#2A2F34", edge="#2A2F34")
     return dynamic("aileron-av", art)
 
 
