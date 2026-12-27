@@ -30,4 +30,5 @@
     <None Include="fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="empreintes\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <Import Project="..\..\src\EmpreinteStreamDeck.targets" />
 </Project>

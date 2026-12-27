@@ -1,0 +1,20 @@
+<Project>
+  <!-- The fingerprint of the Stream Deck profile this version carries (12 hex, Setup.cs): the plugin's home page compares it
+       with the profile the pilot exported, to say when a new one is there. -->
+  <PropertyGroup>
+    <EmDeckProfile>$(MSBuildThisFileDirectory)..\streamdeck\Endurance Manager Racing.streamDeckProfile</EmDeckProfile>
+  </PropertyGroup>
+  <Target Name="EmDeckFingerprint" BeforeTargets="AssignTargetPaths">
+    <!-- Here, not above: the intermediate folder is only known once the target runs. -->
+    <PropertyGroup>
+      <EmDeckFingerprint>$(IntermediateOutputPath)empreinte-streamdeck.txt</EmDeckFingerprint>
+    </PropertyGroup>
+    <GetFileHash Files="$(EmDeckProfile)" Algorithm="SHA256" HashEncoding="hex">
+      <Output TaskParameter="Hash" PropertyName="EmDeckHash" />
+    </GetFileHash>
+    <WriteLinesToFile File="$(EmDeckFingerprint)" Lines="$(EmDeckHash.ToLowerInvariant().Substring(0, 12))" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(EmDeckFingerprint)" LogicalName="empreinte-streamdeck.txt" />
+    </ItemGroup>
+  </Target>
+</Project>

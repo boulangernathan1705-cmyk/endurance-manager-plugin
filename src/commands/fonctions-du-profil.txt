@@ -145,6 +145,7 @@ Mirror.Centre.Left
 Mirror.Centre.Right
 Mirror.Centre.Down
 Refuel.Set25
+Refuel.Set50
 Refuel.Set75
 Refuel.Set100
 Refuel.Needed

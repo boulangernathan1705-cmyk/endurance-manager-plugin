@@ -559,14 +559,14 @@ jobs:
                       for action in (controller.get('Actions') or {}).values():
                           states = action.get('Settings', {}).get('StreamDeckButtonSetting', {}).get('States', [])
                           if action.get('Name') == 'demande-stand':
-                              assert len(states) == 3
-                              assert states[0]['RichLabel'][0]['Formula']['Expression'].startswith("if(isnull([EnduranceManagerPlugin.Course.Stands.Estimation.Total_s]")
+                              assert len(states) == 5
+                              assert states[0]['RichLabel'][0]['Formula']['Expression'] == "isnull([EnduranceManagerPlugin.StreamDeck.PitKeyTime], '—')"
                               assert states[0]['OnPress']['ControlMapperRoleName'] == "EM - Voiture - Demande d'arrêt"
-                              for s, label in zip(states, ['PIT', 'DEMANDÉ', 'PIT']):
+                              for s, label in zip(states, ['PIT', 'DEMANDÉ', 'PIT', "À L'ARRÊT", 'RENTRE CE TOUR']):
                                   svg = base64.b64decode(s['ButtonRenderer']['IconStyle']['Image']).decode()
                                   assert '>' + label + '</text>' in svg
-                              assert states[1]['IsEnabledExpression']['Expression'] == '[EnduranceManagerPlugin.StreamDeck.PitRequestState] = 1'
-                              assert states[2]['IsEnabledExpression']['Expression'] == '[EnduranceManagerPlugin.StreamDeck.PitRequestState] = 0'
+                              for s, code in zip(states[1:], [1, 0, 2, 3]):
+                                  assert s['IsEnabledExpression']['Expression'] == f'[EnduranceManagerPlugin.StreamDeck.PitKeyState] = {code}'
                               pit_key_checked = True
                           if action.get('Name') == 'wipers':
                               assert len(states) == 5

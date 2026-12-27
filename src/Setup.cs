@@ -81,6 +81,19 @@ namespace EnduranceManager.SimHub
             try { return File.Exists(ExportedFile) ? UpdateTrust.Sha256File(ExportedFile).Substring(0, 12) : null; } catch { return null; }
         }
 
+        // The fingerprint of the profile this version of the plugin carries (written at build time, see the csproj).
+        static readonly Lazy<string> carried = new Lazy<string>(() =>
+        {
+            using (var stream = typeof(DeckCheck).Assembly.GetManifestResourceStream("empreinte-streamdeck.txt"))
+                return stream == null ? null : new StreamReader(stream).ReadToEnd().Trim();
+        });
+        public static string CarriedFingerprint => carried.Value;
+
+        // A new profile came with an update (Nathan, 27/12/2026): the pilot exported one, and this version carries another.
+        // Never exported (no Stream Deck), or unknown: nothing to say.
+        public static bool NewProfile(string exportedPrint, string carriedPrint) =>
+            !string.IsNullOrEmpty(exportedPrint) && !string.IsNullOrEmpty(carriedPrint) && !string.Equals(exportedPrint, carriedPrint, StringComparison.OrdinalIgnoreCase);
+
         public static object State(string simhubFolder)
         {
             string exe = Path.Combine(ProgramFiles, "Elgato", "StreamDeck", "StreamDeck.exe");

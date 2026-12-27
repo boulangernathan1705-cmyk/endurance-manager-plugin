@@ -152,7 +152,7 @@ namespace EnduranceManager.SimHub.Replay
                 .Concat(Course.Properties.Select(p => p.Name))
                 .Concat(new BlackBoxPages(new BlackBox()).Properties().Select(p => p.name))
                 .Concat(SessionReview.Properties.Select(p => p.Name)).Concat(names.Keys).Concat(names.Values).ToArray();
-            bool ok = names.Count == 163
+            bool ok = names.Count == 165
                 && all.Distinct(StringComparer.OrdinalIgnoreCase).Count() == all.Length
                 && names["Rotary.4.Position"] == "Commandes.Rotaries.Rotary4.Position"
                 && names["Profils.6.Nom"] == "Reglages.Profils.Profil6.Nom"
@@ -570,6 +570,8 @@ namespace EnduranceManager.SimHub.Replay
             var levels = before.Copy();
             commands["Refuel.Set25"].Apply(levels);
             ok &= levels.Value("VIRTUAL ENERGY:") == "25%";
+            commands["Refuel.Set50"].Apply(levels);
+            ok &= levels.Value("VIRTUAL ENERGY:") == "50%";
             commands["Refuel.Set75"].Apply(levels);
             ok &= levels.Value("VIRTUAL ENERGY:") == "75%";
             commands["Refuel.Set100"].Apply(levels);
@@ -751,6 +753,23 @@ namespace EnduranceManager.SimHub.Replay
                 && Telemetry.PitRequestState(new Sample { PitStateScoring = 3 }) == 0
                 && Telemetry.PitRequestState(new Sample { PitStateScoring = 4 }) == 0
                 && Telemetry.PitRequestState(new Sample { PitStateScoring = 255 }) == -1;
+            // The PIT key: to ask, asked, the time counting down at the stop from the estimate read before it, back to normal.
+            var stop = new DeckStop();
+            ok &= stop.State == DeckStop.Unknown && stop.Time == null;
+            stop.Observe(0, false, 100, 62.4, false); ok &= stop.State == DeckStop.Idle && stop.Time == "62 s";
+            stop.Observe(0, false, 101, 62.4, true); ok &= stop.State == DeckStop.ComeIn;
+            stop.Observe(1, false, 102, 62, true); ok &= stop.State == DeckStop.Asked && stop.Time == "62 s";
+            stop.Observe(2, false, 120, 62, true); ok &= stop.State == DeckStop.Idle;
+            stop.Observe(3, false, 130, 10, false); ok &= stop.State == DeckStop.Stopped && stop.Time == "62 s";
+            stop.Observe(-1, false, 131, null, false); ok &= stop.State == DeckStop.Unknown;
+            stop.Observe(3, false, 150, null, false); ok &= stop.Time == "42 s";
+            stop.Observe(3, false, 200, null, false); ok &= stop.Time == "0 s";
+            stop.Observe(4, false, 201, null, false); ok &= stop.State == DeckStop.Idle && stop.Time == null;
+            stop.Observe(3, false, 300, null, false); ok &= stop.State == DeckStop.Stopped && stop.Time == null;
+            stop.Observe(3, true, 5, 30, true); ok &= stop.State == DeckStop.Idle;
+            // « Rentre ce tour »: less than a lap in hand at the line, unless it holds to the flag.
+            ok &= DeckStop.MustComeIn(1.9, 0, null) && !DeckStop.MustComeIn(1.9, 0.5, null) && DeckStop.MustComeIn(1.4, 0.5, 20)
+                && !DeckStop.MustComeIn(2, 0, null) && !DeckStop.MustComeIn(1.4, 0.5, 0.5) && !DeckStop.MustComeIn(null, 0, null);
             // A valid scoring entry exists before the physics slot and realtime flag are ready.
             var pitMemory = new Memory();
             pitMemory.I32(LmuMemory.ScoringInfo + 104, 2);

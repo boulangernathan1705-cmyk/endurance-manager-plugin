@@ -101,6 +101,7 @@ public static class Catalog
 		action("Énergie", "Refuel.Minimum", "Énergie minimum", arg4: true);
 		action("Énergie", "Refuel.Maximum", "Énergie maximum", arg4: true);
 		action("Énergie", "Refuel.Set25", "Énergie à 25", arg4: true);
+		action("Énergie", "Refuel.Set50", "Énergie à 50", arg4: true);
 		action("Énergie", "Refuel.Set75", "Énergie à 75", arg4: true);
 		action("Énergie", "Refuel.Set100", "Énergie à 100", arg4: true);
 		action("Énergie", "Refuel.Needed", "Énergie pour finir la course", arg4: true);

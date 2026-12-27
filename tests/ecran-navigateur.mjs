@@ -130,6 +130,21 @@ try {
   const home = await page.textContent('#main');
   check(/Affichage placé/.test(home) && /réimporte/.test(home) && /sur \d+ prêt/.test(home), 'accueil : suivi de configuration (confirmé, à refaire, progression)');
   await page.waitForFunction(()=>document.querySelector('#main')?.textContent.includes('Essayer les boutons dans LMU, puis confirmer'));
+  // The Stream Deck profile changed with an update: said on the home page, gone once exported and imported.
+  current.deckNew = true; current.setup.deckImported.stale = false;
+  await page.reload(); await page.waitForFunction(()=>document.querySelector('#main')?.textContent.includes('Nouveau profil Stream Deck : installe-le'));
+  if (photos) await page.screenshot({ path: `${photos}/accueil-nouveau-profil-stream-deck.png` });
+  await page.locator('#main button[data-go="deck"]', { hasText: 'Voir' }).first().click(); await page.waitForSelector('[data-bb="bbDeck"]');
+  check(/Nouveau profil Stream Deck : installe-le/.test(await page.textContent('#main')), 'page Stream Deck : nouveau profil à installer');
+  current.deckNew = false;
+  await page.goto(at('home')); await page.reload(); await page.waitForSelector('#main .page');
+  check(!/profil Stream Deck/i.test(await page.textContent('#main')), 'accueil : rien à dire quand le profil est le même');
+  const guide = current.guideFinished;
+  current.setup.deckImported.stale = true; current.guideFinished = true;
+  await page.reload(); await page.waitForSelector('#main .page');
+  check(/Profil Stream Deck exporté : importe-le/.test(await page.textContent('#main')), 'accueil : profil exporté, import à confirmer');
+  current.guideFinished = guide;
+  await page.reload(); await page.waitForSelector('#main .page');
   check(await page.locator('[data-setup="bb"][data-on="1"]').count()===0,'accueil : associations détectées sans confirmation automatique ni reconfiguration forcée');
   // Optional confirmation from the command page, no write to LMU.
   await page.goto(at('bb')); await page.waitForSelector('[data-setup="bb"][data-on="1"]');

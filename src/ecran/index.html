@@ -731,11 +731,20 @@ function perfSections(f, n) {
       + `<p class="mut small">Coût de la mesure : ${c.measures} mesures à ${n(c.nsPerMeasure)} ns + échantillonnage = ${n(c.totalMs)} ms en tout.</p>`);
 }
 function health(label, status, detail) { return `<div class="row"><div class="t"><b>${esc(label)}</b><div class="mut small">${esc(detail)}</div></div><span class="pill">${esc(status)}</span></div>`; }
+// An update brought a new Stream Deck profile, or it was exported and not imported yet: said until both are done.
+function deckNotice(button) {
+  const imported = (S.setup || {}).deckImported;
+  if (S.deckNew) return stateCard('Nouveau profil Stream Deck : installe-le', 'Les touches ont changé avec la mise à jour du plugin.', 'wait', 'À installer', button);
+  // The task list says it already until the first setup is finished.
+  if (imported && imported.stale && S.guideFinished) return stateCard('Profil Stream Deck exporté : importe-le', 'Accepte-le dans Stream Deck, puis confirme-le sur la page Stream Deck.', 'wait', 'À importer', button);
+  return '';
+}
 function deckPage() {
   const b=S.bb||{},g=b.page,k=S.setup||{},d=S.deck,complete=!!(k.deckImported&&!k.deckImported.stale&&k.deckTested&&!k.deckTested.stale);
   const status=(name,value,cls='idle')=>'<div class="row"><div class="t">'+esc(name)+'</div><span class="st '+cls+'">'+esc(value)+'</span></div>';
   const confirm=(key,label)=>'<label class="setup-check"><input type="checkbox" data-setup="'+key+'" '+(k[key]?'checked':'')+'> '+label+(k[key]?.stale?' <span class="mut small">· À refaire</span>':'')+'</label>';
   return `<div class="page">${plain('','Installer le Stream Deck')}
+    ${S.deckNew?deckNotice(''):''}
     <section class="card stack"><div class="row"><div class="t"><h2>Profil Endurance Manager — Racing</h2><div class="mut small">${d?.exported?'Dernier export : '+esc(d.exported):'Pas encore exporté'}</div></div></div>
     <div class="btns"><button class="btn p" type="button" data-bb="bbDeck" ${b.running&&g&&!g.error&&!UI.bbStale&&!UI.offline?'':'disabled'}>Installer / actualiser le profil Racing</button><button class="btn" type="button" data-bb="bbDeckFolder">Ouvrir le dossier</button></div></section>
     <section class="card stack"><h2>Compatibilité</h2>${d?status('Logiciel Stream Deck',d.app?'Version '+d.app:d.running?'Lancé · version inconnue':'Non détecté',d.appOk===true?'ok':d.appOk===false?'wait':'idle')+status('Extension Dynamic Button',d.plugin?'Installée · '+d.plugin:'Non détectée',d.plugin?'ok':'wait')+status('SimHub',d.simhub?'Version '+d.simhub:'Version non vérifiée',d.simhubOk===true?'ok':d.simhubOk===false?'wait':'idle'):'<p class="mut small">Vérification…</p>'}
@@ -1000,6 +1009,7 @@ const PAGES = {
     const active=d?.tools?.filter(t=>t.wanted||t.running).length||0;
     return `<div class="page">${plain('SimHub · Le Mans Ultimate','Accueil','Prépare ton cockpit et roule.')}
       ${S.update?stateCard('Nouvelle version '+S.update,'Une mise à jour est disponible.','wait','Disponible','<button class="btn s" data-go="maj">Voir</button>'):''}
+      ${deckNotice('<button class="btn s" data-go="deck">Voir</button>')}
       <section class="card stack"><div class="row"><div class="t"><h2>Mon cockpit</h2><p class="mut">${configured.length?configured.length+(configured.length>1?' affichages placés':' affichage placé')+' · '+(active?active+(active>1?' lancés':' lancé'):'rien de lancé'):'Aucun affichage placé'}</p></div><span class="pill${UI.offline?'':' on'}">${UI.offline?'Hors ligne':'Plugin chargé'}</span></div>
       ${configured.length?cockpitButtons():'<div><button class="btn s" data-go="displays">Placer un affichage</button></div>'}
       <p class="mut small">Les affichages Dash Studio restent gérés par SimHub.</p></section>

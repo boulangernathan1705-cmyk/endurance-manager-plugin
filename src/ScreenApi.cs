@@ -122,6 +122,7 @@ namespace EnduranceManager.SimHub
                 guideFinished = s.GuideDone,
                 commit = Updater.Commit,
                 setup,
+                deckNew = DeckCheck.NewProfile(deckFingerprint, DeckCheck.CarriedFingerprint),
                 commandMethod=SetupMarks.CommandMethod(s.Setup),
                 deck,
                 sync = new
@@ -451,13 +452,15 @@ namespace EnduranceManager.SimHub
                         Process.Start(new ProcessStartInfo(deckFolder) { UseShellExecute = true });
                         return Ok("Dossier des profils ouvert.");
                     case "bbCheck": case "bbTest": case "bbPrepare": case "bbUndo": case "bbMapper": case "bbDeck": case "bbBackup": case "bbGarage": case "bbWrites":
-                        if (what == "bbDeck") deckFingerprint = null;
                         if(what=="bbPrepare") {
                             if(plugin.GameState!="menu")return new {ok=false,message="Ouvre LMU au menu ou au garage avant la préparation."};
                             var result=plugin.CommandsPage.PrepareKeeping((string)a["id"]=="associated",()=>{if(plugin.GameState!="menu")throw new InvalidOperationException("LMU n’est plus au menu ou au garage.");Repartir.BackupForMaintenance(plugin);});
                             if((bool?)JObject.FromObject(result)["ok"]==true)Forget("bb");return result;
                         }
-                        return plugin.CommandsPage.Act(what, (string)a["id"], on);
+                        var acted = plugin.CommandsPage.Act(what, (string)a["id"], on);
+                        // Read again once the file is written: the home page's « Nouveau profil » goes away with it.
+                        if (what == "bbDeck") deckFingerprint = null;
+                        return acted;
                     case "oldScreen": OnScreen(() => plugin.Shell?.ShowModules()); return Ok();
                     default: return new { ok = false, message = "Inconnu : " + what };
                 }

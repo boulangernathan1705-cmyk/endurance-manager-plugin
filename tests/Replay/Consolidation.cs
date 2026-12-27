@@ -469,6 +469,9 @@ namespace EnduranceManager.SimHub.Replay
                 string first = DeckCheck.ProfileFingerprint();
                 File.WriteAllText(DeckCheck.ExportedFile, "profil 2");
                 Is(first != null && first.Length == 12 && DeckCheck.ProfileFingerprint() != first, "empreinte du profil exporté");
+                Is(System.Text.RegularExpressions.Regex.IsMatch(DeckCheck.CarriedFingerprint ?? "", "^[0-9a-f]{12}$"), "empreinte du profil livré avec le plugin");
+                Is(DeckCheck.NewProfile(first, DeckCheck.CarriedFingerprint) && !DeckCheck.NewProfile(DeckCheck.CarriedFingerprint, DeckCheck.CarriedFingerprint)
+                    && !DeckCheck.NewProfile(null, DeckCheck.CarriedFingerprint) && !DeckCheck.NewProfile(first, null), "nouveau profil Stream Deck : dit seulement s'il diffère de celui exporté");
                 var plugins = Path.Combine(dir, "Elgato", "StreamDeck", "Plugins", DeckCheck.DynamicButton);
                 Directory.CreateDirectory(plugins);
                 File.WriteAllText(Path.Combine(plugins, "manifest.json"), "{\"Version\":\"1.4.2\"}");

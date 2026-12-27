@@ -251,3 +251,10 @@ Nathan trouvait l'écran compliqué (trop d'onglets, réglages mal rangés, Lumi
   appel de phares et vue spectateur reviennent en haut du Garage. Arrêts tout prêts : refusés à nouveau.
 - Touches des 4 roues : même dessin que « 4 pneus » (onglet et grande lettre dans un rond de la couleur de la gomme),
   sans le dessin du pneu. « GARDER » : « = » et une pastille de la gomme montée.
+- Revue du soir, 8 choix pris par Nathan (https://claude.ai/artifact/NS23UNBMiMBTjw2xcUNxqM) :
+  - l'accueil du plugin prévient quand une mise à jour apporte un nouveau profil Stream Deck ;
+  - PIT aéré, vert « À L'ARRÊT » avec le temps qui descend, rouge « RENTRE CE TOUR » quand l'énergie ne tient pas un
+    tour de plus ;
+  - « > Garage » dans la case libre de Stand ; ratio et pressions en deux touches avec la valeur, sur Stand suite ;
+    niveau 50 % ; la page Niveaux ne garde que l'énergie ;
+  - « + » dans une forme pleine et « − » dans une forme vide, partout ; texte blanc sur l'onglet rouge.

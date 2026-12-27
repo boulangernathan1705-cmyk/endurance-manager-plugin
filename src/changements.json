@@ -5,6 +5,16 @@
       "type": "mieux",
       "text": "Stream Deck : PIT montre le temps d'arrêt, profils et limiteur sur Stand suite, page Garage pour l'arrêt (vues, FOV, phares).",
       "page": "bb"
+    },
+    {
+      "type": "nouveau",
+      "text": "Stream Deck : PIT compte à rebours à l'arrêt et passe au rouge quand il faut rentrer ce tour.",
+      "page": "bb"
+    },
+    {
+      "type": "mieux",
+      "text": "Le profil Stream Deck a changé : réinstalle-le depuis la page Stream Deck. L'accueil te le dit maintenant.",
+      "page": "deck"
     }
   ]
 }

@@ -288,12 +288,19 @@ def dynamic(key, off_svg, r="", formula="", on_svg=None, on_when="", size=26, sa
     return make
 
 
-def action(r, icon, label, value="", fam="cam", big=""):
+def action(r, icon, label, value="", fam="cam"):
     """An action (camera, poste, Nathan 27/12/2026): no tab, a big white icon (or a big sign), its full name in the
     family's colour under it, one or two lines. Settings keep their tab."""
-    words = (label + " " + value).strip() if value in ("−", "+", "") else ""
-    lines = [words] if words else [label, value]
-    body = glyph(icon, "#FFFFFF", 54, 22) if icon else txt(72, 72, big, 60, "#FFFFFF")
+    lines = [label] if value in ("−", "+", "") else [label, value]
+    if value in ("−", "+"):
+        # Same language as the settings' pairs: « + » on a full disc, « − » on a hollow one (Nathan, 27/12/2026).
+        up, c = value == "+", FAM[fam]
+        ink = "#0B0F14" if up else c
+        body = (f'<circle cx="72" cy="50" r="33" fill="{c if up else "none"}" stroke="{c}" stroke-width="5"/>'
+                f'<rect x="52" y="45" width="40" height="10" rx="3" fill="{ink}"/>'
+                + (f'<rect x="67" y="30" width="10" height="40" rx="3" fill="{ink}"/>' if up else ""))
+    else:
+        body = glyph(icon, "#FFFFFF", 54, 22)
     y = 112 if len(lines) == 1 else 104
     for line in lines:
         body += txt(72, y, line.upper(), fit(line, 128, 15), FAM[fam])
@@ -344,73 +351,6 @@ def back(kind="back"):
     return make
 
 
-def step_label(r):
-    name = r.split(" - ")[-1]
-    for prefix, label in (("Coupure TC", "TC CUT"), ("TC glisse", "TC SLIP"), ("Antiroulis avant", "ARB AV"), ("Antiroulis arrière", "ARB AR"), ("Carto moteur", "CARTO"), ("Régénération", "RECHARGE"), ("Répartition", "RÉPARTITION"), ("Migration", "MIGRATION"), ("Énergie", "ÉNERGIE"), ("Pressions", "PRESSIONS"), ("Ratio", "RATIO"), ("Aileron", "AILERON")):
-        if name.startswith(prefix):
-            return label
-    return name.split()[0]
-
-
-def step_button(r, fam, icon, sub="", long_r=""):
-    label = step_label(r)
-    props = {"TC": "TC", "TC CUT": "CoupureTC", "TC SLIP": "GlisseTC", "ABS": "ABS",
-             "ARB AV": "AntiroulisAV", "ARB AR": "AntiroulisAR", "RÉPARTITION": "Repartition",
-             "MIGRATION": "Migration", "CARTO": "Carto"}
-    prop = props.get(label) if fam == "car" else None
-    missing = f"isnull([EnduranceManagerPlugin.Voiture.Reglages.{prop}], '—') = '—'" if prop else ""
-    if fam == "car" and label == "RECHARGE":
-        missing = "isnull([EnduranceManagerPlugin.StreamDeck.RegenAvailable],0) = 0"
-    if fam in ("stand", "energy", "ratio", "press", "wing"):
-        if label == "ÉNERGIE":
-            missing = "isnull([EnduranceManagerCommandsPlugin.Pit.VE.Percent],-1) < 0 and isnull([EnduranceManagerCommandsPlugin.Pit.Fuel.Litres],-1) < 0"
-        elif label == "PRESSIONS":
-            missing = "isnull([EnduranceManagerCommandsPlugin.Deck.FLPRESS], '—') = '—'"
-        elif label == "RATIO":
-            missing = "isnull([EnduranceManagerCommandsPlugin.Pit.Ratio],-1) < 0"
-        elif label == "AILERON":
-            missing = "isnull([EnduranceManagerCommandsPlugin.Deck.RWING], '—') = '—'"
-    return dynamic(r + label, svg_key(icon, label, "", fam, "pm", sub=sub), r=r,
-                   on_svg=svg_key(icon, label, "", fam, "pm_disabled", sub=sub) if missing else None, on_when=missing)
-
-
-def setting_key(label, prop, top, sample, prefix=""):
-    """An on-track setting: violet tab, its value big, « SUR <max> » under it from the car's maximum (Nathan, 27/12/2026).
-    SimHub draws one text size per key, so the maximum lives in the images, one per possible maximum."""
-    c = FAM["car"]
-    base = card(tab(label, c))
-    variants = []
-    if top:
-        mx = f"isnull([{EM}StreamDeck.Max.{top}], -1)"
-        variants = [(card(tab(label, c) + txt(72, 128, f"SUR {prefix}{m}", 12, c)), f"{mx} = {m}") for m in range(1, 21)]
-    return dynamic("reglage-" + prop.split(".")[-1], base, formula=f"isnull([{prop}], '—')", size=22 if len(sample) <= 3 else 16 if len(sample) <= 5 else 13,
-                   sample=sample, margin=34, variants=variants)
-
-
-def pair_key(r, label, prop, sign, top="", prefix="", missing="", key=""):
-    """One half of an on-track setting (Nathan, 27/12/2026): two keys per setting, + and −, each showing the value, so
-    more settings fit on a page. « SUR n » under it from the car's maximum when it is known."""
-    c = FAM["car"]
-    def art(kind="", extra=""):
-        col = GREY if kind == "disabled" else c
-        return card(tab(label, col) + txt(72, 68, "+" if sign > 0 else "−", 34, col) + extra, edge="#262F3B" if kind == "disabled" else EDGE)
-    missing = missing or f"isnull([{prop}], '—') = '—'"
-    variants = []
-    if top:
-        mx = f"isnull([{EM}StreamDeck.Max.{top}], -1)"
-        variants = [(art("", txt(72, 136, f"SUR {prefix}{m}", 16, c)), f"{mx} = {m}") for m in range(1, 21)]
-    return dynamic(key or r + label, art(), r=r, formula=f"isnull([{prop}], '—')", size=15, sample="", margin=24,
-                   on_svg=art("disabled"), on_when=missing, variants=variants)
-
-
-def plus(r, fam, sub=""):
-    return step_button(r, fam, "up", sub)
-
-
-def minus(r, fam, sub=""):
-    return step_button(r, fam, "down", sub)
-
-
 EM = "EnduranceManagerPlugin."
 ENGINE = "EnduranceManagerCommandsPlugin."
 GD = "DataCorePlugin.GameData."
@@ -443,22 +383,21 @@ def profile_key(n, icon):
 
 
 def pit_request_key():
-    # Orange « STAND » tab and a big PIT; the stop's time under it, in place of the old « Temps pit » key (Nathan,
-    # 27/12/2026). The whole key orange with « DEMANDÉ » once the stop is asked; the time sits on a dark band there.
-    t = EM + "Course.Stands.Estimation.Total_s"
-    band = '<rect x="22" y="98" width="100" height="38" rx="10" fill="#0B0F14"/>'
-    def art(kind):
-        if kind == "on":
-            return card(txt(72, 30, "DEMANDÉ", 15, "#0B0F14") + txt(72, 86, "PIT", 46, "#0B0F14") + band,
-                        fill=FAM["stand"], edge=FAM["stand"])
-        if kind == "off":
-            return card(tab("Stand", FAM["stand"]) + txt(72, 88, "PIT", 46, "#FFFFFF"))
-        return card(tab("Stand", GREY) + txt(72, 88, "PIT", 46, "#7C878C"), edge="#262F3B")
-    prop = EM + "StreamDeck.PitRequestState"
-    return dynamic("demande-stand", art(""), r=V + "Demande d'arrêt",
-                   formula=f"if(isnull([{t}],-1) < 0, '—', format([{t}], '0') + ' s')", size=16, sample="110 s", margin=10,
-                   on_svg=art("on"), on_when=f"[{prop}] = 1",
-                   variants=[(art("off"), f"[{prop}] = 0")])
+    # A big PIT and the stop's time under it (Nathan, 27/12/2026). One key, four looks from the plugin's PitKeyState
+    # (src/DeckStop.cs): 0 to ask (orange tab), 1 asked (all orange), 2 at the stop (all green, the time counts down),
+    # 3 « rentre ce tour » (all red: not enough energy for another lap after this one). Grey when unknown.
+    band = '<rect x="9" y="90" width="126" height="46" rx="12" fill="#0B0F14"/>'
+    def full(word, colour, ink="#0B0F14"):
+        return card(txt(72, 28, word, fit(word, 128, 15), ink) + txt(72, 74, "PIT", 40, ink) + band, fill=colour, edge=colour)
+    def idle(colour, ink, edge=EDGE):
+        return card(tab("Stand", colour) + txt(72, 78, "PIT", 40, ink), edge=edge)
+    prop = EM + "StreamDeck.PitKeyState"
+    return dynamic("demande-stand", idle(GREY, "#7C878C", "#262F3B"), r=V + "Demande d'arrêt",
+                   formula=f"isnull([{EM}StreamDeck.PitKeyTime], '—')", size=16, sample="110 s", margin=10,
+                   on_svg=full("DEMANDÉ", FAM["stand"]), on_when=f"[{prop}] = 1",
+                   variants=[(idle(FAM["stand"], "#FFFFFF"), f"[{prop}] = 0"),
+                             (full("À L'ARRÊT", GREEN), f"[{prop}] = 2"),
+                             (full("RENTRE CE TOUR", FAM["danger"], "#FFFFFF"), f"[{prop}] = 3")])
 
 
 def switch_art(icon, label, value, color=None, value_size=None):
@@ -558,7 +497,7 @@ def tyre_art(pos, letter, kind="", code=None):
         return card(tab(pos, GREY) + '<circle cx="72" cy="80" r="30" fill="none" stroke="#5F6A6E" stroke-width="4"/>'
                     + txt(72, 93, "—", 36, "#7C878C"), edge="#262F3B")
     c = GOMME[code] if code is not None else "#E6EBF1"
-    return card(tab(pos, c) + f'<circle cx="72" cy="80" r="30" fill="{c}"/>'
+    return card(tab(pos, c, "#FFFFFF" if code == 3 else "#0B0F14") + f'<circle cx="72" cy="80" r="30" fill="{c}"/>'
                 + txt(72, 93, letter, 36, "#FFFFFF" if code == 3 else "#111111"), edge=c, edge_w=3)
 
 
@@ -596,7 +535,7 @@ def four_tyres_key():
             return card(tab("4 pneus", GREY) + '<circle cx="72" cy="80" r="30" fill="none" stroke="#5F6A6E" stroke-width="4"/>'
                         + txt(72, 93, "—", 36, "#7C878C"), edge="#262F3B")
         c = GOMME[code] if code is not None else "#E6EBF1"
-        return card(tab("4 pneus", c) + f'<circle cx="72" cy="80" r="30" fill="{c}"/>'
+        return card(tab("4 pneus", c, "#FFFFFF" if code == 3 else "#0B0F14") + f'<circle cx="72" cy="80" r="30" fill="{c}"/>'
                     + txt(72, 93, letter, 36, "#FFFFFF" if code == 3 else "#111111"), edge=c, edge_w=3)
     names = {0: "GARDER", 1: "SOFT", 2: "MEDIUM", 3: "HARD", 4: "PLUIE"}
     return dynamic("pneus-4", art(None, "?"), r=S + "Pneus 4 roues gomme suivante en boucle", formula=name,
@@ -690,20 +629,7 @@ def minimum_key():
                    variants=[(ready, f"isnull([{need}],-1) >= 0 and isnull([{VE}],-1) >= [{need}] + 0.05")])
 
 
-def energy_value_key():
-    # The level chosen in the menu and, under it, the laps it gives (commands engine, Deck.VE.Text: two lines).
-    return value_key("energie-valeur", "Énergie", "energy", f"isnull([{ENGINE}Deck.VE.Text], '—')", "", "100 %\n37 T",
-                     missing=NO_VE, size=11)
-
-
-def energy_step(sign):
-    # Short press ±1 %, long press ±10 %, not written on the key (Nathan, 27/12/2026).
-    r = S + ("Énergie suivante" if sign > 0 else "Énergie précédente")
-    return step_button(r, "energy", "up" if sign > 0 else "down", "+1 %" if sign > 0 else "−1 %",
-                       long_r=S + ("Énergie +10" if sign > 0 else "Énergie -10"))
-
-
-def level_key(r, value, sub, when):
+def level_key(r, value, when):
     # A level of the Énergie page, the value alone in big; all blue while the menu holds it (Nathan, 27/12/2026).
     blue = FAM["energy"]
     def art(selected):
@@ -718,12 +644,6 @@ def new_tyres_key():
                      sub_color=FAM["wing"], low=f"[{EM}StreamDeck.PneusNeufsBas]")
 
 
-def ratio_value_key():
-    ratio = ENGINE + "Pit.Ratio"
-    # Big value alone (Nathan, 27/12/2026).
-    return value_key("ratio-valeur", "Ratio", "ratio", f"[{ENGINE}Deck.Ratio]", "", "0,87", missing=f"isnull([{ratio}],-1) < 0", size=22)
-
-
 def driver_key():
     # The driver in the menu, then « › » and the one a press picks (Nathan, 27/12/2026). Grey « PILOTE SOLO » alone.
     def art(kind=""):
@@ -732,19 +652,6 @@ def driver_key():
         return card(tab("Pilote", FAM["w"]))
     return dynamic("pilote", art(), r=S + "Pilote suivant en boucle", formula=f"isnull([{ENGINE}Deck.DriverAndNext], '—')", size=10,
                    sample="N. BOUL.\n› L. DUP…", margin=20, on_svg=art("disabled"), on_when=f"[{ENGINE}Deck.DriverSolo]")
-
-
-def pressure_value_key():
-    return value_key("pressions-valeur", "Pressions", "press", f"isnull([{ENGINE}Deck.FLPRESS], '—')", "kPa · 4 pneus", "131",
-                     missing=f"isnull([{ENGINE}Deck.FLPRESS], '—') = '—'", sub_color="#BEF264")
-
-
-def battery_key():
-    # The hybrid battery, read only, beside the recharge (Nathan, 27/12/2026). Grey on a car without hybrid.
-    c = FAM["car"]
-    missing = f"isnull([{EM}StreamDeck.RegenAvailable],0) = 0"
-    return dynamic("batterie", card(tab("Batterie", c)), formula=f"if({missing}, '—', format(isnull([DataCorePlugin.GameData.ERSBatteryPercent], 0), '0') + ' %')",
-                   size=18, sample="62 %", margin=26, on_svg=card(tab("Batterie", GREY), edge="#262F3B"), on_when=missing)
 
 
 def next_page(target, label="", sub=""):
@@ -756,16 +663,42 @@ def next_page(target, label="", sub=""):
     return make
 
 
+def signed_band(label, sign, colour, ink="#0B0F14"):
+    # What goes up and what goes down, seen at a glance (Nathan, 27/12/2026): a very big sign; « + » on a full band,
+    # « − » on a hollow one.
+    up = sign > 0
+    box = (f'<rect x="3" y="3" width="138" height="46" rx="14" fill="{colour}"/>' if up else
+           f'<rect x="5" y="5" width="134" height="42" rx="13" fill="none" stroke="{colour}" stroke-width="4"/>')
+    c = ink if up else colour
+    bar = f'<rect x="14" y="22.5" width="26" height="7" rx="2" fill="{c}"/>'
+    if up:
+        bar += f'<rect x="23.5" y="13" width="7" height="26" rx="2" fill="{c}"/>'
+    return box + bar + txt(90, 32, label.upper(), fit(label, 94, 15), c)
+
+
+def pair_key(key, label, fam, sign, r, formula, sample, size, missing, margin, long_r=""):
+    # One setting on two keys, each with the live value (Nathan, 27/12/2026): energy, ratio, pressures.
+    return dynamic(key + ("-plus" if sign > 0 else "-moins"), card(signed_band(label, sign, FAM[fam])), r=r,
+                   formula=formula, size=size, sample=sample, margin=margin,
+                   on_svg=card(signed_band(label, sign, GREY), edge="#262F3B"), on_when=missing, long_r=long_r)
+
+
 def energy_pair(sign):
-    # Two energy keys, each with the menu value and the laps it gives (Nathan, 27/12/2026: the freed key holds the
-    # new tyres). Short press ±1 %, long press ±10 %.
-    blue = FAM["energy"]
-    r = S + ("Énergie suivante" if sign > 0 else "Énergie précédente")
-    label = "Énergie " + ("+" if sign > 0 else "−")
-    return dynamic("energie-" + ("plus" if sign > 0 else "moins"), card(tab(label, blue)), r=r,
-                   formula=f"isnull([{ENGINE}Deck.VE.Text], '—')", size=16, sample="100 %\n37 T", margin=22,
-                   on_svg=card(tab(label, GREY), edge="#262F3B"), on_when=NO_VE,
-                   long_r=S + ("Énergie +10" if sign > 0 else "Énergie -10"))
+    # The menu's level and the laps it gives. Short press ±1 %, long press ±10 %.
+    return pair_key("energie", "Énergie", "energy", sign, S + ("Énergie suivante" if sign > 0 else "Énergie précédente"),
+                    f"isnull([{ENGINE}Deck.VE.Text], '—')", "100 %\n37 T", 14, NO_VE, 12,
+                    long_r=S + ("Énergie +10" if sign > 0 else "Énergie -10"))
+
+
+def ratio_pair(sign):
+    return pair_key("ratio", "Ratio", "ratio", sign, S + ("Ratio suivant" if sign > 0 else "Ratio précédent"),
+                    f"[{ENGINE}Deck.Ratio]", "0,87", 20, f"isnull([{ENGINE}Pit.Ratio],-1) < 0", 20)
+
+
+def pressure_pair(sign):
+    value = f"isnull([{ENGINE}Deck.FLPRESS], '—')"
+    return pair_key("pression", "Pression", "press", sign, S + "Pressions 4 roues " + ("suivantes" if sign > 0 else "précédentes"),
+                    value, "131", 20, value + " = '—'", 20)
 
 
 # The Stream Deck is for the pit only; settings that act at once are on the wheel's rotaries (Nathan, 27/12/2026).
@@ -782,11 +715,12 @@ PAGES = {
         "0,2": four_tyres_key(), "1,2": new_tyres_key(),
         "2,0": pit_request_key(), "2,1": repairs_key("reparation"), "2,2": penalty_key(),
         "3,0": energy_pair(1), "3,1": energy_pair(-1), "3,2": minimum_key(),
-        # 4,0 free since PIT shows the stop's time (Nathan, 27/12/2026).
+        # The three main pages one press from Stand (Nathan, 27/12/2026).
+        "4,0": next_page("Garage", "Garage", "caméras, siège, phares"),
         "4,1": driver_key(), "4,2": next_page("Stand suite", "Suite", "aéro, ratio, profils"),
     },
     "Stand suite": {
-        # One row per subject: aero and brakes, grille and ratio, the car page and the pressures.
+        # One row per subject: aero and brakes, grille with ratio and pressures, profiles and limiter.
         "0,0": back(),
         "1,0": ducts_key("AV", S + "Écopes avant suivantes en boucle", ENGINE + "Deck.FBRAKEDUCT"),
         "2,0": ducts_key("AR", S + "Écopes arrière suivantes en boucle", ENGINE + "Deck.RBRAKEDUCT"),
@@ -794,24 +728,20 @@ PAGES = {
         "4,0": coloured_key("aileron-ar", "AILERON AR", FAM["wing"], S + "Aileron suivant en boucle", ENGINE + "Deck.RWING", "P1", icon_svg=WING_REAR),
         "0,1": value_key("grille", "Grille", "grille", f"isnull([{ENGINE}Deck.GRILLE], '—')", "", "1", r=S + "Calandre suivante en boucle",
                          missing=f"isnull([{ENGINE}Deck.GRILLE], '—') = '—'", size=22),
-        "1,1": step_button(S + "Ratio précédent", "ratio", "down", "−0,01"), "2,1": ratio_value_key(),
-        "3,1": step_button(S + "Ratio suivant", "ratio", "up", "+0,01"),
-        "4,1": next_page("Énergie", "Niveaux", "énergie, pressions"),
+        "1,1": ratio_pair(-1), "2,1": ratio_pair(1), "3,1": pressure_pair(-1), "4,1": pressure_pair(1),
         # The profiles one page from Stand, and the limiter used at the pit entry (Nathan, 27/12/2026).
-        "0,2": next_page("Garage", "Garage", "caméras, siège, phares"),
+        "0,2": next_page("Énergie", "Niveaux", "0 à 100 %"),
         "1,2": profile_key(1, "sec"), "2,2": profile_key(2, "inter"), "3,2": profile_key(3, "pluie"), "4,2": limiter_key(),
     },
     "Énergie": {
         # Kept (Nathan, 27/12/2026). Stream Deck always puts its back key top left.
         "0,0": back(),
-        "1,0": level_key(S + "Énergie minimum", "0 %", "VIDE", f"[{VE}] = 0"),
-        "2,0": level_key(S + "Énergie à 25", "25 %", "QUART", f"[{VE}] = 25"),
-        "3,0": level_key(S + "Énergie à 75", "75 %", "3/4", f"[{VE}] = 75"),
-        "4,0": level_key(S + "Énergie à 100", "100 %", "PLEIN", f"[{VE}] = 100"),
+        "1,0": level_key(S + "Énergie minimum", "0 %", f"[{VE}] = 0"),
+        "2,0": level_key(S + "Énergie à 25", "25 %", f"[{VE}] = 25"),
+        "3,0": level_key(S + "Énergie à 50", "50 %", f"[{VE}] = 50"),
+        "4,0": level_key(S + "Énergie à 75", "75 %", f"[{VE}] = 75"),
+        "4,1": level_key(S + "Énergie à 100", "100 %", f"[{VE}] = 100"),
         "1,1": energy_pair(-1), "2,1": energy_pair(1), "3,1": minimum_key(),
-        # The pressures leave Stand suite for the profiles (Nathan, 27/12/2026).
-        "1,2": step_button(S + "Pressions 4 roues précédentes", "press", "down", "−1 cran"), "2,2": pressure_value_key(),
-        "3,2": step_button(S + "Pressions 4 roues suivantes", "press", "up", "+1 cran"),
     },
     "Garage": {
         # Everything used when stopped on one page; headlights, wiper and flash back as a spare to the wheel (Nathan, 27/12/2026).
@@ -820,7 +750,7 @@ PAGES = {
         "0,1": action(C + "Conduite", "steer", "Conduite", ""), "1,1": action(C + "Embarquée", "onboard", "Embarquée", ""),
         "2,1": action(C + "Poursuite", "chase", "Poursuite", ""), "3,1": action(C + "Changer de vue", "cam", "Changer", "de vue"),
         "4,1": folder("Caméra", "cam", "Caméra", "", "cam"),
-        "0,2": action(P + "FOV vertical -", None, "FOV", "−", "post", "−"), "1,2": action(P + "FOV vertical +", None, "FOV", "+", "post", "+"),
+        "0,2": action(P + "FOV vertical -", None, "FOV", "−", "post"), "1,2": action(P + "FOV vertical +", None, "FOV", "+", "post"),
         "2,2": action(P + "Recentrer la VR", "vr", "Recentrer", "la VR", "post"), "3,2": action(P + "Rétroviseur", "mirror", "Afficher", "rétro", "post"),
         "4,2": folder("Poste", "seat", "Poste", "", "post"),
     },
@@ -877,7 +807,7 @@ PAGES = {
     "Poste": {
         # Actions like the camera's (Nathan, 27/12/2026).
         "0,0": back(), "0,2": action(P + "Rétroviseur", "mirror", "Afficher", "rétro", "post"),
-        "1,0": action(P + "FOV vertical -", None, "FOV", "−", "post", "−"), "3,0": action(P + "FOV vertical +", None, "FOV", "+", "post", "+"),
+        "1,0": action(P + "FOV vertical -", None, "FOV", "−", "post"), "3,0": action(P + "FOV vertical +", None, "FOV", "+", "post"),
         "1,1": action(P + "Siège avant", "seat", "Siège", "avant", "post"), "3,1": action(P + "Siège arrière", "seat", "Siège", "arrière", "post"),
         "2,0": action(P + "Siège haut", "up", "Siège", "haut", "post"), "2,2": action(P + "Siège bas", "down", "Siège", "bas", "post"),
         "4,0": action(P + "Recentrer la VR", "vr", "Recentrer", "la VR", "post"), "4,2": action(P + "Reset FFB", "steer", "Reset", "FFB", "post"),
@@ -904,7 +834,7 @@ for page, prefix in [("Rétro gauche", "Rétro gauche"), ("Rétro droit", "Rétr
     }
 
 # The pages a folder opens: each page's parent is where its folder key is.
-CHILDREN = {"Stand": ["Stand suite"], "Stand suite": ["Garage", "Énergie"], "Garage": ["Caméra", "Poste"], "Caméra": ["Swingman", "Caméra libre", "Replay"], "Caméra libre": ["Objectif"],
+CHILDREN = {"Stand": ["Stand suite", "Garage"], "Stand suite": ["Énergie"], "Garage": ["Caméra", "Poste"], "Caméra": ["Swingman", "Caméra libre", "Replay"], "Caméra libre": ["Objectif"],
             "Poste": ["Rétros"], "Rétros": ["Rétro gauche", "Rétro droit", "Rétro central", "Rétros tous", "Largeur", "Angle central"]}
 
 
@@ -1002,7 +932,7 @@ SAMPLE = {EM + "Profils.1.Titre": "Sec", EM + "Profils.2.Titre": "Inter\nconseil
 ON = {EM + "Profils.1.Actif", GD + "HeadlightsActive"}
 SHOWN = {f"[{ENGINE}Pit.Tyre.{w}.Compound] = {c}" for w, c in (("FL", 2), ("FR", 1), ("RL", 3), ("RR", 1))}
 SHOWN.add(f"isnull([{ENGINE}Pit.Tyres.Name], '—') = 'MEDIUM'")
-SHOWN.update({f"isnull([{EM}StreamDeck.Max.TC], -1) = 11", f"isnull([{EM}StreamDeck.Max.ArbAV], -1) = 8"})
+SHOWN.add(f"[{EM}StreamDeck.PitKeyState] = 0")
 
 
 TEXT_WIDTH = 128

@@ -279,6 +279,7 @@ namespace EnduranceManager.SimHub
         }
         // Separate display-only snapshot: a valid scoring sample can precede the driving state.
         volatile int deckPitScoring = -1;
+        readonly DeckStop deckStop = new DeckStop();
         public string Status => !Settings.Enabled ? "En pause" : uploader?.Status ?? "";
         // The game is read while one module at least needs it.
         bool Reading => (BuildEdition.Developer && (dashSeen.Now || Settings.PitCollect)) || Settings.Enabled || Settings.Share || Settings.Overlays || Settings.Wall || Settings.Profiles || Settings.CommandsOn || Settings.Displays?.Any(a => a.AutoTrack && !string.IsNullOrEmpty(a.Monitor)) == true;
@@ -547,6 +548,9 @@ namespace EnduranceManager.SimHub
             foreach (var (name, get) in SessionReview.Properties) this.AttachDelegate(name, () => latest is Sample ? get(review.View) : null);
             AttachNamedProperty("StreamDeck.PitRequestState", () => Telemetry.PitRequestStateFromScoring(deckPitScoring));
             AttachNamedProperty("StreamDeck.PitScoringRaw", () => deckPitScoring);
+            // The PIT key's look and its time (DeckStop.cs, Nathan 27/12/2026).
+            AttachNamedProperty("StreamDeck.PitKeyState", () => { courseSeen.Seen(); return deckPitScoring < 0 ? DeckStop.Unknown : deckStop.State; });
+            AttachNamedProperty("StreamDeck.PitKeyTime", () => { courseSeen.Seen(); return deckPitScoring < 0 ? null : deckStop.Time; });
             AttachNamedProperty("StreamDeck.WiperState", () => latest is Sample s && s.Wipers >= 0 && s.Wipers <= 3 ? s.Wipers : -1);
             AttachNamedProperty("StreamDeck.RegenLevelText", () =>
             {
@@ -1105,7 +1109,9 @@ namespace EnduranceManager.SimHub
                                 if (impact || repair || serviceExit) Game.RequestConditionRefresh();
                             }
                             latest = driving ? (object)sample : null;
-                            deckPitScoring = usable ? LmuMemory.DeckPitScoring(buffer) : -1;
+                            int pitScoring = usable ? LmuMemory.DeckPitScoring(buffer) : -1;
+                            deckStop.Observe(pitScoring, sample.Garage, sample.ET, Course.View.EstimateTotal, Course.View.MustComeIn);
+                            deckPitScoring = pitScoring;
                             if (ok && Settings.Profiles) Profiles.Seen(sample);
                             // Each car's pit lane and our optimal and predicted lap (Computed.cs), ten times a second, while
                             // the race figures' modules are on or the car is shared with the team (they keep a history:

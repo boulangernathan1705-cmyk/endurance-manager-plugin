@@ -242,7 +242,7 @@ public static class PitCommands
 			CycleRow(m, "R WING:");
 		}));
 		// Stream Deck « Énergie » page (Nathan, 26/12/2026): one key per level, as LMU's menu gives it (the level to reach).
-		foreach (int level in new int[3] { 25, 75, 100 })
+		foreach (int level in new int[4] { 25, 50, 75, 100 })
 		{
 			int target = level;
 			list.Add(new PitCommand("Refuel.Set" + target, delegate(PitMenu m)

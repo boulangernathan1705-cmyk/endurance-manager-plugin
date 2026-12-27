@@ -22,25 +22,29 @@ Stream Deck d'exemple : https://claude.ai/artifact/HVenvrqK7bwcjsoJ9sDDpv (avant
   place, et `build.py` refuse un retour ailleurs.
 - Règles du profil (revue touche par touche de Nathan, 27/12/2026) :
   - Réglage au stand : touche sombre, onglet de couleur, valeur au milieu. Pleine quand c'est actif ou en alerte.
-  - Réglage en roulant : onglet violet, deux touches + et −, chacune avec la valeur et « SUR n » (maximum de la voiture).
+  - Ce qui monte et ce qui descend se voit au premier coup d'œil : « + » dans une forme pleine, « − » dans une forme vide
+    (bandeau et valeur en direct pour l'énergie, le ratio et les pressions ; grand rond pour FOV, zoom, mise au point,
+    exposition, ouverture).
   - Action : pas d'onglet, grande icône blanche, nom de la couleur de la famille dessous.
   - Dossier : noir à carré blanc et nom de couleur, ou « > » avec le contenu de la page suivante.
-  - Couleurs : rouge = alerte ou gros travail au stand, violet = en roulant, orange = stand, bleu = énergie,
+  - Couleurs : rouge = alerte ou gros travail au stand, vert plein = actif, orange = stand, bleu = énergie,
     turquoise = ratio, vert = poste, bleu clair = caméra ; gommes aux couleurs du jeu.
 - Le Stream Deck sert au stand ; les réglages en roulant (TC, ABS, batterie, recharge, antiroulis) sont sur les
   molettes du volant (Nathan, 27/12/2026). Le profil s'ouvre sur Stand.
 - Stand, une colonne par sujet : pneus sur deux colonnes (AVG, AVD, ARG, ARD, 4 pneus, pneus neufs), arrêt (PIT avec le temps
   d'arrêt dessous, réparations, pénalité), énergie (+ et −, chacune avec le niveau et les tours, appui long ±10 % ; pour finir),
-  infos (case libre, pilote, « > Suite »).
-- Stand suite, une ligne par sujet : air freins AV et AR, freins, aileron AR ; calandre, ratio −0,01 / valeur /
-  +0,01, « > Niveaux » ; « > Garage », les 3 profils, limiteur.
-- Niveaux (page Énergie) : 0, 25, 75, 100 %, énergie − et +, pour finir, pressions des 4 pneus.
+  « > Garage », pilote, « > Suite ».
+- Stand suite, une ligne par sujet : air freins AV et AR, freins, aileron AR ; calandre, ratio − et +,
+  pressions − et + ; « > Niveaux », les 3 profils, limiteur.
+- PIT : orange « DEMANDÉ » ; à l'arrêt, vert « À L'ARRÊT » et le temps restant descend (l'estimation lue avant l'arrêt,
+  moins le temps passé) ; rouge « RENTRE CE TOUR » quand l'énergie (le carburant sans énergie virtuelle) ne tient pas un
+  tour de plus après celui-ci, sauf si elle tient jusqu'au drapeau. Calcul : `src/DeckStop.cs`.
+- Niveaux (page Énergie) : 0, 25, 50, 75, 100 %, énergie − et +, pour finir. Seulement l'énergie.
 - Garage, tout ce qui sert à l'arrêt sur une page : phares, essuie-glace, appel de phares (en secours du volant),
   vue spectateur ; vues conduite, embarquée, poursuite, changer de vue, « Caméra » ; FOV − et +, recentrer la VR,
   afficher le rétro, « Poste » (Nathan, 27/12/2026).
-- Pénalités : type SG/DT/TEMPS, échéance exacte issue du menu STOP/GO si disponible, sinon estimation sur trois tours observés (préfixe ~). Aucune échéance inventée si le plugin démarre avec une pénalité active. Appui = effectuer/reporter le Stop & Go. Les freins restent sur la page Stands. Le décompte natif et la cartographie thermique restent à confirmer en jeu.
+- Pénalités : type SG/DT/TEMPS, échéance exacte issue du menu STOP/GO si disponible, sinon estimation sur trois tours observés (préfixe ~). Aucune échéance inventée si le plugin démarre avec une pénalité active. Appui = effectuer/reporter le Stop & Go. Le décompte natif et la cartographie thermique restent à confirmer en jeu.
 - Phares : ON/OFF ; le mode auto/manuel doit être vérifié en jeu. Essuie-glaces : OFF/AUTO/LENT/RAPIDE.
-- Stand : un réglage par colonne, plus en haut, valeur en direct au milieu, moins en bas.
 - Une couleur par famille : voir les règles du profil plus haut.
 - Toutes les touches de réglage sont des boutons dynamiques de SimHub : image SVG, valeur en direct en bas, vert quand
   c'est actif (profil appliqué, limiteur, phares, essuie-glace), appui = rôle du Control Mapper. Chaque touche se
@@ -51,6 +55,13 @@ Stream Deck d'exemple : https://claude.ai/artifact/HVenvrqK7bwcjsoJ9sDDpv (avant
 - Ravitaillement : énergie virtuelle en % si disponible, sinon carburant en litres ; un tiret si le menu est indisponible. Les boutons +/− utilisent le choix du menu LMU existant.
 - Ne jamais définir d'image personnalisée dans Stream Deck sur une action SimHub : elle bloque le rendu dynamique. Réinitialiser l'icône par défaut si nécessaire. Le SVG est exclusivement configuré dans SimHub. Les dossiers et la navigation conservent leur image fixe.
 - Typographie adaptée par touche : grands chiffres pour les niveaux, police réduite pour les noms et états longs. Les tailles du moteur SimHub et le rendu sur MK.2 restent à vérifier en jeu.
+
+## Quand le profil change
+
+Une mise à jour du plugin ne change pas le profil déjà importé dans Stream Deck. L'accueil du plugin le dit :
+« Nouveau profil Stream Deck : installe-le ». Il compare le profil livré avec le plugin (empreinte écrite à la
+compilation, `src/EmpreinteStreamDeck.targets`) et celui exporté dans Documents. Rien ne s'affiche s'ils sont identiques,
+ou si le pilote n'a jamais exporté de profil.
 
 ## Refaire le profil
 
