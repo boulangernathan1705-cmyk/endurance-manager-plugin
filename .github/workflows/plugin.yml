@@ -578,7 +578,7 @@ jobs:
                               for s, code in zip(states[1:], [1, 0, 2, 3]):
                                   assert s['IsEnabledExpression']['Expression'] == f'[EnduranceManagerPlugin.StreamDeck.WiperState] = {code}'
                               wiper_key_checked = True
-                          if action.get('Name') == 'recharge':
+                          if action.get('Name', '').startswith('recharge'):
                               assert states[0]['RichLabel'][0]['Formula']['Expression'] == "isnull([EnduranceManagerPlugin.StreamDeck.RegenLevelText], '—')"
                               regen_key_checked = True
                           for state in states:

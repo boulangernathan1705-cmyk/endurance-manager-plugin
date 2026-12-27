@@ -22,7 +22,7 @@ Stream Deck d'exemple : https://claude.ai/artifact/HVenvrqK7bwcjsoJ9sDDpv (avant
   place, et `build.py` refuse un retour ailleurs.
 - Règles du profil (revue touche par touche de Nathan, 27/12/2026) :
   - Réglage au stand : touche sombre, onglet de couleur, valeur au milieu. Pleine quand c'est actif ou en alerte.
-  - Réglage en roulant : onglet violet, + en haut, valeur et « SUR n » (maximum de la voiture) au milieu, − en bas.
+  - Réglage en roulant : onglet violet, deux touches + et −, chacune avec la valeur et « SUR n » (maximum de la voiture).
   - Action : pas d'onglet, grande icône blanche, nom de la couleur de la famille dessous.
   - Dossier : noir à carré blanc et nom de couleur, ou « > » avec le contenu de la page suivante.
   - Couleurs : rouge = alerte ou gros travail au stand, violet = en roulant, orange = stand, bleu = énergie,
@@ -36,11 +36,11 @@ Stream Deck d'exemple : https://claude.ai/artifact/HVenvrqK7bwcjsoJ9sDDpv (avant
   +0,01, aileron AR en boucle.
 - Énergie : retour, 0, 25, 75, 100 % (contour blanc sur le niveau du menu), temps d'arrêt, énergie, minimum, PIT,
   pilote, pressions des 4 pneus.
-- Électronique : Adhérence (TC, coupure, glisse, ABS), Châssis (ARB, répartition, migration), Moteur (cartographie, recharge), dans l'ordre LMU.
+- Électronique (TC, TC cut, TC slip, ABS, migration, répartition) puis Châssis et moteur (ARB AV, ARB AR, carto, recharge, batterie) : deux touches par réglage, + au-dessus, − dessous, chacune avec la valeur (Nathan, 27/12/2026).
 - Pénalités : type SG/DT/TEMPS, échéance exacte issue du menu STOP/GO si disponible, sinon estimation sur trois tours observés (préfixe ~). Aucune échéance inventée si le plugin démarre avec une pénalité active. Appui = effectuer/reporter le Stop & Go. Les freins restent sur la page Stands. Le décompte natif et la cartographie thermique restent à confirmer en jeu.
 - Phares : ON/OFF ; le mode auto/manuel doit être vérifié en jeu. Essuie-glaces : OFF/AUTO/LENT/RAPIDE.
-- Voiture et Stand : un réglage par colonne, plus en haut, valeur en direct au milieu, moins en bas.
-- Une couleur par famille : Voiture rouge, Stand orange, Pneus jaune, Poste vert, Caméra bleu.
+- Stand : un réglage par colonne, plus en haut, valeur en direct au milieu, moins en bas.
+- Une couleur par famille : voir les règles du profil plus haut.
 - Toutes les touches de réglage sont des boutons dynamiques de SimHub : image SVG, valeur en direct en bas, vert quand
   c'est actif (profil appliqué, limiteur, phares, essuie-glace), appui = rôle du Control Mapper. Chaque touche se
   retouche dans SimHub (« Edit in SimHub » dans le logiciel Stream Deck).

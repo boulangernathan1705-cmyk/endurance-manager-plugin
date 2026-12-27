@@ -385,6 +385,22 @@ def setting_key(label, prop, top, sample, prefix=""):
                    sample=sample, margin=34, variants=variants)
 
 
+def pair_key(r, label, prop, sign, top="", prefix="", missing="", key=""):
+    """One half of an on-track setting (Nathan, 27/12/2026): two keys per setting, + and −, each showing the value, so
+    more settings fit on a page. « SUR n » under it from the car's maximum when it is known."""
+    c = FAM["car"]
+    def art(kind="", extra=""):
+        col = GREY if kind == "disabled" else c
+        return card(tab(label, col) + txt(72, 68, "+" if sign > 0 else "−", 34, col) + extra, edge="#262F3B" if kind == "disabled" else EDGE)
+    missing = missing or f"isnull([{prop}], '—') = '—'"
+    variants = []
+    if top:
+        mx = f"isnull([{EM}StreamDeck.Max.{top}], -1)"
+        variants = [(art("", txt(72, 134, f"SUR {prefix}{m}", 10, c)), f"{mx} = {m}") for m in range(1, 21)]
+    return dynamic(key or r + label, art(), r=r, formula=f"isnull([{prop}], '—')", size=15, sample="", margin=24,
+                   on_svg=art("disabled"), on_when=missing, variants=variants)
+
+
 def plus(r, fam, sub=""):
     return step_button(r, fam, "up", sub)
 
@@ -804,33 +820,32 @@ PAGES = {
         "4,2": step_button(S + "Pressions 4 roues suivantes", "press", "up", "+1 cran"),
     },
     "Voiture": {
-        "0,0": back(), "1,0": plus(V + "TC suivant", "car"), "2,0": plus(V + "Coupure TC suivant", "car"),
-        "3,0": plus(V + "TC glisse suivant", "car"), "4,0": plus(V + "ABS suivant", "car"),
-        "0,1": next_page("Voiture suite", "Châssis", "ARB, freins"),
-        "0,2": next_page("Antiroulis", "Moteur", "Carto, recharge"),
-        "1,1": setting_key("TC", EM + "Voiture.Reglages.TC", "TC", "4"),
-        "2,1": setting_key("TC cut", EM + "Voiture.Reglages.CoupureTC", "TCCut", "3"),
-        "3,1": setting_key("TC slip", EM + "Voiture.Reglages.GlisseTC", "TCSlip", "2"),
-        "4,1": setting_key("ABS", EM + "Voiture.Reglages.ABS", "ABS", "3"),
-        "1,2": minus(V + "TC précédent", "car"), "2,2": minus(V + "Coupure TC précédent", "car"),
-        "3,2": minus(V + "TC glisse précédent", "car"), "4,2": minus(V + "ABS précédent", "car"),
+        # Two keys per on-track setting, + on top and − under it, both showing the value (Nathan, 27/12/2026).
+        "0,0": back(), "0,1": next_page("Voiture suite", "Châssis", "ARB, carto, recharge"),
+        "1,0": pair_key(V + "TC suivant", "TC", EM + "Voiture.Reglages.TC", 1, "TC"),
+        "1,1": pair_key(V + "TC précédent", "TC", EM + "Voiture.Reglages.TC", -1, "TC"),
+        "2,0": pair_key(V + "Coupure TC suivant", "TC cut", EM + "Voiture.Reglages.CoupureTC", 1, "TCCut"),
+        "2,1": pair_key(V + "Coupure TC précédent", "TC cut", EM + "Voiture.Reglages.CoupureTC", -1, "TCCut"),
+        "3,0": pair_key(V + "TC glisse suivant", "TC slip", EM + "Voiture.Reglages.GlisseTC", 1, "TCSlip"),
+        "3,1": pair_key(V + "TC glisse précédent", "TC slip", EM + "Voiture.Reglages.GlisseTC", -1, "TCSlip"),
+        "4,0": pair_key(V + "ABS suivant", "ABS", EM + "Voiture.Reglages.ABS", 1, "ABS"),
+        "4,1": pair_key(V + "ABS précédent", "ABS", EM + "Voiture.Reglages.ABS", -1, "ABS"),
+        "1,2": pair_key(V + "Migration vers l'avant", "Migration", EM + "Voiture.Reglages.Migration", 1, "Migration"),
+        "2,2": pair_key(V + "Migration vers l'arrière", "Migration", EM + "Voiture.Reglages.Migration", -1, "Migration"),
+        "3,2": pair_key(V + "Répartition vers l'avant", "Répartition", EM + "Voiture.Reglages.Repartition", 1),
+        "4,2": pair_key(V + "Répartition vers l'arrière", "Répartition", EM + "Voiture.Reglages.Repartition", -1),
     },
     "Voiture suite": {
-        "0,0": back(), "1,0": plus(V + "Antiroulis avant suivant", "car"), "2,0": plus(V + "Antiroulis arrière suivant", "car"),
-        "3,0": plus(V + "Répartition vers l'avant", "car"), "4,0": plus(V + "Migration vers l'avant", "car"),
-        "1,1": setting_key("ARB AV", EM + "Voiture.Reglages.AntiroulisAV", "ArbAV", "P5", "P"),
-        "2,1": setting_key("ARB AR", EM + "Voiture.Reglages.AntiroulisAR", "ArbAR", "P4", "P"),
-        "3,1": setting_key("Répartition", EM + "Voiture.Reglages.Repartition", "", "54,2"),
-        "4,1": setting_key("Migration", EM + "Voiture.Reglages.Migration", "Migration", "2"),
-        "1,2": minus(V + "Antiroulis avant précédent", "car"), "2,2": minus(V + "Antiroulis arrière précédent", "car"),
-        "3,2": minus(V + "Répartition vers l'arrière", "car"), "4,2": minus(V + "Migration vers l'arrière", "car"),
-    },
-    "Antiroulis": {
-        "0,0": back(), "1,0": plus(V + "Carto moteur suivante", "car"), "2,0": plus(V + "Régénération suivante", "car"),
-        "1,1": setting_key("Carto", EM + "Voiture.Reglages.Carto", "", "120 kW"),
-        "2,1": dynamic("recharge", svg_key(None, "RECHARGE", "", "car", live=True), formula=f"isnull([{EM}StreamDeck.RegenLevelText], '—')", size=13, sample="60 kW", on_svg=svg_key(None, "RECHARGE", "", "car", "disabled", live=True), on_when=f"isnull([{EM}StreamDeck.RegenAvailable],0) = 0"),
-        "3,1": battery_key(),
-        "1,2": minus(V + "Carto moteur précédente", "car"), "2,2": minus(V + "Régénération précédente", "car"),
+        "0,0": back(),
+        "1,0": pair_key(V + "Antiroulis avant suivant", "ARB AV", EM + "Voiture.Reglages.AntiroulisAV", 1, "ArbAV", "P"),
+        "1,1": pair_key(V + "Antiroulis avant précédent", "ARB AV", EM + "Voiture.Reglages.AntiroulisAV", -1, "ArbAV", "P"),
+        "2,0": pair_key(V + "Antiroulis arrière suivant", "ARB AR", EM + "Voiture.Reglages.AntiroulisAR", 1, "ArbAR", "P"),
+        "2,1": pair_key(V + "Antiroulis arrière précédent", "ARB AR", EM + "Voiture.Reglages.AntiroulisAR", -1, "ArbAR", "P"),
+        "3,0": pair_key(V + "Carto moteur suivante", "Carto", EM + "Voiture.Reglages.Carto", 1),
+        "3,1": pair_key(V + "Carto moteur précédente", "Carto", EM + "Voiture.Reglages.Carto", -1),
+        "4,0": pair_key(V + "Régénération suivante", "Recharge", EM + "StreamDeck.RegenLevelText", 1, missing=f"isnull([{EM}StreamDeck.RegenAvailable],0) = 0", key="recharge-plus"),
+        "4,1": pair_key(V + "Régénération précédente", "Recharge", EM + "StreamDeck.RegenLevelText", -1, missing=f"isnull([{EM}StreamDeck.RegenAvailable],0) = 0", key="recharge-moins"),
+        "4,2": battery_key(),
     },
     "Caméra": {
         "0,0": back(), "1,0": action(C + "Conduite", "steer", "Conduite", ""), "2,0": action(C + "Embarquée", "onboard", "Embarquée", ""),
@@ -912,7 +927,7 @@ for page, prefix in [("Rétro gauche", "Rétro gauche"), ("Rétro droit", "Rétr
     }
 
 # The pages a folder opens: each page's parent is where its folder key is.
-CHILDREN = {"Accueil": ["Voiture", "Stand", "Énergie", "Caméra", "Poste"], "Voiture": ["Voiture suite", "Antiroulis"],
+CHILDREN = {"Accueil": ["Voiture", "Stand", "Énergie", "Caméra", "Poste"], "Voiture": ["Voiture suite"],
             "Stand": ["Stand suite"], "Caméra": ["Swingman", "Caméra libre", "Replay"], "Caméra libre": ["Objectif"],
             "Poste": ["Rétros"], "Rétros": ["Rétro gauche", "Rétro droit", "Rétro central", "Rétros tous", "Largeur", "Angle central"]}
 
@@ -938,7 +953,7 @@ def build():
                                                   json.dumps(a["Settings"], ensure_ascii=False)))
             a["ActionID"] = str(uuid.uuid5(uuid.NAMESPACE_URL, name + "/" + pos + "/" + a["ActionID"]))
             p.preview[a["ActionID"]] = a.pop("EMPreview", {})
-        manifests[pid(name)] = {"Controllers": [{"Actions": actions, "Type": "Keypad"}], "Icon": "", "Name": {"Voiture": "Adhérence", "Voiture suite": "Châssis", "Antiroulis": "Moteur"}.get(name, name)}
+        manifests[pid(name)] = {"Controllers": [{"Actions": actions, "Type": "Keypad"}], "Icon": "", "Name": {"Voiture": "Électronique", "Voiture suite": "Châssis et moteur"}.get(name, name)}
     # Audit all pages, including the six mirror subpages.
     ids = set()
     visited = set()

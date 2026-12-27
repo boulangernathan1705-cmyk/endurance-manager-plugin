@@ -206,3 +206,6 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - Revue touche par touche, cohérence et navigation (27/12/2026) : Électronique ouvre Châssis et Moteur (Moteur à
   2 appuis). Appel de phares en action (plus de carré blanc de dossier). Ratio turquoise : le rouge reste aux
   alertes. Règles du profil écrites dans `streamdeck/README.md`.
+- Réglages en roulant à deux touches (27/12/2026, carte de choix) : + et − montrent chacun la valeur, plus de touche
+  valeur seule. Deux pages au lieu de trois : Électronique (TC, TC cut, TC slip, ABS, migration, répartition) puis
+  Châssis et moteur (ARB AV, ARB AR, carto, recharge, batterie).
