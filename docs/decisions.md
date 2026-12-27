@@ -148,3 +148,8 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - Le site et le plugin : une direction commune, avec la particularité de chacun (site « le stand de nuit », plugin
   « le cockpit »). Écran du plugin compris. Détail et écarts : [direction-artistique.md](direction-artistique.md).
 - Police des dashs Dash Studio : Bahnschrift (livrée avec Windows), pas de police à installer chez les pilotes.
+
+## Circuits vers la production (27/12/2026)
+
+- Nathan envoie lui-même, quand il veut, d'un bouton dans SimHub (Collecte, DEV) : tout ce qui est validé et manque
+  aux pilotes part en production, même si le plugin est relié au site de test. Détail : [stands-carte-lmu.md](stands-carte-lmu.md).

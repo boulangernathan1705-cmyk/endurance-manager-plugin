@@ -163,6 +163,7 @@ namespace EnduranceManager.SimHub
                 pitEnabled = s.PitCollect,
                 pitProgress = query.Contains("pit=1") ? PitSpatialRoute.Progress : null,
                 pitReferences = query.Contains("pit=1") ? PitReferenceCatalog.All : null,
+                pitProduction = new { origin = UpdateTrust.StableSite, linked = plugin.ProductionLink != null },
 #endif
                 profiles,
             };
@@ -378,6 +379,19 @@ namespace EnduranceManager.SimHub
                     case "pitReviewPublish":
                         if (plugin.GameState == "track") return new {ok=false,message="Reviens au garage avant de publier."};
                         return PublishPitReview((string)a["key"],(string)a["origin"]);
+                    case "pitProdPaste":
+                    {
+                        string text = "";
+                        OnScreen(() => { try { text = Clipboard.GetText(); } catch { } });
+                        var code = LinkCode.Parse(text);
+                        if (code == null || code.Origin != UpdateTrust.StableSite)
+                            return new {ok=false,message="Copie d’abord ton code sur " + new Uri(UpdateTrust.StableSite).Host + " (Espace pilote, « Crée ton code »), puis reclique ici."};
+                        plugin.SaveProductionCode(code.ToString());
+                        return Ok("Code de production enregistré. Il sert seulement à envoyer les circuits.");
+                    }
+                    case "pitPublishAll":
+                        if (plugin.GameState == "track") return new {ok=false,message="Reviens au garage avant d’envoyer."};
+                        return PublishAllToProduction();
                     case "pitReviewReject":
                     {
                         if ((bool?)a["confirm"] != true || plugin.GameState != "closed")
@@ -479,6 +493,37 @@ namespace EnduranceManager.SimHub
         }
 
 #if EM_DEV
+        // « Tout envoyer en production » (Nathan, 27/12/2026): every circuit validated here and not yet received by the
+        // production site, one after the other, with the production code only. A failure stops nothing else: each
+        // circuit says its own result, and pressing again sends only what is still missing (the site ignores a resend).
+        object PublishAllToProduction()
+        {
+            var link=plugin.ProductionLink;
+            if(link==null)return new {ok=false,message="Colle d’abord ton code du site de production."};
+            var rows=PitSpatialRoute.ReviewedGeometries().OfType<JObject>()
+                .Where(g=>!PitSpatialRoute.Published((string)g["revision"],link.Origin)).ToList();
+            if(rows.Count==0)return Ok("Rien à envoyer : tout ce qui est validé est déjà en production.");
+            var sent=new List<string>();var failed=new List<string>();
+            foreach(var geometry in rows)
+            {
+                string name=(string)geometry["track"]??"Circuit";
+                try
+                {
+                    long revision=PitCatalogSync.Publish(link,geometry);
+                    PitSpatialRoute.RecordPublication((string)geometry["revision"],geometry,link.Origin,revision,out _);
+                    sent.Add(name);
+                }
+                catch(Exception e)
+                {
+                    // No token, response body or transport exception is ever exposed.
+                    failed.Add(name+" ("+(e is InvalidOperationException?e.Message:"le site n’a pas répondu")+")");
+                }
+            }
+            string message=(sent.Count>0?"En production : "+string.Join(", ",sent)+". Les pilotes les reçoivent au prochain démarrage de SimHub.":"")
+                +(failed.Count>0?(sent.Count>0?" ":"")+"Pas envoyé : "+string.Join(" ; ",failed)+".":"");
+            return new {ok=failed.Count==0,message};
+        }
+
         object PublishPitReview(string fingerprint,string origin)
         {
             var link=plugin.Link;

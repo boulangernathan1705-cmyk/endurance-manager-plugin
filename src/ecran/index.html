@@ -514,7 +514,7 @@ async function poll() {
 
 // One action of a kind at a time (a double click sends it once); never sent again by itself after a timeout: the pilot
 // checks the result first (an action may have been done even without an answer).
-const LONG = ['bbPrepare', 'bbUndo', 'cleanup', 'zero', 'restore', 'update', 'rollback', 'signal', 'diagCopy', 'perfExport', 'usbDisplayProbe'];
+const LONG = ['bbPrepare', 'bbUndo', 'cleanup', 'zero', 'restore', 'update', 'rollback', 'signal', 'diagCopy', 'perfExport', 'usbDisplayProbe', 'pitPublishAll'];
 async function act(body, quiet) {
   const key = [body.do, body.i, body.id, body.key, body.format, body.tool].filter((x) => x !== undefined).join(':');
   if (acting.has(key)) return { ok: false, busy: true };
@@ -891,7 +891,8 @@ function pitReviewControls(x){
   const btn=(action,label,cls='')=>'<button type="button" class="btn s '+cls+'" data-pit-review="'+action+'" data-key="'+key+'">'+label+'</button>';
   const origin=S.site?.origin, receipt=origin&&x.publications?.[origin], busy=UI.pitPublishBusy===x.fingerprint;
   let result=x.ready&&!x.conflict&&!receipt&&!busy?pitAdjustmentControls(x):'';
-  if(receipt)return '<p class="mut small">Publié sur '+esc(origin)+' · révision '+esc(String(receipt.revision))+' · récupération au prochain démarrage (catalogue de production).</p>';
+  if(pitInProduction(x))return '<p class="mut small">En production. Les pilotes le reçoivent au prochain démarrage de SimHub.</p>';
+  if(receipt)return '<p class="mut small">Publié sur le site de test seulement (révision '+esc(String(receipt.revision))+'). Les pilotes ne l’ont pas : utilise « Tout envoyer en production ».</p>';
   if(busy)return '<p class="mut small">Publication en cours…</p>';
   if(x.reviewed)result+='<div class="btns">'+(origin?btn('publish','Publier sur le site','p'):'')+btn('export','Copier le JSON')+'</div><p class="mut small">Validation locale conservée. '+(origin?'Destination : '+esc(origin):'Relie ton compte administrateur au site pour publier.')+'</p>';
   else if(x.ready&&!x.conflict){
@@ -908,13 +909,22 @@ function pitReviewControls(x){
   }
   return result;
 }
+const pitInProduction=x=>!!(S.pitProduction&&x.publications?.[S.pitProduction.origin]);
+function pitProductionCard(rows){
+  const p=S.pitProduction;if(!p)return '';
+  const host=esc(new URL(p.origin).host), waiting=rows.filter(x=>x.reviewed&&!x.validated&&!pitInProduction(x)), busy=UI.pitPublishAllBusy, track=S.game?.title==='En piste';
+  const names=waiting.map(x=>esc(x.track||'Tracé LMU')).join(', ');
+  return '<section class="card stack"><b>Envoyer en production</b><p class="mut small">'+(waiting.length?names+' : pas encore chez les pilotes.':'Tout ce que tu as validé est en production.')+'</p>'+
+    '<div class="btns">'+(p.linked?'<button type="button" class="btn p" data-pit-prod="send" '+(waiting.length&&!busy&&!track&&!UI.offline?'':'disabled')+'>'+(busy?'Envoi en cours…':'Tout envoyer en production'+(waiting.length?' ('+waiting.length+')':''))+'</button><button type="button" class="btn s" data-pit-prod="paste">Changer de code</button>':'<button type="button" class="btn p" data-pit-prod="paste">Coller mon code de production</button>')+'</div>'+
+    '<p class="mut small">'+(!p.linked?'Sur '+host+', copie ton code (Espace pilote, « Crée ton code »), puis colle-le ici.':track?'Reviens au garage pour envoyer.':'Code de '+host+' enregistré, utilisé seulement pour cet envoi.')+'</p></section>';
+}
 function pitCollectionPage(){
   const progress=S.pitProgress, rows=progress?.layouts||[], refs=S.pitReferences||[], target=Number(progress?.target)||10;
   const count=v=>Math.min(target,Math.max(0,Number(v)||0));
   const measure=(label,value,measured)=>'<div class="stack" style="gap:4px"><div class="row"><span class="t">'+label+'</span><b>'+count(value)+' / '+target+'</b></div><progress aria-label="'+label+'" value="'+count(value)+'" max="'+target+'" style="width:100%;height:8px;accent-color:var(--accent)"></progress><span class="mut small">'+(measured?'Mesures concordantes':count(value)>=target?'Cohérence à contrôler':(target-count(value))+' restant(s)')+'</span></div>';
   const items=rows.map(x=>{
     const receipt=S.site?.origin&&x.publications?.[S.site.origin];
-    const status=x.validated?'Validé · catalogue commun':receipt?'Publié · '+(S.site.origin.includes('://dev')?'DEV':'site lié'):x.reviewed?'Validé localement · à publier':x.conflict?'Incohérence à diagnostiquer':x.ready?'À valider · candidat local':'En collecte';
+    const status=x.validated?'Validé · catalogue commun':pitInProduction(x)?'En production':receipt?'Test seulement':x.reviewed?'Validé localement · à publier':x.conflict?'Incohérence à diagnostiquer':x.ready?'À valider · candidat local':'En collecte';
     const raw=Number(x.rawEntries||0)+Number(x.rawExits||0);
     return '<section class="card stack"><div class="row"><div class="t"><b>'+esc(x.track||'Tracé LMU')+'</b><div class="mut small">'+(Number.isFinite(x.length)?Math.round(x.length).toLocaleString('fr-FR')+' m':'')+' · '+esc((x.fingerprint||'').slice(0,15))+'</div></div><span class="st '+(x.validated?'ok':x.reviewed?'warn':x.conflict?'warn':'idle')+'">'+esc(status)+'</span></div><div class="grid duo">'+measure('Entrées',x.entries,x.entryMeasured)+measure('Sorties',x.exits,x.exitMeasured)+'</div><p class="mut small">'+raw+' observations conservées. '+(x.reviewed?'Bretelles contrôlées et validation locale enregistrée.':x.ready?'Bornes limiteur mesurées · bretelles à contrôler en piste.':'Entrées et sorties indépendantes, toutes catégories confondues.')+'</p>'+pitReviewControls(x)+'</section>';
   }).join('');
@@ -923,7 +933,7 @@ function pitCollectionPage(){
   return '<div class="page">'+plain('Développement','Collecte des stands','10 entrées et 10 sorties par configuration LMU. Aucune catégorie ni séance imposée.')+
     '<section class="card stack"><div class="row"><div class="t"><b>Collecte automatique</b><div class="mut small">Fonctionne même lorsque le mur pilote est fermé.</div></div>'+pitSwitch()+'<button class="btn s" data-act="pitfolder">Données locales</button></div><p class="mut small">Les IA et les pilotes comptent. Les retours au garage ne comptent pas.</p></section>'+
     '<section class="card stack"><div class="row"><b class="t">Catalogue commun</b><span>'+Number(S.pitCatalogue?.count||0)+' validés</span></div><p class="mut small">'+esc(S.pitCatalogue?.status||'')+' · Publication après confirmation manuelle par un administrateur.</p>'+(rows.some(x=>x.reviewed&&!x.validated)?'<button class="btn s" type="button" data-pit-review="exportAll">Copier toutes les validations locales</button>':'')+'</section>'+
-    '<h2>Configurations observées</h2>'+(progress?(items||'<section class="card mut">Aucun tracé cartographié. Entre en piste avec LMU pour commencer.</section>'):'<section class="card mut">Chargement des compteurs…</section>')+
+    pitProductionCard(rows)+'<h2>Configurations observées</h2>'+(progress?(items||'<section class="card mut">Aucun tracé cartographié. Entre en piste avec LMU pour commencer.</section>'):'<section class="card mut">Chargement des compteurs…</section>')+
     '<details class="card"><summary>Inventaire de référence · '+refs.length+' configurations</summary><div class="stack" style="margin-top:12px">'+inventory+'</div><p class="mut small">Inventaire historique : appellations et nouveaux DLC à confirmer. Aucune association ou validation supposée.</p></details></div>';
 }
 
@@ -1358,6 +1368,11 @@ document.addEventListener('click', async (e) => {
   if (d.record !== undefined) { S.recording = !S.recording; render(); act({ do: 'record', on: S.recording }, true); return; }
   if(d.pitReviewCheck!==undefined){
     const r=UI.pitReview;if(r?.key===d.key&&r.mode==='approve'){r.checks[Number(d.pitReviewCheck)]=t.checked;render();}return;
+  }
+  if(d.pitProd){
+    if(d.pitProd==='paste'){const r=await act({do:'pitProdPaste'});if(r.ok)requestRefresh();return;}
+    if(d.pitProd==='send'&&!UI.pitPublishAllBusy){UI.pitPublishAllBusy=true;render();await act({do:'pitPublishAll'});UI.pitPublishAllBusy=false;render();requestRefresh();}
+    return;
   }
   if(d.pitReview){
     const action=d.pitReview,x=S.pitProgress?.layouts?.find(row=>row.fingerprint===d.key),r=UI.pitReview;
