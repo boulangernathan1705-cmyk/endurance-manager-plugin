@@ -286,14 +286,15 @@ def dynamic(key, off_svg, r="", formula="", on_svg=None, on_when="", size=26, sa
     return make
 
 
-def action(r, icon, label, value=""):
-    """A camera action (Nathan, 27/12/2026): no tab, a big white icon, its full name in blue under it, one or two lines."""
+def action(r, icon, label, value="", fam="cam", big=""):
+    """An action (camera, poste, Nathan 27/12/2026): no tab, a big white icon (or a big sign), its full name in the
+    family's colour under it, one or two lines. Settings keep their tab."""
     words = (label + " " + value).strip() if value in ("−", "+", "") else ""
     lines = [words] if words else [label, value]
-    body = glyph(icon, "#FFFFFF", 54, 22)
+    body = glyph(icon, "#FFFFFF", 54, 22) if icon else txt(72, 72, big, 60, "#FFFFFF")
     y = 112 if len(lines) == 1 else 104
     for line in lines:
-        body += txt(72, y, line.upper(), fit(line, 128, 15), FAM["cam"])
+        body += txt(72, y, line.upper(), fit(line, 128, 15), FAM[fam])
         y += 18
     return dynamic(r + label + value, card(body), r=r)
 
@@ -882,12 +883,13 @@ PAGES = {
         "2,2": action(C + "Noms des voitures", "tag", "Noms", "voitures"),
     },
     "Poste": {
-        "0,0": back(), "0,2": role(P + "Rétroviseur", "mirror", "Rétroviseur", "", "post"),
-        "1,0": role(P + "FOV vertical -", None, "FOV", "−", "post"), "3,0": role(P + "FOV vertical +", None, "FOV", "+", "post"),
-        "1,1": role(P + "Siège avant", "seat", "Siège", "avant", "post"), "3,1": role(P + "Siège arrière", "seat", "Siège", "arrière", "post"),
-        "2,0": role(P + "Siège haut", "up", "Siège", "haut", "post"), "2,2": role(P + "Siège bas", "down", "Siège", "bas", "post"),
-        "4,0": role(P + "Recentrer la VR", "vr", "Recentrer", "la VR", "post"), "4,2": role(P + "Reset FFB", "steer", "Reset", "FFB", "post"),
-        "4,1": folder("Rétros", "mirror", "Rétros", "", "post"),
+        # Actions like the camera's (Nathan, 27/12/2026).
+        "0,0": back(), "0,2": action(P + "Rétroviseur", "mirror", "Afficher", "rétro", "post"),
+        "1,0": action(P + "FOV vertical -", None, "FOV", "−", "post", "−"), "3,0": action(P + "FOV vertical +", None, "FOV", "+", "post", "+"),
+        "1,1": action(P + "Siège avant", "seat", "Siège", "avant", "post"), "3,1": action(P + "Siège arrière", "seat", "Siège", "arrière", "post"),
+        "2,0": action(P + "Siège haut", "up", "Siège", "haut", "post"), "2,2": action(P + "Siège bas", "down", "Siège", "bas", "post"),
+        "4,0": action(P + "Recentrer la VR", "vr", "Recentrer", "la VR", "post"), "4,2": action(P + "Reset FFB", "steer", "Reset", "FFB", "post"),
+        "4,1": folder("Rétros", "mirror", "Régler rétros", "", "post"),
     },
     "Rétros": {
         "0,0": back(), "1,0": folder("Rétro gauche", "mirror", "Gauche", "", "post"), "2,0": folder("Rétro droit", "mirror", "Droit", "", "post"),
@@ -899,10 +901,14 @@ PAGES = {
 # The mirror pages: the same cross of four arrows (the layout pilots already know).
 for page, prefix in [("Rétro gauche", "Rétro gauche"), ("Rétro droit", "Rétro droit"), ("Rétro central", "Position rétro central"),
                      ("Rétros tous", "Rétros tous"), ("Largeur", "Largeur des rétros"), ("Angle central", "Rétro central")]:
+    # The arrows as actions, the mirror's name in the middle of the cross (Nathan, 27/12/2026).
+    name = page.upper().split(" ", 1)
+    centre = card(glyph("mirror", FAM["post"], 60, 20) + txt(72, 110, name[0], fit(name[0], 128, 14), "#FFFFFF")
+                  + (txt(72, 128, name[1], fit(name[1], 128, 14), FAM["post"]) if len(name) > 1 else ""), fill="#000000", edge=FAM["post"], edge_w=3)
     PAGES[page] = {
-        "0,0": back(),
-        "2,0": role(f"{P}{prefix} haut", "up", page, "haut", "post"), "2,2": role(f"{P}{prefix} bas", "down", page, "bas", "post"),
-        "1,1": role(f"{P}{prefix} gauche", "left", page, "gauche", "post"), "3,1": role(f"{P}{prefix} droite", "right", page, "droite", "post"),
+        "0,0": back(), "2,1": dynamic("retro-centre-" + page, centre),
+        "2,0": action(f"{P}{prefix} haut", "up", "Haut", "", "post"), "2,2": action(f"{P}{prefix} bas", "down", "Bas", "", "post"),
+        "1,1": action(f"{P}{prefix} gauche", "left", "Gauche", "", "post"), "3,1": action(f"{P}{prefix} droite", "right", "Droite", "", "post"),
     }
 
 # The pages a folder opens: each page's parent is where its folder key is.

@@ -201,3 +201,5 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - Revue touche par touche, pages Caméra (27/12/2026) : une action n'a pas d'onglet, grande icône blanche et nom en
   bleu dessous (un réglage garde son onglet). Une icône pour chaque touche. « SWINGMAN » met la vue, « RÉGLAGES
   SWING » ouvre sa page. Replay rangé comme un lecteur sur la ligne du milieu.
+- Revue touche par touche, pages Poste et Rétros (27/12/2026) : touches du poste en actions (grande icône, nom vert).
+  Le nom du rétro au centre de chaque croix. « AFFICHER RÉTRO » et « RÉGLER RÉTROS ».
