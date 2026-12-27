@@ -560,6 +560,14 @@ namespace EnduranceManager.SimHub
                 int wheel = corner;
                 AttachNamedProperty("StreamDeck.Pneus." + deckCorners[wheel] + ".GommeMontee", () => BlackBoxPages.MountedLetter(latest, wheel));
             }
+            // « SUR 11 » under each on-track setting of the Stream Deck: the car's maximum, -1 when unknown (Nathan, 27/12/2026).
+            AttachNamedProperty("StreamDeck.Max.TC", () => latest is Sample s ? s.TCMax : -1);
+            AttachNamedProperty("StreamDeck.Max.TCCut", () => latest is Sample s ? s.TCCutMax : -1);
+            AttachNamedProperty("StreamDeck.Max.TCSlip", () => latest is Sample s ? s.TCSlipMax : -1);
+            AttachNamedProperty("StreamDeck.Max.ABS", () => latest is Sample s ? s.ABSMax : -1);
+            AttachNamedProperty("StreamDeck.Max.Migration", () => latest is Sample s ? s.MigrationMax : -1);
+            AttachNamedProperty("StreamDeck.Max.ArbAV", () => latest is Sample s ? s.AntiSwayFrontMax : -1);
+            AttachNamedProperty("StreamDeck.Max.ArbAR", () => latest is Sample s ? s.AntiSwayRearMax : -1);
             AttachNamedProperty("Voiture.TourOptimal", () => Computed.Optimal);
             AttachNamedProperty("Voiture.TourPrevu", () => Computed.Predicted);
             AttachNamedProperty("Voiture.ChocsRelais", () => Computed.Impacts);

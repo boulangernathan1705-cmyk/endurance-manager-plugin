@@ -152,7 +152,7 @@ namespace EnduranceManager.SimHub.Replay
                 .Concat(Course.Properties.Select(p => p.Name))
                 .Concat(new BlackBoxPages(new BlackBox()).Properties().Select(p => p.name))
                 .Concat(SessionReview.Properties.Select(p => p.Name)).Concat(names.Keys).Concat(names.Values).ToArray();
-            bool ok = names.Count == 156
+            bool ok = names.Count == 163
                 && all.Distinct(StringComparer.OrdinalIgnoreCase).Count() == all.Length
                 && names["Rotary.4.Position"] == "Commandes.Rotaries.Rotary4.Position"
                 && names["Profils.6.Nom"] == "Reglages.Profils.Profil6.Nom"

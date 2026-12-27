@@ -26,7 +26,7 @@ import cairosvg
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "Endurance Manager Racing.streamDeckProfile")
 
-FAM = {"car": "#EF5965", "stand": "#FB7A1C", "tyre": "#F9CF1B", "post": "#34D399", "cam": "#5FBEFA", "w": "#E6EBF1", "auto": "#38BDF8",
+FAM = {"car": "#A78BFA", "stand": "#FB7A1C", "tyre": "#F9CF1B", "post": "#34D399", "cam": "#5FBEFA", "w": "#E6EBF1", "auto": "#38BDF8",
        "danger": "#FF1A1A", "energy": "#38BDF8", "ratio": "#FF1A1A", "wing": "#FDBA74", "grille": "#FACC15", "press": "#A3E635"}
 # The Endurance Manager logo supplied by Nathan on 26/11/2026, resized for the deck.
 with open(os.path.join(HERE, "em-logo.jpg"), "rb") as logo:
@@ -323,7 +323,7 @@ def back(kind="back"):
 
 def step_label(r):
     name = r.split(" - ")[-1]
-    for prefix, label in (("Coupure TC", "COUPURE"), ("TC glisse", "GLISSE"), ("Antiroulis avant", "ARB AV"), ("Antiroulis arrière", "ARB AR"), ("Carto moteur", "CARTO"), ("Régénération", "RECHARGE"), ("Répartition", "RÉPARTITION"), ("Migration", "MIGRATION"), ("Énergie", "ÉNERGIE"), ("Pressions", "PRESSIONS"), ("Ratio", "RATIO"), ("Aileron", "AILERON")):
+    for prefix, label in (("Coupure TC", "TC CUT"), ("TC glisse", "TC SLIP"), ("Antiroulis avant", "ARB AV"), ("Antiroulis arrière", "ARB AR"), ("Carto moteur", "CARTO"), ("Régénération", "RECHARGE"), ("Répartition", "RÉPARTITION"), ("Migration", "MIGRATION"), ("Énergie", "ÉNERGIE"), ("Pressions", "PRESSIONS"), ("Ratio", "RATIO"), ("Aileron", "AILERON")):
         if name.startswith(prefix):
             return label
     return name.split()[0]
@@ -331,7 +331,7 @@ def step_label(r):
 
 def step_button(r, fam, icon, sub="", long_r=""):
     label = step_label(r)
-    props = {"TC": "TC", "COUPURE": "CoupureTC", "GLISSE": "GlisseTC", "ABS": "ABS",
+    props = {"TC": "TC", "TC CUT": "CoupureTC", "TC SLIP": "GlisseTC", "ABS": "ABS",
              "ARB AV": "AntiroulisAV", "ARB AR": "AntiroulisAR", "RÉPARTITION": "Repartition",
              "MIGRATION": "Migration", "CARTO": "Carto"}
     prop = props.get(label) if fam == "car" else None
@@ -349,6 +349,19 @@ def step_button(r, fam, icon, sub="", long_r=""):
             missing = "isnull([EnduranceManagerCommandsPlugin.Deck.RWING], '—') = '—'"
     return dynamic(r + label, svg_key(icon, label, "", fam, "pm", sub=sub), r=r,
                    on_svg=svg_key(icon, label, "", fam, "pm_disabled", sub=sub) if missing else None, on_when=missing)
+
+
+def setting_key(label, prop, top, sample, prefix=""):
+    """An on-track setting: violet tab, its value big, « SUR <max> » under it from the car's maximum (Nathan, 27/12/2026).
+    SimHub draws one text size per key, so the maximum lives in the images, one per possible maximum."""
+    c = FAM["car"]
+    base = card(tab(label, c))
+    variants = []
+    if top:
+        mx = f"isnull([{EM}StreamDeck.Max.{top}], -1)"
+        variants = [(card(tab(label, c) + txt(72, 128, f"SUR {prefix}{m}", 12, c)), f"{mx} = {m}") for m in range(1, 21)]
+    return dynamic("reglage-" + prop.split(".")[-1], base, formula=f"isnull([{prop}], '—')", size=22 if len(sample) <= 3 else 16 if len(sample) <= 5 else 13,
+                   sample=sample, margin=34, variants=variants)
 
 
 def plus(r, fam, sub=""):
@@ -699,6 +712,14 @@ def pressure_value_key():
                      missing=f"isnull([{ENGINE}Deck.FLPRESS], '—') = '—'", sub_color="#BEF264")
 
 
+def battery_key():
+    # The hybrid battery, read only, beside the recharge (Nathan, 27/12/2026). Grey on a car without hybrid.
+    c = FAM["car"]
+    missing = f"isnull([{EM}StreamDeck.RegenAvailable],0) = 0"
+    return dynamic("batterie", card(tab("Batterie", c)), formula=f"if({missing}, '—', format(isnull([DataCorePlugin.GameData.ERSBatteryPercent], 0), '0') + ' %')",
+                   size=18, sample="62 %", margin=26, on_svg=card(tab("Batterie", GREY), edge="#262F3B"), on_when=missing)
+
+
 def next_page(target, label="", sub=""):
     def make(p):
         return {"Plugin": {"UUID": "com.elgato.streamdeck.profile.openchild", "Name": "Create Folder", "Version": "1.0"},
@@ -764,32 +785,30 @@ PAGES = {
     "Voiture": {
         "0,0": back(), "1,0": plus(V + "TC suivant", "car"), "2,0": plus(V + "Coupure TC suivant", "car"),
         "3,0": plus(V + "TC glisse suivant", "car"), "4,0": plus(V + "ABS suivant", "car"),
-        "0,1": folder("Voiture suite", "next", "Châssis", "", "w"),
-        "1,1": live(EM + "Voiture.Reglages.TC", None, "TC", "car", size=25),
-        "2,1": live(EM + "Voiture.Reglages.CoupureTC", None, "TC coupure", "car", size=25),
-        "3,1": live(EM + "Voiture.Reglages.GlisseTC", None, "TC glisse", "car", size=25),
-        "4,1": live(EM + "Voiture.Reglages.ABS", None, "ABS", "car", size=25),
-        "0,2": live(EM + "Profils.Actif", None, "Profil actif", "w", size=15),
+        "0,1": next_page("Voiture suite", "Châssis", "ARB, freins"),
+        "1,1": setting_key("TC", EM + "Voiture.Reglages.TC", "TC", "4"),
+        "2,1": setting_key("TC cut", EM + "Voiture.Reglages.CoupureTC", "TCCut", "3"),
+        "3,1": setting_key("TC slip", EM + "Voiture.Reglages.GlisseTC", "TCSlip", "2"),
+        "4,1": setting_key("ABS", EM + "Voiture.Reglages.ABS", "ABS", "3"),
         "1,2": minus(V + "TC précédent", "car"), "2,2": minus(V + "Coupure TC précédent", "car"),
         "3,2": minus(V + "TC glisse précédent", "car"), "4,2": minus(V + "ABS précédent", "car"),
     },
     "Voiture suite": {
         "0,0": back(), "1,0": plus(V + "Antiroulis avant suivant", "car"), "2,0": plus(V + "Antiroulis arrière suivant", "car"),
         "3,0": plus(V + "Répartition vers l'avant", "car"), "4,0": plus(V + "Migration vers l'avant", "car"),
-        "0,1": folder("Antiroulis", "next", "Moteur", "", "w"),
-        "1,1": live(EM + "Voiture.Reglages.AntiroulisAV", None, "ARB AV", "car", size=17),
-        "2,1": live(EM + "Voiture.Reglages.AntiroulisAR", None, "ARB AR", "car", size=17),
-        "3,1": live(EM + "Voiture.Reglages.Repartition", None, "Répartition", "car", size=17),
-        "4,1": live(EM + "Voiture.Reglages.Migration", None, "Migration", "car", size=17),
-        "0,2": live(EM + "Profils.Actif", None, "Profil actif", "w", size=15),
+        "0,1": next_page("Antiroulis", "Moteur", "Carto, recharge"),
+        "1,1": setting_key("ARB AV", EM + "Voiture.Reglages.AntiroulisAV", "ArbAV", "P5", "P"),
+        "2,1": setting_key("ARB AR", EM + "Voiture.Reglages.AntiroulisAR", "ArbAR", "P4", "P"),
+        "3,1": setting_key("Répartition", EM + "Voiture.Reglages.Repartition", "", "54,2"),
+        "4,1": setting_key("Migration", EM + "Voiture.Reglages.Migration", "Migration", "2"),
         "1,2": minus(V + "Antiroulis avant précédent", "car"), "2,2": minus(V + "Antiroulis arrière précédent", "car"),
         "3,2": minus(V + "Répartition vers l'arrière", "car"), "4,2": minus(V + "Migration vers l'arrière", "car"),
     },
     "Antiroulis": {
         "0,0": back(), "1,0": plus(V + "Carto moteur suivante", "car"), "2,0": plus(V + "Régénération suivante", "car"),
-        "1,1": live(EM + "Voiture.Reglages.Carto", None, "Carto", "car", size=12),
+        "1,1": setting_key("Carto", EM + "Voiture.Reglages.Carto", "", "120 kW"),
         "2,1": dynamic("recharge", svg_key(None, "RECHARGE", "", "car", live=True), formula=f"isnull([{EM}StreamDeck.RegenLevelText], '—')", size=13, sample="60 kW", on_svg=svg_key(None, "RECHARGE", "", "car", "disabled", live=True), on_when=f"isnull([{EM}StreamDeck.RegenAvailable],0) = 0"),
-        "0,2": live(EM + "Profils.Actif", None, "Profil actif", "w", size=15),
+        "3,1": battery_key(),
         "1,2": minus(V + "Carto moteur précédente", "car"), "2,2": minus(V + "Régénération précédente", "car"),
     },
     "Caméra": {
@@ -964,6 +983,7 @@ SAMPLE = {EM + "Profils.1.Titre": "Sec", EM + "Profils.2.Titre": "Inter\nconseil
 ON = {EM + "Profils.1.Actif", GD + "HeadlightsActive"}
 SHOWN = {f"[{ENGINE}Pit.Tyre.{w}.Compound] = {c}" for w, c in (("FL", 2), ("FR", 1), ("RL", 3), ("RR", 1))}
 SHOWN.add(f"isnull([{ENGINE}Pit.Tyres.Name], '—') = 'MEDIUM'")
+SHOWN.update({f"isnull([{EM}StreamDeck.Max.TC], -1) = 11", f"isnull([{EM}StreamDeck.Max.ArbAV], -1) = 8"})
 
 
 TEXT_WIDTH = 128

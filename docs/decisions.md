@@ -194,3 +194,7 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - Revue touche par touche, page Énergie (27/12/2026) : niveaux en grosse valeur seule, tout bleus quand le menu les
   tient. Pilote : le nom au menu puis « › » et celui qu'un appui choisit (`Deck.DriverAndNext`), gris « PILOTE SOLO »
   seul. Pressions « −1 CRAN » et « +1 CRAN », valeur avec « KPA · 4 PNEUS » (l'unité du menu est retirée).
+- Revue touche par touche, pages Électronique, Châssis et Moteur (27/12/2026) : réglages en roulant en violet
+  (#A78BFA), le rouge reste aux alertes. Valeur en grand et « SUR 11 » dessous, le maximum de la voiture
+  (`StreamDeck.Max.*`). Noms de LMU : « TC CUT », « TC SLIP ». Profil actif retiré (il se règle sur l'Accueil).
+  Châssis et Moteur en « > » avec leur contenu. Batterie hybride en grand sur Moteur.
