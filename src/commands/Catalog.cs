@@ -100,6 +100,10 @@ public static class Catalog
 		action("Énergie", "Refuel.Plus10", "Énergie +10", arg4: true);
 		action("Énergie", "Refuel.Minimum", "Énergie minimum", arg4: true);
 		action("Énergie", "Refuel.Maximum", "Énergie maximum", arg4: true);
+		action("Énergie", "Refuel.Set25", "Énergie à 25", arg4: true);
+		action("Énergie", "Refuel.Set75", "Énergie à 75", arg4: true);
+		action("Énergie", "Refuel.Set100", "Énergie à 100", arg4: true);
+		action("Énergie", "Refuel.Needed", "Énergie pour finir la course", arg4: true);
 		action("Ratio carburant", "Ratio.Minus", "Ratio précédent", arg4: true);
 		action("Ratio carburant", "Ratio.Plus", "Ratio suivant", arg4: true);
 		action("Pneus", "Tyres.All.Previous", "Pneus 4 roues précédent", arg4: true);
@@ -155,6 +159,7 @@ public static class Catalog
 		action("Aéro et refroidissement", "BrakeDuct.Rear.Previous", "Écopes arrière précédentes", arg4: true);
 		action("Aéro et refroidissement", "BrakeDuct.Rear.Next", "Écopes arrière suivantes", arg4: true);
 		action("Aéro et refroidissement", "Grille.Cycle", "Calandre suivante en boucle", arg4: true);
+		action("Aéro et refroidissement", "Wing.Cycle", "Aileron suivant en boucle", arg4: true);
 		action("Aéro et refroidissement", "BrakeDuct.Front.Cycle", "Écopes avant suivantes en boucle", arg4: true);
 		action("Aéro et refroidissement", "BrakeDuct.Rear.Cycle", "Écopes arrière suivantes en boucle", arg4: true);
 		action("Freins", "Brakes.Previous", "Freins précédent", arg4: false);

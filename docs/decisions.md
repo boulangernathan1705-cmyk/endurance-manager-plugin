@@ -148,3 +148,94 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - Le site et le plugin : une direction commune, avec la particularité de chacun (site « le stand de nuit », plugin
   « le cockpit »). Écran du plugin compris. Détail et écarts : [direction-artistique.md](direction-artistique.md).
 - Police des dashs Dash Studio : Bahnschrift (livrée avec Windows), pas de police à installer chez les pilotes.
+
+## Stream Deck (26/12/2026)
+
+- Tout le profil prend le style d'un Stream Deck d'exemple reçu par Nathan : onglet de couleur en haut, valeur blanche au
+  milieu, petit mot de couleur dessous ; touches pleines pour les pneus (jaune), réparations (rouge), écopes (orange),
+  ailerons et calandre. Remplace le style bleu nuit et or du 24/11. Page de choix :
+  https://claude.ai/artifact/HVenvrqK7bwcjsoJ9sDDpv
+- Pages Stand, Stand suite et Énergie comme l'exemple ; elles remplacent Stand, Pneus et Aéro. Touche Accueil en haut à
+  gauche de la page Stand, PIT (demande d'arrêt) dans la case vide de la page 2. Pilote et pressions sur la ligne du bas
+  de la page Énergie. L'Accueil ouvre la page Énergie à la place de Pneus.
+- « Minimum » = l'énergie pour finir la course (`Course.Strategie.VE.NecessaireArrivee_Pct`) ; un appui la met au menu,
+  arrondie au-dessus. Niveaux 25, 75, 100 % en une touche ; contour blanc sur le niveau du menu. Tours donnés par
+  l'énergie choisie = niveau du menu ÷ moyenne des 5 tours propres, arrondi au tour inférieur.
+- Aileron AR en une touche (boucle). Aileron AV : LMU n'a pas cette ligne dans le menu des stands, touche grise avec un
+  tiret. « Pneus neufs » passe au rouge sous 4 jeux.
+
+- Après l'essai sur le MK.2 (27/12/2026, page de choix tour 2, même adresse) : la touche retour reste en haut à gauche
+  de chaque sous-page, car Stream Deck y met la sienne et efface la touche qui s'y trouve (Temps pit passe en bas à
+  gauche de Stand suite ; MAX quitte la page Énergie, il doublait 100 %, et PIT prend la case du bas). Pneus : touche
+  sombre, rond et bord de la couleur de la gomme du jeu. « 37 T » au lieu de « 37 TOURS ». Les tours et « Minimum »
+  marchent avec le Stream Deck seul (Black box sur boutons allumé) ; « Minimum » ajoute un demi-dixième avant
+  d'arrondir, le besoin publié étant arrondi au dixième. Appui long ±10 % sur énergie − et +. Bord rouge qui clignote
+  pour une pénalité à servir et sous 4 jeux neufs. Aperçu calibré sur la photo, il échoue si un texte déborde.
+  Refusés : profil ouvert tout seul au lancement de LMU, préparer tout l'arrêt en une touche.
+- Revue touche par touche, page Accueil (27/12/2026, https://claude.ai/artifact/AvQcdH4mgEzK883TY4QRy1) : règle
+  « plein = actif ». Profils pleins de la couleur de la météo (sec jaune, inter gris, pluie bleu), bord blanc et
+  « ACTIF », bord or et « CONSEILLÉ ». Limiteur plein vert une fois mis. PIT : onglet orange « STAND », toute orange
+  avec « DEMANDÉ ». Dossiers noirs à carré blanc, nom et bord de leur couleur (comme « < » et « > »). Phares blancs
+  allumés (LMU ne sépare pas OFF et AUTO). Essuie-glace plein de la couleur de l'état. Pénalité : titre vert sans
+  pénalité, titre rouge dès qu'une attend, toute rouge au dernier tour ; deux lignes. Réparation (Accueil et Stand) :
+  toute rouge pour tout, titre rouge pour la carrosserie, gris pour aucune. Appel de phares : carré blanc, jaune
+  pendant l'appel.
+- Revue touche par touche, page Stand (27/12/2026) : Accueil toute blanche à grande maison noire. 4 pneus sombre,
+  onglet et grosse lettre de la couleur de la gomme, « ≠ » si elles diffèrent. « Pour finir » (ex-Minimum) : toute
+  bleue avec « STAND RÉGLÉ » quand le menu suffit. Temps pit en secondes entières, très grand. Énergie − et + :
+  « −1 % » et « +1 % » seulement, l'appui long ±10 % reste. « > » dit ce qui suit (« AÉRO », « RATIO, FREINS »).
+  Gardés : les 4 roues, les conduits (à repenser, pas clairs), la valeur d'énergie.
+- Revue touche par touche, page Stand suite (27/12/2026) : pneus neufs comme avant, toute rouge sous 4 trains.
+  Aileron avant grisé « PAS DISPO AVEC CETTE VOITURE ». Freins tout rouges « CHANGER », sombres « GARDER ». Grille
+  sombre à onglet jaune et grosse valeur. Ratio « −0,01 » et « +0,01 », valeur seule en grand. Aileron arrière gardé.
+  Conduits : « AIR FREINS » et gros AV ou AR. Roue gardée : « = » et pastille de la gomme montée, « GARDER M »
+  (`StreamDeck.Pneus.<roue>.GommeMontee`, lu dans LMU). À vérifier à la fin : la cohérence entre réglages du stand,
+  réglages en roulant et actions immédiates (phares, appel, PIT, limiteur).
+- Revue touche par touche, page Énergie (27/12/2026) : niveaux en grosse valeur seule, tout bleus quand le menu les
+  tient. Pilote : le nom au menu puis « › » et celui qu'un appui choisit (`Deck.DriverAndNext`), gris « PILOTE SOLO »
+  seul. Pressions « −1 CRAN » et « +1 CRAN », valeur avec « KPA · 4 PNEUS » (l'unité du menu est retirée).
+- Revue touche par touche, pages Électronique, Châssis et Moteur (27/12/2026) : réglages en roulant en violet
+  (#A78BFA), le rouge reste aux alertes. Valeur en grand et « SUR 11 » dessous, le maximum de la voiture
+  (`StreamDeck.Max.*`). Noms de LMU : « TC CUT », « TC SLIP ». Profil actif retiré (il se règle sur l'Accueil).
+  Châssis et Moteur en « > » avec leur contenu. Batterie hybride en grand sur Moteur.
+- Revue touche par touche, pages Caméra (27/12/2026) : une action n'a pas d'onglet, grande icône blanche et nom en
+  bleu dessous (un réglage garde son onglet). Une icône pour chaque touche. « SWINGMAN » met la vue, « RÉGLAGES
+  SWING » ouvre sa page. Replay rangé comme un lecteur sur la ligne du milieu.
+- Revue touche par touche, pages Poste et Rétros (27/12/2026) : touches du poste en actions (grande icône, nom vert).
+  Le nom du rétro au centre de chaque croix. « AFFICHER RÉTRO » et « RÉGLER RÉTROS ».
+- Revue touche par touche, cohérence et navigation (27/12/2026) : Électronique ouvre Châssis et Moteur (Moteur à
+  2 appuis). Appel de phares en action (plus de carré blanc de dossier). Ratio turquoise : le rouge reste aux
+  alertes. Règles du profil écrites dans `streamdeck/README.md`.
+- Réglages en roulant à deux touches (27/12/2026, carte de choix) : + et − montrent chacun la valeur, plus de touche
+  valeur seule. Deux pages au lieu de trois : Électronique (TC, TC cut, TC slip, ABS, migration, répartition) puis
+  Châssis et moteur (ARB AV, ARB AR, carto, recharge, batterie).
+- Lisibilité (27/12/2026, page « Lisibilité du Stream Deck ») : une touche du MK.2 fait 72 pixels, nos dessins 144.
+  « SUR n » passe en taille 16, les mots gris des touches éteintes en `#9AA6B2` (contraste 7,3 pour 1). Refusés :
+  retirer ou agrandir les petits mots sous les valeurs, page test de lisibilité.
+- Stream Deck pour le stand seulement (27/12/2026, page « Nouvelle page Stand ») : TC, ABS, batterie, recharge et
+  antiroulis passent aux molettes du volant ; pages Électronique et Châssis et moteur retirées. Le profil s'ouvre sur
+  Stand, une colonne par sujet ; Stand suite, une ligne par sujet. Énergie en deux touches avec la valeur, pneus neufs
+  sur Stand. Profils, limiteur, phares, essuie-glace, appel, Caméra et Poste sur une page Voiture. Niveaux d'énergie
+  gardés, ouverts depuis Stand suite.
+
+## Circuits vers la production (27/12/2026)
+
+- Nathan envoie lui-même, quand il veut, d'un bouton dans SimHub (Collecte, DEV) : tout ce qui est validé et manque
+  aux pilotes part en production, même si le plugin est relié au site de test. Détail : [stands-carte-lmu.md](stands-carte-lmu.md).
+
+## Rangement de l'écran (27/12/2026)
+
+Nathan trouvait l'écran compliqué (trop d'onglets, réglages mal rangés, Luminosité en page par-dessus tout). Choix du
+27/12 (D1 à D8 oui, D9 à D11 non) :
+- **Affichages = une seule liste** (Mes affichages) : fenêtres Windows, puis Mur des stands pilote (tablette, QR, clé),
+  Overlay relais (tours par relais), Dashs Dash Studio (aperçus, installer, ouvrir), Luminosité (enregistrée tout de suite).
+  Les onglets Dashs & overlays, Mur pilote et Mur équipage disparaissent ; leurs anciennes adresses ouvrent la bonne ligne.
+- **Un seul interrupteur par module**, sur sa ligne ou sa page. Onglet Paramètres › Modules retiré ; le guide garde la
+  liste complète. Un module coupé reste dans la liste, grisé, avec son interrupteur (note de Nathan).
+- **Mon équipe** (ex Partager) : connexion, Télémétrie Mémo, Partage en direct avec « Ouvrir le mur équipage ».
+- **Commandes** : état, étape, Mes commandes (catalogue), puis un seul repli « Dépannage et outils ». Onglet « Plugin »
+  du catalogue : tous les boutons EM à relier (mur, profils, Black Box) et les actions SimHub, à cet endroit seulement.
+- Textes en français simple : plus de « (s) », ni natif, secondaire ou liaison à l'écran.
+- Rotaries : la page renvoie à Mes affichages, la ligne rotary renvoie à « Nommer les positions ».
+- Même en-tête partout (nom de la rubrique, puis titre) ; Paramètres prend l'icône engrenage.
+- Refusés : recherche d'un réglage, écran « En piste » qui cache les réglages, menu par moment (Préparer/Rouler/…).

@@ -35,7 +35,9 @@ return (async () => {
   replies.push(state(false)); await poll();assert.equal(bbCache,null);assert.equal(UI.offline,false);assert.equal(UI.bbStale,false);
   // The new top-level destinations must not request unrelated diagnostics or command rows.
   replies.push(state(false)); await navigate('commands'); assert.equal(calls.at(-1),'/etat?lite=1&bb=1&rows=1'); assert.equal(UI.page,'bb');
-  replies.push(state(false)); await navigate('displays'); assert.equal(calls.at(-1),'/etat?lite=1&displays=1');
+  replies.push(state(false)); await navigate('displays'); assert.equal(calls.at(-1),'/etat?lite=1&dash=1&displays=1','dashs read once');
+  replies.push({...state(false),dashboards:[]}); await poll(); replies.push(state(false)); await poll(); assert.equal(calls.at(-1),'/etat?lite=1&displays=1','then only when their row is open');
+  replies.push(state(false)); await navigate('relais'); assert.equal(UI.page,'displays'); assert.equal(UI.rowOpen,'dashs'); assert.equal(calls.at(-1),'/etat?lite=1&dash=1&displays=1');
   replies.push(state(false)); await navigate('team'); assert.equal(calls.at(-1),'/etat?lite=1');
   replies.push(state(false)); await navigate('settings'); assert.equal(calls.at(-1),'/etat?lite=1');
   assert.ok(renders>0);

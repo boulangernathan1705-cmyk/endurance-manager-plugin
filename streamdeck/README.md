@@ -1,6 +1,7 @@
 # Profil Stream Deck « Endurance Manager · Racing »
 
-Stream Deck MK.2 (15 touches). Maquette validée par Nathan le 24/11/2026 : https://claude.ai/artifact/Gi7MJDFribekYZYFzec85g
+Stream Deck MK.2 (15 touches). Style et pages Stand, Stand suite, Énergie validés par Nathan le 26/12/2026, d'après un
+Stream Deck d'exemple : https://claude.ai/artifact/HVenvrqK7bwcjsoJ9sDDpv (avant : maquette du 24/11/2026).
 
 ![Aperçu](apercu.png)
 
@@ -14,15 +15,32 @@ Stream Deck MK.2 (15 touches). Maquette validée par Nathan le 24/11/2026 : http
 
 ## Ce qu'il montre
 
-- Accueil : les 3 profils (vert = actif, « conseillé » quand l'humidité de la piste le demande), demande d'arrêt,
-  limiteur, phares, essuie-glace, pénalités, réparations, appel de phares, et les dossiers Voiture, Stand, Pneus, Caméra,
-  Poste.
-- Identité bleu nuit, or EM et le logo Endurance Manager (`em-logo.jpg`, image fournie par Nathan le 26/11/2026).
-- Électronique : Adhérence (TC, coupure, glisse, ABS), Châssis (ARB, répartition, migration), Moteur (cartographie, recharge), dans l'ordre LMU.
+- Style : onglet de couleur en haut, valeur blanche au milieu, petit mot de couleur dessous. Réparations, écopes,
+  ailerons et calandre sont des touches pleines. Pneus : touche sombre, lettre dans un rond et bord de la couleur de la
+  gomme, comme dans le jeu (soft blanc, medium jaune, hard rouge, pluie bleu clair, garder gris).
+- Stream Deck met toujours la touche retour en haut à gauche d'une sous-page (vu sur le MK.2 de Nathan) : le profil l'y
+  place, et `build.py` refuse un retour ailleurs.
+- Règles du profil (revue touche par touche de Nathan, 27/12/2026) :
+  - Réglage au stand : touche sombre, onglet de couleur, valeur au milieu. Pleine quand c'est actif ou en alerte.
+  - Réglage en roulant : onglet violet, deux touches + et −, chacune avec la valeur et « SUR n » (maximum de la voiture).
+  - Action : pas d'onglet, grande icône blanche, nom de la couleur de la famille dessous.
+  - Dossier : noir à carré blanc et nom de couleur, ou « > » avec le contenu de la page suivante.
+  - Couleurs : rouge = alerte ou gros travail au stand, violet = en roulant, orange = stand, bleu = énergie,
+    turquoise = ratio, vert = poste, bleu clair = caméra ; gommes aux couleurs du jeu.
+- Le Stream Deck sert au stand ; les réglages en roulant (TC, ABS, batterie, recharge, antiroulis) sont sur les
+  molettes du volant (Nathan, 27/12/2026). Le profil s'ouvre sur Stand.
+- Stand, une colonne par sujet : pneus sur deux colonnes (AVG, AVD, ARG, ARD, 4 pneus, pneus neufs), arrêt (PIT,
+  réparations, pénalité), énergie (+ et −, chacune avec le niveau et les tours, appui long ±10 % ; pour finir),
+  infos (temps d'arrêt, pilote, « > Suite »).
+- Stand suite, une ligne par sujet : air freins AV et AR, freins, aileron AR ; calandre, ratio −0,01 / valeur /
+  +0,01, « > Niveaux » ; « > Voiture », pressions des 4 pneus.
+- Niveaux (page Énergie) : 0, 25, 75, 100 %, énergie − et +, pour finir.
+- Voiture : les 3 profils (pleins de la couleur de la météo), limiteur, phares, essuie-glace, appel de phares, et les
+  dossiers Caméra et Poste, pour l'arrêt.
 - Pénalités : type SG/DT/TEMPS, échéance exacte issue du menu STOP/GO si disponible, sinon estimation sur trois tours observés (préfixe ~). Aucune échéance inventée si le plugin démarre avec une pénalité active. Appui = effectuer/reporter le Stop & Go. Les freins restent sur la page Stands. Le décompte natif et la cartographie thermique restent à confirmer en jeu.
 - Phares : ON/OFF ; le mode auto/manuel doit être vérifié en jeu. Essuie-glaces : OFF/AUTO/LENT/RAPIDE.
-- Voiture et Stand : un réglage par colonne, plus en haut, valeur en direct au milieu, moins en bas.
-- Une couleur par famille : Voiture rouge, Stand orange, Pneus jaune, Poste vert, Caméra bleu.
+- Stand : un réglage par colonne, plus en haut, valeur en direct au milieu, moins en bas.
+- Une couleur par famille : voir les règles du profil plus haut.
 - Toutes les touches de réglage sont des boutons dynamiques de SimHub : image SVG, valeur en direct en bas, vert quand
   c'est actif (profil appliqué, limiteur, phares, essuie-glace), appui = rôle du Control Mapper. Chaque touche se
   retouche dans SimHub (« Edit in SimHub » dans le logiciel Stream Deck).
@@ -35,7 +53,9 @@ Stream Deck MK.2 (15 touches). Maquette validée par Nathan le 24/11/2026 : http
 
 ## Refaire le profil
 
-`python3 streamdeck/build.py` (avec `cairosvg` et `pillow`) réécrit le profil et `apercu.png`. Les touches sont
+`python3 streamdeck/build.py` (avec `cairosvg`, `pillow` et la police Liberation Sans) réécrit le profil et
+`apercu.png`. L'aperçu écrit le texte en direct à la taille mesurée sur le MK.2 (taille 16 de SimHub = 39 px sur 144,
+Arial gras) et le coupe aux espaces comme SimHub : `build.py` échoue si un texte déborde de sa touche. Les touches sont
 décrites dans `PAGES` de `build.py`.
 
 Format d'une touche : celui des boutons exportés par SimHub (`.shsdb`), gardé dans les réglages de l'action Stream

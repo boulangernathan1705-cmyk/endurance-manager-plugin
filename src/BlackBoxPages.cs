@@ -667,16 +667,29 @@ namespace EnduranceManager.SimHub
             return "";
         }
 
+        // The compound on the car for one wheel (0 front left … 3 rear right), as its letter (S, M, H, W), "" when unknown
+        // or the wheel is lost. The Stream Deck shows it on a wheel the menu keeps (Nathan, 27/12/2026).
+        public static string MountedLetter(object latest, int i)
+        {
+            if (!(latest is Sample s) || s.Wheels == null || i < 0 || i >= s.Wheels.Length || s.Wheels[i].Off) return "";
+            string c = s.WheelCompounds != null ? s.WheelCompounds[i] : LmuApi.AxleCompound(s, i);
+            if (string.IsNullOrEmpty(c)) return "";
+            char k = char.ToUpperInvariant(c[0]);
+            return k == 'S' || k == 'M' || k == 'H' || k == 'W' ? k.ToString() : k == 'R' ? "W" : "";
+        }
+
         // « ∞ Pneus » as in the game when the session does not limit the sets (practice); otherwise the new sets left.
-        string Sets()
+        string Sets() => (LimitedNewSets(view, sample is Sample s ? s.Session : 0) is int k ? k.ToString(Inv) : "∞") + " Pneus";
+
+        // The new sets left, or null when the session does not limit them (shown « ∞ »). Also the Stream Deck's key.
+        public static int? LimitedNewSets(CourseView view, int session)
         {
             object limit = view?.Session != null && view.Session.TryGetValue("TiresAvailable", out var x) ? x : null;
             // The sets count from qualifying on (Nathan): practice is unlimited. rF2's sessions: 1-4 practice, 5-8
             // qualifying, 9 warm-up, 10-13 race.
-            int session = sample is Sample s ? s.Session : 0;
             bool counted = session >= 5 && session != 9;
             bool limited = counted && limit is double l && l > 0 && l < 100;
-            return (limited && view?.NewTyres is int k && k >= 0 ? k.ToString(Inv) : "∞") + " Pneus";
+            return limited && view?.NewTyres is int k && k >= 0 ? k : (int?)null;
         }
 
         // ── For SimHub ──────────────────────────────────────────────────────────────────────────────────────────────

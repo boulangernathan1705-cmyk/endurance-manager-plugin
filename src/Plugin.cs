@@ -42,6 +42,17 @@ namespace EnduranceManager.SimHub
         // The encrypted code could not be read (settings copied from another PC or Windows account): paste it again.
         [Newtonsoft.Json.JsonIgnore]
         public bool CodeUnreadable { get; set; }
+        // DEV only (27/12/2026): the administrator's code of the production site, used for one thing, sending the
+        // circuits validated in Collecte to the production catalogue. Never used for sessions, sharing or updates.
+        // Encrypted like Code (DPAPI); unreadable on another Windows account = paste it again.
+        [Newtonsoft.Json.JsonIgnore]
+        public string ProductionCode { get; set; } = "";
+        [Newtonsoft.Json.JsonProperty("CodeProductionProtege", NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        string ProtectedProductionCode
+        {
+            get => LocalSecret.Protect(ProductionCode);
+            set { var clear = LocalSecret.Unprotect(value); if (clear != null) ProductionCode = clear; }
+        }
         // Was the Site module's switch: kept so old settings still read, no longer used (the team modules use the site, Plugin.TeamOn).
         public bool Site { get; set; } = true;
         // Off: nothing is read from the game and nothing is sent; the sessions waiting stay on the disk.
@@ -550,6 +561,24 @@ namespace EnduranceManager.SimHub
             AttachNamedProperty("StreamDeck.Penalty.Text", () => Settings.CommandsOn && GameState == "track" ? penalties.View.Text : "—");
             AttachNamedProperty("StreamDeck.Penalty.Pending", () => Settings.CommandsOn && GameState == "track" && penalties.View.Pending);
             AttachNamedProperty("StreamDeck.Penalty.EstimatedLaps", () => Settings.CommandsOn && GameState == "track" ? penalties.View.EstimatedLaps ?? -1 : -1);
+            // Stream Deck « Pneus neufs » key (Nathan, 26/12/2026): the sets left as the black box shows them, red under 4.
+            AttachNamedProperty("StreamDeck.PneusNeufs", () => { courseSeen.Seen(); return BlackBoxPages.LimitedNewSets(Course.View, latest is Sample s ? s.Session : 0) is int k ? k.ToString(System.Globalization.CultureInfo.InvariantCulture) : "∞"; });
+            AttachNamedProperty("StreamDeck.PneusNeufsBas", () => { courseSeen.Seen(); return BlackBoxPages.LimitedNewSets(Course.View, latest is Sample s ? s.Session : 0) is int k && k < 4; });
+            // « GARDER M »: the compound on the car, shown on a wheel the menu keeps (Nathan, 27/12/2026).
+            string[] deckCorners = { "AVG", "AVD", "ARG", "ARD" };
+            for (int corner = 0; corner < 4; corner++)
+            {
+                int wheel = corner;
+                AttachNamedProperty("StreamDeck.Pneus." + deckCorners[wheel] + ".GommeMontee", () => BlackBoxPages.MountedLetter(latest, wheel));
+            }
+            // « SUR 11 » under each on-track setting of the Stream Deck: the car's maximum, -1 when unknown (Nathan, 27/12/2026).
+            AttachNamedProperty("StreamDeck.Max.TC", () => latest is Sample s ? s.TCMax : -1);
+            AttachNamedProperty("StreamDeck.Max.TCCut", () => latest is Sample s ? s.TCCutMax : -1);
+            AttachNamedProperty("StreamDeck.Max.TCSlip", () => latest is Sample s ? s.TCSlipMax : -1);
+            AttachNamedProperty("StreamDeck.Max.ABS", () => latest is Sample s ? s.ABSMax : -1);
+            AttachNamedProperty("StreamDeck.Max.Migration", () => latest is Sample s ? s.MigrationMax : -1);
+            AttachNamedProperty("StreamDeck.Max.ArbAV", () => latest is Sample s ? s.AntiSwayFrontMax : -1);
+            AttachNamedProperty("StreamDeck.Max.ArbAR", () => latest is Sample s ? s.AntiSwayRearMax : -1);
             AttachNamedProperty("Voiture.TourOptimal", () => Computed.Optimal);
             AttachNamedProperty("Voiture.TourPrevu", () => Computed.Predicted);
             AttachNamedProperty("Voiture.ChocsRelais", () => Computed.Impacts);
@@ -822,6 +851,17 @@ namespace EnduranceManager.SimHub
         // The team's site, when a team module is on and a code is saved: everything that talks to the site goes through it.
         public LinkCode Link => TeamOn ? LinkCode.ParseCached(Settings.Code) : null;
 
+        // The production site's code for publishing circuits (DEV, Collecte): only a code of the production site itself.
+        public LinkCode ProductionLink
+        {
+            get { var code = LinkCode.Parse(Settings.ProductionCode); return code != null && code.Origin == UpdateTrust.StableSite ? code : null; }
+        }
+        public void SaveProductionCode(string code)
+        {
+            Settings.ProductionCode = code?.Trim() ?? "";
+            this.SaveCommonSettings("GeneralSettings", Settings);
+        }
+
         public void SaveCode(string code)
         {
             Settings.Code = code?.Trim() ?? "";
@@ -1001,7 +1041,10 @@ namespace EnduranceManager.SimHub
                             bool blackBox = Settings.CommandsOn && blackBoxSeen.Now;
                             bool standsShown = blackBox && BlackBoxPages.Page == BlackBoxPages.Stands;
                             bool murLocal = (Settings.Wall && wallSeen.Now) || (BuildEdition.Developer && dashSeen.Now);
-                            bool course = (CourseOn && courseSeen.Now) || blackBox || murLocal;
+                            // The Stream Deck alone (Black box sur boutons on, overlays and wall off) reads the race figures too:
+                            // its energy key (laps) and « Minimum » need them (PR #81).
+                            bool deck = Settings.CommandsOn && courseSeen.Now;
+                            bool course = (CourseOn && courseSeen.Now) || deck || blackBox || murLocal;
                             bool dashFast = BuildEdition.Developer && dashFastSeen.Now;
                             courseWanted = course;
                             if (tick % 10 == 0) linked = Settings.Share && Link != null;

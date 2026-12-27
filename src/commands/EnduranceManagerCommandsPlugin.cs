@@ -98,6 +98,7 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 	public void Init(PluginManager pluginManager)
 	{
 		PluginManager = pluginManager;
+		PitCommands.NeededEnergy = () => PluginNumber("EnduranceManagerPlugin.Course.Strategie.VE.NecessaireArrivee_Pct");
 		Settings = this.ReadCommonSettings("Settings", () => new Settings());
 		if (Settings == null)
 		{
@@ -242,7 +243,9 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 			int laps = StopGoDisplay.Laps(value);
 			if (laps < 0) return "";
 			string status = Regex.IsMatch(value.Trim(), @"^(OUI|YES)\b", RegexOptions.IgnoreCase) ? "OUI" : "NON";
-			return "SG\n" + (laps == 0 ? "URGENT" : laps == 1 ? "CE TOUR" : laps.ToString(CultureInfo.InvariantCulture) + " T") + "\n" + status;
+			// Two lines on the Stream Deck key (Nathan, 27/12/2026): the type, then laps · OUI/NON. OUI/NON stays on the last
+			// lap too, so a press still shows its result; the key is all red then.
+			return "SG\n" + laps.ToString(CultureInfo.InvariantCulture) + " T · " + status;
 		});
 		Attach("Last.Command", () => lastLabel);
 		Attach("Last.Ok", () => (!lastIsPit) ? ((lastCount > 0) ? 1 : (-1)) : Volatile.Read(ref Service.LastOk));
@@ -257,26 +260,46 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 			double ratio = Number("FUEL RATIO:");
 			return ratio < 0 ? "—" : ratio.ToString("0.00", CultureInfo.GetCultureInfo("fr-FR"));
 		});
+		// Stream Deck (Nathan, 26/12/2026): the energy chosen in the menu and the laps it gives, from the plugin's clean-lap
+		// average (5 laps). A dash until there is an average; rounded down.
+		Show("Deck.VE.Laps", () => {
+			double ve = Number("VIRTUAL ENERGY:");
+			double? avg = PluginNumber("EnduranceManagerPlugin.Course.Energie.VE.ConsommationMoyenne5ToursClairs_Pct")
+				?? PluginNumber("EnduranceManagerPlugin.Course.Energie.VE.ConsommationMoyenne5Tours_Pct");
+			return ve < 0 || avg == null || avg <= 0 ? -1 : (int)Math.Floor(ve / avg.Value);
+		});
+		Show("Deck.VE.Text", () => {
+			double ve = Number("VIRTUAL ENERGY:");
+			if (ve < 0) return "—";
+			double? avg = PluginNumber("EnduranceManagerPlugin.Course.Energie.VE.ConsommationMoyenne5ToursClairs_Pct")
+				?? PluginNumber("EnduranceManagerPlugin.Course.Energie.VE.ConsommationMoyenne5Tours_Pct");
+			// « T » for tours: « — TOURS » was cut on three lines over the key's tab on Nathan's MK.2 (27/12/2026).
+			string laps = avg == null || avg <= 0 ? "— T" : ((int)Math.Floor(ve / avg.Value)).ToString(CultureInfo.InvariantCulture) + " T";
+			return ve.ToString("0", CultureInfo.InvariantCulture) + " %\n" + laps;
+		});
 		Show("Deck.DriverSolo", () => {
 			var menu = Service.State.Menu;
 			var row = menu?.Rows.SingleOrDefault(r => (string)r["name"] == "DRIVER:");
 			return row?["settings"] is JArray choices && choices.Count(PitMenu.IsAvailableChoice) == 1;
 		});
-		Show("Deck.Driver", () => {
-			string name = ReadValue("DRIVER:");
-			if (name == "Indisponible" || name == "Non proposé" || name == "—" || name == "N/A")
-				name = PluginManager?.GetPropertyValue("EnduranceManagerPlugin.StreamDeck.Driver")?.ToString() ?? "";
-			var parts = name.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-			if (parts.Length == 0) return "—";
-			string last = parts[parts.Length - 1];
-			string shortName = parts.Length > 1 ? parts[0].Substring(0, 1) + ". " + last : last;
-			return shortName.Length > 8 ? shortName.Substring(0, 7) + "…" : shortName;
+		Show("Deck.Driver", () => DriverShort());
+		// The driver in the menu, then « › » and the one a press picks (Nathan, 27/12/2026). Only the name when solo.
+		Show("Deck.DriverAndNext", () => {
+			string current = DriverShort();
+			var row = Service.State.Menu?.Rows.SingleOrDefault(r => (string)r["name"] == "DRIVER:");
+			if (!(row?["settings"] is JArray choices) || row["currentSetting"] == null || row["currentSetting"].Type != JTokenType.Integer) return current;
+			var available = Enumerable.Range(0, choices.Count).Where(i => PitMenu.IsAvailableChoice(choices[i])).ToList();
+			if (available.Count < 2) return current;
+			int next = available[(available.IndexOf((int)row["currentSetting"]) + 1) % available.Count];
+			return current + "\n› " + ShortDriver(PitMenu.Text(choices[next]), 7);
 		});
 		foreach (string item in new[] { "FL PRESS:", "R WING:", "GRILLE:", "F BRAKE DUCT:", "R BRAKE DUCT:" }) {
 			string row = item;
 			Show("Deck." + row.Replace(":", "").Replace(" ", ""), () => {
 				string value = ReadValue(row);
 				if (value == "Indisponible" || value == "Non proposé" || value == "N/A") return "—";
+				// The key writes « KPA · 4 PNEUS » under the pressure (Nathan, 27/12/2026): no unit twice.
+				if (row == "FL PRESS:") value = Regex.Replace(value, @"\s*kpa\s*$", "", RegexOptions.IgnoreCase);
 				return value.Length > 8 ? value.Substring(0, 7) + "…" : value;
 			});
 		}
@@ -625,6 +648,23 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 		}
 	}
 
+	// A number another plugin publishes in SimHub (the main plugin's race figures), or null.
+	private double? PluginNumber(string name)
+	{
+		object value = PluginManager?.GetPropertyValue(name);
+		double d;
+		switch (value)
+		{
+		case double x: d = x; break;
+		case float x: d = x; break;
+		case int x: d = x; break;
+		case long x: d = x; break;
+		case decimal x: d = (double)x; break;
+		default: return null;
+		}
+		return double.IsNaN(d) || double.IsInfinity(d) ? (double?)null : d;
+	}
+
 	internal string ExportStreamDeckProfile()
 	{
 		const string profileName = "Endurance Manager Racing.streamDeckProfile";
@@ -752,6 +792,23 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 			"Wet" => 4, 
 			_ => 9, 
 		};
+	}
+
+	private string DriverShort()
+	{
+		string name = ReadValue("DRIVER:");
+		if (name == "Indisponible" || name == "Non proposé" || name == "—" || name == "N/A")
+			name = PluginManager?.GetPropertyValue("EnduranceManagerPlugin.StreamDeck.Driver")?.ToString() ?? "";
+		return ShortDriver(name, 8);
+	}
+
+	private static string ShortDriver(string name, int max)
+	{
+		var parts = (name ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+		if (parts.Length == 0) return "—";
+		string last = parts[parts.Length - 1];
+		string shortName = parts.Length > 1 ? parts[0].Substring(0, 1) + ". " + last : last;
+		return shortName.Length > max ? shortName.Substring(0, max - 1) + "…" : shortName;
 	}
 
 	private string CompoundNameRaw(string row)

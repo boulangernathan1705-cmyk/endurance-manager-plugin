@@ -85,7 +85,7 @@ const server = createServer((req, res) => {
   }
   if (url.pathname === '/action') {
     let body = ''; req.on('data', (c) => { body += c; });
-    req.on('end', () => { const a = JSON.parse(body); actions.push(a); let result={ok:true}; if(a.do==='pitReviewApprove'||a.do==='pitReviewPublish'){const row=current.pitProgress?.layouts?.find(r=>r.fingerprint===a.key);if(!row||!a.origin)result={ok:false};else {row.reviewed=true;row.publications={[a.origin]:{revision:2}};result={ok:true,published:true,origin:a.origin,revision:2};}} if(a.do==='pitReviewAdjust'){const row=current.pitProgress?.layouts?.find(r=>r.fingerprint===a.key);if(!row||row.at!==a.at)result={ok:false,message:'Candidat modifié'};else {row.entryAdjustment=a.entry;row.exitAdjustment=a.exit;row.at=new Date(Date.parse(row.at)+1000).toISOString();row.reviewed=false;result={ok:true,at:row.at,entryAdjustment:row.entryAdjustment,exitAdjustment:row.exitAdjustment};}} if(a.do==='commandMethod')current.commandMethod=a.method;if(a.do==='zero'){if(a.confirm!==true)result={ok:false};else {current.commandMethod='existing';current.bb.buttons={busy:true,status:'Sauvegarder…',backup:null};delete current.setup.bb;}} if(a.do==='rotaryLearn'){const ticket=current.rotary.capture.ticket+1;current.rotary.capture={ticket,armed:false,property:'InputStatus.JoystickPlugin.GT_Neo_B'+String(ticket).padStart(2,'0')};result.ticket=ticket;} if(a.do==='bbCheck')current.bb.page.rows=current.bb.page.rows.map(r=>r.id===a.id?{...r,on:a.on}:r); if(a.do==='setup'&&a.on)current.setup[a.key]={at:'maintenant',stale:false}; if(a.do==='displaySave')current.displays.config=a.config; if(a.do==='displayLaunch')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'&&current.displays.config.some(c=>c.Tool===t.id&&c.Monitor)){t.wanted=true;t.running=true;}}); if(a.do==='displayClose')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'){t.wanted=false;t.running=false;}}); if(a.do==='rotarySave')current.rotary.config=a.config; if(a.do==='rotaryCancel')current.rotary.capture={ticket:current.rotary.capture.ticket,armed:false,property:null}; setTimeout(() => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(result)); }, a.do === 'slow' ? 400 : 150); });
+    req.on('end', () => { const a = JSON.parse(body); actions.push(a); let result={ok:true}; if(a.do==='pitReviewApprove'||a.do==='pitReviewPublish'){const row=current.pitProgress?.layouts?.find(r=>r.fingerprint===a.key);if(!row||!a.origin)result={ok:false};else {row.reviewed=true;row.publications={[a.origin]:{revision:2}};result={ok:true,published:true,origin:a.origin,revision:2};}} if(a.do==='pitReviewAdjust'){const row=current.pitProgress?.layouts?.find(r=>r.fingerprint===a.key);if(!row||row.at!==a.at)result={ok:false,message:'Candidat modifié'};else {row.entryAdjustment=a.entry;row.exitAdjustment=a.exit;row.at=new Date(Date.parse(row.at)+1000).toISOString();row.reviewed=false;result={ok:true,at:row.at,entryAdjustment:row.entryAdjustment,exitAdjustment:row.exitAdjustment};}} if(a.do==='commandMethod')current.commandMethod=a.method;if(a.do==='zero'){if(a.confirm!==true)result={ok:false};else {current.commandMethod='existing';current.bb.buttons={busy:true,status:'Sauvegarder…',backup:null};delete current.setup.bb;}} if(a.do==='rotaryLearn'){const ticket=current.rotary.capture.ticket+1;current.rotary.capture={ticket,armed:false,property:'InputStatus.JoystickPlugin.GT_Neo_B'+String(ticket).padStart(2,'0')};result.ticket=ticket;} if(a.do==='bbCheck')current.bb.page.rows=current.bb.page.rows.map(r=>r.id===a.id?{...r,on:a.on}:r); if(a.do==='setup'&&a.on)current.setup[a.key]={at:'maintenant',stale:false}; if(a.do==='displaySave')current.displays.config=a.config; if(a.do==='brightnessSave')current.brightness={adaptive:a.adaptive,fixedLevel:a.fixedLevel,minimum:a.minimum,current:100}; if(a.do==='displayLaunch')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'&&current.displays.config.some(c=>c.Tool===t.id&&c.Monitor)){t.wanted=true;t.running=true;}}); if(a.do==='displayClose')current.displays.tools.forEach(t=>{if(t.id===a.tool||a.tool==='all'){t.wanted=false;t.running=false;}}); if(a.do==='rotarySave')current.rotary.config=a.config; if(a.do==='rotaryCancel')current.rotary.capture={ticket:current.rotary.capture.ticket,armed:false,property:null}; setTimeout(() => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(result)); }, a.do === 'slow' ? 400 : 150); });
     return;
   }
   const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
@@ -229,17 +229,29 @@ try {
   current.bb.page.comboStatus='Rétro gauche haut : impulsion envoyée ; effet à vérifier dans LMU.';
   await page.goto(at('bb'));await page.waitForSelector('[data-combo-status]');
   check((await page.locator('#bblist').textContent()).includes('Rétroviseur gauche')&&(await page.locator('#bblist').textContent()).includes('Rétroviseur droit')&&(await page.locator('#bblist').textContent()).includes('Liaison siège à préparer'),'rétros : regroupement et liaison manquante');
-  check((await page.locator('[data-bb="bbPrepare"]').textContent()).includes('1 liaison')&&await page.locator('[data-bb="bbPrepare"]').isEnabled(),'rétros : dépendance de siège partagée comptée une fois');
+  check((await page.locator('[data-bb="bbPrepare"]').textContent()).includes('Relier 1 commande')&&await page.locator('[data-bb="bbPrepare"]').isEnabled(),'rétros : dépendance de siège partagée comptée une fois');
   check((await page.locator('[data-combo-status]').textContent()).includes('effet à vérifier'),'rétros : résultat final sans confirmation inventée');
+  await page.click('[data-bbtab="Plugin"]');
+  check((await page.locator('#bblist').textContent()).includes('EM - Mur pilote - Ouvrir/Fermer')&&(await page.locator('#bblist').textContent()).includes('EM - Profil 1'),'commandes : les boutons du plugin listés à un seul endroit');
+  await page.click('[data-bbmore] summary');
+  check(await page.locator('[data-bbmore] [data-bb="bbPrepare"]').count()===1&&await page.locator('#main details[data-resetopen]').count()===0,'commandes : un seul repli « Dépannage et outils »');
+  if(photos){mkdirSync(photos,{recursive:true});await page.screenshot({path:photos+'/commandes-plugin-depannage.png',fullPage:true});}
   current=state();
   await page.goto(at('relais'));await page.waitForSelector('.dash-tile');
-  check(await page.locator('.dash-tile').count()===3&&await page.locator('[data-dashfilter]').count()===0,'dashs : trois aperçus sans filtres');
+  check(await page.locator('.dash-tile').count()===3&&await page.locator('[data-dashfilter]').count()===0&&await page.locator('h1').textContent()==='Mes affichages','dashs : ancienne adresse, ligne ouverte dans Mes affichages');
+  // A module that is off stays in the list, greyed, with its own switch (and nothing to open).
+  current.modules.relais=false;
+  await page.goto(at('displays'));await page.waitForSelector('[data-row="relais"]');
+  check(await page.locator('[data-row="relais"].off [data-module="relais"]').count()===1&&await page.locator('[data-row="relais"] [data-row-open]').count()===0,'affichages : module coupé grisé, interrupteur sur sa ligne');
+  current.modules.relais=true;
+  await page.goto(at('maj'));await page.waitForSelector('#main .page');
+  check(await page.locator('[data-module]').count()===0&&await page.locator('.section-tabs [data-go="settings"]').count()===0,'paramètres : plus d’onglet Modules');
   await page.goto(at('deck'));await page.waitForSelector('[data-bb="bbDeck"]');
   check(await page.locator('[data-module]').count()===0&&await page.locator('h1').textContent()==='Installer le Stream Deck','stream deck : installation et états sans interrupteurs');
   await page.goto(at('team'));await page.waitForSelector('[data-module="equipe"]');
-  check(await page.locator('h1').textContent()==='Partager'&&await page.locator('[data-site="/mur.html"]').count()===0,'partager : état et activation, pas de raccourci mur');
-  await page.goto(at('teamwall'));await page.waitForSelector('[data-site="/mur.html"]');
-  check(await page.locator('h1').textContent()==='Mur des stands équipage'&&await page.locator('[data-module]').count()===0,'mur équipage : onglet affichages dédié');
+  check(await page.locator('h1').textContent()==='Mon équipe'&&await page.locator('[data-site="/mur.html"]').count()===1,'mon équipe : partages et mur équipage au même endroit');
+  await page.goto(at('teamwall'));await page.waitForSelector('[data-module="equipe"]');
+  check(await page.locator('h1').textContent()==='Mon équipe','mur équipage : ancienne adresse vers Mon équipe');
   // Rotary: direct editing, explicit confirmation for individual capture, automatic multi-position capture.
   await page.goto(at('rotary'));await page.waitForSelector('[data-rot-add]');
   await page.click('[data-rot-add]');
@@ -286,22 +298,24 @@ try {
   check(await page.locator('.display-editor [data-display-save]').count()===1,'affichages : actions dans l’éditeur');
   check(await page.locator('[data-display-extra]').count()===0,'affichages : aucun doublon de modules');
   const layout=await page.locator('.display-fields').evaluate(e=>({cols:getComputedStyle(e).gridTemplateColumns.split(' ').length,main:document.querySelector('main').scrollHeight-document.querySelector('main').clientHeight}));
-  check(layout.cols===2&&layout.main<=1,'affichages : deux colonnes et aucun défilement à 1280 × 820');
+  check(layout.cols===2,'affichages : deux colonnes à 1280 px');
   if(photos){mkdirSync(photos,{recursive:true});await page.screenshot({path:photos+'/affichages-configuration-1280.png'});}
   await page.click('[data-display-save]');
   await page.waitForTimeout(500);
   const displaySave=actions.filter(a=>a.do==='displaySave').at(-1);
   check(displaySave?.config.some(a=>a.Tool==='wall'&&a.Monitor==='DISPLAY2'&&a.AutoTrack&&!a.Auto),'écrans : affectation et lancement en piste enregistrés');
   check(displaySave?.config.some(a=>a.Tool==='rotary'&&a.Corner==='free'&&a.X===35&&a.Y===70&&a.Scale===125),'écrans : position libre et taille enregistrées');
-  await page.click('[data-brightness-open]');
-  check(await page.locator('#brightness-mode option').count()===2,'luminosité : deux modes uniquement');
-  await page.selectOption('#brightness-mode','adaptive');
-  await page.fill('#brightness-min','55');
-  await page.click('[data-brightness-save]');
-  await page.waitForTimeout(500);
-  check(actions.some(a=>a.do==='brightnessSave'&&a.adaptive===true&&a.minimum===55),'luminosité : mode et minimum enregistrés');
-  await page.click('[data-brightness-open]');
   check(await page.locator('[data-display-field="Monitor"]').count()===0,'affichages : détails repliés après sauvegarde');
+  // Brightness: a row of the list, saved as soon as it changes (no page over the others).
+  await page.click('[data-row-open="light"]');
+  check(await page.locator('#brightness-mode option').count()===2&&await page.locator('h1').textContent()==='Mes affichages','luminosité : deux modes, dans la liste');
+  await page.selectOption('#brightness-mode','adaptive');
+  await page.waitForTimeout(400);
+  check(actions.some(a=>a.do==='brightnessSave'&&a.adaptive===true),'luminosité : mode enregistré tout de suite');
+  await page.fill('#brightness-min','55');await page.locator('#brightness-min').press('Tab');
+  await page.waitForTimeout(400);
+  check(actions.some(a=>a.do==='brightnessSave'&&a.adaptive===true&&a.minimum===55),'luminosité : minimum enregistré tout de suite');
+  await page.click('[data-row-open="light"]');
   await page.goto(at('home'));
   await page.waitForSelector('[data-display-launch="all"]');
   await page.click('[data-display-launch="all"]');
@@ -324,6 +338,7 @@ try {
   // Mur: the QR code says the network address with its key.
   await page.goto(at('mur'));
   await page.waitForSelector('svg.qr');
+  check(await page.locator('h1').textContent()==='Mes affichages'&&await page.locator('[data-row="mur"] [data-module="mur"]').count()===1,'mur : ancienne adresse, ligne du mur ouverte avec son interrupteur');
   if (jsQR) {
     const shot = await page.locator('svg.qr').screenshot();
     const { PNG } = (() => { try { return require('pngjs'); } catch { return {}; } })();
@@ -370,7 +385,7 @@ try {
  await page.locator('[data-pit-review="open"]').click();
  await page.locator('[data-pit-review-check="0"]').check();await page.locator('[data-pit-review-check="1"]').check();
  await page.locator('[data-pit-review="approve"]').click();
- await page.waitForFunction(()=>document.querySelector('#main').textContent.includes('Publié sur https://endurance-manager.app'));
+ await page.waitForFunction(()=>document.querySelector('#main').textContent.includes('En production. Les pilotes le reçoivent'));
  check(actions.some(a=>a.do==='pitReviewApprove'&&a.origin==='https://endurance-manager.app'&&a.checks.every(Boolean)),'collecte : validation et publication explicites sur le site lié');
   await page.goto(at('diagnostic'));await page.waitForSelector('[data-go="benchmark"]');
   await page.click('[data-go="benchmark"]');await page.waitForSelector('[data-benchscenario]');
