@@ -553,33 +553,24 @@ GOMME = {0: "#9DAEC2", 1: "#FFFFFF", 2: "#FFD400", 3: "#E4002B", 4: "#3EC6E8"}
 
 
 def tyre_art(pos, letter, kind="", code=None):
-    # Nathan, 27/12/2026: dark key, the letter in a circle of the compound's colour, edge of the same colour.
+    # Same drawing as « 4 pneus »: tab and big circled letter in the game's compound colour, no tyre drawn (Nathan, 27/12/2026).
     if kind == "disabled":
-        ring, letter_ink, edge, title = "#5F6A6E", "#7C878C", "#262F3B", "#7C878C"
-    elif code is None:
-        ring, letter_ink, edge, title = "#E6EBF1", "#E6EBF1", EDGE, "#FFFFFF"
-    else:
-        ring, letter_ink, edge, title = GOMME[code], "#FFFFFF" if code == 3 else "#111111", GOMME[code], "#FFFFFF"
-    filled = code is not None and kind != "disabled"
-    art = (f'<g transform="translate(30 42)"><rect x="3" y="2" width="30" height="48" rx="12" fill="#2B3543"/>'
-           f'<ellipse cx="22" cy="26" rx="5" ry="16" fill="none" stroke="{ring}" stroke-width="3"/>'
-           f'<circle cx="62" cy="26" r="19" fill="{ring if filled else "none"}" stroke="{ring}" stroke-width="4"/>'
-           f'<text x="62" y="33" {FONT} font-size="20" fill="{letter_ink if filled else ring}" text-anchor="middle">{letter}</text></g>')
-    return card(txt(72, 30, pos, 16, title, italic=True) + art, edge=edge, edge_w=3 if code is not None else 2)
+        return card(tab(pos, GREY) + '<circle cx="72" cy="80" r="30" fill="none" stroke="#5F6A6E" stroke-width="4"/>'
+                    + txt(72, 93, "—", 36, "#7C878C"), edge="#262F3B")
+    c = GOMME[code] if code is not None else "#E6EBF1"
+    return card(tab(pos, c) + f'<circle cx="72" cy="80" r="30" fill="{c}"/>'
+                + txt(72, 93, letter, 36, "#FFFFFF" if code == 3 else "#111111"), edge=c, edge_w=3)
 
 
 MOUNTED = {"S": 1, "M": 2, "H": 3, "W": 4}
 
 
 def keep_art(pos, code):
-    # « Garder » with a small dot of the compound on the car (Nathan, 27/12/2026).
-    c = GOMME[code]
-    art = (f'<g transform="translate(30 42)"><rect x="3" y="2" width="30" height="48" rx="12" fill="#2B3543"/>'
-           f'<ellipse cx="22" cy="26" rx="5" ry="16" fill="none" stroke="{GOMME[0]}" stroke-width="3"/>'
-           f'<circle cx="62" cy="26" r="19" fill="{GOMME[0]}"/><text x="62" y="33" {FONT} font-size="20" fill="#111111" text-anchor="middle">=</text>'
-           f'<circle cx="80" cy="44" r="11" fill="{c}" stroke="#111111" stroke-width="2"/>'
-           f'<text x="80" y="49" {FONT} font-size="13" fill="{"#FFFFFF" if code == 3 else "#111111"}" text-anchor="middle">{TYRE_LETTER[code]}</text></g>')
-    return card(txt(72, 30, pos, 16, "#FFFFFF", italic=True) + art, edge=GOMME[0], edge_w=3)
+    # « Garder »: « = » in the grey circle, a small dot of the compound on the car (Nathan, 27/12/2026).
+    c, g = GOMME[code], GOMME[0]
+    return card(tab(pos, g) + f'<circle cx="72" cy="80" r="30" fill="{g}"/>' + txt(72, 93, "=", 36, "#111111")
+                + f'<circle cx="104" cy="58" r="14" fill="{c}" stroke="#111111" stroke-width="2"/>'
+                + txt(104, 64, TYRE_LETTER[code], 15, "#FFFFFF" if code == 3 else "#111111"), edge=g, edge_w=3)
 
 
 def tyre_key(wheel, pos, r):

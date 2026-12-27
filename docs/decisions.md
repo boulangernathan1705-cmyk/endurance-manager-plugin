@@ -249,3 +249,5 @@ Nathan trouvait l'écran compliqué (trop d'onglets, réglages mal rangés, Lumi
 - Puis (même soir) : PIT montre le temps d'arrêt dessous, la touche Temps pit disparaît (case libre sur Stand).
   Les 3 profils et le limiteur montent sur Stand suite ; les pressions passent sur Niveaux. Phares, essuie-glace,
   appel de phares et vue spectateur reviennent en haut du Garage. Arrêts tout prêts : refusés à nouveau.
+- Touches des 4 roues : même dessin que « 4 pneus » (onglet et grande lettre dans un rond de la couleur de la gomme),
+  sans le dessin du pneu. « GARDER » : « = » et une pastille de la gomme montée.
