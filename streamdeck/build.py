@@ -63,6 +63,14 @@ I = {
     "vr": "M3 8h18v8h-6l-3-3-3 3H3z",
     "chip": "M6 6h12v12H6zM9 9h6v6H9zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4",
     "next": "M3 12h18M14 5l7 7-7 7",
+    "mouse": "M12 3a6 6 0 0 1 6 6v6a6 6 0 0 1-12 0V9a6 6 0 0 1 6-6M12 7v4",
+    "eye": "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6",
+    "zoom": "M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14M15 15l6 6",
+    "tag": "M3 3h8l10 10-8 8L3 11zM7 7h.01",
+    "aperture": "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M12 2l3 8M22 12l-8 3M12 22l-3-8M2 12l8-3",
+    "turnr": "M20 8a9 9 0 1 0 0 9M20 2v7h-7",
+    "tiltl": "M20 18L4 10M4 16v-6h6",
+    "tiltr": "M4 18l16-8M20 16v-6h-6",
     "left": "M21 12H3M10 5l-7 7 7 7",
     "right": "M3 12h18M14 5l7 7-7 7",
     "steer": "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M3 9l9 4 9-4M12 13v9",
@@ -276,6 +284,18 @@ def dynamic(key, off_svg, r="", formula="", on_svg=None, on_when="", size=26, sa
                 "EMPreview": {"off": p.image(off_svg), "size": size, "sample": sample, "formula": formula, "on_when": on_when, "on": p.image(on_svg) if on_svg and on_when else None, "variants": [(p.image(v[0]), v[1]) for v in variants],
                                "margin": margin if margin is not None else (26 if formula else 10), "ink": ink}}
     return make
+
+
+def action(r, icon, label, value=""):
+    """A camera action (Nathan, 27/12/2026): no tab, a big white icon, its full name in blue under it, one or two lines."""
+    words = (label + " " + value).strip() if value in ("−", "+", "") else ""
+    lines = [words] if words else [label, value]
+    body = glyph(icon, "#FFFFFF", 54, 22)
+    y = 112 if len(lines) == 1 else 104
+    for line in lines:
+        body += txt(72, y, line.upper(), fit(line, 128, 15), FAM["cam"])
+        y += 18
+    return dynamic(r + label + value, card(body), r=r)
 
 
 def role(r, icon=None, label="", value="", fam="w", kind=""):
@@ -812,52 +832,54 @@ PAGES = {
         "1,2": minus(V + "Carto moteur précédente", "car"), "2,2": minus(V + "Régénération précédente", "car"),
     },
     "Caméra": {
-        "0,0": back(), "1,0": role(C + "Conduite", "steer", "Conduite", "", "cam"), "2,0": role(C + "Embarquée", "onboard", "Embarquée", "", "cam"),
-        "3,0": role(C + "Poursuite", "chase", "Poursuite", "", "cam"), "4,0": role(C + "Spectateur", "broadcast", "Spectateur", "", "cam"),
-        "0,1": role(C + "Swingman", "orbit", "Swingman", "", "cam"), "1,1": role(C + "Voiture précédente", "up", "Voiture", "précédente", "cam"),
-        "2,1": role(C + "Revenir à ma voiture", "car", "Ma voiture", "", "cam"), "3,1": role(C + "Voiture suivante", "down", "Voiture", "suivante", "cam"),
-        "4,1": role(C + "Changer de vue", "cam", "Changer", "de vue", "cam"),
-        "0,2": role(C + "Zoom TV -", "down", "Zoom TV", "−", "cam"), "1,2": role(C + "Zoom TV +", "up", "Zoom TV", "+", "cam"),
-        "2,2": folder("Swingman", "orbit", "Swing", "", "cam"), "3,2": folder("Caméra libre", "move", "Libre", "", "cam"),
+        "0,0": back(), "1,0": action(C + "Conduite", "steer", "Conduite", ""), "2,0": action(C + "Embarquée", "onboard", "Embarquée", ""),
+        "3,0": action(C + "Poursuite", "chase", "Poursuite", ""), "4,0": action(C + "Spectateur", "broadcast", "Spectateur", ""),
+        "0,1": action(C + "Swingman", "orbit", "Swingman", ""), "1,1": action(C + "Voiture précédente", "up", "Voiture", "précédente"),
+        "2,1": action(C + "Revenir à ma voiture", "car", "Ma voiture", ""), "3,1": action(C + "Voiture suivante", "down", "Voiture", "suivante"),
+        "4,1": action(C + "Changer de vue", "cam", "Changer", "de vue"),
+        "0,2": action(C + "Zoom TV -", "down", "Zoom TV", "−"), "1,2": action(C + "Zoom TV +", "up", "Zoom TV", "+"),
+        "2,2": folder("Swingman", "orbit", "Réglages swing", "", "cam"), "3,2": folder("Caméra libre", "move", "Libre", "", "cam"),
         "4,2": folder("Replay", "play", "Replay", "", "cam"),
     },
     "Swingman": {
-        "0,0": back(), "2,0": role(C + "Swingman haut", "up", "Haut", "", "cam"), "2,2": role(C + "Swingman bas", "down", "Bas", "", "cam"),
-        "1,1": role(C + "Swingman gauche", "back", "Gauche", "", "cam"), "3,1": role(C + "Swingman droite", None, "Droite", "›", "cam"),
-        "1,0": role(C + "Swingman zoom -", None, "Zoom", "−", "cam"), "3,0": role(C + "Swingman zoom +", None, "Zoom", "+", "cam"),
-        "4,0": role(C + "Swingman reset", None, "Reset", "", "cam"),
-        "0,2": role(C + "Regard à gauche", None, "Regard", "gauche", "cam"), "3,2": role(C + "Regard arrière", None, "Regard", "arrière", "cam"),
-        "4,2": role(C + "Regard à droite", None, "Regard", "droite", "cam"),
+        "0,0": back(), "2,0": action(C + "Swingman haut", "up", "Haut", ""), "2,2": action(C + "Swingman bas", "down", "Bas", ""),
+        "1,1": action(C + "Swingman gauche", "left", "Gauche", ""), "3,1": action(C + "Swingman droite", "right", "Droite", ""),
+        "1,0": action(C + "Swingman zoom -", "zoom", "Zoom", "−"), "3,0": action(C + "Swingman zoom +", "zoom", "Zoom", "+"),
+        "4,0": action(C + "Swingman reset", "reset", "Reset", ""),
+        "0,2": action(C + "Regard à gauche", "eye", "Regard", "gauche"), "3,2": action(C + "Regard arrière", "eye", "Regard", "arrière"),
+        "4,2": action(C + "Regard à droite", "eye", "Regard", "droite"),
     },
     "Caméra libre": {
-        "0,0": back(), "1,0": role(C + "Caméra libre tourner à gauche", None, "Tourner", "gauche", "cam"),
-        "3,0": role(C + "Caméra libre tourner à droite", None, "Tourner", "droite", "cam"),
-        "0,1": role(C + "Caméra libre monter", "up", "Monter", "", "cam"), "0,2": role(C + "Caméra libre descendre", "down", "Descendre", "", "cam"),
-        "1,1": role(C + "Caméra libre à gauche", None, "Gauche", "", "cam"), "2,0": role(C + "Caméra libre avancer", "up", "Avancer", "", "cam"),
-        "2,1": role(C + "Caméra libre on/off", "cam", "Libre", "on/off", "cam"), "2,2": role(C + "Caméra libre reculer", "down", "Reculer", "", "cam"),
-        "3,1": role(C + "Caméra libre à droite", None, "Droite", "", "cam"),
-        "4,0": role(C + "Caméra libre incliner vers le haut", None, "Incliner", "haut", "cam"),
-        "4,1": role(C + "Caméra libre incliner vers le bas", None, "Incliner", "bas", "cam"),
-        "1,2": role(C + "Caméra libre recentrer", None, "Recentrer", "", "cam"), "3,2": role(C + "Caméra libre lente", None, "Lente", "", "cam"),
+        "0,0": back(), "1,0": action(C + "Caméra libre tourner à gauche", "reset", "Tourner", "gauche"),
+        "3,0": action(C + "Caméra libre tourner à droite", "turnr", "Tourner", "droite"),
+        "0,1": action(C + "Caméra libre monter", "up", "Monter", ""), "0,2": action(C + "Caméra libre descendre", "down", "Descendre", ""),
+        "1,1": action(C + "Caméra libre à gauche", "left", "Gauche", ""), "2,0": action(C + "Caméra libre avancer", "up", "Avancer", ""),
+        "2,1": action(C + "Caméra libre on/off", "cam", "Libre", "on/off"), "2,2": action(C + "Caméra libre reculer", "down", "Reculer", ""),
+        "3,1": action(C + "Caméra libre à droite", "right", "Droite", ""),
+        "4,0": action(C + "Caméra libre incliner vers le haut", "up", "Incliner", "haut"),
+        "4,1": action(C + "Caméra libre incliner vers le bas", "down", "Incliner", "bas"),
+        "1,2": action(C + "Caméra libre recentrer", "target", "Recentrer", ""), "3,2": action(C + "Caméra libre lente", "slow", "Lente", ""),
         "4,2": folder("Objectif", "target", "Objectif", "", "cam"),
     },
     "Objectif": {
-        "0,0": back(), "1,0": role(C + "Objectif libre on/off", "cam", "Objectif", "on/off", "cam"),
-        "0,1": role(C + "Mise au point -", None, "Mise au point", "−", "cam"), "1,1": role(C + "Mise au point +", None, "Mise au point", "+", "cam"),
-        "0,2": role(C + "Exposition -", None, "Exposition", "−", "cam"), "1,2": role(C + "Exposition +", None, "Exposition", "+", "cam"),
-        "2,0": role(C + "Mise au point sur la voiture", "car", "Point", "voiture", "cam"),
-        "3,1": role(C + "Ouverture -", None, "Ouverture", "−", "cam"), "4,1": role(C + "Ouverture +", None, "Ouverture", "+", "cam"),
-        "3,0": role(C + "Caméra libre pencher à gauche", None, "Pencher", "gauche", "cam"),
-        "4,0": role(C + "Caméra libre pencher à droite", None, "Pencher", "droite", "cam"),
-        "4,2": role(C + "Caméra libre à la souris", None, "Souris", "", "cam"),
+        "0,0": back(), "1,0": action(C + "Objectif libre on/off", "cam", "Objectif", "on/off"),
+        "0,1": action(C + "Mise au point -", "target", "Mise au point", "−"), "1,1": action(C + "Mise au point +", "target", "Mise au point", "+"),
+        "0,2": action(C + "Exposition -", "sec", "Exposition", "−"), "1,2": action(C + "Exposition +", "sec", "Exposition", "+"),
+        "2,0": action(C + "Mise au point sur la voiture", "car", "Point", "voiture"),
+        "3,1": action(C + "Ouverture -", "aperture", "Ouverture", "−"), "4,1": action(C + "Ouverture +", "aperture", "Ouverture", "+"),
+        "3,0": action(C + "Caméra libre pencher à gauche", "tiltl", "Pencher", "gauche"),
+        "4,0": action(C + "Caméra libre pencher à droite", "tiltr", "Pencher", "droite"),
+        "4,2": action(C + "Caméra libre à la souris", "mouse", "Souris", ""),
     },
     "Replay": {
-        "0,0": back(), "1,0": role(C + "Replay lecture", "play", "Lecture", "", "cam"),
-        "1,1": role(C + "Replay lecture arrière", "reverse", "Lecture", "arrière", "cam"), "2,0": role(C + "Replay stop", "square", "Stop", "", "cam"),
-        "0,1": role(C + "Replay retour rapide", "rewind", "Retour", "rapide", "cam"), "2,1": role(C + "Replay avance rapide", "forward", "Avance", "rapide", "cam"),
-        "3,0": role(C + "Replay ralenti", "slow", "Ralenti", "", "cam"), "4,0": role(C + "Ralenti instantané", "clock", "Ralenti", "instantané", "cam"),
-        "0,2": role(C + "Garder la caméra TV", None, "Garder", "caméra TV", "cam"), "1,2": role(C + "Pause du suivi TV", "pause", "Pause", "suivi TV", "cam"),
-        "2,2": role(C + "Zoom TV reset", None, "Zoom TV", "reset", "cam"), "3,2": role(C + "Noms des voitures", None, "Noms", "voitures", "cam"),
+        # A player's row in the middle, the only row with five free keys (Nathan, 27/12/2026).
+        "0,0": back(), "1,0": action(C + "Replay ralenti", "slow", "Ralenti"), "2,0": action(C + "Ralenti instantané", "clock", "Ralenti", "instantané"),
+        "3,0": action(C + "Pause du suivi TV", "pause", "Pause", "suivi TV"),
+        "0,1": action(C + "Replay retour rapide", "rewind", "Retour"), "1,1": action(C + "Replay lecture arrière", "reverse", "Arrière"),
+        "2,1": action(C + "Replay lecture", "play", "Lecture"), "3,1": action(C + "Replay stop", "square", "Stop"),
+        "4,1": action(C + "Replay avance rapide", "forward", "Avance"),
+        "0,2": action(C + "Garder la caméra TV", "broadcast", "Garder", "caméra TV"), "1,2": action(C + "Zoom TV reset", "reset", "Zoom TV", "reset"),
+        "2,2": action(C + "Noms des voitures", "tag", "Noms", "voitures"),
     },
     "Poste": {
         "0,0": back(), "0,2": role(P + "Rétroviseur", "mirror", "Rétroviseur", "", "post"),

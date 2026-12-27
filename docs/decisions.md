@@ -198,3 +198,6 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
   (#A78BFA), le rouge reste aux alertes. Valeur en grand et « SUR 11 » dessous, le maximum de la voiture
   (`StreamDeck.Max.*`). Noms de LMU : « TC CUT », « TC SLIP ». Profil actif retiré (il se règle sur l'Accueil).
   Châssis et Moteur en « > » avec leur contenu. Batterie hybride en grand sur Moteur.
+- Revue touche par touche, pages Caméra (27/12/2026) : une action n'a pas d'onglet, grande icône blanche et nom en
+  bleu dessous (un réglage garde son onglet). Une icône pour chaque touche. « SWINGMAN » met la vue, « RÉGLAGES
+  SWING » ouvre sa page. Replay rangé comme un lecteur sur la ligne du milieu.
