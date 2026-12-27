@@ -184,6 +184,9 @@ namespace EnduranceManager.SimHub.Replay
                 var published=JObject.FromObject(PitSpatialRoute.Progress)["layouts"].Single(x=>(string)x["fingerprint"]==fingerprint);
                 ok &= (long)published["publications"]["https://dev.endurance-manager.app"]["revision"]==2;
                 ok &= published["publications"]["https://endurance-manager.app"]==null;
+                // « Tout envoyer en production »: a test-site receipt does not count as production, a production one does.
+                ok &= PitSpatialRoute.Published(fingerprint,"https://dev.endurance-manager.app") && !PitSpatialRoute.Published(fingerprint,"https://endurance-manager.app");
+                ok &= !PitSpatialRoute.Published("v2:"+new string('0',64),"https://dev.endurance-manager.app");
                 var disk=JObject.Parse(System.IO.File.ReadAllText(PitSpatialRoute.FilePath));
                 ok &= (string)disk[fingerprint]["review"]["geometry"]["revision"]==fingerprint;
                 ok &= (bool)JObject.FromObject(PitSpatialRoute.Progress)["layouts"].Single(x=>(string)x["fingerprint"]==fingerprint)["reviewed"];

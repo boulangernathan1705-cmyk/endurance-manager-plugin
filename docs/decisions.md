@@ -217,3 +217,8 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
   Stand, une colonne par sujet ; Stand suite, une ligne par sujet. Énergie en deux touches avec la valeur, pneus neufs
   sur Stand. Profils, limiteur, phares, essuie-glace, appel, Caméra et Poste sur une page Voiture. Niveaux d'énergie
   gardés, ouverts depuis Stand suite.
+
+## Circuits vers la production (27/12/2026)
+
+- Nathan envoie lui-même, quand il veut, d'un bouton dans SimHub (Collecte, DEV) : tout ce qui est validé et manque
+  aux pilotes part en production, même si le plugin est relié au site de test. Détail : [stands-carte-lmu.md](stands-carte-lmu.md).

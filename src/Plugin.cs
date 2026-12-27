@@ -42,6 +42,17 @@ namespace EnduranceManager.SimHub
         // The encrypted code could not be read (settings copied from another PC or Windows account): paste it again.
         [Newtonsoft.Json.JsonIgnore]
         public bool CodeUnreadable { get; set; }
+        // DEV only (27/12/2026): the administrator's code of the production site, used for one thing, sending the
+        // circuits validated in Collecte to the production catalogue. Never used for sessions, sharing or updates.
+        // Encrypted like Code (DPAPI); unreadable on another Windows account = paste it again.
+        [Newtonsoft.Json.JsonIgnore]
+        public string ProductionCode { get; set; } = "";
+        [Newtonsoft.Json.JsonProperty("CodeProductionProtege", NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        string ProtectedProductionCode
+        {
+            get => LocalSecret.Protect(ProductionCode);
+            set { var clear = LocalSecret.Unprotect(value); if (clear != null) ProductionCode = clear; }
+        }
         // Was the Site module's switch: kept so old settings still read, no longer used (the team modules use the site, Plugin.TeamOn).
         public bool Site { get; set; } = true;
         // Off: nothing is read from the game and nothing is sent; the sessions waiting stay on the disk.
@@ -839,6 +850,17 @@ namespace EnduranceManager.SimHub
         public bool TeamOn => Settings.Enabled || Settings.Share || Settings.Report;
         // The team's site, when a team module is on and a code is saved: everything that talks to the site goes through it.
         public LinkCode Link => TeamOn ? LinkCode.ParseCached(Settings.Code) : null;
+
+        // The production site's code for publishing circuits (DEV, Collecte): only a code of the production site itself.
+        public LinkCode ProductionLink
+        {
+            get { var code = LinkCode.Parse(Settings.ProductionCode); return code != null && code.Origin == UpdateTrust.StableSite ? code : null; }
+        }
+        public void SaveProductionCode(string code)
+        {
+            Settings.ProductionCode = code?.Trim() ?? "";
+            this.SaveCommonSettings("GeneralSettings", Settings);
+        }
 
         public void SaveCode(string code)
         {

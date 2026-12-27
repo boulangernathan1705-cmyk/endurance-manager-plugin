@@ -728,6 +728,15 @@ namespace EnduranceManager.SimHub
                 return PersistReview(all,out message);
             }
         }
+        // Has this validation already been received by that site (receipt kept by RecordPublication)?
+        internal static bool Published(string fingerprint, string origin)
+        {
+            lock (FileGate)
+            {
+                var p = AllProgress(FilePath)[fingerprint ?? ""] as JObject;
+                return ReviewMatches(p) && p["review"]["publications"]?[origin] is JObject;
+            }
+        }
         internal static JArray ReviewedGeometries(string fingerprint = null)
         {
             lock (FileGate)
