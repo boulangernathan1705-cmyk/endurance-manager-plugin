@@ -768,86 +768,64 @@ def next_page(target, label="", sub=""):
     return make
 
 
+def energy_pair(sign):
+    # Two energy keys, each with the menu value and the laps it gives (Nathan, 27/12/2026: the freed key holds the
+    # new tyres). Short press ±1 %, long press ±10 %.
+    blue = FAM["energy"]
+    r = S + ("Énergie suivante" if sign > 0 else "Énergie précédente")
+    label = "Énergie " + ("+" if sign > 0 else "−")
+    return dynamic("energie-" + ("plus" if sign > 0 else "moins"), card(tab(label, blue)), r=r,
+                   formula=f"isnull([{ENGINE}Deck.VE.Text], '—')", size=16, sample="100 %\n37 T", margin=22,
+                   on_svg=card(tab(label, GREY), edge="#262F3B"), on_when=NO_VE,
+                   long_r=S + ("Énergie +10" if sign > 0 else "Énergie -10"))
+
+
+# The Stream Deck is for the pit only; settings that act at once are on the wheel's rotaries (Nathan, 27/12/2026).
+# One column per subject on Stand: tyres (two columns), the stop, the energy, the infos.
+ROOT = "Stand"
+
 PAGES = {
     # Positions « colonne,ligne » (5 × 3).
-    "Accueil": {
-        "0,0": profile_key(1, "sec"), "1,0": profile_key(2, "inter"), "2,0": profile_key(3, "pluie"),
-        "4,0": pit_request_key(),
-        "3,0": limiter_key(),
-        "0,1": folder("Voiture", "chip", "Électronique", "", "car"),
-        "1,1": folder("Stand", "stand", "Stand", "", "stand"),
-        "2,1": folder("Énergie", "energy", "Énergie", "", "energy"),
-        "3,1": folder("Caméra", "cam", "Caméra", "", "cam"),
-        "4,1": folder("Poste", "seat", "Poste", "", "post"),
-        "0,2": headlights_key(),
-        "1,2": wiper_key(),
-        "2,2": penalty_key(),
-        "3,2": repairs_key("reparation-accueil"),
-        "4,2": flash_key(),
-    },
     "Stand": {
-        "0,0": back("home"),
-        "1,0": tyre_key("FL", "AVG", S + "Pneu avant gauche gomme suivante en boucle"),
-        "2,0": tyre_key("FR", "AVD", S + "Pneu avant droit gomme suivante en boucle"),
-        "3,0": repairs_key("reparation"),
-        "4,0": ducts_key("AV", S + "Écopes avant suivantes en boucle", ENGINE + "Deck.FBRAKEDUCT"),
-        "0,1": four_tyres_key(),
-        "1,1": tyre_key("RL", "ARG", S + "Pneu arrière gauche gomme suivante en boucle"),
-        "2,1": tyre_key("RR", "ARD", S + "Pneu arrière droit gomme suivante en boucle"),
-        "3,1": minimum_key(),
-        "4,1": ducts_key("AR", S + "Écopes arrière suivantes en boucle", ENGINE + "Deck.RBRAKEDUCT"),
-        "0,2": pit_time_key(), "1,2": energy_step(-1), "2,2": energy_value_key(), "3,2": energy_step(1),
-        "4,2": next_page("Stand suite", "Aéro", "Ratio, freins"),
+        "0,0": tyre_key("FL", "AVG", S + "Pneu avant gauche gomme suivante en boucle"),
+        "1,0": tyre_key("FR", "AVD", S + "Pneu avant droit gomme suivante en boucle"),
+        "0,1": tyre_key("RL", "ARG", S + "Pneu arrière gauche gomme suivante en boucle"),
+        "1,1": tyre_key("RR", "ARD", S + "Pneu arrière droit gomme suivante en boucle"),
+        "0,2": four_tyres_key(), "1,2": new_tyres_key(),
+        "2,0": pit_request_key(), "2,1": repairs_key("reparation"), "2,2": penalty_key(),
+        "3,0": energy_pair(1), "3,1": energy_pair(-1), "3,2": minimum_key(),
+        "4,0": pit_time_key(), "4,1": driver_key(), "4,2": next_page("Stand suite", "Suite", "aéro, ratio, pressions"),
     },
     "Stand suite": {
-        "0,0": back(), "1,0": pit_request_key(), "2,0": new_tyres_key(), "3,0": minimum_key(), "4,0": front_wing_key(),
-        "0,1": brakes_key(), "1,1": energy_step(-1), "2,1": energy_value_key(), "3,1": energy_step(1),
-        "4,1": value_key("grille", "Grille", "grille", f"isnull([{ENGINE}Deck.GRILLE], '—')", "", "1", r=S + "Calandre suivante en boucle",
+        # One row per subject: aero and brakes, grille and ratio, the car page and the pressures.
+        "0,0": back(),
+        "1,0": ducts_key("AV", S + "Écopes avant suivantes en boucle", ENGINE + "Deck.FBRAKEDUCT"),
+        "2,0": ducts_key("AR", S + "Écopes arrière suivantes en boucle", ENGINE + "Deck.RBRAKEDUCT"),
+        "3,0": brakes_key(),
+        "4,0": coloured_key("aileron-ar", "AILERON AR", FAM["wing"], S + "Aileron suivant en boucle", ENGINE + "Deck.RWING", "P1", icon_svg=WING_REAR),
+        "0,1": value_key("grille", "Grille", "grille", f"isnull([{ENGINE}Deck.GRILLE], '—')", "", "1", r=S + "Calandre suivante en boucle",
                          missing=f"isnull([{ENGINE}Deck.GRILLE], '—') = '—'", size=22),
-        "0,2": pit_time_key(),
-        "1,2": step_button(S + "Ratio précédent", "ratio", "down", "−0,01"), "2,2": ratio_value_key(),
-        "3,2": step_button(S + "Ratio suivant", "ratio", "up", "+0,01"),
-        "4,2": coloured_key("aileron-ar", "AILERON AR", FAM["wing"], S + "Aileron suivant en boucle", ENGINE + "Deck.RWING", "P1", icon_svg=WING_REAR),
+        "1,1": step_button(S + "Ratio précédent", "ratio", "down", "−0,01"), "2,1": ratio_value_key(),
+        "3,1": step_button(S + "Ratio suivant", "ratio", "up", "+0,01"),
+        "4,1": next_page("Énergie", "Niveaux", "0, 25, 75, 100 %"),
+        "0,2": next_page("Voiture", "Voiture", "profils, phares, caméra"),
+        "1,2": step_button(S + "Pressions 4 roues précédentes", "press", "down", "−1 cran"), "2,2": pressure_value_key(),
+        "3,2": step_button(S + "Pressions 4 roues suivantes", "press", "up", "+1 cran"),
     },
     "Énergie": {
-        # Stream Deck always puts its back key top left (Nathan's MK.2, 27/12/2026); MAX left (it was 100 % twice).
+        # Kept (Nathan, 27/12/2026). Stream Deck always puts its back key top left.
         "0,0": back(),
         "1,0": level_key(S + "Énergie minimum", "0 %", "VIDE", f"[{VE}] = 0"),
         "2,0": level_key(S + "Énergie à 25", "25 %", "QUART", f"[{VE}] = 25"),
         "3,0": level_key(S + "Énergie à 75", "75 %", "3/4", f"[{VE}] = 75"),
         "4,0": level_key(S + "Énergie à 100", "100 %", "PLEIN", f"[{VE}] = 100"),
-        "0,1": pit_time_key(), "1,1": energy_step(-1), "2,1": energy_value_key(), "3,1": energy_step(1), "4,1": minimum_key(),
-        "0,2": pit_request_key(), "1,2": driver_key(),
-        "2,2": step_button(S + "Pressions 4 roues précédentes", "press", "down", "−1 cran"), "3,2": pressure_value_key(),
-        "4,2": step_button(S + "Pressions 4 roues suivantes", "press", "up", "+1 cran"),
+        "1,1": energy_pair(-1), "2,1": energy_pair(1), "3,1": minimum_key(),
     },
     "Voiture": {
-        # Two keys per on-track setting, + on top and − under it, both showing the value (Nathan, 27/12/2026).
-        "0,0": back(), "0,1": next_page("Voiture suite", "Châssis", "ARB, carto, recharge"),
-        "1,0": pair_key(V + "TC suivant", "TC", EM + "Voiture.Reglages.TC", 1, "TC"),
-        "1,1": pair_key(V + "TC précédent", "TC", EM + "Voiture.Reglages.TC", -1, "TC"),
-        "2,0": pair_key(V + "Coupure TC suivant", "TC cut", EM + "Voiture.Reglages.CoupureTC", 1, "TCCut"),
-        "2,1": pair_key(V + "Coupure TC précédent", "TC cut", EM + "Voiture.Reglages.CoupureTC", -1, "TCCut"),
-        "3,0": pair_key(V + "TC glisse suivant", "TC slip", EM + "Voiture.Reglages.GlisseTC", 1, "TCSlip"),
-        "3,1": pair_key(V + "TC glisse précédent", "TC slip", EM + "Voiture.Reglages.GlisseTC", -1, "TCSlip"),
-        "4,0": pair_key(V + "ABS suivant", "ABS", EM + "Voiture.Reglages.ABS", 1, "ABS"),
-        "4,1": pair_key(V + "ABS précédent", "ABS", EM + "Voiture.Reglages.ABS", -1, "ABS"),
-        "1,2": pair_key(V + "Migration vers l'avant", "Migration", EM + "Voiture.Reglages.Migration", 1, "Migration"),
-        "2,2": pair_key(V + "Migration vers l'arrière", "Migration", EM + "Voiture.Reglages.Migration", -1, "Migration"),
-        "3,2": pair_key(V + "Répartition vers l'avant", "Répartition", EM + "Voiture.Reglages.Repartition", 1),
-        "4,2": pair_key(V + "Répartition vers l'arrière", "Répartition", EM + "Voiture.Reglages.Repartition", -1),
-    },
-    "Voiture suite": {
-        "0,0": back(),
-        "1,0": pair_key(V + "Antiroulis avant suivant", "ARB AV", EM + "Voiture.Reglages.AntiroulisAV", 1, "ArbAV", "P"),
-        "1,1": pair_key(V + "Antiroulis avant précédent", "ARB AV", EM + "Voiture.Reglages.AntiroulisAV", -1, "ArbAV", "P"),
-        "2,0": pair_key(V + "Antiroulis arrière suivant", "ARB AR", EM + "Voiture.Reglages.AntiroulisAR", 1, "ArbAR", "P"),
-        "2,1": pair_key(V + "Antiroulis arrière précédent", "ARB AR", EM + "Voiture.Reglages.AntiroulisAR", -1, "ArbAR", "P"),
-        "3,0": pair_key(V + "Carto moteur suivante", "Carto", EM + "Voiture.Reglages.Carto", 1),
-        "3,1": pair_key(V + "Carto moteur précédente", "Carto", EM + "Voiture.Reglages.Carto", -1),
-        "4,0": pair_key(V + "Régénération suivante", "Recharge", EM + "StreamDeck.RegenLevelText", 1, missing=f"isnull([{EM}StreamDeck.RegenAvailable],0) = 0", key="recharge-plus"),
-        "4,1": pair_key(V + "Régénération précédente", "Recharge", EM + "StreamDeck.RegenLevelText", -1, missing=f"isnull([{EM}StreamDeck.RegenAvailable],0) = 0", key="recharge-moins"),
-        "4,2": battery_key(),
+        # The old Accueil's car keys, and the pages used when stopped (Nathan, 27/12/2026).
+        "0,0": back(), "1,0": profile_key(1, "sec"), "2,0": profile_key(2, "inter"), "3,0": profile_key(3, "pluie"),
+        "4,0": limiter_key(), "0,1": headlights_key(), "1,1": wiper_key(), "2,1": flash_key(),
+        "0,2": folder("Caméra", "cam", "Caméra", "", "cam"), "1,2": folder("Poste", "seat", "Poste", "", "post"),
     },
     "Caméra": {
         "0,0": back(), "1,0": action(C + "Conduite", "steer", "Conduite", ""), "2,0": action(C + "Embarquée", "onboard", "Embarquée", ""),
@@ -929,8 +907,7 @@ for page, prefix in [("Rétro gauche", "Rétro gauche"), ("Rétro droit", "Rétr
     }
 
 # The pages a folder opens: each page's parent is where its folder key is.
-CHILDREN = {"Accueil": ["Voiture", "Stand", "Énergie", "Caméra", "Poste"], "Voiture": ["Voiture suite"],
-            "Stand": ["Stand suite"], "Caméra": ["Swingman", "Caméra libre", "Replay"], "Caméra libre": ["Objectif"],
+CHILDREN = {"Stand": ["Stand suite"], "Stand suite": ["Voiture", "Énergie"], "Voiture": ["Caméra", "Poste"], "Caméra": ["Swingman", "Caméra libre", "Replay"], "Caméra libre": ["Objectif"],
             "Poste": ["Rétros"], "Rétros": ["Rétro gauche", "Rétro droit", "Rétro central", "Rétros tous", "Largeur", "Angle central"]}
 
 
@@ -955,7 +932,7 @@ def build():
                                                   json.dumps(a["Settings"], ensure_ascii=False)))
             a["ActionID"] = str(uuid.uuid5(uuid.NAMESPACE_URL, name + "/" + pos + "/" + a["ActionID"]))
             p.preview[a["ActionID"]] = a.pop("EMPreview", {})
-        manifests[pid(name)] = {"Controllers": [{"Actions": actions, "Type": "Keypad"}], "Icon": "", "Name": {"Voiture": "Électronique", "Voiture suite": "Châssis et moteur"}.get(name, name)}
+        manifests[pid(name)] = {"Controllers": [{"Actions": actions, "Type": "Keypad"}], "Icon": "", "Name": name}
     # Audit all pages, including the six mirror subpages.
     ids = set()
     visited = set()
@@ -967,12 +944,12 @@ def build():
         for action in manifests[page_id]["Controllers"][0]["Actions"].values():
             if action["UUID"] == "com.elgato.streamdeck.profile.openchild":
                 visit(action["Settings"]["ProfileUUID"])
-    visit(pid("Accueil"))
+    visit(pid(ROOT))
     assert visited == set(manifests), ("Unreachable pages", set(manifests) - visited)
     for page_id, manifest in manifests.items():
         actions = manifest["Controllers"][0]["Actions"]
         assert len(actions) <= 15
-        if page_id != pid("Accueil"):
+        if page_id != pid(ROOT):
             assert any(a["UUID"] == "com.elgato.streamdeck.profile.backtoparent" for a in actions.values()), manifest["Name"]
             # Stream Deck puts its own back key top left of a folder page and drops one placed elsewhere (27/12/2026).
             backs = [pos for pos, a in actions.items() if a["UUID"] == "com.elgato.streamdeck.profile.backtoparent"]
@@ -987,7 +964,7 @@ def build():
                 assert conditional["labelMode"] == 2 and "RichLabel" not in conditional, action["Name"]
                 assert conditional["ButtonRenderer"]["IconStyle"]["Overrides"][0] == "Image", action["Name"]
     manifests[default_page] = {"Controllers": [{"Actions": None, "Type": "Keypad"}], "Icon": "", "Name": ""}
-    root = {"Pages": {"Current": pid("Accueil"), "Default": default_page, "Pages": [pid("Accueil")]},
+    root = {"Pages": {"Current": pid(ROOT), "Default": default_page, "Pages": [pid(ROOT)]},
             "Name": "Endurance Manager · Racing", "Version": "3.0", "Device": {"Model": "20GBA9901", "UUID": ""}}
     package = {"DeviceModel": "20GBA9901", "OSType": "Windows", "DeviceSettings": None, "OSVersion": "10.0",
                "RequiredPlugins": ["com.wotever.simhubdynamicbutton"], "AppVersion": "7.6.0.22849", "FormatVersion": 1}

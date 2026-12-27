@@ -212,3 +212,8 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - Lisibilité (27/12/2026, page « Lisibilité du Stream Deck ») : une touche du MK.2 fait 72 pixels, nos dessins 144.
   « SUR n » passe en taille 16, les mots gris des touches éteintes en `#9AA6B2` (contraste 7,3 pour 1). Refusés :
   retirer ou agrandir les petits mots sous les valeurs, page test de lisibilité.
+- Stream Deck pour le stand seulement (27/12/2026, page « Nouvelle page Stand ») : TC, ABS, batterie, recharge et
+  antiroulis passent aux molettes du volant ; pages Électronique et Châssis et moteur retirées. Le profil s'ouvre sur
+  Stand, une colonne par sujet ; Stand suite, une ligne par sujet. Énergie en deux touches avec la valeur, pneus neufs
+  sur Stand. Profils, limiteur, phares, essuie-glace, appel, Caméra et Poste sur une page Voiture. Niveaux d'énergie
+  gardés, ouverts depuis Stand suite.

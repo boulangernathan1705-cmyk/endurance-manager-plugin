@@ -27,16 +27,16 @@ Stream Deck d'exemple : https://claude.ai/artifact/HVenvrqK7bwcjsoJ9sDDpv (avant
   - Dossier : noir à carré blanc et nom de couleur, ou « > » avec le contenu de la page suivante.
   - Couleurs : rouge = alerte ou gros travail au stand, violet = en roulant, orange = stand, bleu = énergie,
     turquoise = ratio, vert = poste, bleu clair = caméra ; gommes aux couleurs du jeu.
-- Accueil : les 3 profils (pleins de la couleur de la météo, bord blanc = actif, bord or = conseillé), limiteur, demande d'arrêt, phares, essuie-glace, pénalités,
-  réparations, appel de phares, et les dossiers Voiture, Stand, Énergie, Caméra, Poste.
-- Stand : Accueil, gomme de chaque pneu et des 4 pneus (lettre de la gomme dans le rond), réparations, écopes AV et AR,
-  énergie minimum (appui = la mettre au menu), temps d'arrêt estimé, énergie −1 / niveau et tours / +1 (appui long : ±10 %), page suivante.
-- Stand suite : retour, PIT (demande d'arrêt), pneus neufs restants (rouge et bord qui clignote sous 4), énergie
-  minimum, aileron AV (gris : LMU ne le propose pas), freins, énergie, calandre, temps d'arrêt, ratio −0,01 / valeur /
-  +0,01, aileron AR en boucle.
-- Énergie : retour, 0, 25, 75, 100 % (contour blanc sur le niveau du menu), temps d'arrêt, énergie, minimum, PIT,
-  pilote, pressions des 4 pneus.
-- Électronique (TC, TC cut, TC slip, ABS, migration, répartition) puis Châssis et moteur (ARB AV, ARB AR, carto, recharge, batterie) : deux touches par réglage, + au-dessus, − dessous, chacune avec la valeur (Nathan, 27/12/2026).
+- Le Stream Deck sert au stand ; les réglages en roulant (TC, ABS, batterie, recharge, antiroulis) sont sur les
+  molettes du volant (Nathan, 27/12/2026). Le profil s'ouvre sur Stand.
+- Stand, une colonne par sujet : pneus sur deux colonnes (AVG, AVD, ARG, ARD, 4 pneus, pneus neufs), arrêt (PIT,
+  réparations, pénalité), énergie (+ et −, chacune avec le niveau et les tours, appui long ±10 % ; pour finir),
+  infos (temps d'arrêt, pilote, « > Suite »).
+- Stand suite, une ligne par sujet : air freins AV et AR, freins, aileron AR ; calandre, ratio −0,01 / valeur /
+  +0,01, « > Niveaux » ; « > Voiture », pressions des 4 pneus.
+- Niveaux (page Énergie) : 0, 25, 75, 100 %, énergie − et +, pour finir.
+- Voiture : les 3 profils (pleins de la couleur de la météo), limiteur, phares, essuie-glace, appel de phares, et les
+  dossiers Caméra et Poste, pour l'arrêt.
 - Pénalités : type SG/DT/TEMPS, échéance exacte issue du menu STOP/GO si disponible, sinon estimation sur trois tours observés (préfixe ~). Aucune échéance inventée si le plugin démarre avec une pénalité active. Appui = effectuer/reporter le Stop & Go. Les freins restent sur la page Stands. Le décompte natif et la cartographie thermique restent à confirmer en jeu.
 - Phares : ON/OFF ; le mode auto/manuel doit être vérifié en jeu. Essuie-glaces : OFF/AUTO/LENT/RAPIDE.
 - Stand : un réglage par colonne, plus en haut, valeur en direct au milieu, moins en bas.
