@@ -818,7 +818,7 @@ const DISPLAY_ICON={play:'<path d="M8 5l12 7-12 7z"/>',stop:'<rect x="6" y="6" w
 function displayIcon(name){return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+DISPLAY_ICON[name]+'</svg>';}
 function displayAction(icon,label,attr,disabled=false,extra=''){return '<button type="button" class="btn icon-btn '+(icon==='trash'?'danger-link remove':'')+'" title="'+esc(label)+'" aria-label="'+esc(label)+'" '+attr+' '+extra+' '+(disabled?'disabled':'')+'>'+displayIcon(icon)+'</button>';}
 function brightnessBody(){
-  const b=S.brightness||{adaptive:false,fixedLevel:100,minimum:45,current:100}, off=UI.offline?'disabled':'';
+  const b=S.brightness||{adaptive:false,fixedLevel:100,minimum:45,current:100}, off=UI.offline||UI.brightnessSaving?'disabled':'';
   return '<div class="display-fields"><label class="mut small">Mode<select id="brightness-mode" class="field" data-brightness '+off+'><option value="fixed" '+(!b.adaptive?'selected':'')+'>Fixe</option><option value="adaptive" '+(b.adaptive?'selected':'')+'>Suit le jour et la nuit de LMU</option></select></label>'+
     (b.adaptive?'<label class="mut small">Minimum de nuit (%)<input class="field" id="brightness-min" type="number" min="40" max="100" value="'+Number(b.minimum)+'" data-brightness '+off+'></label>':'<label class="mut small">Intensité (%)<input class="field" id="brightness-fixed" type="number" min="20" max="100" value="'+Number(b.fixedLevel)+'" data-brightness '+off+'></label>')+
     '</div><p class="mut small">Dashs du plugin et mur pilote. Enregistré tout de suite.</p>';
@@ -827,8 +827,10 @@ async function brightnessSave(){
   const b=S.brightness||{adaptive:false,fixedLevel:100,minimum:45}, adaptive=$('brightness-mode').value==='adaptive';
   const fixedLevel=$('brightness-fixed')?Number($('brightness-fixed').value):Number(b.fixedLevel), minimum=$('brightness-min')?Number($('brightness-min').value):Number(b.minimum);
   if(!Number.isInteger(fixedLevel)||!Number.isInteger(minimum)||fixedLevel<20||fixedLevel>100||minimum<40||minimum>100){toast('Intensité de 20 à 100 %, minimum de nuit de 40 à 100 %.',true);return;}
-  const r=await act({do:'brightnessSave',adaptive,fixedLevel,minimum});
-  if(r.ok){S.brightness={...b,adaptive,fixedLevel,minimum};render();}
+  // Fields stay locked while it is sent: a second change can never be dropped or undone by the first answer.
+  UI.brightnessSaving=true;render();
+  try{const r=await act({do:'brightnessSave',adaptive,fixedLevel,minimum});if(r.ok)S.brightness={...b,adaptive,fixedLevel,minimum};}
+  finally{UI.brightnessSaving=false;render();}
 }
 // The other rows of Mes affichages: a module's switch sits on its row, a module that is off stays visible, greyed.
 function extraRow(id,icon,title,sub,mod,body,status=''){
