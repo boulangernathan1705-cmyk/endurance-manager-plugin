@@ -135,11 +135,14 @@ def svg_key(icon=None, label="", value="", fam="w", kind="", live=False, big=Fal
     if kind == "back":
         return card('<rect x="44" y="44" width="56" height="56" rx="12" fill="#FFFFFF"/>' + txt(72, 82, "<", 28, "#000000"), fill="#000000")
     if kind == "home":
-        return card('<rect x="44" y="30" width="56" height="56" rx="12" fill="#FFFFFF"/>'
-                    '<path d="M58 62L72 48L86 62M62 59V73H82V59" fill="none" stroke="#000000" stroke-width="4" stroke-linejoin="round"/>'
-                    + txt(72, 118, "ACCUEIL", 14, "#FFFFFF"), fill="#000000")
+        # All white with a big black house: the way home stands out from « < » (Nathan, 27/12/2026).
+        return card('<path d="M44 78L72 50L100 78M52 72V102H92V72" fill="none" stroke="#000000" stroke-width="7" stroke-linejoin="round"/>'
+                    + txt(72, 128, "ACCUEIL", 15, "#000000"), fill="#FFFFFF", edge="#FFFFFF")
     if kind == "next":
-        return card('<rect x="44" y="44" width="56" height="56" rx="12" fill="#FFFFFF"/>' + txt(72, 82, ">", 28, "#000000"), fill="#000000")
+        # « > » with what the next page holds (label, then sub in grey) (Nathan, 27/12/2026).
+        return card('<rect x="44" y="26" width="56" height="56" rx="12" fill="#FFFFFF"/>' + txt(72, 64, ">", 28, "#000000")
+                    + (txt(72, 108, label.upper(), fit(label, 124, 14), "#FFFFFF") if label else "")
+                    + (txt(72, 128, sub.upper(), fit(sub, 124, 11), "#8B98A5") if sub else ""), fill="#000000")
     if kind == "empty":
         return card("", fill=EMPTY, edge="#262F3B")
     if kind in ("disabled", "pm_disabled"):
@@ -520,15 +523,20 @@ def tyre_key(wheel, pos, r):
 
 
 def four_tyres_key():
-    def art(kind=""):
-        fill, ink = (FAM["tyre"], "#111111") if kind != "disabled" else ("#3A3F44", "#7C878C")
-        return card(f'<rect x="13" y="10" width="118" height="22" rx="8" fill="{ink}"/>' + txt(72, 27, "4 PNEUS", 13, fill, italic=True)
-                    + f'<g transform="translate(42 40)" fill="{ink}"><rect x="6" y="2" width="12" height="20" rx="3"/><rect x="42" y="2" width="12" height="20" rx="3"/>'
-                    f'<rect x="6" y="32" width="12" height="20" rx="3"/><rect x="42" y="32" width="12" height="20" rx="3"/>'
-                    f'<path d="M18 12H42M18 42H42M30 12V42" stroke="{ink}" stroke-width="4"/></g>', fill=fill, edge="#3A3320")
-    return dynamic("pneus-4", art(), r=S + "Pneus 4 roues gomme suivante en boucle", formula=f"isnull([{ENGINE}Pit.Tyres.Name], '—')",
-                   size=8, sample="MEDIUM", margin=12, ink="#FF111111",
-                   on_svg=art("disabled"), on_when=f"isnull([{ENGINE}Pit.Tyres.Name], '—') = '—'")
+    # Like the wheels: dark key, tab and big letter in the game's compound colour, « ≠ » when they differ (Nathan, 27/12/2026).
+    name = f"isnull([{ENGINE}Pit.Tyres.Name], '—')"
+    def art(code="", letter="?"):
+        if code == "disabled":
+            return card(tab("4 pneus", GREY) + '<circle cx="72" cy="80" r="30" fill="none" stroke="#5F6A6E" stroke-width="4"/>'
+                        + txt(72, 93, "—", 36, "#7C878C"), edge="#262F3B")
+        c = GOMME[code] if code is not None else "#E6EBF1"
+        return card(tab("4 pneus", c) + f'<circle cx="72" cy="80" r="30" fill="{c}"/>'
+                    + txt(72, 93, letter, 36, "#FFFFFF" if code == 3 else "#111111"), edge=c, edge_w=3)
+    names = {0: "GARDER", 1: "SOFT", 2: "MEDIUM", 3: "HARD", 4: "PLUIE"}
+    return dynamic("pneus-4", art(None, "?"), r=S + "Pneus 4 roues gomme suivante en boucle", formula=name,
+                   size=9, sample="MEDIUM", margin=10,
+                   variants=[(art(code, TYRE_LETTER[code]), f"{name} = '{n}'") for code, n in names.items()]
+                   + [(art(None, "≠"), f"{name} = 'MIXTE'"), (art("disabled"), f"{name} = '—'")])
 
 
 def coloured_key(key, label, fill, r, prop, sample, inner=None, ink="#FF111111", icon_svg="", label_ink="#111111"):
@@ -589,14 +597,21 @@ NO_VE = f"isnull([{VE}],-1) < 0"
 
 def pit_time_key():
     t = EM + "Course.Stands.Estimation.Total_s"
-    return value_key("temps-pit", "Temps pit", "stand", f"if(isnull([{t}],-1) < 0, '—', format([{t}], '0.0') + ' s')", "Estimé (jeu)", "110.2 s",
-                     sub_color=FAM["wing"])
+    # Whole seconds, very big, no small word (Nathan, 27/12/2026).
+    return value_key("temps-pit", "Temps pit", "stand", f"if(isnull([{t}],-1) < 0, '—', format([{t}], '0') + ' s')", "", "110 s", size=18)
 
 
 def minimum_key():
+    # Energy needed to finish; a press sets it in the menu. All blue once the menu holds enough: « STAND RÉGLÉ »
+    # (Nathan, 27/12/2026). Same margin as Refuel.Needed (need + 0.05, rounded up). The value stays white on a dark panel.
     need = EM + "Course.Strategie.VE.NecessaireArrivee_Pct"
-    return value_key("energie-minimum", "Énergie", "energy", f"if(isnull([{need}],-1) < 0, '—', format([{need}], '0') + ' %')", "Minimum", "64 %",
-                     r=S + "Énergie pour finir la course")
+    blue = FAM["energy"]
+    base = card(tab("Pour finir", blue) + txt(72, 128, "APPUI = RÉGLER", 12, blue))
+    ready = card(txt(72, 28, "POUR FINIR", 14, "#0B0F14") + '<rect x="14" y="60" width="116" height="56" rx="12" fill="#0B0F14"/>'
+                 + txt(72, 133, "STAND RÉGLÉ", 13, "#0B0F14"), fill=blue, edge=blue)
+    return dynamic("energie-minimum", base, r=S + "Énergie pour finir la course",
+                   formula=f"if(isnull([{need}],-1) < 0, '—', format([{need}], '0') + ' %')", size=16, sample="64 %", margin=34,
+                   variants=[(ready, f"isnull([{need}],-1) >= 0 and isnull([{VE}],-1) >= [{need}] + 0.05")])
 
 
 def energy_value_key():
@@ -606,9 +621,9 @@ def energy_value_key():
 
 
 def energy_step(sign):
-    # Short press ±1 %, long press ±10 % (Nathan, 27/12/2026).
+    # Short press ±1 %, long press ±10 %, not written on the key (Nathan, 27/12/2026).
     r = S + ("Énergie suivante" if sign > 0 else "Énergie précédente")
-    return step_button(r, "energy", "up" if sign > 0 else "down", "+1 % · long 10" if sign > 0 else "-1 % · long 10",
+    return step_button(r, "energy", "up" if sign > 0 else "down", "+1 %" if sign > 0 else "−1 %",
                        long_r=S + ("Énergie +10" if sign > 0 else "Énergie -10"))
 
 
@@ -645,11 +660,11 @@ def pressure_value_key():
                      missing=f"isnull([{ENGINE}Deck.FLPRESS], '—') = '—'", sub_color="#BEF264")
 
 
-def next_page(target):
+def next_page(target, label="", sub=""):
     def make(p):
         return {"Plugin": {"UUID": "com.elgato.streamdeck.profile.openchild", "Name": "Create Folder", "Version": "1.0"},
                 "Resources": None, "Settings": {"ProfileUUID": pid(target)}, "State": 0, "Name": target,
-                "States": [state(p.image(svg_key(None, "", "", "w", "next")))], "LinkedTitle": False,
+                "States": [state(p.image(svg_key(None, label, "", "w", "next", sub=sub)))], "LinkedTitle": False,
                 "UUID": "com.elgato.streamdeck.profile.openchild", "ActionID": str(uuid.uuid5(uuid.NAMESPACE_URL, "folder" + target))}
     return make
 
@@ -683,7 +698,7 @@ PAGES = {
         "3,1": minimum_key(),
         "4,1": coloured_key("conduits-ar", "CONDUITS", FAM["stand"], S + "Écopes arrière suivantes en boucle", ENGINE + "Deck.RBRAKEDUCT", "OUVERT", inner="AR"),
         "0,2": pit_time_key(), "1,2": energy_step(-1), "2,2": energy_value_key(), "3,2": energy_step(1),
-        "4,2": next_page("Stand suite"),
+        "4,2": next_page("Stand suite", "Aéro", "Ratio, freins"),
     },
     "Stand suite": {
         "0,0": back(), "1,0": pit_request_key(), "2,0": new_tyres_key(), "3,0": minimum_key(), "4,0": front_wing_key(),
@@ -908,6 +923,7 @@ SAMPLE = {EM + "Profils.1.Titre": "Sec", EM + "Profils.2.Titre": "Inter\nconseil
           ENGINE + "Pit.Tyres.Name": "GARDER", ENGINE + "Deck.RWING": "P10", ENGINE + "Deck.GRILLE": "5", ENGINE + "Deck.FBRAKEDUCT": "Ouvert", ENGINE + "Deck.RBRAKEDUCT": "20 %"}
 ON = {EM + "Profils.1.Actif", GD + "HeadlightsActive"}
 SHOWN = {f"[{ENGINE}Pit.Tyre.{w}.Compound] = {c}" for w, c in (("FL", 2), ("FR", 1), ("RL", 3), ("RR", 1))}
+SHOWN.add(f"isnull([{ENGINE}Pit.Tyres.Name], '—') = 'MEDIUM'")
 
 
 TEXT_WIDTH = 128

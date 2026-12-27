@@ -180,3 +180,8 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
   pénalité, titre rouge dès qu'une attend, toute rouge au dernier tour ; deux lignes. Réparation (Accueil et Stand) :
   toute rouge pour tout, titre rouge pour la carrosserie, gris pour aucune. Appel de phares : carré blanc, jaune
   pendant l'appel.
+- Revue touche par touche, page Stand (27/12/2026) : Accueil toute blanche à grande maison noire. 4 pneus sombre,
+  onglet et grosse lettre de la couleur de la gomme, « ≠ » si elles diffèrent. « Pour finir » (ex-Minimum) : toute
+  bleue avec « STAND RÉGLÉ » quand le menu suffit. Temps pit en secondes entières, très grand. Énergie − et + :
+  « −1 % » et « +1 % » seulement, l'appui long ±10 % reste. « > » dit ce qui suit (« AÉRO », « RATIO, FREINS »).
+  Gardés : les 4 roues, les conduits (à repenser, pas clairs), la valeur d'énergie.
