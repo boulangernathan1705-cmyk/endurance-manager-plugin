@@ -29,15 +29,15 @@ Stream Deck d'exemple : https://claude.ai/artifact/HVenvrqK7bwcjsoJ9sDDpv (avant
     turquoise = ratio, vert = poste, bleu clair = caméra ; gommes aux couleurs du jeu.
 - Le Stream Deck sert au stand ; les réglages en roulant (TC, ABS, batterie, recharge, antiroulis) sont sur les
   molettes du volant (Nathan, 27/12/2026). Le profil s'ouvre sur Stand.
-- Stand, une colonne par sujet : pneus sur deux colonnes (AVG, AVD, ARG, ARD, 4 pneus, pneus neufs), arrêt (PIT,
-  réparations, pénalité), énergie (+ et −, chacune avec le niveau et les tours, appui long ±10 % ; pour finir),
-  infos (temps d'arrêt, pilote, « > Suite »).
+- Stand, une colonne par sujet : pneus sur deux colonnes (AVG, AVD, ARG, ARD, 4 pneus, pneus neufs), arrêt (PIT avec le temps
+  d'arrêt dessous, réparations, pénalité), énergie (+ et −, chacune avec le niveau et les tours, appui long ±10 % ; pour finir),
+  infos (case libre, pilote, « > Suite »).
 - Stand suite, une ligne par sujet : air freins AV et AR, freins, aileron AR ; calandre, ratio −0,01 / valeur /
-  +0,01, « > Niveaux » ; « > Garage », pressions des 4 pneus.
-- Niveaux (page Énergie) : 0, 25, 75, 100 %, énergie − et +, pour finir.
-- Garage, tout ce qui sert à l'arrêt sur une page : les 3 profils (pleins de la couleur de la météo), limiteur ;
-  vues conduite, embarquée, poursuite, changer de vue, « Caméra » ; FOV − et +, recentrer la VR, afficher le rétro,
-  « Poste ». Phares, essuie-glace et appel de phares sont au volant (Nathan, 27/12/2026).
+  +0,01, « > Niveaux » ; « > Garage », les 3 profils, limiteur.
+- Niveaux (page Énergie) : 0, 25, 75, 100 %, énergie − et +, pour finir, pressions des 4 pneus.
+- Garage, tout ce qui sert à l'arrêt sur une page : phares, essuie-glace, appel de phares (en secours du volant),
+  vue spectateur ; vues conduite, embarquée, poursuite, changer de vue, « Caméra » ; FOV − et +, recentrer la VR,
+  afficher le rétro, « Poste » (Nathan, 27/12/2026).
 - Pénalités : type SG/DT/TEMPS, échéance exacte issue du menu STOP/GO si disponible, sinon estimation sur trois tours observés (préfixe ~). Aucune échéance inventée si le plugin démarre avec une pénalité active. Appui = effectuer/reporter le Stop & Go. Les freins restent sur la page Stands. Le décompte natif et la cartographie thermique restent à confirmer en jeu.
 - Phares : ON/OFF ; le mode auto/manuel doit être vérifié en jeu. Essuie-glaces : OFF/AUTO/LENT/RAPIDE.
 - Stand : un réglage par colonne, plus en haut, valeur en direct au milieu, moins en bas.

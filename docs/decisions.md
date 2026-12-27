@@ -246,3 +246,6 @@ Nathan trouvait l'écran compliqué (trop d'onglets, réglages mal rangés, Lumi
 - Voiture, et les vues les plus utilisées de Caméra et Poste, deviennent une seule page « Garage » (profils, limiteur,
   4 vues, FOV, VR, rétro). Caméra et Poste restent des dossiers pour le reste. Phares, essuie-glace et appel de
   phares quittent le Stream Deck : ils sont au volant.
+- Puis (même soir) : PIT montre le temps d'arrêt dessous, la touche Temps pit disparaît (case libre sur Stand).
+  Les 3 profils et le limiteur montent sur Stand suite ; les pressions passent sur Niveaux. Phares, essuie-glace,
+  appel de phares et vue spectateur reviennent en haut du Garage. Arrêts tout prêts : refusés à nouveau.

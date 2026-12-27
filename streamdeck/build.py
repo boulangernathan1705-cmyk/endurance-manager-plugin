@@ -443,17 +443,20 @@ def profile_key(n, icon):
 
 
 def pit_request_key():
-    # Orange « STAND » tab and a big PIT, as the example's « PIT · STAND » key; the whole key orange with « DEMANDÉ »
-    # once the stop is asked (Nathan, 27/12/2026). Text and colour are in the image: no live label.
+    # Orange « STAND » tab and a big PIT; the stop's time under it, in place of the old « Temps pit » key (Nathan,
+    # 27/12/2026). The whole key orange with « DEMANDÉ » once the stop is asked; the time sits on a dark band there.
+    t = EM + "Course.Stands.Estimation.Total_s"
+    band = '<rect x="22" y="98" width="100" height="38" rx="10" fill="#0B0F14"/>'
     def art(kind):
         if kind == "on":
-            return card(txt(72, 30, "STAND", 15, "#0B0F14") + txt(72, 96, "PIT", 46, "#0B0F14") + txt(72, 128, "DEMANDÉ", 13, "#0B0F14"),
+            return card(txt(72, 30, "DEMANDÉ", 15, "#0B0F14") + txt(72, 86, "PIT", 46, "#0B0F14") + band,
                         fill=FAM["stand"], edge=FAM["stand"])
         if kind == "off":
-            return card(tab("Stand", FAM["stand"]) + txt(72, 96, "PIT", 46, "#FFFFFF") + txt(72, 128, "APPUI = DEMANDER", 12, FAM["wing"]))
-        return card(tab("Stand", GREY) + txt(72, 96, "PIT", 46, "#7C878C") + txt(72, 130, "INDISPONIBLE", 16, MUTED), edge="#262F3B")
+            return card(tab("Stand", FAM["stand"]) + txt(72, 88, "PIT", 46, "#FFFFFF"))
+        return card(tab("Stand", GREY) + txt(72, 88, "PIT", 46, "#7C878C"), edge="#262F3B")
     prop = EM + "StreamDeck.PitRequestState"
     return dynamic("demande-stand", art(""), r=V + "Demande d'arrêt",
+                   formula=f"if(isnull([{t}],-1) < 0, '—', format([{t}], '0') + ' s')", size=16, sample="110 s", margin=10,
                    on_svg=art("on"), on_when=f"[{prop}] = 1",
                    variants=[(art("off"), f"[{prop}] = 0")])
 
@@ -683,12 +686,6 @@ VE = ENGINE + "Pit.VE.Percent"
 NO_VE = f"isnull([{VE}],-1) < 0"
 
 
-def pit_time_key():
-    t = EM + "Course.Stands.Estimation.Total_s"
-    # Whole seconds, very big, no small word (Nathan, 27/12/2026).
-    return value_key("temps-pit", "Temps pit", "stand", f"if(isnull([{t}],-1) < 0, '—', format([{t}], '0') + ' s')", "", "110 s", size=18)
-
-
 def minimum_key():
     # Energy needed to finish; a press sets it in the menu. All blue once the menu holds enough: « STAND RÉGLÉ »
     # (Nathan, 27/12/2026). Same margin as Refuel.Needed (need + 0.05, rounded up). The value stays white on a dark panel.
@@ -794,7 +791,8 @@ PAGES = {
         "0,2": four_tyres_key(), "1,2": new_tyres_key(),
         "2,0": pit_request_key(), "2,1": repairs_key("reparation"), "2,2": penalty_key(),
         "3,0": energy_pair(1), "3,1": energy_pair(-1), "3,2": minimum_key(),
-        "4,0": pit_time_key(), "4,1": driver_key(), "4,2": next_page("Stand suite", "Suite", "aéro, ratio, pressions"),
+        # 4,0 free since PIT shows the stop's time (Nathan, 27/12/2026).
+        "4,1": driver_key(), "4,2": next_page("Stand suite", "Suite", "aéro, ratio, profils"),
     },
     "Stand suite": {
         # One row per subject: aero and brakes, grille and ratio, the car page and the pressures.
@@ -807,10 +805,10 @@ PAGES = {
                          missing=f"isnull([{ENGINE}Deck.GRILLE], '—') = '—'", size=22),
         "1,1": step_button(S + "Ratio précédent", "ratio", "down", "−0,01"), "2,1": ratio_value_key(),
         "3,1": step_button(S + "Ratio suivant", "ratio", "up", "+0,01"),
-        "4,1": next_page("Énergie", "Niveaux", "0, 25, 75, 100 %"),
-        "0,2": next_page("Garage", "Garage", "caméras, siège, profils"),
-        "1,2": step_button(S + "Pressions 4 roues précédentes", "press", "down", "−1 cran"), "2,2": pressure_value_key(),
-        "3,2": step_button(S + "Pressions 4 roues suivantes", "press", "up", "+1 cran"),
+        "4,1": next_page("Énergie", "Niveaux", "énergie, pressions"),
+        # The profiles one page from Stand, and the limiter used at the pit entry (Nathan, 27/12/2026).
+        "0,2": next_page("Garage", "Garage", "caméras, siège, phares"),
+        "1,2": profile_key(1, "sec"), "2,2": profile_key(2, "inter"), "3,2": profile_key(3, "pluie"), "4,2": limiter_key(),
     },
     "Énergie": {
         # Kept (Nathan, 27/12/2026). Stream Deck always puts its back key top left.
@@ -820,12 +818,14 @@ PAGES = {
         "3,0": level_key(S + "Énergie à 75", "75 %", "3/4", f"[{VE}] = 75"),
         "4,0": level_key(S + "Énergie à 100", "100 %", "PLEIN", f"[{VE}] = 100"),
         "1,1": energy_pair(-1), "2,1": energy_pair(1), "3,1": minimum_key(),
+        # The pressures leave Stand suite for the profiles (Nathan, 27/12/2026).
+        "1,2": step_button(S + "Pressions 4 roues précédentes", "press", "down", "−1 cran"), "2,2": pressure_value_key(),
+        "3,2": step_button(S + "Pressions 4 roues suivantes", "press", "up", "+1 cran"),
     },
     "Garage": {
-        # Everything used when stopped on one page: profiles, limiter, views, FOV (Nathan, 27/12/2026).
-        # Headlights, wiper and flash are on the wheel.
-        "0,0": back(), "1,0": profile_key(1, "sec"), "2,0": profile_key(2, "inter"), "3,0": profile_key(3, "pluie"),
-        "4,0": limiter_key(),
+        # Everything used when stopped on one page; headlights, wiper and flash back as a spare to the wheel (Nathan, 27/12/2026).
+        "0,0": back(), "1,0": headlights_key(), "2,0": wiper_key(), "3,0": flash_key(),
+        "4,0": action(C + "Spectateur", "broadcast", "Spectateur", ""),
         "0,1": action(C + "Conduite", "steer", "Conduite", ""), "1,1": action(C + "Embarquée", "onboard", "Embarquée", ""),
         "2,1": action(C + "Poursuite", "chase", "Poursuite", ""), "3,1": action(C + "Changer de vue", "cam", "Changer", "de vue"),
         "4,1": folder("Caméra", "cam", "Caméra", "", "cam"),

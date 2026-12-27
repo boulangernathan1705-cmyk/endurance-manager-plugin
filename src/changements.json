@@ -3,7 +3,7 @@
   "changes": [
     {
       "type": "mieux",
-      "text": "Stream Deck : une page Garage réunit profils, limiteur, vues de caméra, FOV et rétro. Phares et essuie-glace restent au volant.",
+      "text": "Stream Deck : PIT montre le temps d'arrêt, profils et limiteur sur Stand suite, page Garage pour l'arrêt (vues, FOV, phares).",
       "page": "bb"
     }
   ]
