@@ -33,10 +33,11 @@ Stream Deck d'exemple : https://claude.ai/artifact/HVenvrqK7bwcjsoJ9sDDpv (avant
   réparations, pénalité), énergie (+ et −, chacune avec le niveau et les tours, appui long ±10 % ; pour finir),
   infos (temps d'arrêt, pilote, « > Suite »).
 - Stand suite, une ligne par sujet : air freins AV et AR, freins, aileron AR ; calandre, ratio −0,01 / valeur /
-  +0,01, « > Niveaux » ; « > Voiture », pressions des 4 pneus.
+  +0,01, « > Niveaux » ; « > Garage », pressions des 4 pneus.
 - Niveaux (page Énergie) : 0, 25, 75, 100 %, énergie − et +, pour finir.
-- Voiture : les 3 profils (pleins de la couleur de la météo), limiteur, phares, essuie-glace, appel de phares, et les
-  dossiers Caméra et Poste, pour l'arrêt.
+- Garage, tout ce qui sert à l'arrêt sur une page : les 3 profils (pleins de la couleur de la météo), limiteur ;
+  vues conduite, embarquée, poursuite, changer de vue, « Caméra » ; FOV − et +, recentrer la VR, afficher le rétro,
+  « Poste ». Phares, essuie-glace et appel de phares sont au volant (Nathan, 27/12/2026).
 - Pénalités : type SG/DT/TEMPS, échéance exacte issue du menu STOP/GO si disponible, sinon estimation sur trois tours observés (préfixe ~). Aucune échéance inventée si le plugin démarre avec une pénalité active. Appui = effectuer/reporter le Stop & Go. Les freins restent sur la page Stands. Le décompte natif et la cartographie thermique restent à confirmer en jeu.
 - Phares : ON/OFF ; le mode auto/manuel doit être vérifié en jeu. Essuie-glaces : OFF/AUTO/LENT/RAPIDE.
 - Stand : un réglage par colonne, plus en haut, valeur en direct au milieu, moins en bas.

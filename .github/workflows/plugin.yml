@@ -593,7 +593,7 @@ jobs:
                               if state.get('Image'):
                                   assert str(Path(name).parent / state['Image']) in z.namelist()
               assert values == expected, (values, expected)
-              assert pit_key_checked and wiper_key_checked and not regen_key_checked
+              assert pit_key_checked and not wiper_key_checked and not regen_key_checked  # essuie-glace au volant (27/12/2026)
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

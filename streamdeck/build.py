@@ -808,7 +808,7 @@ PAGES = {
         "1,1": step_button(S + "Ratio précédent", "ratio", "down", "−0,01"), "2,1": ratio_value_key(),
         "3,1": step_button(S + "Ratio suivant", "ratio", "up", "+0,01"),
         "4,1": next_page("Énergie", "Niveaux", "0, 25, 75, 100 %"),
-        "0,2": next_page("Voiture", "Voiture", "profils, phares, caméra"),
+        "0,2": next_page("Garage", "Garage", "caméras, siège, profils"),
         "1,2": step_button(S + "Pressions 4 roues précédentes", "press", "down", "−1 cran"), "2,2": pressure_value_key(),
         "3,2": step_button(S + "Pressions 4 roues suivantes", "press", "up", "+1 cran"),
     },
@@ -821,11 +821,17 @@ PAGES = {
         "4,0": level_key(S + "Énergie à 100", "100 %", "PLEIN", f"[{VE}] = 100"),
         "1,1": energy_pair(-1), "2,1": energy_pair(1), "3,1": minimum_key(),
     },
-    "Voiture": {
-        # The old Accueil's car keys, and the pages used when stopped (Nathan, 27/12/2026).
+    "Garage": {
+        # Everything used when stopped on one page: profiles, limiter, views, FOV (Nathan, 27/12/2026).
+        # Headlights, wiper and flash are on the wheel.
         "0,0": back(), "1,0": profile_key(1, "sec"), "2,0": profile_key(2, "inter"), "3,0": profile_key(3, "pluie"),
-        "4,0": limiter_key(), "0,1": headlights_key(), "1,1": wiper_key(), "2,1": flash_key(),
-        "0,2": folder("Caméra", "cam", "Caméra", "", "cam"), "1,2": folder("Poste", "seat", "Poste", "", "post"),
+        "4,0": limiter_key(),
+        "0,1": action(C + "Conduite", "steer", "Conduite", ""), "1,1": action(C + "Embarquée", "onboard", "Embarquée", ""),
+        "2,1": action(C + "Poursuite", "chase", "Poursuite", ""), "3,1": action(C + "Changer de vue", "cam", "Changer", "de vue"),
+        "4,1": folder("Caméra", "cam", "Caméra", "", "cam"),
+        "0,2": action(P + "FOV vertical -", None, "FOV", "−", "post", "−"), "1,2": action(P + "FOV vertical +", None, "FOV", "+", "post", "+"),
+        "2,2": action(P + "Recentrer la VR", "vr", "Recentrer", "la VR", "post"), "3,2": action(P + "Rétroviseur", "mirror", "Afficher", "rétro", "post"),
+        "4,2": folder("Poste", "seat", "Poste", "", "post"),
     },
     "Caméra": {
         "0,0": back(), "1,0": action(C + "Conduite", "steer", "Conduite", ""), "2,0": action(C + "Embarquée", "onboard", "Embarquée", ""),
@@ -907,7 +913,7 @@ for page, prefix in [("Rétro gauche", "Rétro gauche"), ("Rétro droit", "Rétr
     }
 
 # The pages a folder opens: each page's parent is where its folder key is.
-CHILDREN = {"Stand": ["Stand suite"], "Stand suite": ["Voiture", "Énergie"], "Voiture": ["Caméra", "Poste"], "Caméra": ["Swingman", "Caméra libre", "Replay"], "Caméra libre": ["Objectif"],
+CHILDREN = {"Stand": ["Stand suite"], "Stand suite": ["Garage", "Énergie"], "Garage": ["Caméra", "Poste"], "Caméra": ["Swingman", "Caméra libre", "Replay"], "Caméra libre": ["Objectif"],
             "Poste": ["Rétros"], "Rétros": ["Rétro gauche", "Rétro droit", "Rétro central", "Rétros tous", "Largeur", "Angle central"]}
 
 

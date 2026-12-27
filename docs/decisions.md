@@ -239,3 +239,10 @@ Nathan trouvait l'écran compliqué (trop d'onglets, réglages mal rangés, Lumi
 - Rotaries : la page renvoie à Mes affichages, la ligne rotary renvoie à « Nommer les positions ».
 - Même en-tête partout (nom de la rubrique, puis titre) ; Paramètres prend l'icône engrenage.
 - Refusés : recherche d'un réglage, écran « En piste » qui cache les réglages, menu par moment (Préparer/Rouler/…).
+
+## Stream Deck : page Garage (27/12/2026)
+
+- Plan « pneu par pneu en course » choisi par Nathan : Stand et Stand suite inchangés.
+- Voiture, et les vues les plus utilisées de Caméra et Poste, deviennent une seule page « Garage » (profils, limiteur,
+  4 vues, FOV, VR, rétro). Caméra et Poste restent des dossiers pour le reste. Phares, essuie-glace et appel de
+  phares quittent le Stream Deck : ils sont au volant.
