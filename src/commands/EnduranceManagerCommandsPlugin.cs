@@ -243,8 +243,9 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 			int laps = StopGoDisplay.Laps(value);
 			if (laps < 0) return "";
 			string status = Regex.IsMatch(value.Trim(), @"^(OUI|YES)\b", RegexOptions.IgnoreCase) ? "OUI" : "NON";
-			// Two lines on the Stream Deck key (Nathan, 27/12/2026): the type, then laps · OUI/NON.
-			return "SG\n" + (laps == 0 ? "URGENT" : laps.ToString(CultureInfo.InvariantCulture) + " T · " + status);
+			// Two lines on the Stream Deck key (Nathan, 27/12/2026): the type, then laps · OUI/NON. OUI/NON stays on the last
+			// lap too, so a press still shows its result; the key is all red then.
+			return "SG\n" + laps.ToString(CultureInfo.InvariantCulture) + " T · " + status;
 		});
 		Attach("Last.Command", () => lastLabel);
 		Attach("Last.Ok", () => (!lastIsPit) ? ((lastCount > 0) ? 1 : (-1)) : Volatile.Read(ref Service.LastOk));
