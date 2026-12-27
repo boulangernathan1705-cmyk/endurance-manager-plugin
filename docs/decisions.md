@@ -172,3 +172,11 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
   d'arrondir, le besoin publié étant arrondi au dixième. Appui long ±10 % sur énergie − et +. Bord rouge qui clignote
   pour une pénalité à servir et sous 4 jeux neufs. Aperçu calibré sur la photo, il échoue si un texte déborde.
   Refusés : profil ouvert tout seul au lancement de LMU, préparer tout l'arrêt en une touche.
+- Revue touche par touche, page Accueil (27/12/2026, https://claude.ai/artifact/AvQcdH4mgEzK883TY4QRy1) : règle
+  « plein = actif ». Profils pleins de la couleur de la météo (sec jaune, inter gris, pluie bleu), bord blanc et
+  « ACTIF », bord or et « CONSEILLÉ ». Limiteur plein vert une fois mis. PIT : onglet orange « STAND », toute orange
+  avec « DEMANDÉ ». Dossiers noirs à carré blanc, nom et bord de leur couleur (comme « < » et « > »). Phares blancs
+  allumés (LMU ne sépare pas OFF et AUTO). Essuie-glace plein de la couleur de l'état. Pénalité : titre vert sans
+  pénalité, titre rouge dès qu'une attend, toute rouge au dernier tour ; deux lignes. Réparation (Accueil et Stand) :
+  toute rouge pour tout, titre rouge pour la carrosserie, gris pour aucune. Appel de phares : carré blanc, jaune
+  pendant l'appel.

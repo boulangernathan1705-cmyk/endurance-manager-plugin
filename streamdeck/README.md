@@ -19,8 +19,9 @@ Stream Deck d'exemple : https://claude.ai/artifact/HVenvrqK7bwcjsoJ9sDDpv (avant
   ailerons et calandre sont des touches pleines. Pneus : touche sombre, lettre dans un rond et bord de la couleur de la
   gomme, comme dans le jeu (soft blanc, medium jaune, hard rouge, pluie bleu clair, garder gris).
 - Stream Deck met toujours la touche retour en haut à gauche d'une sous-page (vu sur le MK.2 de Nathan) : le profil l'y
-  place, et `build.py` refuse un retour ailleurs. Les dossiers sont pleins de la couleur de leur famille.
-- Accueil : les 3 profils (vert = actif, or = conseillé), limiteur, demande d'arrêt, phares, essuie-glace, pénalités,
+  place, et `build.py` refuse un retour ailleurs. - Règle « plein = actif » : un interrupteur devient plein de couleur quand il est actif. Les dossiers sont noirs à
+  carré blanc, comme les touches « < » et « > ».
+- Accueil : les 3 profils (pleins de la couleur de la météo, bord blanc = actif, bord or = conseillé), limiteur, demande d'arrêt, phares, essuie-glace, pénalités,
   réparations, appel de phares, et les dossiers Voiture, Stand, Énergie, Caméra, Poste.
 - Stand : Accueil, gomme de chaque pneu et des 4 pneus (lettre de la gomme dans le rond), réparations, écopes AV et AR,
   énergie minimum (appui = la mettre au menu), temps d'arrêt estimé, énergie −1 / niveau et tours / +1 (appui long : ±10 %), page suivante.

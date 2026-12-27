@@ -155,12 +155,11 @@ def svg_key(icon=None, label="", value="", fam="w", kind="", live=False, big=Fal
     elif kind == "warning":
         color, edge, edge_w, subc = FAM["stand"], FAM["stand"], 3, FAM["stand"]
     if kind == "folder":
-        # A folder fills the key with its family's colour; black icon and name, an arrow under the name.
+        # A folder opens a page: like the example's « < » and « > », a black key with the icon in a white square, its
+        # name and edge in the family's colour (Nathan, 27/12/2026). « w » folders (Châssis, Moteur) stay white.
         name = label.upper()
-        body = (glyph(icon, "#0B0F14", 40, 20) if icon else "") + txt(72, 88 if icon else 80, name, fit(name, 128, 18), "#0B0F14")
-        if value:
-            body += txt(72, 110, value, fit(value, 124, 12), "#0B0F14")
-        return card(body + '<path d="M64 124l8 6 8-6" fill="none" stroke="#0B0F14" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-90 72 127)"/>', fill=color, edge=color)
+        return card('<rect x="40" y="18" width="64" height="64" rx="14" fill="#FFFFFF"/>' + (glyph(icon, "#000000", 40, 30) if icon else "")
+                    + txt(72, 116, name, fit(name, 130, 16), color), fill="#000000", edge=color, edge_w=3)
     body = tab(label, color) if label else ""
     if kind in ("pm", "pm_disabled"):
         body += txt(72, 104, "+" if icon == "up" else "−", 64, ink)
@@ -366,54 +365,119 @@ C = "EM - Caméra - "
 P = "EM - Poste - "
 
 
+WEATHER = {1: "#FACC15", 2: "#9DAEC2", 3: "#38BDF8"}
+
+
 def profile_key(n, icon):
-    # Title = the profile's name (renamable), « actif » / « conseillé » under it; green when active, gold when advised.
+    # The whole key in the weather's colour (sec yellow, inter grey, pluie blue), black icon and name (renamable);
+    # white edge and « ACTIF » pill when applied, gold edge and « CONSEILLÉ » when advised (Nathan, 27/12/2026).
     prefix = EM + f"Profils.{n}."
-    label = f"Profil {n}"
-    def art(kind, badge=""):
-        return svg_key(icon, label, "", "w", kind, live=True, sub=badge)
-    return dynamic(label, art(""), r=f"EM - Profil {n}", formula=f"[{prefix}DeckNom]", size=13, sample=("Sec", "Inter", "Pluie")[n-1], margin=34,
-                   on_svg=art("active", "Actif · conseillé"), on_when=f"[{prefix}Actif] and [{prefix}Conseille]",
-                   variants=[(art("active", "Actif"), f"[{prefix}Actif] and not [{prefix}Conseille]"),
-                             (art("recommended", "Conseillé"), f"[{prefix}Conseille] and not [{prefix}Actif]")])
+    c = WEATHER[n]
+    def art(state=""):
+        edge, ew = ("#FFFFFF", 6) if state.startswith("actif") else (GOLD, 6) if state == "conseillé" else (c, 2)
+        body = txt(72, 26, f"PROFIL {n}", 13, "#0B0F14") + glyph(icon, "#0B0F14", 34, 34)
+        if state:
+            word = "ACTIF" if state.startswith("actif") else "CONSEILLÉ"
+            body += '<rect x="30" y="112" width="84" height="22" rx="7" fill="#0B0F14"/>' + txt(72, 128, word, 12, "#FFFFFF")
+        return card(body, fill=c, edge=edge, edge_w=ew)
+    return dynamic(f"Profil {n}", art(), r=f"EM - Profil {n}", formula=f"[{prefix}DeckNom]", size=13, sample=("Sec", "Inter", "Pluie")[n-1],
+                   margin=36, ink="#FF0B0F14",
+                   on_svg=art("actif"), on_when=f"[{prefix}Actif] and [{prefix}Conseille]",
+                   variants=[(art("actif"), f"[{prefix}Actif] and not [{prefix}Conseille]"),
+                             (art("conseillé"), f"[{prefix}Conseille] and not [{prefix}Actif]")])
 
 
 def pit_request_key():
-    # « PIT » with the request's state in the orange pill (the example's « PIT · STAND » key). Text and colour are in
-    # the same image, so no live label is needed.
-    def art(value, kind):
-        if kind == "disabled":
-            edge, pill, ink = "#262F3B", GREY, "#0B0F14"
-        elif kind == "active":
-            edge, pill, ink = FAM["stand"], FAM["stand"], "#0B0F14"
-        else:
-            edge, pill, ink = EDGE, "#2B3543", "#FFFFFF"
-        return card(txt(72, 74, "PIT", 46, "#FFFFFF") + f'<rect x="28" y="92" width="88" height="32" rx="8" fill="{pill}"/>'
-                    + txt(72, 115, value, 17, ink), edge=edge, edge_w=3 if kind == "active" else 2)
+    # Orange « STAND » tab and a big PIT, as the example's « PIT · STAND » key; the whole key orange with « DEMANDÉ »
+    # once the stop is asked (Nathan, 27/12/2026). Text and colour are in the image: no live label.
+    def art(kind):
+        if kind == "on":
+            return card(txt(72, 30, "STAND", 15, "#0B0F14") + txt(72, 96, "PIT", 46, "#0B0F14") + txt(72, 128, "DEMANDÉ", 13, "#0B0F14"),
+                        fill=FAM["stand"], edge=FAM["stand"])
+        if kind == "off":
+            return card(tab("Stand", FAM["stand"]) + txt(72, 96, "PIT", 46, "#FFFFFF") + txt(72, 128, "APPUI = DEMANDER", 12, FAM["wing"]))
+        return card(tab("Stand", GREY) + txt(72, 96, "PIT", 46, "#7C878C") + txt(72, 128, "INDISPONIBLE", 12, GREY), edge="#262F3B")
     prop = EM + "StreamDeck.PitRequestState"
-    return dynamic("demande-stand", art("—", "disabled"), r=V + "Demande d'arrêt",
-                   on_svg=art("ON", "active"), on_when=f"[{prop}] = 1",
-                   variants=[(art("OFF", ""), f"[{prop}] = 0")])
+    return dynamic("demande-stand", art(""), r=V + "Demande d'arrêt",
+                   on_svg=art("on"), on_when=f"[{prop}] = 1",
+                   variants=[(art("off"), f"[{prop}] = 0")])
+
+
+def switch_art(icon, label, value, color=None, value_size=None):
+    """An on/off key: dark when off, the whole key in the state's colour when on (Nathan, 27/12/2026: « plein = actif »)."""
+    on = color is not None
+    fill, ink = (color, "#0B0F14") if on else (CARD, "#FFFFFF")
+    if value == "—":
+        return card(txt(72, 30, label, fit(label, 128, 15), "#7C878C") + glyph(icon, "#5F6A6E", 40, 40) + txt(72, 124, "—", 30, "#7C878C"), edge="#262F3B")
+    return card(txt(72, 30, label, fit(label, 128, 15), ink) + glyph(icon, ink if on else "#CBD5E1", 40, 40)
+                + txt(72, 124, value, value_size or fit(value, 128, 36), ink), fill=fill, edge=fill if on else EDGE)
 
 
 def wiper_key():
-    # Colour and label switch together in the image, rather than depending on RichLabel inheritance in conditional states.
     prop = EM + "StreamDeck.WiperState"
-    def art(value, kind, family="car"):
-        return svg_key(None, "Essuie-glace", value, family, kind)
-    return dynamic("wipers", art("—", "disabled"), r=V + "Essuie-glace",
-                   on_svg=art("AUTO", "auto", "auto"), on_when=f"[{prop}] = 1",
-                   variants=[(art("OFF", ""), f"[{prop}] = 0"),
-                             (art("LENT", "active"), f"[{prop}] = 2"),
-                             (art("RAPIDE", "warning", "stand"), f"[{prop}] = 3")])
+    def art(value, color=None):
+        return switch_art("wiper", "ESSUIE-GLACE", value, color)
+    return dynamic("wipers", art("—"), r=V + "Essuie-glace",
+                   on_svg=art("AUTO", FAM["auto"]), on_when=f"[{prop}] = 1",
+                   variants=[(art("OFF"), f"[{prop}] = 0"),
+                             (art("LENT", GREEN), f"[{prop}] = 2"),
+                             (art("RAPIDE", FAM["stand"]), f"[{prop}] = 3")])
+
+
+def limiter_key():
+    prop = GD + "PitLimiterOn"
+    return dynamic("limiteur", switch_art("lim", "LIMITEUR", "OFF"), r=V + "Limiteur",
+                   on_svg=switch_art("lim", "LIMITEUR", "ON", GREEN), on_when=f"[{prop}]")
+
+
+def headlights_key():
+    # LMU gives ON, or OFF/AUTO (off and automatic are one state for the game).
+    text = EM + "StreamDeck.HeadlightsText"
+    return dynamic("phares", switch_art("lights", "PHARES", "—"), r=V + "Phares",
+                   on_svg=switch_art("lights", "PHARES", "ON", "#F8FAFC"), on_when=f"[{text}] = 'ON'",
+                   variants=[(switch_art("lights", "PHARES", "OFF/AUTO", value_size=24), f"[{text}] = 'OFF/AUTO'")])
+
+
+def flash_key():
+    # A key you tap, not a state: the black icon in a white square, yellow while flashing (Nathan, 27/12/2026).
+    def art(on):
+        sq = "#FACC15" if on else "#FFFFFF"
+        return card(f'<rect x="40" y="18" width="64" height="64" rx="14" fill="{sq}"/>' + glyph("flash", "#000000", 40, 30)
+                    + txt(72, 116, "APPEL", 16, "#FACC15"), fill="#000000", edge="#FACC15" if on else EDGE, edge_w=4 if on else 2)
+    return dynamic("appel-phares", art(False), r=V + "Appel de phares", on_svg=art(True), on_when=f"[{ENGINE}Deck.Flash]")
+
+
+def repairs_key(key):
+    # Same key on the Accueil and the Stand page (Nathan, 27/12/2026): all red to repair everything, a red title for the
+    # bodywork only, calm grey for nothing.
+    short = ENGINE + "Pit.Damage.Short"
+    def art(value):
+        shield = lambda c: glyph("repair", c, 40, 44)
+        if value == "TOUT":
+            return card(txt(72, 30, "RÉPARATION", 16, "#FFFFFF") + shield("#FFFFFF") + txt(72, 126, "TOUT", 26, "#FFFFFF"), fill=FAM["danger"], edge=FAM["danger"])
+        if value == "CARROSS.":
+            return card(tab("Réparation", FAM["danger"]) + shield(FAM["danger"]) + txt(72, 126, "CARROSSERIE", fit("CARROSSERIE", 128, 22), "#FFFFFF"))
+        if value == "AUCUNE":
+            return card(tab("Réparation", "#9DAEC2") + shield("#9DAEC2") + txt(72, 126, "AUCUNE", 24, "#FFFFFF"))
+        return card(tab("Réparation", GREY) + shield(GREY) + txt(72, 126, "—", 26, "#7C878C"), edge="#262F3B")
+    return dynamic(key, art("—"), r=S + "Réparations choix suivant en boucle",
+                   on_svg=art("TOUT"), on_when=f"[{short}] = 'TOUT'",
+                   variants=[(art("CARROSS."), f"[{short}] = 'CARROSS.'"), (art("AUCUNE"), f"[{short}] = 'AUCUNE'")])
 
 
 def penalty_key():
+    # Green title when clear; red title as soon as a penalty waits, even 2 or 3 laps ahead; the whole key red, its edge
+    # blinking, on the last lap (Nathan, 27/12/2026). Two lines: the type, then laps · OUI/NON.
     typ, label, pending, estimate = [EM + "StreamDeck.Penalty." + x for x in ("Type", "Text", "Pending", "EstimatedLaps")]
     native, native_text, serve = [ENGINE + "Pit.StopGo." + x for x in ("LapsLeft", "DeckText", "Serve")]
-    formula = f"if([{typ}] = 'SG', if(isnull([{native}],-1) >= 0, [{native_text}], [{label}] + if([{serve}] = 1, ' OUI', if([{serve}] = 0, ' NON', ''))), [{label}])"
+    formula = f"if([{typ}] = 'SG', if(isnull([{native}],-1) >= 0, [{native_text}], [{label}] + if([{serve}] = 1, ' · OUI', if([{serve}] = 0, ' · NON', ''))), [{label}])"
     urgent = f"if([{typ}] = 'SG' and isnull([{native}],-1) >= 0, [{native}] <= 1, isnull([{estimate}],-1) >= 0 and [{estimate}] <= 1)"
-    return dynamic("penalties", svg_key(None, "Pénalités", "", "w", live=True), r=S + "Stop & Go effectuer ou reporter", formula=formula, size=9, sample="SG\n2 T\nNON", on_svg=svg_key(None, "Pénalités", "", "stand", "warning", live=True), on_when=f"[{pending}] and not ({urgent})", variants=[(svg_key(None, "Pénalités", "", "danger", "danger", live=True), f"[{pending}] and ({urgent})", True), (svg_key(None, "Pénalités", "", "w", "active", live=True), f"[{typ}] = 'RAS'")])
+    clear = card(tab("Pénalité", GREEN))
+    waiting = card(tab("Pénalité", FAM["danger"]), edge=FAM["danger"], edge_w=3)
+    last = card(txt(72, 28, "PÉNALITÉ", 15, "#FFFFFF"), fill=FAM["danger"], edge=FAM["danger"])
+    return dynamic("penalties", card(tab("Pénalité", "#E6EBF1")), r=S + "Stop & Go effectuer ou reporter", formula=formula, size=11, margin=18,
+                   sample="SG\n2 T · NON", on_svg=waiting, on_when=f"[{pending}] and not ({urgent})",
+                   variants=[(last, f"[{pending}] and ({urgent})", True), (clear, f"[{typ}] = 'RAS'")])
 
 
 def tag(text, fam):
@@ -595,23 +659,23 @@ PAGES = {
     "Accueil": {
         "0,0": profile_key(1, "sec"), "1,0": profile_key(2, "inter"), "2,0": profile_key(3, "pluie"),
         "4,0": pit_request_key(),
-        "3,0": live("", None, "Limiteur", "car", r=V + "Limiteur", state_prop=GD + "PitLimiterOn", active_when_on=True, formula_override=f"if(isnull([{GD}PitLimiterOn],-1) = -1, '—', if([{GD}PitLimiterOn], 'ON', 'OFF'))", size=18, sample="OFF"),
+        "3,0": limiter_key(),
         "0,1": folder("Voiture", "chip", "Électronique", "", "car"),
-        "1,1": folder("Stand", "stand", "Stand", "Pneus, aéro", "stand"),
-        "2,1": folder("Énergie", "energy", "Énergie", "Niveaux", "energy"),
+        "1,1": folder("Stand", "stand", "Stand", "", "stand"),
+        "2,1": folder("Énergie", "energy", "Énergie", "", "energy"),
         "3,1": folder("Caméra", "cam", "Caméra", "", "cam"),
         "4,1": folder("Poste", "seat", "Poste", "", "post"),
-        "0,2": dynamic("phares", svg_key(None, "Phares", "", "car", live=True), r=V + "Phares", formula=f"isnull([{EM}StreamDeck.HeadlightsText], '—')", size=10, sample="OFF/AUTO", on_svg=svg_key(None, "Phares", "", "car", "active", live=True), on_when=f"[{EM}StreamDeck.HeadlightsText] = 'ON'", variants=[(svg_key(None, "Phares", "", "auto", "auto", live=True), f"[{EM}StreamDeck.HeadlightsText] = 'OFF/AUTO'")]),
+        "0,2": headlights_key(),
         "1,2": wiper_key(),
         "2,2": penalty_key(),
-        "3,2": live(ENGINE + "Pit.Damage.Short", None, "Réparations", "stand", r=S + "Réparations choix suivant en boucle", size=16),
-        "4,2": dynamic("appel-phares", svg_key("flash", "Appel", "", "car", sub="de phares"), r=V + "Appel de phares", on_svg=svg_key("flash", "Appel", "", "w", "active", sub="de phares"), on_when=f"[{ENGINE}Deck.Flash]"),
+        "3,2": repairs_key("reparation-accueil"),
+        "4,2": flash_key(),
     },
     "Stand": {
         "0,0": back("home"),
         "1,0": tyre_key("FL", "AVG", S + "Pneu avant gauche gomme suivante en boucle"),
         "2,0": tyre_key("FR", "AVD", S + "Pneu avant droit gomme suivante en boucle"),
-        "3,0": coloured_key("reparation", "RÉPARATION", FAM["danger"], S + "Réparations choix suivant en boucle", ENGINE + "Pit.Damage.Short", "TOUT", ink="#FFFFFFFF", label_ink="#FFFFFF"),
+        "3,0": repairs_key("reparation"),
         "4,0": coloured_key("conduits-av", "CONDUITS", FAM["stand"], S + "Écopes avant suivantes en boucle", ENGINE + "Deck.FBRAKEDUCT", "OUVERT", inner="AV"),
         "0,1": four_tyres_key(),
         "1,1": tyre_key("RL", "ARG", S + "Pneu arrière gauche gomme suivante en boucle"),

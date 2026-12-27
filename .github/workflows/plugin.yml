@@ -562,7 +562,7 @@ jobs:
                               assert len(states) == 3
                               assert all(not s.get('RichLabel') for s in states)
                               assert states[0]['OnPress']['ControlMapperRoleName'] == "EM - Voiture - Demande d'arrêt"
-                              for s, label in zip(states, ['—', 'ON', 'OFF']):
+                              for s, label in zip(states, ['INDISPONIBLE', 'DEMANDÉ', 'APPUI = DEMANDER']):
                                   svg = base64.b64decode(s['ButtonRenderer']['IconStyle']['Image']).decode()
                                   assert '>' + label + '</text>' in svg
                               assert states[1]['IsEnabledExpression']['Expression'] == '[EnduranceManagerPlugin.StreamDeck.PitRequestState] = 1'
