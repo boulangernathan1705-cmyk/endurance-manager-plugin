@@ -3,12 +3,17 @@
   "changes": [
     {
       "type": "mieux",
-      "text": "Stream Deck : PIT montre le temps d'arrêt, profils et limiteur sur Stand suite, page Garage pour l'arrêt (vues, FOV, phares).",
+      "text": "Stream Deck : deux pages au lieu de trois. Stand pour l'arrêt, avec le temps sous PIT ; Garage pour le reste.",
       "page": "bb"
     },
     {
       "type": "nouveau",
       "text": "Stream Deck : PIT compte à rebours à l'arrêt et passe au rouge quand il faut rentrer ce tour.",
+      "page": "bb"
+    },
+    {
+      "type": "nouveau",
+      "text": "Stream Deck : appui long sur un pneu pour remettre un pneu usé.",
       "page": "bb"
     },
     {

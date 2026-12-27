@@ -502,6 +502,8 @@ def tyre_art(pos, letter, kind="", code=None):
 
 
 MOUNTED = {"S": 1, "M": 2, "H": 3, "W": 4}
+LONG_TYRE = {"FL": "Pneu avant gauche neuf ou usé", "FR": "Pneu avant droit neuf ou usé",
+             "RL": "Pneu arrière gauche neuf ou usé", "RR": "Pneu arrière droit neuf ou usé"}
 
 
 def keep_art(pos, code):
@@ -512,17 +514,28 @@ def keep_art(pos, code):
                 + txt(104, 64, TYRE_LETTER[code], 15, "#FFFFFF" if code == 3 else "#111111"), edge=g, edge_w=3)
 
 
+def used_art(pos, code):
+    # A used tyre (Nathan, 27/12/2026): the letter in an empty circle of the compound's colour, « USÉ » under it.
+    c = GOMME[code]
+    return card(tab(pos, c, "#FFFFFF" if code == 3 else "#0B0F14") + f'<circle cx="72" cy="80" r="27" fill="none" stroke="{c}" stroke-width="6"/>'
+                + txt(72, 92, TYRE_LETTER[code], 34, "#FFFFFF" if code == 3 else c), edge=c, edge_w=3)
+
+
 def tyre_key(wheel, pos, r):
     # Live compound name at the bottom; the letter in the circle follows the menu's compound. « GARDER M » and a dot of
-    # the compound on the car when the menu keeps the tyres.
+    # the compound on the car when the menu keeps the tyres. Short press: next new compound; long press: new or used.
     compound = ENGINE + f"Pit.Tyre.{wheel}.Compound"
     mounted = f"isnull([{EM}StreamDeck.Pneus.{pos}.GommeMontee], '')"
     keep = f"[{compound}] = 0"
+    used = f"isnull([{ENGINE}Pit.Tyre.{wheel}.Used], 0) = 1"
+    fresh = f"isnull([{ENGINE}Pit.Tyre.{wheel}.Used], 0) <> 1"
     return dynamic("pneu-" + wheel, tyre_art(pos, "?"), r=r,
-                   formula=f"if(isnull([{compound}], -1) = 0 and {mounted} <> '', 'GARDER ' + {mounted}, isnull([{ENGINE}Pit.Tyre.{wheel}.Name], '—'))",
+                   formula=f"if(isnull([{compound}], -1) = 0 and {mounted} <> '', 'GARDER ' + {mounted}, if({used}, 'USÉ', isnull([{ENGINE}Pit.Tyre.{wheel}.Name], '—')))",
                    size=9, sample={"FL": "MEDIUM", "FR": "SOFT", "RL": "HARD", "RR": "SOFT"}[wheel], margin=12,
-                   variants=[(tyre_art(pos, letter, code=code), f"[{compound}] = {code}" + (f" and {mounted} = ''" if code == 0 else ""))
+                   long_r=S + LONG_TYRE[wheel],
+                   variants=[(tyre_art(pos, letter, code=code), f"[{compound}] = {code}" + (f" and {mounted} = ''" if code == 0 else f" and {fresh}"))
                              for code, letter in TYRE_LETTER.items()]
+                   + [(used_art(pos, code), f"[{compound}] = {code} and {used}") for code in MOUNTED.values()]
                    + [(keep_art(pos, code), f"{keep} and {mounted} = '{m}'") for m, code in MOUNTED.items()]
                    + [(tyre_art(pos, "—", "disabled"), f"isnull([{compound}], -1) < 0")])
 
@@ -538,49 +551,14 @@ def four_tyres_key():
         return card(tab("4 pneus", c, "#FFFFFF" if code == 3 else "#0B0F14") + f'<circle cx="72" cy="80" r="30" fill="{c}"/>'
                     + txt(72, 93, letter, 36, "#FFFFFF" if code == 3 else "#111111"), edge=c, edge_w=3)
     names = {0: "GARDER", 1: "SOFT", 2: "MEDIUM", 3: "HARD", 4: "PLUIE"}
-    return dynamic("pneus-4", art(None, "?"), r=S + "Pneus 4 roues gomme suivante en boucle", formula=name,
+    used = f"isnull([{ENGINE}Pit.Tyres.Used], 0) = 1"
+    fresh = f"isnull([{ENGINE}Pit.Tyres.Used], 0) <> 1"
+    lead = f"[{ENGINE}Pit.Tyre.FL.Compound]"
+    return dynamic("pneus-4", art(None, "?"), r=S + "Pneus 4 roues gomme suivante en boucle", formula=f"if({used}, 'USÉS', {name})", long_r=S + "Pneus 4 roues neufs ou usés",
                    size=9, sample="MEDIUM", margin=10,
-                   variants=[(art(code, TYRE_LETTER[code]), f"{name} = '{n}'") for code, n in names.items()]
-                   + [(art(None, "≠"), f"{name} = 'MIXTE'"), (art("disabled"), f"{name} = '—'")])
-
-
-def coloured_key(key, label, fill, r, prop, sample, inner=None, ink="#FF111111", icon_svg="", label_ink="#111111"):
-    """A key filled with its colour (repairs red, ducts orange, wings light orange, grille yellow): name on top,
-    drawing or tag in the middle, live value at the bottom."""
-    def art(kind=""):
-        f, t = (fill, label_ink) if kind != "disabled" else ("#3A3F44", "#7C878C")
-        middle = icon_svg.replace("INK", t)
-        if inner:
-            middle = (f'<rect x="18" y="45" width="108" height="46" rx="10" fill="{CARD if kind != "disabled" else "#2A2F34"}"/>'
-                      + txt(72, 79, inner, 30, "#FFFFFF" if kind != "disabled" else "#7C878C"))
-        return card(txt(72, 30, label, fit(label, 128, 16), t) + middle, fill=f, edge=f)
-    return dynamic(key, art(), r=r, formula=f"isnull([{prop}], '—')", size=9, sample=sample, margin=12, ink=ink,
-                   on_svg=art("disabled"), on_when=f"isnull([{prop}], '—') = '—'")
-
-
-WING_FRONT = ('<g fill="INK"><path d="M37 86L65 84L76 60L85 62L78 84L107 86L102 93H42Z"/><path d="M60 78L71 58L77 60L68 80Z"/></g>')
-WING_REAR = ('<g stroke="INK" stroke-width="4" fill="none"><rect x="38" y="52" width="68" height="9" rx="2" fill="INK"/>'
-             '<path d="M45 61L53 90M99 61L91 90M62 61V82M82 61V82M58 82H86"/></g>')
-GRILLE = ('<g transform="translate(40 48)" fill="none" stroke="INK"><path d="M4 4H60L52 36H12Z" stroke-width="5" stroke-linejoin="round"/>'
-          '<path d="M14 14H50M16 21H48M18 28H46" stroke-width="3"/></g>')
-
-
-def ducts_key(side, r, prop):
-    # « Air freins » with a big AV or AR: what the brake ducts do, said plainly (Nathan, 27/12/2026). A pit setting:
-    # dark key, coloured tab.
-    def art(kind=""):
-        c, ink, edge = (FAM["stand"], "#FFFFFF", EDGE) if kind != "disabled" else (GREY, "#7C878C", "#262F3B")
-        return card(tab("Air freins", c) + txt(72, 84, side, 38, ink), edge=edge)
-    return dynamic("conduits-" + side.lower(), art(), r=r, formula=f"isnull([{prop}], '—')", size=11, sample="OUVERT", margin=12,
-                   on_svg=art("disabled"), on_when=f"isnull([{prop}], '—') = '—'")
-
-
-def front_wing_key():
-    # LMU's pit menu has no front wing row (rear wing only, read 26/12/2026): a grey key with a dash, no press.
-    # Nathan, 27/12/2026: say it, « pas dispo avec cette voiture ».
-    art = card(txt(72, 30, "AILERON AV", 14, "#7C878C") + WING_FRONT.replace("INK", "#5F6A6E")
-               + txt(72, 114, "PAS DISPO", 13, "#9DAEC2") + txt(72, 131, "AVEC CETTE VOITURE", 10, MUTED), fill="#2A2F34", edge="#2A2F34")
-    return dynamic("aileron-av", art)
+                   variants=[(art(code, TYRE_LETTER[code]), f"{name} = '{n}' and {fresh}") for code, n in names.items()]
+                   + [(used_art("4 pneus", code), f"{used} and {lead} = {code}") for code in MOUNTED.values()]
+                   + [(art(None, "≠"), f"{name} = 'MIXTE' and {fresh}"), (art("disabled"), f"{name} = '—' and {fresh}")])
 
 
 def brakes_key():
@@ -715,23 +693,9 @@ PAGES = {
         "0,2": four_tyres_key(), "1,2": new_tyres_key(),
         "2,0": pit_request_key(), "2,1": repairs_key("reparation"), "2,2": penalty_key(),
         "3,0": energy_pair(1), "3,1": energy_pair(-1), "3,2": minimum_key(),
-        # The three main pages one press from Stand (Nathan, 27/12/2026).
-        "4,0": next_page("Garage", "Garage", "caméras, siège, phares"),
-        "4,1": driver_key(), "4,2": next_page("Stand suite", "Suite", "aéro, ratio, profils"),
-    },
-    "Stand suite": {
-        # One row per subject: aero and brakes, grille with ratio and pressures, profiles and limiter.
-        "0,0": back(),
-        "1,0": ducts_key("AV", S + "Écopes avant suivantes en boucle", ENGINE + "Deck.FBRAKEDUCT"),
-        "2,0": ducts_key("AR", S + "Écopes arrière suivantes en boucle", ENGINE + "Deck.RBRAKEDUCT"),
-        "3,0": brakes_key(),
-        "4,0": coloured_key("aileron-ar", "AILERON AR", FAM["wing"], S + "Aileron suivant en boucle", ENGINE + "Deck.RWING", "P1", icon_svg=WING_REAR),
-        "0,1": value_key("grille", "Grille", "grille", f"isnull([{ENGINE}Deck.GRILLE], '—')", "", "1", r=S + "Calandre suivante en boucle",
-                         missing=f"isnull([{ENGINE}Deck.GRILLE], '—') = '—'", size=22),
-        "1,1": ratio_pair(-1), "2,1": ratio_pair(1), "3,1": pressure_pair(-1), "4,1": pressure_pair(1),
-        # The profiles one page from Stand, and the limiter used at the pit entry (Nathan, 27/12/2026).
-        "0,2": next_page("Énergie", "Niveaux", "0 à 100 %"),
-        "1,2": profile_key(1, "sec"), "2,2": profile_key(2, "inter"), "3,2": profile_key(3, "pluie"), "4,2": limiter_key(),
+        # Two main pages only: « Suite » is gone, the brakes stay at hand (Nathan, 27/12/2026).
+        "4,0": next_page("Garage", "Garage", "profils, ratio, vues"),
+        "4,1": driver_key(), "4,2": brakes_key(),
     },
     "Énergie": {
         # Kept (Nathan, 27/12/2026). Stream Deck always puts its back key top left.
@@ -744,14 +708,12 @@ PAGES = {
         "1,1": energy_pair(-1), "2,1": energy_pair(1), "3,1": minimum_key(),
     },
     "Garage": {
-        # Everything used when stopped on one page; headlights, wiper and flash back as a spare to the wheel (Nathan, 27/12/2026).
-        "0,0": back(), "1,0": headlights_key(), "2,0": wiper_key(), "3,0": flash_key(),
-        "4,0": action(C + "Spectateur", "broadcast", "Spectateur", ""),
-        "0,1": action(C + "Conduite", "steer", "Conduite", ""), "1,1": action(C + "Embarquée", "onboard", "Embarquée", ""),
-        "2,1": action(C + "Poursuite", "chase", "Poursuite", ""), "3,1": action(C + "Changer de vue", "cam", "Changer", "de vue"),
+        # Everything beside the stop itself (Nathan, 27/12/2026): profiles and limiter, ratio and pressures, the car's
+        # lights, the exact energy levels. The views and the seat are in their folders.
+        "0,0": back(), "1,0": profile_key(1, "sec"), "2,0": profile_key(2, "inter"), "3,0": profile_key(3, "pluie"), "4,0": limiter_key(),
+        "0,1": ratio_pair(-1), "1,1": ratio_pair(1), "2,1": pressure_pair(-1), "3,1": pressure_pair(1),
         "4,1": folder("Caméra", "cam", "Caméra", "", "cam"),
-        "0,2": action(P + "FOV vertical -", None, "FOV", "−", "post"), "1,2": action(P + "FOV vertical +", None, "FOV", "+", "post"),
-        "2,2": action(P + "Recentrer la VR", "vr", "Recentrer", "la VR", "post"), "3,2": action(P + "Rétroviseur", "mirror", "Afficher", "rétro", "post"),
+        "0,2": headlights_key(), "1,2": wiper_key(), "2,2": flash_key(), "3,2": next_page("Énergie", "Niveaux", "0 à 100 %"),
         "4,2": folder("Poste", "seat", "Poste", "", "post"),
     },
     "Caméra": {
@@ -834,7 +796,7 @@ for page, prefix in [("Rétro gauche", "Rétro gauche"), ("Rétro droit", "Rétr
     }
 
 # The pages a folder opens: each page's parent is where its folder key is.
-CHILDREN = {"Stand": ["Stand suite", "Garage"], "Stand suite": ["Énergie"], "Garage": ["Caméra", "Poste"], "Caméra": ["Swingman", "Caméra libre", "Replay"], "Caméra libre": ["Objectif"],
+CHILDREN = {"Stand": ["Garage"], "Garage": ["Énergie", "Caméra", "Poste"], "Caméra": ["Swingman", "Caméra libre", "Replay"], "Caméra libre": ["Objectif"],
             "Poste": ["Rétros"], "Rétros": ["Rétro gauche", "Rétro droit", "Rétro central", "Rétros tous", "Largeur", "Angle central"]}
 
 
@@ -930,8 +892,9 @@ SAMPLE = {EM + "Profils.1.Titre": "Sec", EM + "Profils.2.Titre": "Inter\nconseil
           ENGINE + "Pit.Tyre.FL.Name": "GARDER", ENGINE + "Pit.Tyre.FR.Name": "GARDER", ENGINE + "Pit.Tyre.RL.Name": "GARDER", ENGINE + "Pit.Tyre.RR.Name": "GARDER",
           ENGINE + "Pit.Tyres.Name": "GARDER", ENGINE + "Deck.RWING": "P10", ENGINE + "Deck.GRILLE": "5", ENGINE + "Deck.FBRAKEDUCT": "Ouvert", ENGINE + "Deck.RBRAKEDUCT": "20 %"}
 ON = {EM + "Profils.1.Actif", GD + "HeadlightsActive"}
-SHOWN = {f"[{ENGINE}Pit.Tyre.{w}.Compound] = {c}" for w, c in (("FL", 2), ("FR", 1), ("RL", 3), ("RR", 1))}
-SHOWN.add(f"isnull([{ENGINE}Pit.Tyres.Name], '—') = 'MEDIUM'")
+SHOWN = {f"[{ENGINE}Pit.Tyre.{w}.Compound] = {c} and isnull([{ENGINE}Pit.Tyre.{w}.Used], 0) <> 1" for w, c in (("FL", 2), ("FR", 1), ("RL", 3), ("RR", 1))}
+SHOWN.add(f"isnull([{ENGINE}Pit.Tyres.Name], '—') = 'MEDIUM' and isnull([{ENGINE}Pit.Tyres.Used], 0) <> 1")
+SHOWN.add(f"isnull([{ENGINE}Pit.Brakes.Replace], -1) = 0")
 SHOWN.add(f"[{EM}StreamDeck.PitKeyState] = 0")
 
 

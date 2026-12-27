@@ -15,8 +15,7 @@ Stream Deck d'exemple : https://claude.ai/artifact/HVenvrqK7bwcjsoJ9sDDpv (avant
 
 ## Ce qu'il montre
 
-- Style : onglet de couleur en haut, valeur blanche au milieu, petit mot de couleur dessous. Réparations, écopes,
-  ailerons et calandre sont des touches pleines. Pneus : touche sombre, lettre dans un rond et bord de la couleur de la
+- Style : onglet de couleur en haut, valeur blanche au milieu, petit mot de couleur dessous. Pneus : touche sombre, lettre dans un rond et bord de la couleur de la
   gomme, comme dans le jeu (soft blanc, medium jaune, hard rouge, pluie bleu clair, garder gris).
 - Stream Deck met toujours la touche retour en haut à gauche d'une sous-page (vu sur le MK.2 de Nathan) : le profil l'y
   place, et `build.py` refuse un retour ailleurs.
@@ -31,18 +30,18 @@ Stream Deck d'exemple : https://claude.ai/artifact/HVenvrqK7bwcjsoJ9sDDpv (avant
     turquoise = ratio, vert = poste, bleu clair = caméra ; gommes aux couleurs du jeu.
 - Le Stream Deck sert au stand ; les réglages en roulant (TC, ABS, batterie, recharge, antiroulis) sont sur les
   molettes du volant (Nathan, 27/12/2026). Le profil s'ouvre sur Stand.
-- Stand, une colonne par sujet : pneus sur deux colonnes (AVG, AVD, ARG, ARD, 4 pneus, pneus neufs), arrêt (PIT avec le temps
-  d'arrêt dessous, réparations, pénalité), énergie (+ et −, chacune avec le niveau et les tours, appui long ±10 % ; pour finir),
-  « > Garage », pilote, « > Suite ».
-- Stand suite, une ligne par sujet : air freins AV et AR, freins, aileron AR ; calandre, ratio − et +,
-  pressions − et + ; « > Niveaux », les 3 profils, limiteur.
+- Deux pages principales (Nathan, 27/12/2026). Stand, une colonne par sujet : pneus sur deux colonnes (AVG, AVD, ARG, ARD,
+  4 pneus, pneus neufs), arrêt (PIT avec le temps d'arrêt dessous, réparations, pénalité), énergie (+ et −, chacune avec
+  le niveau et les tours, appui long ±10 % ; pour finir), « > Garage », pilote, freins.
+- Pneus : appui court = gomme neuve suivante, appui long = neuf ou usé. Un pneu usé montre sa lettre dans un cercle vide
+  et « USÉ ». Seulement ce que LMU propose dans son menu ; sans pneu usé, l'appui long ne change rien.
+- Garage : les 3 profils, limiteur ; ratio − et +, pressions − et +, « Caméra » ; phares, essuie-glace, appel de
+  phares, « > Niveaux », « Poste ». Vues dans Caméra ; FOV, VR et rétro dans Poste.
+- Air freins, aileron et calandre ne sont plus sur le Stream Deck : ils se règlent dans la black box.
 - PIT : orange « DEMANDÉ » ; à l'arrêt, vert « À L'ARRÊT » et le temps restant descend (l'estimation lue avant l'arrêt,
   moins le temps passé) ; rouge « RENTRE CE TOUR » quand l'énergie (le carburant sans énergie virtuelle) ne tient pas un
   tour de plus après celui-ci, sauf si elle tient jusqu'au drapeau. Calcul : `src/DeckStop.cs`.
 - Niveaux (page Énergie) : 0, 25, 50, 75, 100 %, énergie − et +, pour finir. Seulement l'énergie.
-- Garage, tout ce qui sert à l'arrêt sur une page : phares, essuie-glace, appel de phares (en secours du volant),
-  vue spectateur ; vues conduite, embarquée, poursuite, changer de vue, « Caméra » ; FOV − et +, recentrer la VR,
-  afficher le rétro, « Poste » (Nathan, 27/12/2026).
 - Pénalités : type SG/DT/TEMPS, échéance exacte issue du menu STOP/GO si disponible, sinon estimation sur trois tours observés (préfixe ~). Aucune échéance inventée si le plugin démarre avec une pénalité active. Appui = effectuer/reporter le Stop & Go. Le décompte natif et la cartographie thermique restent à confirmer en jeu.
 - Phares : ON/OFF ; le mode auto/manuel doit être vérifié en jeu. Essuie-glaces : OFF/AUTO/LENT/RAPIDE.
 - Une couleur par famille : voir les règles du profil plus haut.

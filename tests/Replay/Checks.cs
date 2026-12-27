@@ -540,6 +540,45 @@ namespace EnduranceManager.SimHub.Replay
             public void Dispose() { }
         }
 
+        // New or used tyres (27/12/2026), with the menu's « isUsed »: the used one of the compound, the next used one, back to new.
+        static bool UsedTyres(Dictionary<string, EnduranceManager.Commands.PitCommand> commands)
+        {
+            JObject Tyre(string type, bool used, string text) => new JObject { ["type"] = type, ["isUsed"] = used, ["text"] = text };
+            JArray Choices(string wear) => new JArray(new JObject { ["text"] = "NE PAS CHANGER" }, Tyre("Soft", false, "Soft"), Tyre("Medium", false, "Medium"),
+                Tyre("Hard", false, "INVALID"), Tyre("Medium", true, "Medium usé " + wear), Tyre("Medium", true, "Medium usé 2 " + wear), Tyre("Hard", true, "Hard usé " + wear));
+            var names = new[] { "FL TIRE:", "FR TIRE:", "RL TIRE:", "RR TIRE:" };
+            EnduranceManager.Commands.PitMenu Menu(bool master, int current = 0)
+            {
+                // The used tyres' text can differ from one wheel to the next.
+                var rows = new JArray(names.Select((n, i) => new JObject { ["name"] = n, ["currentSetting"] = current, ["settings"] = Choices(90 - i + " %") }));
+                if (master) rows.Add(new JObject { ["name"] = "TIRES:", ["currentSetting"] = current, ["settings"] = Choices("") });
+                return new EnduranceManager.Commands.PitMenu(rows.ToString());
+            }
+            int At(EnduranceManager.Commands.PitMenu m, string row) => (int)m.Find(row)["currentSetting"];
+            var menu = Menu(false, 2);
+            bool ok = true;
+            commands["Tyres.FL.Used"].Apply(menu); ok &= At(menu, "FL TIRE:") == 4 && At(menu, "FR TIRE:") == 2;
+            commands["Tyres.FL.Used"].Apply(menu); ok &= At(menu, "FL TIRE:") == 5;
+            commands["Tyres.FL.Used"].Apply(menu); ok &= At(menu, "FL TIRE:") == 2;
+            // From « garder »: the first used one. No new Hard left: round the used tyres. No used Soft: the first used one.
+            menu = Menu(false); commands["Tyres.RR.Used"].Apply(menu); ok &= At(menu, "RR TIRE:") == 4;
+            menu = Menu(false, 6); commands["Tyres.FL.Used"].Apply(menu); ok &= At(menu, "FL TIRE:") == 4;
+            menu = Menu(false, 1); commands["Tyres.FL.Used"].Apply(menu); ok &= At(menu, "FL TIRE:") == 4;
+            // The short press still turns through the new ones only, and goes on from a used one.
+            menu = Menu(false, 4); commands["Tyres.FL.Cycle"].Apply(menu); ok &= At(menu, "FL TIRE:") == 0;
+            menu = Menu(false, 1); commands["Tyres.FL.Cycle"].Apply(menu); ok &= At(menu, "FL TIRE:") == 2;
+            foreach (bool master in new[] { true, false })
+            {
+                menu = Menu(master, 2); commands["Tyres.All.Used"].Apply(menu);
+                ok &= names.All(n => At(menu, n) == 4) && (!master || At(menu, "TIRES:") == 4);
+            }
+            menu = new EnduranceManager.Commands.PitMenu(new JArray(new JObject { ["name"] = "FL TIRE:", ["currentSetting"] = 0,
+                ["settings"] = new JArray(new JObject { ["text"] = "NE PAS CHANGER" }, Tyre("Soft", false, "Soft")) }).ToString());
+            try { commands["Tyres.FL.Used"].Apply(menu); ok = false; } catch (InvalidOperationException) { ok &= At(menu, "FL TIRE:") == 0; }
+            if (!ok) Console.WriteLine("ÉCHEC pneus usés du menu des stands");
+            return ok;
+        }
+
         static bool RacingDeckCommands()
         {
             var rows = new JArray(
@@ -566,6 +605,7 @@ namespace EnduranceManager.SimHub.Replay
             ok &= menu.Value("VIRTUAL ENERGY:") == "94%";
             menu.Step("VIRTUAL ENERGY:", -200);
             ok &= menu.Value("VIRTUAL ENERGY:") == "0%";
+            ok &= UsedTyres(commands);
             // Page Énergie (26/12/2026): one key per level, « Minimum » rounded up, rear wing in a loop.
             var levels = before.Copy();
             commands["Refuel.Set25"].Apply(levels);

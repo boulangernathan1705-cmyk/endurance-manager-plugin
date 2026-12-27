@@ -226,9 +226,11 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 			});
 			Show("Pit.Tyre." + text3 + ".Name", () => CompoundName(row));
 			Show("Pit.Tyre." + text3 + ".Badge", () => Badge(CompoundName(row)));
+			Show("Pit.Tyre." + text3 + ".Used", () => UsedTyre(row));
 		}
 		Show("Pit.Tyres.Name", () => CompoundName("TIRES:"));
 		Show("Pit.Tyres.Badge", () => Badge(CompoundName("TIRES:")));
+		Show("Pit.Tyres.Used", () => PitCommands.Wheels.All(w => UsedTyre(w + " TIRE:") == 1) ? 1 : 0);
 		Show("Pit.VE.Step", delegate
 		{
 			double num = Number("VIRTUAL ENERGY:");
@@ -768,6 +770,19 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 			return -1.0;
 		}
 		return result;
+	}
+
+	// 1 when the menu puts a used tyre on this wheel, 0 otherwise, -1 without the menu.
+	private int UsedTyre(string row)
+	{
+		return Memo("u" + row, () =>
+		{
+			PitMenu menu = Service.State.Menu;
+			if (menu == null || !menu.Rows.Any((JObject r) => (string?)r["name"] == row)) return -1;
+			JObject line = menu.Find(row);
+			JArray choices = (JArray)line["settings"];
+			return choices.Count > 0 && PitCommands.IsUsedTyre(choices[(int)line["currentSetting"]]) ? 1 : 0;
+		});
 	}
 
 	private int CompoundRaw(string row)

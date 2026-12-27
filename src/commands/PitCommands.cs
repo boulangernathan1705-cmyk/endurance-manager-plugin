@@ -129,12 +129,23 @@ public static class PitCommands
 			{
 				CycleTyre(m, row3);
 			}));
+			list.Add(new PitCommand("Tyres." + text3 + ".Used", delegate(PitMenu m)
+			{
+				ToggleUsed(m, row3);
+			}));
 		}
 		list.Add(new PitCommand("Tyres.All.Cycle", delegate(PitMenu m)
 		{
 			string text8 = (m.Rows.Any((JObject r) => (string?)r["name"] == "TIRES:") ? "TIRES:" : "FL TIRE:");
 			CycleTyre(m, text8);
 			SyncWheels(m, text8);
+		}));
+		list.Add(new PitCommand("Tyres.All.Used", delegate(PitMenu m)
+		{
+			// The line for the four wheels when LMU offers used tyres on it, else the front left leads the three others.
+			string master = (m.Rows.Any((JObject r) => (string?)r["name"] == "TIRES:" && ((JArray)r["settings"]).Any(c => IsUsedTyre(c) && PitMenu.IsAvailableChoice(c))) ? "TIRES:" : "FL TIRE:");
+			ToggleUsed(m, master);
+			SyncUsed(m, master);
 		}));
 		string[] array2 = new string[4] { "Soft", "Medium", "Hard", "Wet" };
 		foreach (string text4 in array2)
@@ -448,7 +459,67 @@ public static class PitCommands
 			throw new InvalidOperationException("Aucune autre gomme proposée : " + name);
 		}
 		int num = list.IndexOf((int)jObject["currentSetting"]);
+		// From a used tyre the loop goes on after the new one of the same compound.
+		if (num < 0) num = list.FindIndex(i => TyreType(choices[i]) != null && TyreType(choices[i]) == TyreType(choices[(int)jObject["currentSetting"]]));
 		menu.Set(name, list[(num + 1) % list.Count]);
+	}
+
+	// A tyre already run, as LMU's menu says it (« isUsed »).
+	public static bool IsUsedTyre(JToken choice) => choice is JObject && choice["isUsed"]?.Type == JTokenType.Boolean && (bool)choice["isUsed"];
+
+	private static string TyreType(JToken choice) => choice is JObject ? (string)choice["type"] : null;
+
+	// New or used (Nathan, 27/12/2026): in qualifying and the race the new tyres are counted, a used one can go back on.
+	// The used tyre of the chosen compound (or the first one LMU offers), the next used one if there are several, then
+	// back to the new one. Only what LMU offers in its menu.
+	private static void ToggleUsed(PitMenu menu, string name)
+	{
+		JObject row = menu.Find(name);
+		JArray choices = (JArray)row["settings"];
+		int current = (int)row["currentSetting"];
+		int[] used = Enumerable.Range(0, choices.Count).Where(i => IsUsedTyre(choices[i]) && PitMenu.IsAvailableChoice(choices[i])).ToArray();
+		if (used.Length == 0)
+		{
+			throw new InvalidOperationException("Aucun pneu usé proposé par LMU : " + name);
+		}
+		string type = TyreType(choices[current]);
+		int[] same = used.Where(i => type != null && TyreType(choices[i]) == type).ToArray();
+		if (!IsUsedTyre(choices[current]))
+		{
+			menu.Set(name, same.Length > 0 ? same[0] : used[0]);
+			return;
+		}
+		int[] next = same.Where(i => i > current).ToArray();
+		int[] fresh = Enumerable.Range(0, choices.Count).Where(i => type != null && TyreType(choices[i]) == type && !IsUsedTyre(choices[i]) && PitMenu.IsAvailableChoice(choices[i])).ToArray();
+		// No new one left: round the used tyres.
+		menu.Set(name, next.Length > 0 ? next[0] : fresh.Length > 0 ? fresh[0] : used[(Array.IndexOf(used, current) + 1) % used.Length]);
+	}
+
+	// The four wheels after « 4 pneus » : the same used set. Its text can differ from one wheel to the next (wear), so it is
+	// matched by compound and rank, never by text.
+	private static void SyncUsed(PitMenu menu, string master)
+	{
+		JObject row = menu.Find(master);
+		JArray choices = (JArray)row["settings"];
+		int current = (int)row["currentSetting"];
+		if (!IsUsedTyre(choices[current]))
+		{
+			SyncWheels(menu, master);
+			return;
+		}
+		string type = TyreType(choices[current]);
+		int rank = Enumerable.Range(0, current).Count(i => IsUsedTyre(choices[i]) && PitMenu.IsAvailableChoice(choices[i]) && TyreType(choices[i]) == type);
+		foreach (string wheel in Wheels)
+		{
+			string line = wheel + " TIRE:";
+			JArray own = (JArray)menu.Find(line)["settings"];
+			int[] used = Enumerable.Range(0, own.Count).Where(i => IsUsedTyre(own[i]) && PitMenu.IsAvailableChoice(own[i]) && TyreType(own[i]) == type).ToArray();
+			if (rank >= used.Length)
+			{
+				throw new InvalidOperationException("Pas de pneu usé de cette gomme pour les 4 roues : les choisir une par une.");
+			}
+			menu.Set(line, used[rank]);
+		}
 	}
 
 	private static void SelectNone(PitMenu menu, string name)
