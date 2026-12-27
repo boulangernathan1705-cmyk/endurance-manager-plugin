@@ -281,21 +281,24 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 			var row = menu?.Rows.SingleOrDefault(r => (string)r["name"] == "DRIVER:");
 			return row?["settings"] is JArray choices && choices.Count(PitMenu.IsAvailableChoice) == 1;
 		});
-		Show("Deck.Driver", () => {
-			string name = ReadValue("DRIVER:");
-			if (name == "Indisponible" || name == "Non proposé" || name == "—" || name == "N/A")
-				name = PluginManager?.GetPropertyValue("EnduranceManagerPlugin.StreamDeck.Driver")?.ToString() ?? "";
-			var parts = name.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-			if (parts.Length == 0) return "—";
-			string last = parts[parts.Length - 1];
-			string shortName = parts.Length > 1 ? parts[0].Substring(0, 1) + ". " + last : last;
-			return shortName.Length > 8 ? shortName.Substring(0, 7) + "…" : shortName;
+		Show("Deck.Driver", () => DriverShort());
+		// The driver in the menu, then « › » and the one a press picks (Nathan, 27/12/2026). Only the name when solo.
+		Show("Deck.DriverAndNext", () => {
+			string current = DriverShort();
+			var row = Service.State.Menu?.Rows.SingleOrDefault(r => (string)r["name"] == "DRIVER:");
+			if (!(row?["settings"] is JArray choices) || row["currentSetting"] == null || row["currentSetting"].Type != JTokenType.Integer) return current;
+			var available = Enumerable.Range(0, choices.Count).Where(i => PitMenu.IsAvailableChoice(choices[i])).ToList();
+			if (available.Count < 2) return current;
+			int next = available[(available.IndexOf((int)row["currentSetting"]) + 1) % available.Count];
+			return current + "\n› " + ShortDriver(PitMenu.Text(choices[next]), 7);
 		});
 		foreach (string item in new[] { "FL PRESS:", "R WING:", "GRILLE:", "F BRAKE DUCT:", "R BRAKE DUCT:" }) {
 			string row = item;
 			Show("Deck." + row.Replace(":", "").Replace(" ", ""), () => {
 				string value = ReadValue(row);
 				if (value == "Indisponible" || value == "Non proposé" || value == "N/A") return "—";
+				// The key writes « KPA · 4 PNEUS » under the pressure (Nathan, 27/12/2026): no unit twice.
+				if (row == "FL PRESS:") value = Regex.Replace(value, @"\s*kpa\s*$", "", RegexOptions.IgnoreCase);
 				return value.Length > 8 ? value.Substring(0, 7) + "…" : value;
 			});
 		}
@@ -788,6 +791,23 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 			"Wet" => 4, 
 			_ => 9, 
 		};
+	}
+
+	private string DriverShort()
+	{
+		string name = ReadValue("DRIVER:");
+		if (name == "Indisponible" || name == "Non proposé" || name == "—" || name == "N/A")
+			name = PluginManager?.GetPropertyValue("EnduranceManagerPlugin.StreamDeck.Driver")?.ToString() ?? "";
+		return ShortDriver(name, 8);
+	}
+
+	private static string ShortDriver(string name, int max)
+	{
+		var parts = (name ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+		if (parts.Length == 0) return "—";
+		string last = parts[parts.Length - 1];
+		string shortName = parts.Length > 1 ? parts[0].Substring(0, 1) + ". " + last : last;
+		return shortName.Length > max ? shortName.Substring(0, max - 1) + "…" : shortName;
 	}
 
 	private string CompoundNameRaw(string row)

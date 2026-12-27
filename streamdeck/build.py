@@ -664,10 +664,12 @@ def energy_step(sign):
 
 
 def level_key(r, value, sub, when):
-    # A level of the Énergie page: white edge while the menu holds it.
+    # A level of the Énergie page, the value alone in big; all blue while the menu holds it (Nathan, 27/12/2026).
+    blue = FAM["energy"]
     def art(selected):
-        return card(tab("Énergie", FAM["energy"]) + txt(72, 92, value, fit(value, 124, 30), "#FFFFFF")
-                    + txt(72, 128, sub, fit(sub, 120, 13), FAM["energy"]), edge="#E6EBF1" if selected else EDGE, edge_w=3 if selected else 2)
+        if selected:
+            return card(txt(72, 28, "ÉNERGIE", 15, "#0B0F14") + txt(72, 104, value, fit(value, 128, 40), "#0B0F14"), fill=blue, edge=blue)
+        return card(tab("Énergie", blue) + txt(72, 104, value, fit(value, 128, 40), "#FFFFFF"))
     return dynamic("niveau-" + value, art(False), r=r, on_svg=art(True), on_when=when)
 
 
@@ -683,16 +685,17 @@ def ratio_value_key():
 
 
 def driver_key():
+    # The driver in the menu, then « › » and the one a press picks (Nathan, 27/12/2026). Grey « PILOTE SOLO » alone.
     def art(kind=""):
         if kind == "disabled":
-            return card(tab("Pilote", GREY) + txt(72, 128, "SOLO", 13, GREY), edge="#262F3B")
-        return card(tab("Pilote", FAM["w"]) + txt(72, 128, "SUIVANT", 13, "#CBD5E1"))
-    return dynamic("pilote", art(), r=S + "Pilote suivant en boucle", formula=f"[{ENGINE}Deck.Driver]", size=12, sample="N. BOUL.", margin=34,
-                   on_svg=art("disabled"), on_when=f"[{ENGINE}Deck.DriverSolo]")
+            return card(tab("Pilote solo", GREY), edge="#262F3B")
+        return card(tab("Pilote", FAM["w"]))
+    return dynamic("pilote", art(), r=S + "Pilote suivant en boucle", formula=f"isnull([{ENGINE}Deck.DriverAndNext], '—')", size=10,
+                   sample="N. BOUL.\n› L. DUP…", margin=20, on_svg=art("disabled"), on_when=f"[{ENGINE}Deck.DriverSolo]")
 
 
 def pressure_value_key():
-    return value_key("pressions-valeur", "Pressions", "press", f"isnull([{ENGINE}Deck.FLPRESS], '—')", "4 pneus", "131",
+    return value_key("pressions-valeur", "Pressions", "press", f"isnull([{ENGINE}Deck.FLPRESS], '—')", "kPa · 4 pneus", "131",
                      missing=f"isnull([{ENGINE}Deck.FLPRESS], '—') = '—'", sub_color="#BEF264")
 
 
@@ -755,7 +758,7 @@ PAGES = {
         "4,0": level_key(S + "Énergie à 100", "100 %", "PLEIN", f"[{VE}] = 100"),
         "0,1": pit_time_key(), "1,1": energy_step(-1), "2,1": energy_value_key(), "3,1": energy_step(1), "4,1": minimum_key(),
         "0,2": pit_request_key(), "1,2": driver_key(),
-        "2,2": step_button(S + "Pressions 4 roues précédentes", "press", "down", "-1 cran"), "3,2": pressure_value_key(),
+        "2,2": step_button(S + "Pressions 4 roues précédentes", "press", "down", "−1 cran"), "3,2": pressure_value_key(),
         "4,2": step_button(S + "Pressions 4 roues suivantes", "press", "up", "+1 cran"),
     },
     "Voiture": {

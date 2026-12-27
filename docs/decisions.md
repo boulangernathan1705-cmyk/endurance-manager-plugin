@@ -191,3 +191,6 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
   Conduits : « AIR FREINS » et gros AV ou AR. Roue gardée : « = » et pastille de la gomme montée, « GARDER M »
   (`StreamDeck.Pneus.<roue>.GommeMontee`, lu dans LMU). À vérifier à la fin : la cohérence entre réglages du stand,
   réglages en roulant et actions immédiates (phares, appel, PIT, limiteur).
+- Revue touche par touche, page Énergie (27/12/2026) : niveaux en grosse valeur seule, tout bleus quand le menu les
+  tient. Pilote : le nom au menu puis « › » et celui qu'un appui choisit (`Deck.DriverAndNext`), gris « PILOTE SOLO »
+  seul. Pressions « −1 CRAN » et « +1 CRAN », valeur avec « KPA · 4 PNEUS » (l'unité du menu est retirée).
