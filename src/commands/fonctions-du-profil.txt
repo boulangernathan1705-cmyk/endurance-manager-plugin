@@ -18,11 +18,6 @@ Tyres.FR.Cycle
 Tyres.All.Cycle
 Tyres.RL.Cycle
 Tyres.RR.Cycle
-Tyres.FL.Used
-Tyres.FR.Used
-Tyres.RL.Used
-Tyres.RR.Used
-Tyres.All.Used
 Tyres.All.None
 Tyres.All.Same
 Wing.Previous

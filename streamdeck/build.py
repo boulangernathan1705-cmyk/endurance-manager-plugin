@@ -502,8 +502,6 @@ def tyre_art(pos, letter, kind="", code=None):
 
 
 MOUNTED = {"S": 1, "M": 2, "H": 3, "W": 4}
-LONG_TYRE = {"FL": "Pneu avant gauche neuf ou usé", "FR": "Pneu avant droit neuf ou usé",
-             "RL": "Pneu arrière gauche neuf ou usé", "RR": "Pneu arrière droit neuf ou usé"}
 
 
 def keep_art(pos, code):
@@ -523,7 +521,7 @@ def used_art(pos, code):
 
 def tyre_key(wheel, pos, r):
     # Live compound name at the bottom; the letter in the circle follows the menu's compound. « GARDER M » and a dot of
-    # the compound on the car when the menu keeps the tyres. Short press: next new compound; long press: new or used.
+    # the compound on the car when the menu keeps the tyres. Each press: the next choice of the menu, new and used tyres, like the black box.
     compound = ENGINE + f"Pit.Tyre.{wheel}.Compound"
     mounted = f"isnull([{EM}StreamDeck.Pneus.{pos}.GommeMontee], '')"
     keep = f"[{compound}] = 0"
@@ -532,7 +530,6 @@ def tyre_key(wheel, pos, r):
     return dynamic("pneu-" + wheel, tyre_art(pos, "?"), r=r,
                    formula=f"if(isnull([{compound}], -1) = 0 and {mounted} <> '', 'GARDER ' + {mounted}, if({used}, 'USÉ', isnull([{ENGINE}Pit.Tyre.{wheel}.Name], '—')))",
                    size=9, sample={"FL": "MEDIUM", "FR": "SOFT", "RL": "HARD", "RR": "SOFT"}[wheel], margin=12,
-                   long_r=S + LONG_TYRE[wheel],
                    variants=[(tyre_art(pos, letter, code=code), f"[{compound}] = {code}" + (f" and {mounted} = ''" if code == 0 else f" and {fresh}"))
                              for code, letter in TYRE_LETTER.items()]
                    + [(used_art(pos, code), f"[{compound}] = {code} and {used}") for code in MOUNTED.values()]
@@ -554,7 +551,7 @@ def four_tyres_key():
     used = f"isnull([{ENGINE}Pit.Tyres.Used], 0) = 1"
     fresh = f"isnull([{ENGINE}Pit.Tyres.Used], 0) <> 1"
     lead = f"[{ENGINE}Pit.Tyre.FL.Compound]"
-    return dynamic("pneus-4", art(None, "?"), r=S + "Pneus 4 roues gomme suivante en boucle", formula=f"if({used}, 'USÉS', {name})", long_r=S + "Pneus 4 roues neufs ou usés",
+    return dynamic("pneus-4", art(None, "?"), r=S + "Pneus 4 roues gomme suivante en boucle", formula=f"if({used}, 'USÉS', {name})",
                    size=9, sample="MEDIUM", margin=10,
                    variants=[(art(code, TYRE_LETTER[code]), f"{name} = '{n}' and {fresh}") for code, n in names.items()]
                    + [(used_art("4 pneus", code), f"{used} and {lead} = {code}") for code in MOUNTED.values()]

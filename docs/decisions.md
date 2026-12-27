@@ -260,4 +260,5 @@ Nathan trouvait l'écran compliqué (trop d'onglets, réglages mal rangés, Lumi
   - « + » dans une forme pleine et « − » dans une forme vide, partout ; texte blanc sur l'onglet rouge.
 - Puis Nathan supprime la page « Stand suite » : freins sur Stand ; profils, limiteur, ratio, pressions et Niveaux sur
   Garage ; air freins, aileron et calandre quittent le Stream Deck (black box).
-- Pneus usés demandés par Nathan, comme dans la black box : appui long sur une roue ou « 4 pneus ».
+- Pneus usés demandés par Nathan : dans la rotation avec les neufs, comme la black box (un appui long, essayé d'abord,
+  est retiré).

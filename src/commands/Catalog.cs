@@ -123,7 +123,6 @@ public static class Catalog
 		action("Pneus", "Tyres.All.Same", "Pneus 4 roues même gomme neuve", arg4: true);
 		action("Pneus", "Tyres.All.None", "Pneus 4 roues aucun changement", arg4: true);
 		action("Pneus", "Tyres.All.Cycle", "Pneus 4 roues gomme suivante en boucle", arg4: true);
-		action("Pneus", "Tyres.All.Used", "Pneus 4 roues neufs ou usés", arg4: true);
 		for (int k = 0; k < 4; k++)
 		{
 			string text = "Tyres." + PitCommands.Wheels[k] + ".";
@@ -144,7 +143,6 @@ public static class Catalog
 			action("Pneus par roue", text + "Same", text2 + " même gomme neuve", arg4: false);
 			action("Pneus par roue", text + "None", text2 + " aucun changement", arg4: false);
 			action("Pneus par roue", text + "Cycle", text2 + " gomme suivante en boucle", arg4: true);
-			action("Pneus par roue", text + "Used", text2 + " neuf ou usé", arg4: true);
 		}
 		action("Pressions", "Pressure.All.Previous", "Pressions 4 roues précédentes", arg4: true);
 		action("Pressions", "Pressure.All.Next", "Pressions 4 roues suivantes", arg4: true);
