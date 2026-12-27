@@ -667,6 +667,17 @@ namespace EnduranceManager.SimHub
             return "";
         }
 
+        // The compound on the car for one wheel (0 front left … 3 rear right), as its letter (S, M, H, W), "" when unknown
+        // or the wheel is lost. The Stream Deck shows it on a wheel the menu keeps (Nathan, 27/12/2026).
+        public static string MountedLetter(object latest, int i)
+        {
+            if (!(latest is Sample s) || s.Wheels == null || i < 0 || i >= s.Wheels.Length || s.Wheels[i].Off) return "";
+            string c = s.WheelCompounds != null ? s.WheelCompounds[i] : LmuApi.AxleCompound(s, i);
+            if (string.IsNullOrEmpty(c)) return "";
+            char k = char.ToUpperInvariant(c[0]);
+            return k == 'S' || k == 'M' || k == 'H' || k == 'W' ? k.ToString() : k == 'R' ? "W" : "";
+        }
+
         // « ∞ Pneus » as in the game when the session does not limit the sets (practice); otherwise the new sets left.
         string Sets() => (LimitedNewSets(view, sample is Sample s ? s.Session : 0) is int k ? k.ToString(Inv) : "∞") + " Pneus";
 

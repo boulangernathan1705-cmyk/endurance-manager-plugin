@@ -185,3 +185,9 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
   bleue avec « STAND RÉGLÉ » quand le menu suffit. Temps pit en secondes entières, très grand. Énergie − et + :
   « −1 % » et « +1 % » seulement, l'appui long ±10 % reste. « > » dit ce qui suit (« AÉRO », « RATIO, FREINS »).
   Gardés : les 4 roues, les conduits (à repenser, pas clairs), la valeur d'énergie.
+- Revue touche par touche, page Stand suite (27/12/2026) : pneus neufs comme avant, toute rouge sous 4 trains.
+  Aileron avant grisé « PAS DISPO AVEC CETTE VOITURE ». Freins tout rouges « CHANGER », sombres « GARDER ». Grille
+  sombre à onglet jaune et grosse valeur. Ratio « −0,01 » et « +0,01 », valeur seule en grand. Aileron arrière gardé.
+  Conduits : « AIR FREINS » et gros AV ou AR. Roue gardée : « = » et pastille de la gomme montée, « GARDER M »
+  (`StreamDeck.Pneus.<roue>.GommeMontee`, lu dans LMU). À vérifier à la fin : la cohérence entre réglages du stand,
+  réglages en roulant et actions immédiates (phares, appel, PIT, limiteur).

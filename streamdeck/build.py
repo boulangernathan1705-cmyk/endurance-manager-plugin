@@ -513,12 +513,32 @@ def tyre_art(pos, letter, kind="", code=None):
     return card(txt(72, 30, pos, 16, title, italic=True) + art, edge=edge, edge_w=3 if code is not None else 2)
 
 
+MOUNTED = {"S": 1, "M": 2, "H": 3, "W": 4}
+
+
+def keep_art(pos, code):
+    # « Garder » with a small dot of the compound on the car (Nathan, 27/12/2026).
+    c = GOMME[code]
+    art = (f'<g transform="translate(30 42)"><rect x="3" y="2" width="30" height="48" rx="12" fill="#2B3543"/>'
+           f'<ellipse cx="22" cy="26" rx="5" ry="16" fill="none" stroke="{GOMME[0]}" stroke-width="3"/>'
+           f'<circle cx="62" cy="26" r="19" fill="{GOMME[0]}"/><text x="62" y="33" {FONT} font-size="20" fill="#111111" text-anchor="middle">=</text>'
+           f'<circle cx="80" cy="44" r="11" fill="{c}" stroke="#111111" stroke-width="2"/>'
+           f'<text x="80" y="49" {FONT} font-size="13" fill="{"#FFFFFF" if code == 3 else "#111111"}" text-anchor="middle">{TYRE_LETTER[code]}</text></g>')
+    return card(txt(72, 30, pos, 16, "#FFFFFF", italic=True) + art, edge=GOMME[0], edge_w=3)
+
+
 def tyre_key(wheel, pos, r):
-    # Live compound name at the bottom (black on yellow); the letter in the circle follows the menu's compound.
+    # Live compound name at the bottom; the letter in the circle follows the menu's compound. « GARDER M » and a dot of
+    # the compound on the car when the menu keeps the tyres.
     compound = ENGINE + f"Pit.Tyre.{wheel}.Compound"
-    return dynamic("pneu-" + wheel, tyre_art(pos, "?"), r=r, formula=f"isnull([{ENGINE}Pit.Tyre.{wheel}.Name], '—')", size=9,
-                   sample={"FL": "MEDIUM", "FR": "SOFT", "RL": "HARD", "RR": "SOFT"}[wheel], margin=12,
-                   variants=[(tyre_art(pos, letter, code=code), f"[{compound}] = {code}") for code, letter in TYRE_LETTER.items()]
+    mounted = f"isnull([{EM}StreamDeck.Pneus.{pos}.GommeMontee], '')"
+    keep = f"[{compound}] = 0"
+    return dynamic("pneu-" + wheel, tyre_art(pos, "?"), r=r,
+                   formula=f"if(isnull([{compound}], -1) = 0 and {mounted} <> '', 'GARDER ' + {mounted}, isnull([{ENGINE}Pit.Tyre.{wheel}.Name], '—'))",
+                   size=9, sample={"FL": "MEDIUM", "FR": "SOFT", "RL": "HARD", "RR": "SOFT"}[wheel], margin=12,
+                   variants=[(tyre_art(pos, letter, code=code), f"[{compound}] = {code}" + (f" and {mounted} = ''" if code == 0 else ""))
+                             for code, letter in TYRE_LETTER.items()]
+                   + [(keep_art(pos, code), f"{keep} and {mounted} = '{m}'") for m, code in MOUNTED.items()]
                    + [(tyre_art(pos, "—", "disabled"), f"isnull([{compound}], -1) < 0")])
 
 
@@ -560,32 +580,48 @@ GRILLE = ('<g transform="translate(40 48)" fill="none" stroke="INK"><path d="M4 
           '<path d="M14 14H50M16 21H48M18 28H46" stroke-width="3"/></g>')
 
 
+def ducts_key(side, r, prop):
+    # « Air freins » with a big AV or AR: what the brake ducts do, said plainly (Nathan, 27/12/2026). A pit setting:
+    # dark key, coloured tab.
+    def art(kind=""):
+        c, ink, edge = (FAM["stand"], "#FFFFFF", EDGE) if kind != "disabled" else (GREY, "#7C878C", "#262F3B")
+        return card(tab("Air freins", c) + txt(72, 84, side, 38, ink), edge=edge)
+    return dynamic("conduits-" + side.lower(), art(), r=r, formula=f"isnull([{prop}], '—')", size=11, sample="OUVERT", margin=12,
+                   on_svg=art("disabled"), on_when=f"isnull([{prop}], '—') = '—'")
+
+
 def front_wing_key():
     # LMU's pit menu has no front wing row (rear wing only, read 26/12/2026): a grey key with a dash, no press.
-    art = card(txt(72, 30, "AILERON AV", 14, "#7C878C") + WING_FRONT.replace("INK", "#7C878C") + txt(72, 126, "—", 26, "#7C878C"), fill="#3A3F44", edge="#3A3F44")
+    # Nathan, 27/12/2026: say it, « pas dispo avec cette voiture ».
+    art = card(txt(72, 30, "AILERON AV", 14, "#7C878C") + WING_FRONT.replace("INK", "#5F6A6E")
+               + txt(72, 114, "PAS DISPO", 13, "#9DAEC2") + txt(72, 131, "AVEC CETTE VOITURE", 10, "#7C878C"), fill="#2A2F34", edge="#2A2F34")
     return dynamic("aileron-av", art)
 
 
 def brakes_key():
+    # All red « CHANGER » when the brakes will be changed, dark « GARDER » otherwise (plein = actif, Nathan, 27/12/2026).
     replace = ENGINE + "Pit.Brakes.Replace"
-    def art(kind=""):
-        red = FAM["danger"] if kind != "disabled" else GREY
-        return card(txt(72, 30, "FREINS", 15, "#FFFFFF" if kind != "disabled" else "#7C878C")
-                    + f'<g transform="translate(44 40)"><circle cx="28" cy="28" r="18" fill="none" stroke="{red}" stroke-width="6"/>'
-                    f'<circle cx="28" cy="28" r="6" fill="{red}"/><path d="M44 10A24 24 0 0 1 52 30" fill="none" stroke="{red}" stroke-width="5" stroke-linecap="round"/></g>',
-                    edge=red if kind != "disabled" else "#262F3B", edge_w=3)
-    return dynamic("freins", art(), r=S + "Freins changer ou garder", formula=f"if([{replace}] = 1, 'OUI', if([{replace}] = 0, 'NON', '—'))",
-                   size=15, sample="OUI", margin=12, ink="#FFFF1A1A", on_svg=art("disabled"), on_when=f"isnull([{replace}], -1) < 0")
+    def disc(c):
+        return (f'<g transform="translate(44 36)"><circle cx="28" cy="28" r="18" fill="none" stroke="{c}" stroke-width="6"/>'
+                f'<circle cx="28" cy="28" r="6" fill="{c}"/><path d="M44 10A24 24 0 0 1 52 30" fill="none" stroke="{c}" stroke-width="5" stroke-linecap="round"/></g>')
+    change = card(txt(72, 28, "FREINS", 15, "#FFFFFF") + disc("#FFFFFF") + txt(72, 126, "CHANGER", 17, "#FFFFFF"), fill=FAM["danger"], edge=FAM["danger"])
+    keep = card(txt(72, 28, "FREINS", 15, "#9DAEC2") + disc("#5F6A6E") + txt(72, 126, "GARDER", 17, "#9DAEC2"))
+    missing = card(txt(72, 28, "FREINS", 15, "#7C878C") + disc("#5F6A6E") + txt(72, 126, "—", 22, "#7C878C"), edge="#262F3B")
+    return dynamic("freins", missing, r=S + "Freins changer ou garder",
+                   variants=[(change, f"isnull([{replace}], -1) = 1"), (keep, f"isnull([{replace}], -1) = 0")])
 
 
 def value_key(key, label, fam, formula, sub, sample, r="", missing="", size=16, sub_color=None, low=""):
-    """Tab on top, live value in the middle, a small word under it."""
+    """Tab on top, live value in the middle, a small word under it. low: the whole key turns red and blinks."""
     color = FAM.get(fam, fam)
     def art(kind=""):
         if kind == "disabled":
             return card(tab(label, GREY) + (txt(72, 128, sub.upper(), fit(sub, 120, 13), GREY) if sub else ""), edge="#262F3B")
-        c = FAM["danger"] if kind == "low" else color
-        return card(tab(label, c) + (txt(72, 128, sub.upper(), fit(sub, 120, 13), sub_color or c) if sub else ""))
+        if kind == "low":
+            red = FAM["danger"]
+            return card(txt(72, 28, label.upper(), fit(label, 126, 15), "#FFFFFF")
+                        + (txt(72, 128, sub.upper(), fit(sub, 120, 13), "#FFFFFF") if sub else ""), fill=red, edge=red)
+        return card(tab(label, color) + (txt(72, 128, sub.upper(), fit(sub, 120, 13), sub_color or color) if sub else ""))
     variants = [(art("low"), low, True)] if low else []
     return dynamic(key, art(), r=r, formula=formula, size=size, sample=sample, margin=34 if sub else 22,
                    on_svg=art("disabled") if missing else None, on_when=missing, variants=variants)
@@ -642,8 +678,8 @@ def new_tyres_key():
 
 def ratio_value_key():
     ratio = ENGINE + "Pit.Ratio"
-    return value_key("ratio-valeur", "Ratio", "ratio", f"[{ENGINE}Deck.Ratio]", "Carburant", "0,87", missing=f"isnull([{ratio}],-1) < 0",
-                     sub_color="#FF4A4A")
+    # Big value alone (Nathan, 27/12/2026).
+    return value_key("ratio-valeur", "Ratio", "ratio", f"[{ENGINE}Deck.Ratio]", "", "0,87", missing=f"isnull([{ratio}],-1) < 0", size=22)
 
 
 def driver_key():
@@ -691,22 +727,23 @@ PAGES = {
         "1,0": tyre_key("FL", "AVG", S + "Pneu avant gauche gomme suivante en boucle"),
         "2,0": tyre_key("FR", "AVD", S + "Pneu avant droit gomme suivante en boucle"),
         "3,0": repairs_key("reparation"),
-        "4,0": coloured_key("conduits-av", "CONDUITS", FAM["stand"], S + "Écopes avant suivantes en boucle", ENGINE + "Deck.FBRAKEDUCT", "OUVERT", inner="AV"),
+        "4,0": ducts_key("AV", S + "Écopes avant suivantes en boucle", ENGINE + "Deck.FBRAKEDUCT"),
         "0,1": four_tyres_key(),
         "1,1": tyre_key("RL", "ARG", S + "Pneu arrière gauche gomme suivante en boucle"),
         "2,1": tyre_key("RR", "ARD", S + "Pneu arrière droit gomme suivante en boucle"),
         "3,1": minimum_key(),
-        "4,1": coloured_key("conduits-ar", "CONDUITS", FAM["stand"], S + "Écopes arrière suivantes en boucle", ENGINE + "Deck.RBRAKEDUCT", "OUVERT", inner="AR"),
+        "4,1": ducts_key("AR", S + "Écopes arrière suivantes en boucle", ENGINE + "Deck.RBRAKEDUCT"),
         "0,2": pit_time_key(), "1,2": energy_step(-1), "2,2": energy_value_key(), "3,2": energy_step(1),
         "4,2": next_page("Stand suite", "Aéro", "Ratio, freins"),
     },
     "Stand suite": {
         "0,0": back(), "1,0": pit_request_key(), "2,0": new_tyres_key(), "3,0": minimum_key(), "4,0": front_wing_key(),
         "0,1": brakes_key(), "1,1": energy_step(-1), "2,1": energy_value_key(), "3,1": energy_step(1),
-        "4,1": coloured_key("grille", "GRILLE", FAM["grille"], S + "Calandre suivante en boucle", ENGINE + "Deck.GRILLE", "1", icon_svg=GRILLE),
+        "4,1": value_key("grille", "Grille", "grille", f"isnull([{ENGINE}Deck.GRILLE], '—')", "", "1", r=S + "Calandre suivante en boucle",
+                         missing=f"isnull([{ENGINE}Deck.GRILLE], '—') = '—'", size=22),
         "0,2": pit_time_key(),
-        "1,2": step_button(S + "Ratio précédent", "ratio", "down", "-0.01"), "2,2": ratio_value_key(),
-        "3,2": step_button(S + "Ratio suivant", "ratio", "up", "+0.01"),
+        "1,2": step_button(S + "Ratio précédent", "ratio", "down", "−0,01"), "2,2": ratio_value_key(),
+        "3,2": step_button(S + "Ratio suivant", "ratio", "up", "+0,01"),
         "4,2": coloured_key("aileron-ar", "AILERON AR", FAM["wing"], S + "Aileron suivant en boucle", ENGINE + "Deck.RWING", "P1", icon_svg=WING_REAR),
     },
     "Énergie": {

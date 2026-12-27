@@ -553,6 +553,13 @@ namespace EnduranceManager.SimHub
             // Stream Deck « Pneus neufs » key (Nathan, 26/12/2026): the sets left as the black box shows them, red under 4.
             AttachNamedProperty("StreamDeck.PneusNeufs", () => { courseSeen.Seen(); return BlackBoxPages.LimitedNewSets(Course.View, latest is Sample s ? s.Session : 0) is int k ? k.ToString(System.Globalization.CultureInfo.InvariantCulture) : "∞"; });
             AttachNamedProperty("StreamDeck.PneusNeufsBas", () => { courseSeen.Seen(); return BlackBoxPages.LimitedNewSets(Course.View, latest is Sample s ? s.Session : 0) is int k && k < 4; });
+            // « GARDER M »: the compound on the car, shown on a wheel the menu keeps (Nathan, 27/12/2026).
+            string[] deckCorners = { "AVG", "AVD", "ARG", "ARD" };
+            for (int corner = 0; corner < 4; corner++)
+            {
+                int wheel = corner;
+                AttachNamedProperty("StreamDeck.Pneus." + deckCorners[wheel] + ".GommeMontee", () => BlackBoxPages.MountedLetter(latest, wheel));
+            }
             AttachNamedProperty("Voiture.TourOptimal", () => Computed.Optimal);
             AttachNamedProperty("Voiture.TourPrevu", () => Computed.Predicted);
             AttachNamedProperty("Voiture.ChocsRelais", () => Computed.Impacts);
