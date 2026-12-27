@@ -203,3 +203,6 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
   SWING » ouvre sa page. Replay rangé comme un lecteur sur la ligne du milieu.
 - Revue touche par touche, pages Poste et Rétros (27/12/2026) : touches du poste en actions (grande icône, nom vert).
   Le nom du rétro au centre de chaque croix. « AFFICHER RÉTRO » et « RÉGLER RÉTROS ».
+- Revue touche par touche, cohérence et navigation (27/12/2026) : Électronique ouvre Châssis et Moteur (Moteur à
+  2 appuis). Appel de phares en action (plus de carré blanc de dossier). Ratio turquoise : le rouge reste aux
+  alertes. Règles du profil écrites dans `streamdeck/README.md`.

@@ -27,7 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "Endurance Manager Racing.streamDeckProfile")
 
 FAM = {"car": "#A78BFA", "stand": "#FB7A1C", "tyre": "#F9CF1B", "post": "#34D399", "cam": "#5FBEFA", "w": "#E6EBF1", "auto": "#38BDF8",
-       "danger": "#FF1A1A", "energy": "#38BDF8", "ratio": "#FF1A1A", "wing": "#FDBA74", "grille": "#FACC15", "press": "#A3E635"}
+       "danger": "#FF1A1A", "energy": "#38BDF8", "ratio": "#2DD4BF", "wing": "#FDBA74", "grille": "#FACC15", "press": "#A3E635"}
 # The Endurance Manager logo supplied by Nathan on 26/11/2026, resized for the deck.
 with open(os.path.join(HERE, "em-logo.jpg"), "rb") as logo:
     EM_LOGO = base64.b64encode(logo.read()).decode("ascii")
@@ -476,11 +476,11 @@ def headlights_key():
 
 
 def flash_key():
-    # A key you tap, not a state: the black icon in a white square, yellow while flashing (Nathan, 27/12/2026).
+    # An action like the camera's (no white square: that is a folder), yellow while flashing (Nathan, 27/12/2026).
     def art(on):
-        sq = "#FACC15" if on else "#FFFFFF"
-        return card(f'<rect x="40" y="18" width="64" height="64" rx="14" fill="{sq}"/>' + glyph("flash", "#000000", 40, 30)
-                    + txt(72, 116, "APPEL", 16, "#FACC15"), fill="#000000", edge="#FACC15" if on else EDGE, edge_w=4 if on else 2)
+        if on:
+            return card(glyph("flash", "#0B0F14", 54, 22) + txt(72, 112, "APPEL", 15, "#0B0F14"), fill="#FACC15", edge="#FACC15")
+        return card(glyph("flash", "#FFFFFF", 54, 22) + txt(72, 112, "APPEL", 15, "#FACC15"))
     return dynamic("appel-phares", art(False), r=V + "Appel de phares", on_svg=art(True), on_when=f"[{ENGINE}Deck.Flash]")
 
 
@@ -807,6 +807,7 @@ PAGES = {
         "0,0": back(), "1,0": plus(V + "TC suivant", "car"), "2,0": plus(V + "Coupure TC suivant", "car"),
         "3,0": plus(V + "TC glisse suivant", "car"), "4,0": plus(V + "ABS suivant", "car"),
         "0,1": next_page("Voiture suite", "Châssis", "ARB, freins"),
+        "0,2": next_page("Antiroulis", "Moteur", "Carto, recharge"),
         "1,1": setting_key("TC", EM + "Voiture.Reglages.TC", "TC", "4"),
         "2,1": setting_key("TC cut", EM + "Voiture.Reglages.CoupureTC", "TCCut", "3"),
         "3,1": setting_key("TC slip", EM + "Voiture.Reglages.GlisseTC", "TCSlip", "2"),
@@ -817,7 +818,6 @@ PAGES = {
     "Voiture suite": {
         "0,0": back(), "1,0": plus(V + "Antiroulis avant suivant", "car"), "2,0": plus(V + "Antiroulis arrière suivant", "car"),
         "3,0": plus(V + "Répartition vers l'avant", "car"), "4,0": plus(V + "Migration vers l'avant", "car"),
-        "0,1": next_page("Antiroulis", "Moteur", "Carto, recharge"),
         "1,1": setting_key("ARB AV", EM + "Voiture.Reglages.AntiroulisAV", "ArbAV", "P5", "P"),
         "2,1": setting_key("ARB AR", EM + "Voiture.Reglages.AntiroulisAR", "ArbAR", "P4", "P"),
         "3,1": setting_key("Répartition", EM + "Voiture.Reglages.Repartition", "", "54,2"),
@@ -912,7 +912,7 @@ for page, prefix in [("Rétro gauche", "Rétro gauche"), ("Rétro droit", "Rétr
     }
 
 # The pages a folder opens: each page's parent is where its folder key is.
-CHILDREN = {"Accueil": ["Voiture", "Stand", "Énergie", "Caméra", "Poste"], "Voiture": ["Voiture suite"], "Voiture suite": ["Antiroulis"],
+CHILDREN = {"Accueil": ["Voiture", "Stand", "Énergie", "Caméra", "Poste"], "Voiture": ["Voiture suite", "Antiroulis"],
             "Stand": ["Stand suite"], "Caméra": ["Swingman", "Caméra libre", "Replay"], "Caméra libre": ["Objectif"],
             "Poste": ["Rétros"], "Rétros": ["Rétro gauche", "Rétro droit", "Rétro central", "Rétros tous", "Largeur", "Angle central"]}
 

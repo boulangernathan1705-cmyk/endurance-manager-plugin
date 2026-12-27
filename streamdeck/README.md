@@ -19,8 +19,14 @@ Stream Deck d'exemple : https://claude.ai/artifact/HVenvrqK7bwcjsoJ9sDDpv (avant
   ailerons et calandre sont des touches pleines. Pneus : touche sombre, lettre dans un rond et bord de la couleur de la
   gomme, comme dans le jeu (soft blanc, medium jaune, hard rouge, pluie bleu clair, garder gris).
 - Stream Deck met toujours la touche retour en haut à gauche d'une sous-page (vu sur le MK.2 de Nathan) : le profil l'y
-  place, et `build.py` refuse un retour ailleurs. - Règle « plein = actif » : un interrupteur devient plein de couleur quand il est actif. Les dossiers sont noirs à
-  carré blanc, comme les touches « < » et « > ».
+  place, et `build.py` refuse un retour ailleurs.
+- Règles du profil (revue touche par touche de Nathan, 27/12/2026) :
+  - Réglage au stand : touche sombre, onglet de couleur, valeur au milieu. Pleine quand c'est actif ou en alerte.
+  - Réglage en roulant : onglet violet, + en haut, valeur et « SUR n » (maximum de la voiture) au milieu, − en bas.
+  - Action : pas d'onglet, grande icône blanche, nom de la couleur de la famille dessous.
+  - Dossier : noir à carré blanc et nom de couleur, ou « > » avec le contenu de la page suivante.
+  - Couleurs : rouge = alerte ou gros travail au stand, violet = en roulant, orange = stand, bleu = énergie,
+    turquoise = ratio, vert = poste, bleu clair = caméra ; gommes aux couleurs du jeu.
 - Accueil : les 3 profils (pleins de la couleur de la météo, bord blanc = actif, bord or = conseillé), limiteur, demande d'arrêt, phares, essuie-glace, pénalités,
   réparations, appel de phares, et les dossiers Voiture, Stand, Énergie, Caméra, Poste.
 - Stand : Accueil, gomme de chaque pneu et des 4 pneus (lettre de la gomme dans le rond), réparations, écopes AV et AR,
