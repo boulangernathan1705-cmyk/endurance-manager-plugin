@@ -909,7 +909,7 @@ function pitReviewControls(x){
   }
   return result;
 }
-const pitInProduction=x=>!!(S.pitProduction&&x.publications?.[S.pitProduction.origin]);
+const pitInProduction=x=>!!x.publications?.[S.pitProduction?.origin||'https://endurance-manager.app'];
 function pitProductionCard(rows){
   const p=S.pitProduction;if(!p)return '';
   const host=esc(new URL(p.origin).host), waiting=rows.filter(x=>x.reviewed&&!x.validated&&!pitInProduction(x)), busy=UI.pitPublishAllBusy, track=S.game?.title==='En piste';

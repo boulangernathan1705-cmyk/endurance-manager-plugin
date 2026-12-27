@@ -370,7 +370,7 @@ try {
  await page.locator('[data-pit-review="open"]').click();
  await page.locator('[data-pit-review-check="0"]').check();await page.locator('[data-pit-review-check="1"]').check();
  await page.locator('[data-pit-review="approve"]').click();
- await page.waitForFunction(()=>document.querySelector('#main').textContent.includes('Publié sur https://endurance-manager.app'));
+ await page.waitForFunction(()=>document.querySelector('#main').textContent.includes('En production. Les pilotes le reçoivent'));
  check(actions.some(a=>a.do==='pitReviewApprove'&&a.origin==='https://endurance-manager.app'&&a.checks.every(Boolean)),'collecte : validation et publication explicites sur le site lié');
   await page.goto(at('diagnostic'));await page.waitForSelector('[data-go="benchmark"]');
   await page.click('[data-go="benchmark"]');await page.waitForSelector('[data-benchscenario]');
