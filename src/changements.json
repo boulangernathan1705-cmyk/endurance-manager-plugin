@@ -17,6 +17,11 @@
       "page": "bb"
     },
     {
+      "type": "mieux",
+      "text": "Écran rangé : Affichages sur une seule liste (mur, overlay, dashs, luminosité), un interrupteur par module, « Mon équipe ».",
+      "page": "displays"
+    },
+    {
       "type": "nouveau",
       "text": "Édition DEV, Collecte : « Tout envoyer en production » envoie en un clic les circuits validés qui manquent aux pilotes.",
       "page": "collecte"

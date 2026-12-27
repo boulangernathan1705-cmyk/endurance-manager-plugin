@@ -222,3 +222,20 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 
 - Nathan envoie lui-même, quand il veut, d'un bouton dans SimHub (Collecte, DEV) : tout ce qui est validé et manque
   aux pilotes part en production, même si le plugin est relié au site de test. Détail : [stands-carte-lmu.md](stands-carte-lmu.md).
+
+## Rangement de l'écran (27/12/2026)
+
+Nathan trouvait l'écran compliqué (trop d'onglets, réglages mal rangés, Luminosité en page par-dessus tout). Choix du
+27/12 (D1 à D8 oui, D9 à D11 non) :
+- **Affichages = une seule liste** (Mes affichages) : fenêtres Windows, puis Mur des stands pilote (tablette, QR, clé),
+  Overlay relais (tours par relais), Dashs Dash Studio (aperçus, installer, ouvrir), Luminosité (enregistrée tout de suite).
+  Les onglets Dashs & overlays, Mur pilote et Mur équipage disparaissent ; leurs anciennes adresses ouvrent la bonne ligne.
+- **Un seul interrupteur par module**, sur sa ligne ou sa page. Onglet Paramètres › Modules retiré ; le guide garde la
+  liste complète. Un module coupé reste dans la liste, grisé, avec son interrupteur (note de Nathan).
+- **Mon équipe** (ex Partager) : connexion, Télémétrie Mémo, Partage en direct avec « Ouvrir le mur équipage ».
+- **Commandes** : état, étape, Mes commandes (catalogue), puis un seul repli « Dépannage et outils ». Onglet « Plugin »
+  du catalogue : tous les boutons EM à relier (mur, profils, Black Box) et les actions SimHub, à cet endroit seulement.
+- Textes en français simple : plus de « (s) », ni natif, secondaire ou liaison à l'écran.
+- Rotaries : la page renvoie à Mes affichages, la ligne rotary renvoie à « Nommer les positions ».
+- Même en-tête partout (nom de la rubrique, puis titre) ; Paramètres prend l'icône engrenage.
+- Refusés : recherche d'un réglage, écran « En piste » qui cache les réglages, menu par moment (Préparer/Rouler/…).
