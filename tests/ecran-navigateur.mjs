@@ -362,12 +362,14 @@ try {
   await page.goto(at('diagnostic'));await page.waitForSelector('#main .page');
   check(await page.locator('[data-go="benchmark"], [data-developer], [data-go="collecte"]').count()===0,'PUBLIC : aucun outil de développement');
   // DEV guided flow is available without the developer switch.
-  current=state({developerBuild:true,perf:null,pitEnabled:true,pitProgress:{target:10,layouts:[{track:'Le Mans',length:13626,entries:3,exits:10,exitMeasured:true,rawEntries:3,rawExits:10}]},pitReferences:[]});
-   await page.goto(at('collecte'));await page.waitForSelector('progress');
-   check(await page.locator('progress[aria-label="Entrées"]').getAttribute('value')==='3' && await page.locator('progress[aria-label="Sorties"]').getAttribute('value')==='10','collecte : deux compteurs indépendants');
+  current=state({developerBuild:true,perf:null,pitEnabled:true,pitTodo:1,pitProgress:{target:10,layouts:[{track:'Le Mans',length:13626,entries:3,exits:10,exitMeasured:true,rawEntries:3,rawExits:10}]},pitReferences:[]});
+   await page.goto(at('collecte'));await page.waitForFunction(()=>document.querySelector('#main')?.textContent.includes('Mes circuits'));
+   check(await page.locator('#main').textContent().then(x=>x.includes('encore 7 passages')&&!x.includes('PROCHAINE ÉTAPE')),'collecte : passages restants, rien à faire');
    check(queries.some(q=>q.includes('pit=1')),'collecte : état dédié demandé');
  current.pitProgress.layouts=[{track:'Spa',length:6982,fingerprint:'v2:'+'a'.repeat(64),at:'2026-12-11T11:00:00.123Z',entries:10,exits:10,entryMeasured:true,exitMeasured:true,rawEntries:10,rawExits:10,ready:true,entryAdjustment:0,exitAdjustment:0}];
- await page.goto(at('collecte'));await page.waitForSelector('[data-pit-review="adjust"]');
+ await page.goto(at('collecte'));await page.waitForFunction(()=>document.querySelector('#main')?.textContent.includes('Contrôler Spa'));
+ check(await page.locator('#nav [data-go="collecte"] .nv-count').textContent()==='1','collecte : chiffre des choses à faire sur l’onglet');
+ await page.locator('[data-pit-open]').first().click();await page.waitForSelector('[data-pit-review="adjust"]');
  const minus=page.locator('[data-pit-review="adjust"][data-direction="entry"][data-delta="-1"]');
  const plusExit=page.locator('[data-pit-review="adjust"][data-direction="exit"][data-delta="1"]');
  await minus.click();await page.waitForFunction(()=>document.querySelector('[data-pit-review="adjust"][data-direction="entry"][data-delta="-1"]')?.nextElementSibling?.textContent==='-1 m');

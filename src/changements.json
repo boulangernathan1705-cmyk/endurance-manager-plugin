@@ -1,34 +1,14 @@
 {
-  "version": "0.5.2",
+  "version": "0.5.4",
   "changes": [
     {
-      "type": "nouveau",
-      "text": "Profil Stream Deck refait pour le stand : il s'ouvre sur Stand, une colonne par sujet, pneus aux couleurs du jeu.",
-      "page": "bb"
-    },
-    {
-      "type": "nouveau",
-      "text": "Énergie ±1 % (±10 % par appui long) avec les tours donnés, « Pour finir » met au menu l'énergie qu'il faut, pneus neufs restants.",
-      "page": "bb"
-    },
-    {
       "type": "mieux",
-      "text": "TC, ABS, batterie et antiroulis quittent le Stream Deck : ils se règlent aux molettes du volant.",
-      "page": "bb"
-    },
-    {
-      "type": "mieux",
-      "text": "Écran rangé : Affichages sur une seule liste (mur, overlay, dashs, luminosité), un interrupteur par module, « Mon équipe ».",
-      "page": "displays"
-    },
-    {
-      "type": "nouveau",
-      "text": "Édition DEV, Collecte : « Tout envoyer en production » envoie en un clic les circuits validés qui manquent aux pilotes.",
+      "text": "Édition DEV, Collecte redessinée : la prochaine étape en haut, chaque circuit sur Collecte, Contrôle, Envoi, Pilotes, et un chiffre sur l'onglet quand il y a quelque chose à faire.",
       "page": "collecte"
     },
     {
       "type": "corrige",
-      "text": "Collecte dit « Test seulement » pour un circuit publié sur le site de test : les pilotes ne l'ont pas encore.",
+      "text": "Édition DEV : coller le code de production dit ce qui ne va pas (code du site de test, presse-papiers vide), et un envoi part par 6 circuits au plus.",
       "page": "collecte"
     }
   ]
