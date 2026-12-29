@@ -70,6 +70,11 @@
       "type": "mieux",
       "text": "Plus de page Accueil : le plugin s'ouvre sur Mes affichages, avec ce qu'il te reste à faire en haut.",
       "page": "displays"
+    },
+    {
+      "type": "mieux",
+      "text": "Commandes : une seule page, une ligne par réglage avec − et +, et tes profils côte à côte dans un tableau.",
+      "page": "commands"
     }
   ]
 }

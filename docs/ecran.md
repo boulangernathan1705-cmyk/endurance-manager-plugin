@@ -68,6 +68,7 @@ Lecture immédiate à la navigation, une seule requête locale en vol, précharg
 ## Refonte de simplicité 0.4.0 (29/11/2026)
 
 > Depuis le 30/12/2026, l'Accueil n'existe plus : le plugin s'ouvre sur Mes affichages, avec « À faire » en haut (`todoBox()`).
+> Commandes est une seule page (`commandsPage()`), une ligne par sous-page.
 
 - Navigation principale réduite à cinq destinations : Accueil, Affichages, Commandes, Mon équipe, Paramètres. Les anciennes pages, identifiants et liens restent accessibles comme sous-pages. Pas de changement des actions serveur, moteurs de commandes, télémétrie ou formats site.
 - Accueil : état du cockpit, lancement/fermeture des fenêtres natives, état du jeu et du compte, suivi de configuration uniquement s'il reste des étapes. Ne pas prétendre que Dash Studio est piloté par le gestionnaire natif.

@@ -246,6 +246,19 @@ Nathan trouvait bizarres « Mur pilote · fenêtre » et « Mur des stands pilot
   « Pour tous les affichages ». Le cadre « Dash EM · direct (DEV) » devient une ligne (Personnaliser dans son panneau).
 - « Overlay relais » s'appelle **Tours par relais** ; « Dashs Dash Studio » devient « Dashs du plugin ».
 
+## Commandes en une seule page (30/12/2026)
+
+Choix de Nathan (page « Simplifier Commandes », D1 à D4 oui, D5 non) :
+- **Une page, quatre lignes** comme Mes affichages : Volant & Black Box, Rotaries, Stream Deck, Profils voiture. Plus
+  d'onglets ; les anciennes adresses (#bb, #rotary, #deck, #profils) ouvrent leur ligne, #commands les montre fermées.
+- L'état est sur la ligne : « Prêt », ou le problème (Control Mapper, manette, LMU, à relier). Quand tout va bien, une
+  phrase remplace les trois cadres LMU, Control Mapper et sortie.
+- **Un réglage par ligne**, − et + ensemble (`bbSide`). La ligne ouverte garde la case et « Tester ». Filtres : Avec
+  bouton, Sans bouton, Toutes ; « Pas reliées à LMU » seulement s'il y en a.
+- **Profils en tableau**, en couleur ce qui diffère du premier profil ; l'exemple de popup disparaît.
+- Stream Deck en trois étapes : exporter, accepter, essayer (fil Stream Deck).
+- Refusé : montrer la position du rotary à côté du bouton.
+
 ## Plus d'Accueil (30/12/2026)
 
 Nathan : « ça fait doublon avec Mes affichages sinon on supprime l'accueil ». Choix du 30/12 : l'Accueil est supprimé.

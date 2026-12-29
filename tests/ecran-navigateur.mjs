@@ -185,32 +185,32 @@ try {
   // Commands: filters « À configurer » (TC+) and « Sans bouton associé » (TC+, ABS+).
   await page.goto(at('bb'));
   await page.waitForSelector('[data-bbfilter="todo"]');
+  check(await page.locator('h1').textContent()==='Commandes'&&await page.locator('.section-tabs').count()===0&&await page.locator('[data-cmdrow]').count()===4&&await page.locator('[data-row="bb"] .display-editor').count()===1,'commandes : une page, quatre lignes, l’ancienne adresse ouvre la sienne');
   await page.click('[data-bbfilter="todo"]');
   let list = await page.textContent('#bblist');
-  check(/TC \+/.test(list) && !/ABS \+/.test(list) && !/Carburant/.test(list), 'Commandes : filtre « À configurer »');
+  check(/TC/.test(list) && !/ABS/.test(list) && !/Carburant/.test(list), 'Commandes : filtre « À configurer »');
   await page.click('[data-bbfilter="nobutton"]');
   list = await page.textContent('#bblist');
-  check(/TC \+/.test(list) && /ABS \+/.test(list) && !/Carburant/.test(list), 'Commandes : filtre « Sans bouton associé »');
+  check(/TC/.test(list) && /ABS/.test(list) && !/Carburant/.test(list), 'Commandes : filtre « Sans bouton associé »');
 
   // A checkbox changes only the selection, never removes the command from the catalogue.
-  await page.click('[data-bbfilter="selected"]');
+  await page.click('[data-bbrow$="|TC"]');
   await page.locator('[data-bbcheck="car.tc"]').uncheck();
   await page.waitForFunction(()=>document.querySelector('[data-bbcheck="car.tc"]')?.checked===false);
   check(await page.locator('[data-bbcheck="car.tc"]').count()===1,'commande décochée : reste visible même depuis un filtre');
-  await page.click('[data-bbfilter="unselected"]');
-  check(await page.locator('[data-bbcheck="car.tc"]').count()===1,'commande décochée : retrouvée dans Non sélectionnées');
+  check(await page.locator('.set-row.off[data-bbrow$="|TC"]').count()===1,'commande décochée : grisée dans Toutes');
   await page.locator('[data-bbcheck="car.tc"]').check();
   await page.waitForFunction(()=>document.querySelector('[data-bbcheck="car.tc"]')?.checked===true);
   check(await page.locator('[data-bbcheck="car.tc"]').count()===1,'commande recochée : reste visible');
   await page.click('[data-bbfilter="all"]'); await page.fill('#bbq','Caméra suivante');
+  await page.waitForSelector('[data-bbrow$="|Caméra"]');await page.click('[data-bbrow$="|Caméra"]');
   check(await page.locator('[data-bbcheck="cam.next"]').count()===1,'recherche : retrouve une commande non sélectionnée dans une autre famille');
   await page.fill('#bbq','');
   const online=current; current=state(); current.bb.page={...current.bb.page,lmu:{...current.bb.page.lmu,connected:false,controls:false,menu:false},prepare:{busy:false,summary:'Préparation arrêtée : An error occurred while sending the request.',log:[]},rows:rows.map(r=>({...r,buttons:r.id==='car.tc'?['B33']:r.buttons}))};
   await page.goto(at('bb')); await page.waitForSelector('[data-bbmore]'); await page.locator('[data-bbmore] summary').click();
-  check(await page.locator('[data-bb="bbPrepare"]').isDisabled() && /0/.test(await page.locator('[data-bbfilter="todo"]').textContent()) && /LMU non vérifiable/.test(await page.locator('#main').textContent()) && !/An error occurred/.test(await page.locator('#main').textContent()),'LMU fermé : aucune fausse préparation, aucun ancien message anglais');
-  await page.click('[data-bbtab="Voiture"]');
+  check(await page.locator('[data-bb="bbPrepare"]').isDisabled() && await page.locator('[data-bbfilter="todo"]').count()===0 && /LMU fermé/.test(await page.locator('.cmd-state').textContent()) && !/An error occurred/.test(await page.locator('#main').textContent()),'LMU fermé : aucune fausse préparation, aucun ancien message anglais');
   check(/B33/.test(await page.locator('#bblist').textContent()),'LMU fermé : association existante conservée');
-  await page.click('[data-bbfilter="todo"]');check(/Rien dans ce filtre/.test(await page.locator('#bblist').textContent()),'LMU fermé : filtre exclut les inconnues');
+  await page.click('[data-bbrow$="|TC"]');check(/LMU non vérifiable/.test(await page.locator('#bblist').textContent()),'LMU fermé : la ligne dit que la liaison n’est pas vérifiable');
   current=online; await page.goto(at('bb')); await page.waitForSelector('[data-bbmore]'); await page.locator('[data-bbmore] summary').click();
   check(await page.locator('[data-bb="bbPrepare"]').isDisabled(),'pas de préparation par défaut des fonctions sans bouton');
   await page.click('[data-bbscope="selected"]');check(await page.locator('[data-bb="bbPrepare"]').isEnabled(),'LMU lisible : préparation du catalogue explicitement choisie');
@@ -248,11 +248,11 @@ try {
   ];
   current.bb.page.comboStatus='Rétro gauche haut : impulsion envoyée ; effet à vérifier dans LMU.';
   await page.goto(at('bb'));await page.waitForSelector('[data-combo-status]');
-  check((await page.locator('#bblist').textContent()).includes('Rétroviseur gauche')&&(await page.locator('#bblist').textContent()).includes('Rétroviseur droit')&&(await page.locator('#bblist').textContent()).includes('Liaison siège à préparer'),'rétros : regroupement et liaison manquante');
+  check((await page.locator('#bblist').textContent()).includes('Rétroviseur gauche')&&(await page.locator('#bblist').textContent()).includes('Rétroviseur droit')&&await page.locator('#bblist .pill.warn').count()===2,'rétros : regroupement et liaison manquante');
   check((await page.locator('[data-bb="bbPrepare"]').textContent()).includes('Relier 1 commande')&&await page.locator('[data-bb="bbPrepare"]').isEnabled(),'rétros : dépendance de siège partagée comptée une fois');
   check((await page.locator('[data-combo-status]').textContent()).includes('effet à vérifier'),'rétros : résultat final sans confirmation inventée');
-  await page.click('[data-bbtab="Plugin"]');
-  check((await page.locator('#bblist').textContent()).includes('EM - Mur pilote - Ouvrir/Fermer')&&(await page.locator('#bblist').textContent()).includes('EM - Profil 1'),'commandes : les boutons du plugin listés à un seul endroit');
+  await page.click('[data-bbplug] summary');
+  check((await page.locator('[data-bbplug]').textContent()).includes('EM - Mur pilote - Ouvrir/Fermer')&&(await page.locator('[data-bbplug]').textContent()).includes('EM - Profil 1'),'commandes : les boutons du plugin listés à un seul endroit');
   await page.click('[data-bbmore] summary');
   check(await page.locator('[data-bbmore] [data-bb="bbPrepare"]').count()===1&&await page.locator('#main details[data-resetopen]').count()===0,'commandes : un seul repli « Dépannage et outils »');
   if(photos){mkdirSync(photos,{recursive:true});await page.screenshot({path:photos+'/commandes-plugin-depannage.png',fullPage:true});}
@@ -267,7 +267,31 @@ try {
   await page.goto(at('maj'));await page.waitForSelector('#main .page');
   check(await page.locator('[data-module]').count()===0&&await page.locator('.section-tabs [data-go="settings"]').count()===0,'paramètres : plus d’onglet Modules');
   await page.goto(at('deck'));await page.waitForSelector('[data-bb="bbDeck"]');
-  check(await page.locator('[data-module]').count()===0&&await page.locator('h1').textContent()==='Installer le Stream Deck','stream deck : installation et états sans interrupteurs');
+  check(await page.locator('[data-row="deck"] .display-editor [data-module]').count()===0&&await page.locator('[data-row="deck"] h1').count()===0,'stream deck : sa ligne ouverte, sans interrupteur ni deuxième titre');
+  await page.click('[data-cmdrow="deck"]');
+  check(await page.locator('.display-editor').count()===0&&await page.locator('[data-row="deck"] .pill.warn').textContent()==='À importer','commandes : une ligne se referme, son état reste visible');
+  // Profiles: one table, renamed and applied from it, the next stop's lines on demand.
+  current.profiles.slots[0].pit=[{key:'TIRES',k:'Pneus',v:'Medium',on:true},{key:'WING',k:'Aileron',v:'P10',on:false}];
+  current.profiles.slots[1].drive=[{k:'TC',v:'7'},{k:'ABS',v:'4'}];
+  await page.click('[data-cmdrow="profils"]');await page.waitForSelector('.prof-table .diff');
+  check(await page.locator('.prof-table .diff').allTextContents().then(v=>v.join())==='7'&&await page.locator('[data-rename]').count()===3&&await page.locator('[data-apply="2"]').isDisabled(),'profils : tableau, seule la valeur différente est colorée, un profil vide ne s’applique pas');
+  await page.click('[data-profpit="0"]');
+  check(await page.locator('.prof-pit [data-pit="0"]').count()===2,'profils : lignes du prochain arrêt sur demande');
+  // Narrow window: nothing sticks out of an open row.
+  await page.setViewportSize({width:390,height:844});
+  for(const id of ['profils','rotary','deck','bb']){await page.goto(at(id));await page.waitForSelector('.cmd-in');await page.waitForTimeout(150);
+    const out=await page.evaluate(()=>{const m=document.querySelector('.cmd-in'),x=m.getBoundingClientRect().right;return [...m.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>x+1).length;});
+    check(out===0,'commandes : '+id+' tient à 390 px');}
+  await page.setViewportSize({width:1280,height:820});
+  // Two sides of one setting on one line; the module off leaves its switch.
+  current.bb.page.rows=[{id:'k1',family:'Voiture',group:'Électronique',label:'TC précédent',kind:1,ready:true,on:true,buttons:['GT Neo bouton 34'],role:'a'},{id:'k2',family:'Voiture',group:'Électronique',label:'TC suivant',kind:1,ready:true,on:true,buttons:['GT Neo bouton 33'],role:'b'}];
+  await page.goto(at('bb'));await page.waitForSelector('[data-bbrow]');
+  check(await page.locator('[data-bbrow]').count()===1&&/TC\s*− bouton 34\s*\+ bouton 33/.test(await page.locator('[data-bbrow]').innerText()),'commandes : − et + sur la même ligne');
+  await page.click('[data-bbrow]');check(await page.locator('[data-bbtest]').count()===2,'commandes : la ligne ouverte garde les deux « Tester »');
+  current.bb.page.mapper={ready:false,roles:0,status:'Coupé'};
+  await page.goto(at('commands'));await page.waitForSelector('[data-row="bb"] .pill.warn');
+  check(await page.locator('[data-row="bb"] .pill.warn').textContent()==='Control Mapper à relier'&&await page.locator('.display-editor').count()===0,'commandes : un problème se voit sans rien ouvrir');
+  current=state();
   await page.goto(at('team'));await page.waitForSelector('[data-module="equipe"]');
   check(await page.locator('h1').textContent()==='Mon équipe'&&await page.locator('[data-site="/mur.html"]').count()===1,'mon équipe : partages et mur équipage au même endroit');
   await page.goto(at('teamwall'));await page.waitForSelector('[data-module="equipe"]');

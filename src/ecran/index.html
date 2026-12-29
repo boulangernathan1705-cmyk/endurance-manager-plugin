@@ -98,10 +98,8 @@ h1{font-size:30px;line-height:1.15;margin-top:4px;color:var(--cream)}
 .met{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .met div{background:var(--panel2);border:1px solid rgba(255,255,255,.04);border-radius:7px;padding:6px 9px;min-width:0}
 .met small{display:block;font-size:12px;color:var(--muted)}.met b{font-size:15px;font-variant-numeric:tabular-nums}
-.prof.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
 select[data-ptrack]{background:rgba(15,22,24,.96);color:var(--text);border:1px solid rgba(66,103,108,.72);border-radius:6px;padding:5px 8px;font:inherit;font-size:14px;max-width:100%}
-.prof input[data-rename]{width:100%;background:transparent;border:1px solid transparent;border-radius:6px;padding:2px 6px;margin-left:-6px;font-weight:700;font-size:18px;color:var(--text)}
-.prof input[data-rename]:hover,.prof input[data-rename]:focus{border-color:rgba(66,103,108,.72);background:rgba(15,22,24,.96)}
+
 details summary{cursor:pointer;font-size:13px;color:var(--muted);margin-top:10px}
 details label{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;padding:4px 0;overflow-wrap:anywhere}
 details input[type="checkbox"]{flex:0 0 auto;width:14px;height:14px;margin:3px 0 0;accent-color:var(--accent)}
@@ -110,8 +108,6 @@ details label span{min-width:0}
 .field:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 2px rgba(89,211,216,.09)}
 .addr{display:flex;align-items:center;gap:10px;background:rgba(15,22,24,.96);border:1px solid rgba(66,103,108,.72);border-radius:7px;padding:6px 6px 6px 12px}
 .addr b{flex:1;color:var(--accent);font-size:16px;word-break:break-all}
-.pop{width:320px;max-width:100%;background:#0c1113;border:2px solid var(--accent);border-radius:12px;padding:14px 16px;box-shadow:0 0 22px rgba(0,0,0,.7);flex:none}
-.pop .l{display:grid;grid-template-columns:1fr auto auto;font-size:15px}.pop .l i{font-style:normal;color:#5f6a6e;padding-right:6px}.pop .l b{color:var(--accent);text-align:right}
 .note{color:var(--warn);font-size:13.5px}
 .stepper{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .stepper .n{font-size:34px;font-weight:700;min-width:56px;text-align:center;font-variant-numeric:tabular-nums}
@@ -201,6 +197,11 @@ main{padding:16px 20px 24px}.card{padding:11px 13px}.row{padding:7px 0;gap:10px}
 .head{gap:10px}.lead{margin-top:3px}.head .eb:empty{display:none}h1{font-size:25px}.card h2{font-size:17px}
 details.card>summary{margin-top:0}.tile{padding:9px 11px;gap:3px}.section-tabs{margin-bottom:10px}
 .todo-box{border-color:var(--warn);margin-bottom:12px;padding:10px 14px}.todo-top{display:flex;align-items:center;justify-content:space-between;gap:10px}.todo-top b{color:var(--warn);font-size:13px}
+.slim{display:none}.cmd-in{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}.cmd-in .page,.cmd-in .stack,.cmd-in fieldset{grid-template-columns:minmax(0,1fr)}.cmd-in .page{gap:10px}.cmd-in>.page>.card{background:var(--panel)}.cmd-state,.prof-car{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.cmd-state .t{flex:1;min-width:0}.cmd-state .dot{flex:none}.prof-car>span:first-child{flex:1;min-width:180px}.cmd-fold{border-top:1px solid var(--line2);padding-top:9px}
+.set-h{margin:12px 0 2px;font-size:12px;color:var(--muted);font-weight:600}.set+.set{border-top:1px solid var(--line2)}.set-row{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;color:inherit;font:inherit;text-align:left;padding:8px 0;cursor:pointer}.set-row.off .set-n{color:var(--muted)}.set-n{flex:1;min-width:0;overflow-wrap:anywhere}.set-b{font-size:12px;border:1px solid var(--line);border-radius:3px;padding:3px 7px;min-width:88px}.set-b i{color:var(--accent);font-style:normal;font-weight:700}.set-b.none{color:var(--muted);border-style:dashed}.set-open{padding:0 0 8px}
+.prof-table{border-collapse:collapse;width:100%;table-layout:fixed}.prof-table td,.prof-table th{padding:7px 5px;text-align:center;border-top:1px solid var(--line2)}.prof-table tbody th{text-align:left;font-weight:400;color:var(--muted);overflow-wrap:anywhere}.prof-table thead th:first-child{width:27%}.prof-table thead th{border:0;vertical-align:top}.prof-table thead small{display:block;color:var(--ok);font-weight:600}.prof-table input{width:100%;background:transparent;border:1px solid transparent;border-radius:3px;padding:3px 2px;font:inherit;font-weight:700;font-size:15px;color:var(--text);text-align:center}.prof-table input:hover,.prof-table input:focus{border-color:var(--line);background:var(--bg)}.prof-table .diff{color:var(--accent)}.prof-table .now{background:var(--panel)}.prof-do .btn{width:100%;margin:2px 0;padding-left:2px;padding-right:2px}
+.prof-pit{border:1px solid var(--line);border-radius:4px;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 14px}.prof-pit>b{grid-column:1/-1}.prof-pit label{display:flex;gap:8px;align-items:center}
+@media(max-width:600px){.wide{display:none}.slim{display:inline}.set-b{min-width:0;padding:3px 7px}.cmd-state .t{flex-basis:calc(100% - 20px)}.prof-car select{width:100%}.cmd-in .rot-list .display-row{flex-wrap:wrap}.cmd-in .rot-list .rot-name{flex:1 0 100%}.cmd-in .cmd{flex-wrap:wrap}.cmd-in .pill,.cmd-in .btn{white-space:normal;overflow-wrap:anywhere}.prof-table{font-size:13px}.prof-table td,.prof-table th{padding:7px 2px}.set-open .cmd{flex-wrap:wrap}.set-open .cmd label{flex-basis:100%}.set-open .pills{flex:1;justify-content:flex-start}}
 .display-page{max-width:1180px}.display-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .display-open{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:inherit;cursor:pointer;font:inherit}.display-open[disabled]{cursor:default}.display-chev{color:var(--muted);width:14px;text-align:center;flex:none}.display-actions{align-items:center}
 .display-h{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px;font-weight:600;display:flex;justify-content:space-between;align-items:center}.display-link{background:none;border:0;color:var(--accent);font:inherit;font-size:12px;letter-spacing:0;text-transform:none;cursor:pointer;padding:0}.display-block{border:1px solid var(--line);border-radius:4px;padding:10px;display:grid;gap:8px;margin-bottom:8px}
@@ -274,13 +275,15 @@ const MOD = {
 const SOLO = ['relais', 'profils', 'bb', 'mur'], TEAM = ['memo', 'equipe', 'dev'];
 const NAV = [
   {key:'displays',label:'Affichages',pages:[['displays','Mes affichages']]},
-  {key:'bb',label:'Commandes',pages:[['bb','Volant & Black Box'],['profils','Profils voiture'],['deck','Installer le Stream Deck'],['rotary','Rotaries']]},
+  {key:'bb',label:'Commandes',pages:[['commands','Commandes'],['bb','Volant & Black Box'],['rotary','Rotaries'],['deck','Stream Deck'],['profils','Profils voiture']]},
   {key:'site',label:'Mon équipe',pages:[['team','Mon équipe']]},
   {key:'collecte',label:'Collecte',devOnly:true,pages:[['collecte','Collecte']]},
   {key:'maj',label:'Paramètres',pages:[['maj','Mises à jour'],['diagnostic','Assistance'],['benchmark','Tests de performance']]}
 ];
 // Old addresses (#home, #mur, #teamwall, #settings) still open the right place: a page, or a row of Mes affichages.
-const canonicalPage = page => ({home:'displays',commands:'bb',site:'team',memo:'team',equipe:'team',teamwall:'team',relais:'displays',mur:'displays',settings:'maj',support:'diagnostic',guide:'diagnostic',dev:'diagnostic',souci:'diagnostic'})[page] || page;
+const canonicalPage = page => ({home:'displays',site:'team',memo:'team',equipe:'team',teamwall:'team',relais:'displays',mur:'displays',settings:'maj',support:'diagnostic',guide:'diagnostic',dev:'diagnostic',souci:'diagnostic'})[page] || page;
+// Commandes is one page: these addresses open one of its rows, « commands » shows them all closed.
+const COMMAND_ROWS = ['bb', 'rotary', 'deck', 'profils'];
 const ROW_OF = { relais: 'dashs', mur: 'mur' };
 const sectionOf = page => NAV.find(n=>n.pages.some(([key])=>key===page)) || NAV[0];
 
@@ -302,18 +305,18 @@ async function fetchJson(url, options, ms) {
     return await r.json();
   } finally { if (abort) clearTimeout(timer); }
 }
-const wantsCommands = () => !WIN && ['bb','deck','diagnostic'].includes(UI.page);
+const wantsCommands = () => !WIN && ['commands','bb','deck','diagnostic'].includes(UI.page);
 function requestRefresh() {
   clearTimeout(pollTimer);
   if (pollBusy) { pollAgain = true; return; }
   if (!document.hidden) return poll(); else pollTimer = setTimeout(poll, 1500);
 }
 function openRow(page) { if (ROW_OF[page]) UI.rowOpen = ROW_OF[page]; return canonicalPage(page); }
-function navigate(page) {
+function navigate(page, stay) {
   page=openRow(page);
   if(UI.page==='rotary' && page!=='rotary' && (UI.rotLearn||UI.rotGroup||UI.rotStarting))cancelRotaryCapture();
   const wasCommands = wantsCommands();
-  UI.page = page; save('page', page); $('main').scrollTop = 0;
+  UI.page = page; save('page', page); if (!stay) $('main').scrollTop = 0;
   if (!wasCommands && wantsCommands()) UI.bbStale = !!bbCache;
   last = ''; render(); return requestRefresh();
 }
@@ -421,6 +424,7 @@ function qrSvg(text, px) {
 // Menu « Mes boutons » (page Black box sur boutons) : Repartir de zéro, Retirer les touches ajoutées. Relier ses boutons, son rotary et son Fn
 // reste au pilote, dans le Control Mapper.
 // No mutation when choosing a method: only the explicit preparation/reset buttons can write LMU.
+const commandConfirmed=()=>!!S.setup?.bb&&!UI.commandChange&&!UI.commandReview&&(S.commandMethod||'existing')!=='reset'&&!S.bb.buttons?.busy;
 function commandStart(g,rows,count,verifiable){
   const method=S.commandMethod||(S.setup?.bb?'existing':null),b=S.bb.buttons||{};
   if(UI.commandLater&&!UI.commandChange)return '<section class="card"><button class="btn s" data-command-reopen>Configurer mes commandes</button></section>';
@@ -433,12 +437,12 @@ function commandStart(g,rows,count,verifiable){
       <p class="mut small">Aucune modification tant que tu ne lances pas la préparation ou ne confirmes pas la remise à zéro.</p>
       <div class="btns"><button class="btn p" data-command-continue ${UI.commandSaving?'disabled':''}>Continuer</button><button class="btn" data-command-existing ${UI.commandSaving?'disabled':''}>Mes commandes sont déjà configurées</button><button class="btn ghost" data-command-later>Plus tard</button></div></section>`;
   }
-  if(S.setup?.bb&&!UI.commandChange&&!UI.commandReview&&method!=='reset'&&!b.busy)return '<section class="card"><div class="row"><div class="t"><b>Configuration confirmée</b><div class="mut small">Tes boutons ont été essayés dans LMU.</div></div><button class="btn s" data-command-reopen>Revoir la configuration</button></div></section>';
+  if(commandConfirmed())return '';
   const safe=verifiable&&!prBusy(g)&&!b.busy&&S.game.title==='Ouvert'&&!UI.commandSaving;
   const reset=method==='reset',existing=method==='existing';
   const blocked=rows.filter(r=>r.on&&(r.routeConflict||r.secondaryOccupied)).length;
   return `<section class="card stack" data-command-progress><div class="row"><div class="t"><div class="cap">Configuration des commandes</div><h2>${reset?'Repartir de zéro':existing?'Vérifier mes commandes':'Conserver mes réglages'}</h2></div><button class="btn s" data-command-reopen ${b.busy||prBusy(g)?'disabled':''}>Changer de méthode</button></div>
-    ${!existing?`<p><b>1. Choisis tes fonctions</b> · ${rows.filter(r=>r.on).length} sélectionnées.</p><div class="btns"><button class="btn s" data-command-catalogue>Voir le catalogue sélectionné</button></div>
+    ${!existing?`<p><b>1. Choisis tes fonctions</b> · ${rows.filter(r=>r.on).length} sélectionnées.</p><div class="btns"><button class="btn s" data-command-catalogue>Voir les commandes</button></div>
       <p><b>2. Vérifie LMU et Control Mapper</b> · ${safe?'Prêts pour la préparation':verifiable?'Attends la fin de l’opération ou ouvre LMU au menu.':'Lance LMU et active Bridge ou vJoy dans Control Mapper.'}</p>
       <p><b>3. Sauvegarde et préparation</b> · ${verifiable?(count?count+(count>1?' commandes à relier':' commande à relier')+' à LMU.':'Tout est relié à LMU.'):'LMU fermé : rien à vérifier.'} ${blocked?blocked+(blocked>1?' commandes à vérifier':' commande à vérifier')+' à la main.':''}</p>
       ${reset?`<p class="note">Remise à zéro : efface les autres touches manette LMU et leurs associations Control Mapper. Ferme toute séance, reste au menu principal. Tu devras réassocier les boutons.</p>
@@ -475,7 +479,7 @@ async function poll() {
   const prefetch = !WIN && !bbPrefetched && !!S?.bb?.running;
   const askBB = wantsCommands() || prefetch;
   const askDash = !WIN && requestedPage === 'displays' && (UI.rowOpen === 'dashs' || !dashCache);
-  const query = [!WIN ? 'lite=1' : '', !WIN && (requestedPage==='profils'||UI.guide||(requestedPage==='displays'&&S?.modules?.profils&&!S?.guideFinished)) ? 'profiles=1' : '', askBB ? 'bb=1' : '', askBB && requestedPage === 'bb' ? 'rows=1' : '', askDash ? 'dash=1' : '', !WIN && requestedPage==='displays' ? 'displays=1' : '', !WIN && ['rotary','commands'].includes(requestedPage) ? 'rotary=1' : '', !WIN && requestedPage === 'diagnostic' && UI.developer ? 'deckdiag=1' : '', !WIN && requestedPage==='diagnostic' && UI.developer && UI.perfOpen ? 'perf=1' : '', !WIN && requestedPage==='collecte' ? 'pit=1' : '', !WIN && requestedPage==='benchmark' ? 'guided=1' : '', !WIN && requestedPage==='benchmark' && UI.benchDetails ? 'perf=1' : '', !WIN && requestedPage === 'deck' ? 'deck=1' : '', !WIN ? uiQuery() : ''].filter(Boolean).join('&');
+  const query = [!WIN ? 'lite=1' : '', !WIN && (['commands','profils'].includes(requestedPage)||UI.guide||(requestedPage==='displays'&&S?.modules?.profils&&!S?.guideFinished)) ? 'profiles=1' : '', askBB ? 'bb=1' : '', askBB && ['commands','bb'].includes(requestedPage) ? 'rows=1' : '', askDash ? 'dash=1' : '', !WIN && requestedPage==='displays' ? 'displays=1' : '', !WIN && ['rotary','commands'].includes(requestedPage) ? 'rotary=1' : '', !WIN && requestedPage === 'diagnostic' && UI.developer ? 'deckdiag=1' : '', !WIN && requestedPage==='diagnostic' && UI.developer && UI.perfOpen ? 'perf=1' : '', !WIN && requestedPage==='collecte' ? 'pit=1' : '', !WIN && requestedPage==='benchmark' ? 'guided=1' : '', !WIN && requestedPage==='benchmark' && UI.benchDetails ? 'perf=1' : '', !WIN && requestedPage === 'deck' ? 'deck=1' : '', !WIN ? uiQuery() : ''].filter(Boolean).join('&');
   const seq = actSeq;
   try {
     const next = await fetchJson('/etat' + (query ? '?' + query : ''), { headers: { 'X-EM': '1' } }, POLL_MS);
@@ -552,6 +556,8 @@ const sw = (key, label) => `<button type="button" class="sw" role="switch" aria-
 const tip = (id, label, text, right) => `<button type="button" class="q" aria-label="${esc(label)}" aria-expanded="${UI.tip === id}" data-tip="${id}">?</button>` +
   (UI.tip === id ? `<div class="tip${right ? ' r' : ''}" role="note">${text}</div>` : '');
 const rubric = (eb) => WIN ? eb : sectionOf(UI.page).label;
+// Inside a row of Commandes the row is already the title: only what the lead says stays.
+let inRow = false;
 const head = (key, title, lead) => {
   const m = MOD[key];
   return `<div class="head"><div><div class="eb">${esc(rubric(m.group))}</div><h1>${esc(title || m.name)}</h1>${lead ? `<p class="lead">${lead}</p>` : ''}</div>
@@ -561,12 +567,12 @@ const head = (key, title, lead) => {
 const armed = (key, label, confirmLabel, extra) => UI.arm === key
   ? `<button type="button" class="btn p s" data-confirmact="${key}">${confirmLabel}</button><button type="button" class="btn s" data-arm="${key}">Annuler</button>`
   : `<button type="button" class="btn s" data-arm="${key}" ${extra || ''}>${label}</button>`;
-const plain = (eb, title, lead) => `<div class="head"><div><div class="eb">${esc(rubric(eb))}</div><h1>${esc(title)}</h1>${lead ? `<p class="lead">${lead}</p>` : ''}</div></div>`;
+const plain = (eb, title, lead) => inRow ? (lead ? `<p class="mut small">${lead}</p>` : '') : `<div class="head"><div><div class="eb">${esc(rubric(eb))}</div><h1>${esc(title)}</h1>${lead ? `<p class="lead">${lead}</p>` : ''}</div></div>`;
 const stateCard = (title, sub, cls, text, extra) => `<div class="state ${cls}"><div class="top"><b>${esc(title)}</b><b class="st ${cls}">${cls === 'ok' ? '✓ ' : ''}${esc(text)}</b></div><div class="sub">${sub}</div>${extra || ''}</div>`;
 
 // ── What a version changes (Update.cs, src/changements.json) ─────────────────────────────────────────────────────
 const TAG = { nouveau: 'Nouveau', mieux: 'Mieux', corrige: 'Corrigé' };
-const PLACE = { site: 'Mon équipe › Connexion au site', deck: 'Commandes › Installer le Stream Deck', diagnostic: 'Assistance › Diagnostic et aide', guide: 'Assistance › Guide', souci: 'Assistance › Signaler un souci', maj: 'Assistance › Mises à jour' };
+const PLACE = { commands: 'Commandes', displays: 'Mes affichages', site: 'Mon équipe › Connexion au site', deck: 'Commandes › Stream Deck', diagnostic: 'Assistance › Diagnostic et aide', guide: 'Assistance › Guide', souci: 'Assistance › Signaler un souci', maj: 'Assistance › Mises à jour' };
 const where = (p) => PLACE[p] || (MOD[p] ? sectionOf(canonicalPage(p)).label + ' › ' + MOD[p].name : '');
 const changeList = (list, see) => (list || []).map((c) => `<div class="card chg"><div style="flex:1;min-width:0"><div><span class="tag ${esc(c.type)}">${esc(TAG[c.type] || c.type)}</span><b>${esc(c.text)}</b></div>`
   + `${where(c.page) ? `<div class="where">${esc(where(c.page))}</div>` : ''}</div>${see && where(c.page) ? `<button type="button" class="btn s" data-see="${esc(c.page)}">Voir</button>` : ''}</div>`).join('');
@@ -601,13 +607,14 @@ function renderUpdateNotice() {
 function renderNav() {
   const active=sectionOf(UI.page);
   const markup=NAV.filter(n=>!n.devOnly||S.developerBuild===true).map(n=>{
-    const target=({bb:'bb',site:'team'})[n.key]||n.key;
+    const target=({bb:'commands',site:'team'})[n.key]||n.key;
     return `<button type="button" class="nv" data-go="${target}" aria-label="${esc(n.label)}" ${active===n?'aria-current="page"':''}>${svg(n.key)}<span class="lb">${esc(n.label)}</span>${n.key==='maj'&&S.update?'<span class="dot on"></span>':''}${n.key==='collecte'&&S.pitTodo>0?'<span class="nv-count" aria-label="'+S.pitTodo+' à faire">'+S.pitTodo+'</span>':''}</button>`;
   }).join('')+`<div class="ver">Endurance Manager ${esc(S.build)}${S.developerBuild===true?' · Développement':''}</div>`;
   const nav=$('nav'); if(nav._emHtml!==markup){const focus=document.activeElement;const key=focus&&nav.contains(focus)?focus.dataset.go:null;nav.innerHTML=markup;nav._emHtml=markup;if(key){const next=Array.from(nav.querySelectorAll('button')).find(x=>x.dataset.go===key);if(next)next.focus({preventScroll:true});}}
 }
 function sectionTabs(){
   const n=sectionOf(UI.page);
+  if(n.key==='bb')return '';
   const visible=n.pages.filter(([k])=>k!=='benchmark'||S.developerBuild===true);if(visible.length<2)return '';
   return '<div class="tabs section-tabs" aria-label="'+esc(n.label)+'">'+visible.map(([k,name])=>'<button type="button" class="tab" data-go="'+k+'" '+(UI.page===k?'aria-selected="true"':'aria-selected="false"')+'>'+esc(name)+'</button>').join('')+'</div>';
 }
@@ -772,7 +779,7 @@ function rotaryPage(){
   const cfg=UI.rotDraft||S.rotary.config||[], group=UI.rotGroup, busy=UI.rotSaving||UI.offline, locked=busy||!!group||!!UI.rotLearn||!!UI.rotStarting;
   const choice=(v,current,label)=>'<option value="'+v+'"'+(+v===+current?' selected':'')+'>'+esc(label)+'</option>';
   const field=(i,j,key,value,max,aria)=>'<input class="field" aria-label="'+esc(aria)+'" maxlength="'+max+'" data-rot-field="'+key+'" data-r="'+i+'" data-p="'+j+'" value="'+esc(value??'')+'" '+(locked?'disabled':'')+'>';
-  const sel=Number.isInteger(UI.rotSelected)&&UI.rotSelected>=0&&UI.rotSelected<cfg.length?UI.rotSelected:(cfg.length?0:-1);
+  const sel=Number.isInteger(UI.rotSelected)&&UI.rotSelected>=0&&UI.rotSelected<cfg.length?UI.rotSelected:-1;
   const c=cfg[sel],ps=c?.Positions||[],disabled=locked?'disabled':'';
   const list=cfg.map((r,i)=>{const n=r.Positions.filter(p=>p.Input).length,st=!UI.rotDraft&&!UI.offline?S.rotary.states?.[i]:null;
     return '<div class="display-row"><button type="button" class="btn rot-name" data-rot-open="'+i+'" aria-expanded="'+(sel===i)+'" '+disabled+'>'+svg('rotary')+' '+esc(r.Name||'Rotary '+(i+1))+'</button><span class="mut small">'+(st?.Known?'Actif : '+esc(st.Label):'Position non confirmée')+'</span><span class="st '+(n===r.Positions.length?'ok':'idle')+'">'+n+'/'+r.Positions.length+' associés</span>'+displayAction('trash','Retirer '+(r.Name||'Rotary '+(i+1)),'data-rot-remove="'+i+'"',locked)+'</div>';
@@ -1101,7 +1108,42 @@ function pitCollectionPage(){
       '<details><summary>Inventaire de référence · '+refs.length+' configurations</summary><div class="stack" style="margin-top:10px">'+inventory+'</div><p class="mut small">Appellations et nouveaux DLC à confirmer.</p></details></div></details></div>';
 }
 
+// Commandes, like Mes affichages: one line per thing, its state on the line, its settings open in place (30/12/2026).
+function commandState() {
+  const b = S.bb || {}, g = b.page, on = (c, t) => [c, t];
+  if (!S.modules.bb) return on('', '');
+  if (b.pending) return on('warn', 'Redémarre SimHub');
+  if (!b.running) return on('warn', 'À corriger');
+  if (!g || g.error) return on('', '');
+  if (!g.mapper?.ready) return on('warn', 'Control Mapper à relier');
+  if (!g.output?.usable) return on('warn', 'Manette à choisir');
+  if (g.lmu?.readOnly || g.lmu?.notice) return on('warn', 'Menu des stands à vérifier');
+  if (!S.commandMethod && !S.setup?.bb) return on('warn', 'À configurer');
+  if (g.lmu?.controls !== true) return g.lmu?.connected ? on('warn', 'LMU à vérifier') : on('', 'LMU fermé');
+  const todo = (g.rows || []).filter(r => BBF.todo(r) && BBF.associated(r)).length;
+  return todo ? on('warn', todo + ' à relier') : on('ok', 'Prêt');
+}
+function commandsPage() {
+  const k = S.setup || {}, m = S.modules, page = S.bb?.page, known = UI.cmdKnown = UI.cmdKnown || {};
+  // Read only while their row or the closed page shows: the last value stays on the line.
+  if (S.rotary) known.rotary = (S.rotary.config || []).map((c, i) => c.Name || 'Rotary ' + (i + 1)).join(', ') || 'Aucun rotary';
+  if (S.profiles?.car) known.profils = S.profiles.slots.map(x => x.name).join(', ') + ' · ' + S.profiles.car;
+  if (page?.rows) { const n = page.rows.filter(BBF.associated).length; known.bb = n ? n + (n > 1 ? ' commandes avec un bouton' : ' commande avec un bouton') : 'Aucun bouton associé'; }
+  const stale = k.deckImported?.stale || k.deckTested?.stale;
+  const deck = S.deckNew ? ['warn', 'À installer'] : stale || k.deck && !k.deckImported ? ['warn', 'À importer'] : k.deckImported && !k.deckTested ? ['warn', 'À essayer'] : k.deckImported ? ['ok', 'Prêt'] : ['', ''];
+  const status = ([c, t]) => !t ? '' : c === 'warn' ? '<span class="pill warn">' + esc(t) + '</span>' : '<span class="display-status' + (c === 'ok' ? ' active' : '') + '">' + esc(t) + '</span>';
+  const inside = id => { inRow = true; try { return '<div class="cmd-in">' + PAGES[id]() + '</div>'; } finally { inRow = false; } };
+  const row = (id, title, sub, state, mod) => { const off = !!mod && !m[mod], open = UI.page === id && !off;
+    return rowShell('data-row="' + id + '"', svg(id), title, esc(sub), 'data-cmdrow="' + id + '"', open, status(state) + (mod ? sw(mod, (off ? 'Activer ' : 'Couper ') + title) : ''), open ? inside(id) : '', off); };
+  return '<div class="page display-page">' + plain('', 'Commandes') + '<h2 class="display-h"><span>Mes boutons</span></h2><div class="display-list">' +
+    row('bb', 'Volant & Black Box', known.bb || 'Voiture, stands, caméras et poste', S.modules.bb ? commandState() : S.bb?.pending ? ['warn', 'Redémarre SimHub'] : ['', ''], 'bb') +
+    row('rotary', 'Rotaries', known.rotary || 'Nommer les positions', ['', '']) +
+    row('deck', 'Stream Deck', 'Profil Racing', deck) + '</div>' +
+    '<h2 class="display-h"><span>Réglages de la voiture</span></h2><div class="display-list">' + row('profils', 'Profils voiture', known.profils || 'Sec, Inter, Pluie', ['', ''], 'profils') + '</div></div>';
+}
+
 const PAGES = {
+  commands: commandsPage,
   collecte: pitCollectionPage,
   displays: displayPage,
   rotary: rotaryPage,
@@ -1110,13 +1152,6 @@ const PAGES = {
   benchmark: benchmarkPage,
   diagnostic() { const b=S.bb||{}, g=b.page; return `<div class="page">${plain('Assistance','Diagnostic et aide','Les états vérifiés par le plugin, sans supposer que tes périphériques fonctionnent.') }<section class="card stack">${health('Plugin', UI.offline ? 'Données figées' : 'Chargé', S.build + (S.commit ? ' · ' + S.commit : ''))}${health('LMU',S.game.title,S.game.detail)}${health('Site',S.site.title,S.site.detail)}${health('Moteur de commandes', !S.modules.bb?'Désactivé':b.pending ? 'Redémarrage requis' : b.running ? 'Démarré' : 'Arrêté',(b.status||'') + (g?.version ? ' · version ' + g.version : '') + (UI.bbError ? ' · ' + UI.bbError : ''))}${health('Control Mapper',!S.modules.bb?'Désactivé':!UI.bbStale && !UI.offline && g?.mapper?.ready ? 'Accessible' : 'À vérifier',g?.mapper?.status||'Active les commandes si nécessaire')}${health('Mur des stands',S.mur.running?'Serveur démarré':S.modules.mur?'À vérifier':'Désactivé',S.mur.status)}${health('Stream Deck', S.setup?.deckTested && !S.setup.deckTested.stale ? 'Essayé le ' + S.setup.deckTested.at : 'À confirmer sur le matériel', 'L’export ne confirme pas l’import ou le fonctionnement des touches.')}${health('Mises à jour', S.update?'Disponible':S.upd.checkedOk?'À jour':'À vérifier', S.upd.checkError || (S.update ? 'Version ' + S.update + ' disponible.' : S.upd.checkedOk ? 'À jour.' : 'Vérification…'))}${UI.lastError ? health('Dernière erreur','À vérifier',UI.lastError) : ''}
   <div class="btns"><button class="btn p s" type="button" data-act="diagCopy">Copier mon diagnostic</button><span class="mut small" style="align-self:center">Sans ton code, ton nom ni tes dossiers.</span></div></section>${S.developerBuild===true?`<section class="card stack"><div class="row"><div class="t"><h2>Tests de performance</h2><p class="mut small">Choisis un scénario, lance le test et récupère les résultats automatiquement sauvegardés.</p></div><button class="btn p" data-go="benchmark">Ouvrir les tests</button></div></section>`:''}${S.developerBuild===true&&UI.developer? `<details class="card" data-diag-advanced ${UI.diagAdvanced?'open':''}><summary>Outils développeur · informations techniques</summary><div class="stack" style="margin-top:12px">${syncCard()}${S.deckDiagnostic ? `<section class="card stack"><h2>Valeurs Stream Deck · LMU</h2><p class="mut small">Compare ces données avec le MFD en changeant les réglages dans le jeu, voiture en piste. Le réglage garage n’est pas confirmé en temps réel.</p>${health('Demande stand',S.deckDiagnostic.pitRequest === 1 ? 'ON' : S.deckDiagnostic.pitRequest === 0 ? 'OFF' : '—','Scoring brut : ' + String(S.deckDiagnostic.pitRaw ?? '—') + ' · -1 : joueur non identifié ; 0–4 : état LMU ; autre : inconnu')}${health('Essuie-glaces · état brut',String(S.deckDiagnostic.wiper ?? '—'),'0 OFF · 1 AUTO · 2 LENT · 3 RAPIDE')}${health('Recharge · dernière valeur connue',String(S.deckDiagnostic.garageLevel ?? '—'),(S.deckDiagnostic.garageText || '') + (S.deckDiagnostic.regenSource ? ' · ' + S.deckDiagnostic.regenSource : ' · pas encore lue') + '. ' + (S.deckDiagnostic.regenNote || ''))}${health('mRegen · valeur brute mémoire',S.deckDiagnostic.rawRegen == null ? '—' : String(S.deckDiagnostic.rawRegen)+' kW','Ne pas confondre avec le niveau sélectionné.')}${health('Moteur hybride',String(S.deckDiagnostic.motorState ?? '—'),'0 absent · 1 inactif · 2 propulsion · 3 régénération')}</section>` : ''}${perfCard()}<div><button type="button" class="btn s" data-act="usbDisplayProbe" ${UI.offline||S.game.state==='ok'?'disabled':''}>Copier le diagnostic USB SimHub</button></div><div class="row"><div class="t"><b>Enregistrer une séance de test</b><div class="mut small">${esc(S.record)}</div></div><button class="sw" role="switch" aria-checked="${!!S.recording}" aria-label="Enregistrer une séance" data-record><span></span></button></div><button class="btn s" data-act="folder">Dossier des journaux</button>${moduleRows(['dev'])}</div></details>` : ''}<section class="card stack"><h2>Signaler un problème</h2><textarea id="note" class="field" rows="3" placeholder="Décris le problème…">${esc(UI.note||'')}</textarea><p class="mut small">Joint la version, les modules et le journal du plugin.</p><div><button class="btn p" data-signal>Envoyer</button></div></section><section class="card stack"><h2>Maintenance</h2><div class="btns"><button class="btn s" data-guide>Guide de configuration</button><button class="btn s" data-act="oldScreen">Écran de secours</button></div>${S.developerBuild===true?`<div class="row"><div class="t">Outils développeur</div><button class="sw" role="switch" aria-label="Outils développeur" aria-checked="${!!UI.developer}" data-developer><span></span></button></div>`:''}</section></div>`; },
-  commands() {
-    return '<div class="page">'+plain('Mon cockpit','Commandes','Configure seulement les outils que tu utilises.')+'<div class="grid two">'+
-      hubTile('bb','Volant & Black Box','Associer et tester les commandes.',S.modules.bb?'Activé':'Non activé')+
-      hubTile('profils','Profils voiture','Mémoriser et appliquer tes réglages.',S.modules.profils?'Activé':'Non activé')+
-      hubTile('deck','Stream Deck','Installer et essayer le profil Racing.',S.setup?.deckTested&&!S.setup.deckTested.stale?'Essayé':'')+
-      hubTile('rotary','Rotaries','Nommer les fonctions de tes sélecteurs.',(S.rotary?.config?.length||0)?S.rotary.config.length+' prêt'+(S.rotary.config.length>1?'s':''):'')+'</div></div>';
-  },
   team() {
     return '<div class="page">'+plain('','Mon équipe','Facultatif : le plugin marche sans compte.')+
       '<section class="card stack"><div class="row"><div class="t"><h2>Connexion au site</h2><div class="mut small">'+esc(S.site.detail)+'</div></div><span class="st '+esc(S.site.state)+'">'+esc(S.site.title)+'</span></div><div class="btns"><button class="btn p" data-act="paste">Coller mon code</button><button class="btn" data-site="/simhub.html#installer">Ouvrir le site</button>'+(S.site.linked?'<button class="btn s" data-act="linkCheck">Vérifier la connexion</button>':'')+'</div><details><summary>Comment relier mon compte ?</summary><p class="mut small">Sur le site : Espace pilote → « Crée ton code ».</p></details></section>'+
@@ -1128,51 +1163,34 @@ const PAGES = {
 
   profils() {
     const p = S.profiles || {};
-    const rule = '1er appui : le popup montre ce qui va changer.<br>2e appui sur le même bouton dans les 5 s : le profil s’applique.<br>Appui de 2 s : la voiture telle qu’elle est est mémorisée dans ce profil.';
-    const card = (x) => `<article class="card prof${x.active ? ' on' : ''}">
-        <div style="display:flex;align-items:center;gap:8px"><input value="${esc(x.name)}" aria-label="Nom du profil ${x.i + 1}" data-rename="${x.i}" maxlength="24">${x.active ? '<span class="pill" style="background:var(--accent);color:#061012">En place</span>' : ''}</div>
-        <div class="mut small">${x.drive.length ? 'Réglages mémorisés' : 'Profil vide'} · Bouton « EM - Profil ${x.i + 1} »</div>
-        ${x.drive.length ? `<div class="met" style="margin-top:10px">${x.drive.map((d) => `<div><small>${esc(d.k)}</small><b>${esc(d.v)}</b></div>`).join('')}</div>`
-          : '<p class="mut small" style="margin-top:10px">Vide : roule, règle la voiture, puis maintiens le bouton 2 s (ou « Mémoriser »).</p>'}
-        ${x.pit.length ? `<details data-pitopen="${x.i}"${(UI.pitCircuit || {})[x.i] ? ' open' : ''}><summary>Prochain arrêt · ${x.pit.filter((l) => l.on).length} lignes sur ${x.pit.length}</summary>${x.pit.map((l) => `<label><input type="checkbox" data-pit="${x.i}" data-key="${esc(l.key)}" ${l.on ? 'checked' : ''}><span>${esc(l.k)} : ${esc(l.v)}</span></label>`).join('')}</details>` : ''}
-        ${p.other ? '' : `<div class="btns" style="margin-top:12px"><button type="button" class="btn s" data-memorise="${x.i}">Mémoriser</button><button type="button" class="btn s" data-apply="${x.i}">Appliquer</button></div>`}
-      </article>`;
-    return `<div class="page">${head('profils', '', 'Un bouton du volant par profil.')}
-      ${p.car ? `<div class="card" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 16px">
-          <span style="flex:1;min-width:220px"><b style="font-size:17px">${esc(p.car)}${p.track ? ' · ' + esc(p.track) : ''}</b> <span class="mut">· ${p.other ? 'autre circuit, pour voir' : p.driving ? 'combo en cours' : 'dernier combo vu'}${p.wet != null && !p.other ? ' · piste humide à ' + p.wet + ' %' : ''}</span></span>
-          ${(p.tracks || []).length > 1 ? `<label class="mut small" style="display:flex;align-items:center;gap:8px">Circuit <select id="ptrack" data-ptrack aria-label="Circuit">${p.tracks.map((t) => `<option value="${esc(t === p.here ? '' : t)}"${t === p.track ? ' selected' : ''}>${esc(t)}${t === p.here ? ' (en cours)' : ''}</option>`).join('')}</select></label>` : ''}
-          <span class="tipw"><span class="mut small">1 appui : voir · 2e appui : appliquer · 2 s : mémoriser</span>${tip('rule', 'Comment marchent les boutons', rule, true)}</span></div>
+    const slots = p.slots || [], names = [...new Set(slots.flatMap(x => x.drive.map(d => d.k)))], value = (x, k) => x.drive.find(d => d.k === k)?.v;
+    const NAME = { 'Contrôle de traction': 'TC', 'TC Power cut': 'TC cut', 'TC Slip angle': 'TC slip', 'ARB avant': 'Antiroulis avant', 'ARB arrière': 'Antiroulis arrière', 'Répartition des freins': 'Freins', 'Répartition des freins (migration)': 'Migration', 'Cartographie moteur': 'Carto moteur' };
+    // One line per setting; coloured where it differs from the first saved profile.
+    const first = slots.find(x => x.drive.length), pit = slots.find(x => String(x.i) === UI.profPit && x.pit.length);
+    const cols = cell => slots.map(x => `<td${x.active ? ' class="now"' : ''}>${cell(x)}</td>`).join('');
+    const table = `<table class="prof-table"><thead><tr><th></th>${slots.map(x => `<th${x.active ? ' class="now"' : ''}><input value="${esc(x.name)}" aria-label="Nom du profil ${x.i + 1}" title="Bouton « EM - Profil ${x.i + 1} »" data-rename="${x.i}" maxlength="24">${x.active ? '<small>En place</small>' : ''}</th>`).join('')}</tr></thead><tbody>
+      ${names.length ? names.map(k => `<tr><th scope="row">${esc(NAME[k] || k)}</th>${cols(x => { const v = value(x, k); return v === undefined ? '—' : first && x !== first && v !== value(first, k) ? '<b class="diff">' + esc(v) + '</b>' : '<b>' + esc(v) + '</b>'; })}</tr>`).join('') : `<tr><th scope="row">Profils vides</th><td colspan="${slots.length}" class="mut small">Roule, règle la voiture, puis « Mémoriser ».</td></tr>`}
+      ${slots.some(x => x.pit.length) ? `<tr><th scope="row">Prochain arrêt</th>${cols(x => x.pit.length ? `<button type="button" class="display-link" data-profpit="${x.i}" aria-expanded="${pit === x}">${x.pit.filter(l => l.on).length} sur ${x.pit.length}</button>` : '—')}</tr>` : ''}
+      ${p.other ? '' : `<tr class="prof-do"><th></th>${cols(x => `<button type="button" class="btn s" data-apply="${x.i}" ${x.drive.length ? '' : 'disabled'}>Appliquer</button><button type="button" class="btn s ghost" data-memorise="${x.i}">Mémoriser</button>`)}</tr>`}</tbody></table>
+      ${pit ? `<div class="prof-pit"><b>Prochain arrêt · ${esc(pit.name)}</b>${pit.pit.map((l) => `<label><input type="checkbox" data-pit="${pit.i}" data-key="${esc(l.key)}" ${l.on ? 'checked' : ''}><span>${esc(l.k)} : ${esc(l.v)}</span></label>`).join('')}</div>` : ''}`;
+    return `${p.car ? `<div class="prof-car"><span><b>${esc(p.car)}</b> <span class="mut small">${p.other ? 'autre circuit, pour voir' : p.driving ? 'en cours' : 'dernière voiture vue'}${p.wet != null && !p.other ? ' · piste humide à ' + p.wet + ' %' : ''}</span></span>
+          ${(p.tracks || []).length > 1 ? `<select id="ptrack" data-ptrack aria-label="Circuit">${p.tracks.map((t) => `<option value="${esc(t === p.here ? '' : t)}"${t === p.track ? ' selected' : ''}>${esc(t)}${t === p.here ? ' (en cours)' : ''}</option>`).join('')}</select>` : p.track ? `<span class="mut small">${esc(p.track)}</span>` : ''}</div>
         ${(p.notes || []).map((n) => `<p class="note">${esc(n)}</p>`).join('')}
         ${p.applying ? `<p class="note" role="status">Application de « ${esc(p.applying)} » en cours… ne touche pas aux réglages.</p>` : p.result ? `<p class="small" role="status"><span class="pill ${p.result === 'total' ? 'on' : 'warn'}">${({ total: '✓ Appliqué en entier', partiel: 'Appliqué en partie', echec: 'Non appliqué' })[p.result] || esc(p.result)}</span> <span class="mut">Dernière application${p.resultMs ? ' en ' + (p.resultMs / 1000).toFixed(1).replace('.', ',') + ' s' : ''}, valeurs relues dans LMU.</span></p>` : ''}
         ${p.saveError ? `<p class="note" role="alert">Profils non enregistrés : ${esc(p.saveError)}. Les profils d’avant sont gardés.</p>` : ''}
         ${p.loadNote ? `<p class="note">${esc(p.loadNote)}</p>` : ''}
-        <div class="grid g3">${(p.slots || []).map(card).join('')}</div>`
+        ${table}`
       : '<div class="card empty">Charge une voiture dans LMU : ses profils Sec, Inter et Pluie apparaissent ici.</div>'}
-      <section class="card" style="display:flex;gap:24px;align-items:center;flex-wrap:wrap">
-        <div class="stack" style="flex:1;min-width:240px"><h2>Le popup</h2><p class="mut">Il s’affiche au 1er appui, par-dessus le jeu (mode fenêtré sans bordure), là où tu l’as placé. Le clic le traverse : il ne gêne jamais LMU.</p>
-          <p class="mut small">Relie « EM - Profil 1 », « 2 », « 3 » à tes boutons. <button type="button" class="link" data-bbplugin>Tous les boutons du plugin</button></p>
-          <div><button type="button" class="btn p" data-act="popup">Placer le popup</button></div></div>
-        <div class="pop" aria-label="Exemple de popup"><div style="font-size:19px;font-weight:700">« Pluie »</div>
-          <div class="cap" style="font-size:10.5px;margin:10px 0 4px">En roulant</div>
-          <div class="l"><span>TC</span><i>5 →</i><b>7</b><span>ABS</span><i>4 →</i><b>6</b></div>
-          <div class="cap" style="font-size:10.5px;margin:10px 0 4px">Prochain arrêt</div>
-          <div class="l"><span>Pneus</span><i>Medium →</i><b>Wet</b></div>
-          <div style="font-size:13px;color:var(--accent);margin-top:10px">Rappuie sur le même bouton pour confirmer.</div>
-          <div style="height:4px;background:#29454a;border-radius:2px;margin-top:8px"><div style="height:4px;width:62%;background:var(--accent);border-radius:2px"></div></div></div>
-      </section></div>`;
+      <p class="mut small">Au volant, avec « EM - Profil 1, 2, 3 » : 1 appui pour voir, un 2e pour appliquer, 2 secondes pour mémoriser. <button type="button" class="display-link" data-act="popup">Placer le popup</button> · <button type="button" class="display-link" data-bbplugin>Boutons du plugin</button></p>`;
   },
 
   bb() {
     const b = S.bb, g = b.page;
     const stale = !!UI.bbStale || UI.offline;
     const unavailable = UI.bbError || g?.error;
-    const top = `<div class="page">${head('bb', '', 'Le menu des stands, la voiture, les caméras et le poste sur ton volant ou ton Stream Deck.')}
-      
-      ${b.pending ? stateCard('Au prochain lancement de SimHub', S.modules.bb ? 'Le module démarre quand SimHub redémarre.' : 'Le module s’arrête quand SimHub redémarre.', 'wait', 'En attente') : ''}
-
-      ${S.modules.bb && !b.running && !b.pending ? stateCard('Commandes indisponibles', 'Ouvre le diagnostic pour identifier le problème.', 'bad', 'À corriger') : ''}`;
-    if (!b.running) return top + `<p class="mut small">${b.pending ? 'Redémarre SimHub pour appliquer ce réglage.' : S.modules.bb ? 'Le moteur de commandes ne répond pas. Consulte le diagnostic.' : 'Active le module pour utiliser tes commandes.'}</p>${S.modules.bb ? '<button class="btn s" data-go="diagnostic">Diagnostic et aide</button>' : ''}</div>`;
-    if (!g || g.error) return top + (unavailable || UI.offline ? `${stateCard('Commandes indisponibles','Impossible de récupérer les informations. Réessaie ou ouvre le diagnostic.','bad','Erreur')}<div class="btns"><button class="btn p" data-refresh>Réessayer</button><button class="btn" data-go="diagnostic">Diagnostic et aide</button><button class="btn" data-act="engineScreen">Ouvrir l’ancien écran</button></div>` : '<div class="card empty" role="status">Chargement des commandes…</div>') + '</div>';
+    const top = `${b.pending ? stateCard('Au prochain lancement de SimHub', S.modules.bb ? 'Le module démarre quand SimHub redémarre.' : 'Le module s’arrête quand SimHub redémarre.', 'wait', 'En attente') : ''}`;
+    if (!b.running) return top + `<p class="mut small">${b.pending ? 'Redémarre SimHub pour appliquer ce réglage.' : S.modules.bb ? 'Le moteur de commandes ne répond pas. Consulte le diagnostic.' : 'Active le module pour utiliser tes commandes.'}</p>${S.modules.bb ? '<div><button class="btn s" data-go="diagnostic">Diagnostic et aide</button></div>' : ''}`;
+    if (!g || g.error) return top + (unavailable || UI.offline ? `${stateCard('Commandes indisponibles','Impossible de récupérer les informations. Réessaie ou ouvre le diagnostic.','bad','Erreur')}<div class="btns"><button class="btn p" data-refresh>Réessayer</button><button class="btn" data-go="diagnostic">Diagnostic et aide</button><button class="btn" data-act="engineScreen">Ouvrir l’ancien écran</button></div>` : '<div class="card empty" role="status">Chargement des commandes…</div>');
     const lmu = g.lmu, verifiable = lmu.controls === true && g.mapper.ready && g.output.usable && !stale;
     const rows = (g.rows||[]).map(r=>(r.kind===1||r.kind===3)&&!verifiable?{...r,ready:null,reusePending:false,secondaryOccupied:false,routeConflict:false}:r), on = rows.filter(r=>r.on), todo=on.filter(BBF.todo).length, unknown=on.filter(BBF.unknown).length;
     const assigned=rows.filter(r=>r.buttons?.length).length;
@@ -1183,11 +1201,12 @@ const PAGES = {
     const scope=UI.bbScope||'associated';
     const toPrepare=scope==='selected'?actionable.length:associatedActionable;
     const canPrepare=verifiable&&!prBusy(g)&&!S.bb.buttons?.busy&&S.game.title==='Ouvert'&&toPrepare>0;
-    const lmuCard = lmu.connected || lmu.controls === true
-      ? stateCard('LMU', esc((lmu.controls===true?'Commandes lues':'Commandes non vérifiables')+' · '+(lmu.menu?'Menu des stands lu':'Menu des stands indisponible')+(lmu.version?' · version '+lmu.version:'')), 'ok', 'Connecté')
-      : stateCard('LMU', 'Associations conservées. Lance le jeu pour vérifier.', 'wait', 'Pas joignable');
-    const mapCard = g.mapper.ready ? stateCard('Control Mapper', `${g.mapper.roles} commandes disponibles`, 'ok', 'Relié') : stateCard('Control Mapper', esc(g.mapper.status || 'Active Control Mapper dans SimHub.'), 'bad', 'Pas relié');
-    const outCard = g.output.usable ? stateCard('Sortie manette', esc(g.output.name), 'ok', g.output.bridge ? 'Bridge SimHub' : 'vJoy')
+    // One line when all is well; otherwise only what blocks. A closed game is not a problem.
+    const open = lmu.connected || lmu.controls === true, fine = g.mapper.ready && g.output.usable && (!open || lmu.controls === true), devices = bbDevices(rows);
+    const stateLine = `<div class="cmd-state"><span class="dot" style="background:var(--${fine ? open ? 'ok' : 'muted' : 'warn'})"></span><span class="t"><b>${fine ? open ? 'Prêt' : 'LMU fermé' : 'À vérifier'}</b> <span class="mut small">${fine ? (open ? 'LMU, Control Mapper et ' + esc(g.output.name) + ' reliés' : 'Tes boutons sont gardés, lance le jeu pour vérifier') + (S.setup?.bb ? ' · essayé dans LMU' : '') : ''}</span></span>${commandConfirmed() ? '<button type="button" class="display-link" data-command-reopen>Revoir la configuration</button>' : ''}</div>`;
+    const lmuCard = open && lmu.controls !== true ? stateCard('LMU', 'Commandes du jeu non lisibles. Ouvre le menu principal, ou le diagnostic.', 'wait', 'À vérifier') : '';
+    const mapCard = g.mapper.ready ? '' : stateCard('Control Mapper', esc(g.mapper.status || 'Active Control Mapper dans SimHub.'), 'bad', 'Pas relié');
+    const outCard = g.output.usable ? ''
       : stateCard('Sortie manette', esc(g.output.name) + ' · vJoy ou bridge SimHub, dans Control Mapper. Utile pour Voiture, Caméra et Poste.', 'wait', 'À choisir');
     const ro = lmu.readOnly || lmu.notice;
     const garage = ro ? `<div class="state bad"><div class="top"><b>Menu des stands en lecture seule</b><b class="st bad">À vérifier</b></div>
@@ -1199,18 +1218,18 @@ const PAGES = {
     const prep = pr.summary ? `<section class="card stack"><div style="display:flex;gap:10px;align-items:center"><b style="flex:1">${esc(prepText)}</b>${pr.busy ? '<span class="pill warn">En cours</span>' : ''}</div>
         ${pr.log.length ? `<details${pr.busy ? ' open' : ''}><summary>Détail</summary><pre class="log">${esc(pr.log.join('\n'))}</pre></details>` : ''}</section>` : '';
     return top + `${stale ? `<p class="note" role="status">${unavailable || UI.offline ? 'Données précédentes : actualisation impossible.' : 'Actualisation des commandes…'} Les actions sont temporairement indisponibles.</p><div class="btns"><button class="btn s" data-refresh>Actualiser</button><button class="btn s" data-go="diagnostic">Diagnostic</button></div>` : ''}<fieldset style="border:0;padding:0;margin:0;min-width:0;display:grid;gap:16px" ${stale ? 'disabled' : ''}>
-      <div class="grid g3">${lmuCard}${mapCard}${outCard}</div>
+      ${stateLine}${lmuCard}${mapCard}${outCard}
       ${garage}
       ${commandStart(g,rows,actionable.length,verifiable)}
       ${prep}
-      <section class="card stack" id="command-catalogue"><div class="row" style="border-top:0;padding:0"><div class="t"><h2>Mes commandes</h2><div class="mut small">${assigned} avec un bouton · ${on.length} cochées${S.setup?.bb?' · ✓ essayées dans LMU':''}</div></div><div class="btns"><button class="btn s" data-bbmine>Mes boutons</button><button class="btn s" data-bb="bbMapper">Ouvrir Control Mapper</button></div></div>
-        ${bbTabs(rows)}
-        <div class="toolbar"><input class="field" id="bbq" placeholder="Rechercher une commande…" value="${esc(UI.bbq || '')}">${UI.bbTab==='Plugin'&&!UI.bbq?'':bbFilters(rows)}</div>
-        <div id="bblist">${UI.bbTab==='Plugin'&&!UI.bbq?pluginButtons():bbList(rows)}</div>
-        <div class="mut small" data-bbresult>${esc(g.test||'Coche une commande, associe-lui un bouton dans Control Mapper, puis « Tester » à l’arrêt.')}</div>${g.comboStatus?'<div class="mut small" data-combo-status>Rétroviseurs : '+esc(g.comboStatus)+'</div>':''}${g.pitStatus&&!/JArray|Error reading|Newtonsoft|Exception/i.test(g.pitStatus)?'<div class="mut small">Menu des stands : '+esc(g.pitStatus)+'</div>':''}</section>
-      <details class="card"${UI.bbMore ? ' open' : ''} data-bbmore><summary style="margin:0">Dépannage et outils</summary><div class="stack" style="margin-top:10px">
+      <div class="stack" id="command-catalogue"><div class="row" style="border-top:0;padding:0"><div class="t mut small">${assigned} ${assigned>1?'commandes':'commande'} avec un bouton${devices.length===1?' · '+esc(devices[0]):''}</div><button class="btn s" data-bb="bbMapper">Associer un bouton</button></div>
+        <div class="toolbar"><input class="field" id="bbq" placeholder="Rechercher une commande…" value="${esc(UI.bbq || '')}">${bbFilters(rows)}</div>
+        <div id="bblist">${bbList(rows)}</div>
+        <div class="mut small" data-bbresult>${esc(g.test||'« Associer un bouton » ouvre Control Mapper. Ouvre une ligne pour la tester à l’arrêt.')}</div>${g.comboStatus?'<div class="mut small" data-combo-status>Rétroviseurs : '+esc(g.comboStatus)+'</div>':''}${g.pitStatus&&!/JArray|Error reading|Newtonsoft|Exception/i.test(g.pitStatus)?'<div class="mut small">Menu des stands : '+esc(g.pitStatus)+'</div>':''}</div>
+      <details class="cmd-fold"${UI.bbPlug ? ' open' : ''} data-bbplug><summary>Boutons du plugin</summary><div>${pluginButtons()}</div></details>
+      <details class="cmd-fold"${UI.bbMore ? ' open' : ''} data-bbmore><summary style="margin:0">Dépannage et outils</summary><div class="stack" style="margin-top:10px">
         <div class="stack" style="gap:6px"><h3 style="margin:0">Comment ça marche</h3><p class="mut small"><b>La case</b> choisit les commandes proposées. <b>Control Mapper</b> relie tes boutons du volant ou du Stream Deck. <b>LMU</b> reçoit certaines commandes (TC, ABS, caméras) par une manette virtuelle, Bridge SimHub ou vJoy : le plugin vérifie qu’elles y sont reliées. Le menu des stands passe directement par LMU, sans rien à relier. « Tester » envoie la vraie commande, regarde l’effet dans le jeu.</p></div>
-        <div class="stack" style="gap:6px"><h3 style="margin:0">Relier les commandes à LMU</h3><p class="mut small">${verifiable?(actionable.length?actionable.length+(actionable.length>1?' commandes à relier':' commande à relier'):'Tout est relié')+(on.filter(r=>r.secondaryOccupied).length?' · '+on.filter(r=>r.secondaryOccupied).length+' déjà sur une autre touche dans LMU, gardée'+(on.filter(r=>r.secondaryOccupied).length>1?'s':''):''):'Lance LMU pour vérifier.'} Seulement si une commande ne marche pas dans le jeu.</p>
+        <div class="stack" style="gap:6px"><h3 style="margin:0">Relier les commandes à LMU</h3><p class="mut small">${verifiable?(actionable.length?actionable.length+(actionable.length>1?' commandes à relier':' commande à relier'):'Tout est relié')+(on.filter(r=>r.secondaryOccupied).length?' · '+on.filter(r=>r.secondaryOccupied).length+' déjà sur une autre touche dans LMU, gardée'+(on.filter(r=>r.secondaryOccupied).length>1?'s':''):'')+'.':'Lance LMU pour vérifier.'} Seulement si une commande ne marche pas dans le jeu.</p>
         <div class="btns"><button class="chip" data-bbscope="associated" aria-pressed="${scope==='associated'}">Avec un bouton · ${associatedActionable}</button><button class="chip" data-bbscope="selected" aria-pressed="${scope==='selected'}">Toutes les cochées · ${actionable.length}</button><button type="button" class="btn p s" data-bb="bbPrepare" ${canPrepare?'':'disabled'}>${toPrepare?'Relier '+toPrepare+(toPrepare>1?' commandes':' commande'):'Rien à relier'}</button></div>
         <div class="btns"><button type="button" class="btn s" data-bb="bbUndo" ${pr.busy || lmu.controls!==true ? 'disabled' : ''}>Défaire ce que le plugin a relié dans LMU</button><button type="button" class="btn s" data-bb="bbBackup">Sauvegarder mes contrôles LMU</button></div></div>
         <div class="row" style="border-top:0;padding:0"><div class="t"><b>Commandes du stand actives</b><div class="mut small">Coupé : les boutons du stand ne changent plus rien dans LMU.</div></div>
@@ -1218,7 +1237,7 @@ const PAGES = {
         ${mesBoutons(b.buttons || {})}
         <div class="btns"><button type="button" class="btn s ghost" data-act="engineScreen">Ancien écran des commandes</button></div>
         ${g.checks.length ? `<div>${g.checks.map((c) => `<div class="small" style="color:${c.ok ? 'var(--muted)' : 'var(--warn)'}">${c.ok ? '✓' : '✗'} ${esc(c.text)}</div>`).join('')}</div>` : ''}
-      </div></details></fieldset></div>`;
+      </div></details></fieldset>`;
   },
 
   memo() {
@@ -1294,12 +1313,6 @@ function renderGuide() {
 
 // ── Black box sur boutons: the command engine's commands, by family (tabs) and group (folds) ────────────────────────
 function prBusy(g){return !!g.prepare?.busy;}
-function bbFamilies(rows) { const f = []; rows.forEach((r) => { if (!f.includes(r.family)) f.push(r.family); }); return f; }
-function bbTabs(rows) {
-  const fam = [...bbFamilies(rows), 'Plugin'];
-  if (!fam.includes(UI.bbTab)) UI.bbTab = fam[0];
-  return `<div class="tabs" role="tablist">${fam.map((f) => `<button type="button" class="tab" role="tab" aria-selected="${f === UI.bbTab}" data-bbtab="${esc(f)}">${esc(f)}${f === 'Plugin' ? '' : ` <small>${rows.filter((r) => r.family === f && r.on).length}</small>`}</button>`).join('')}</div>`;
-}
 // Buttons of the plugin itself: no box to tick, the pilot links them in Control Mapper (or as SimHub actions).
 function pluginButtons() {
   const line = (what, name) => `<div class="cmd"><span>${esc(what)}</span><span class="pills"><span class="pill team">${esc(name)}</span></span></div>`;
@@ -1324,24 +1337,50 @@ function bbPills(r) {
   return p.join('');
 }
 // « À configurer »: checked, needs LMU's preparation and is not ready · « Sans bouton associé »: checked, on no button.
-const BBF = { associated:r=>!!r.buttons?.length, selected:r=>r.on, unselected:r=>!r.on, todo: (r) => r.on && (r.kind === 1||r.kind===3) && r.ready === false && !r.secondaryOccupied && !r.routeConflict, unknown: (r) => r.on && (r.kind===1||r.kind===3) && r.ready==null, nobutton: (r) => r.on && !r.buttons.length };
+const BBF = { associated:r=>!!r.buttons?.length, todo: (r) => r.on && (r.kind === 1||r.kind===3) && r.ready === false && !r.secondaryOccupied && !r.routeConflict, unknown: (r) => r.on && (r.kind===1||r.kind===3) && r.ready==null, nobutton: (r) => r.on && !r.buttons.length };
+// Nothing associated yet: the whole list first.
+const bbFilter = rows => { const f = UI.bbFilter === undefined ? 'associated' : UI.bbFilter; return UI.bbFilter === undefined && !rows.some(BBF.associated) ? '' : f; };
 function bbFilters(rows) {
-  const n = (k) => rows.filter(BBF[k]).length;
-  return `<div class="btns" role="group" aria-label="Filtres des commandes"><button type="button" class="chip" aria-pressed="${UI.bbFilter===''}" data-bbfilter="all">Toutes <span class="mut">${rows.length}</span></button>${[['associated','Mes associations'],['selected','Sélectionnées'],['unselected','Non sélectionnées'],['todo','Pas reliées à LMU'],['nobutton','Sans bouton']].map(([k,label])=>`<button type="button" class="chip" aria-pressed="${(UI.bbFilter===undefined?'associated':UI.bbFilter)===k}" data-bbfilter="${k}">${label} <span class="mut">${n(k)}</span></button>`).join('')}</div>`;
+  const now = bbFilter(rows), chip = (k, label, n) => `<button type="button" class="chip" aria-pressed="${now===k}" data-bbfilter="${k||'all'}">${label} <span class="mut">${n}</span></button>`;
+  const todo = rows.filter(BBF.todo).length;
+  return `<div class="btns" role="group" aria-label="Filtres des commandes">${chip('associated','Avec bouton',rows.filter(BBF.associated).length)}${chip('nobutton','Sans bouton',rows.filter(BBF.nobutton).length)}${todo||now==='todo'?chip('todo','Pas reliées à LMU',todo):''}${chip('','Toutes',rows.length)}</div>`;
 }
+// « TC précédent » and « TC suivant » are the two sides of one setting: one line, − then +.
+function bbSide(label) {
+  let m;
+  if ((m = label.match(/^(.+?) (précédente?s?|suivante?s?)$/))) return [m[1], m[2][0] === 'p' ? '−' : '+'];
+  if ((m = label.match(/^(.+?) ([-+])$/))) return [m[1], m[2] === '-' ? '−' : '+'];
+  if ((m = label.match(/^(.+?) vers l['’](avant|arrière)$/))) return [m[1], m[2] === 'avant' ? 'av.' : 'arr.'];
+  if ((m = label.match(/^Siège (avant|arrière|haut|bas)$/))) return [/haut|bas/.test(m[1]) ? 'Siège, hauteur' : 'Siège, recul', m[1]];
+  return [label, ''];
+}
+const bbDevices = rows => [...new Set(rows.flatMap(r => r.buttons || []).map(b => (b.match(/^(.+) bouton \d/) || [])[1]).filter(Boolean))];
 function bbList(rows) {
-  const q = (UI.bbq || '').trim().toLowerCase(), f = q?null:BBF[UI.bbFilter===undefined?'associated':UI.bbFilter];
-  const shown = rows.filter((r) => f ? f(r) && (!q || (r.label + ' ' + r.group + ' ' + r.family).toLowerCase().includes(q)) : q ? (r.label + ' ' + r.group + ' ' + r.family).toLowerCase().includes(q) : r.family === UI.bbTab);
+  const q = (UI.bbq || '').trim().toLowerCase(), now = bbFilter(rows), f = q ? null : BBF[now];
+  const shown = rows.filter(r => q ? (r.label + ' ' + r.group + ' ' + r.family).toLowerCase().includes(q) : !f || f(r));
   if (!shown.length) return `<p class="empty">${f ? 'Rien dans ce filtre.' : 'Aucune commande.'}</p>`;
-  const groups = [];
   const mirrorGroups={Left:'Rétroviseur gauche',Right:'Rétroviseur droit',Centre:'Rétroviseur central',All:'Tous les rétroviseurs',CentrePos:'Position centrale',Width:'Largeur des rétroviseurs'};
-  shown.forEach((r) => { const group=r.kind===3&&r.id.startsWith('Mirror.')?(mirrorGroups[r.id.split('.')[1]]||r.group):r.group; const k = (q || f ? r.family + ' · ' : '') + group; let gr = groups.find((x) => x.k === k); if (!gr) groups.push(gr = { k, rows: [] }); gr.rows.push(r); });
+  const devices = bbDevices(rows), short = b => devices.length === 1 ? b.replaceAll(devices[0] + ' bouton ', 'bouton ') : b;
+  const groups = new Map();
+  for (const r of shown) {
+    const group = r.family + ' · ' + (r.kind===3&&r.id.startsWith('Mirror.')?(mirrorGroups[r.id.split('.')[1]]||r.group):r.group), [base, side] = bbSide(r.label);
+    if (!groups.has(group)) groups.set(group, new Map());
+    const g = groups.get(group); if (!g.has(base)) g.set(base, []); g.get(base).push({ r, side });
+  }
   UI.bbOpen = UI.bbOpen || {};
-  return groups.map((gr, i) => {
-    const open = q || f || (UI.bbOpen[gr.k] ?? i === 0);
-    return `<div class="fold"><button type="button" data-bbfold="${esc(gr.k)}" aria-expanded="${!!open}"><span>${open ? '▾' : '▸'} ${esc(gr.k)}</span><small>${gr.rows.filter((r) => r.on).length} / ${gr.rows.length} cochées</small></button>
-      ${open ? gr.rows.map((r) => `<div class="cmd" title="${esc([r.lmu,r.virtualButton?'Sortie virtuelle B'+r.virtualButton:'',r.reusedRole?'Rôle réutilisé : '+r.reusedRole:'',r.role].filter(Boolean).join(' · '))}"><label><input type="checkbox" data-bbcheck="${esc(r.id)}"${r.on ? ' checked' : ''}><span>${esc(r.label)}${r.kind===3&&r.seatLabel?'<small class="mut" style="display:block">'+esc(r.seatLabel)+' · '+(r.ready===true?'liaison vérifiée':r.ready===false?'liaison à préparer':'non vérifiable')+'</small>':''}</span></label>
-        <span class="pills">${bbPills(r)}</span><button type="button" class="btn s" data-bbtest="${esc(r.id)}">Tester</button></div>`).join('') : ''}</div>`;
+  // The whole list is long: its groups fold. A filter or a search shows everything it found.
+  return [...groups].map(([group, items], i) => {
+    const open = !!q || !!f || (UI.bbOpen[group] ?? i === 0), title = `<span>${esc(group)}</span>`;
+    const lines = open ? [...items].map(([base, sides]) => {
+      const key = group + '|' + base, on = UI.bbRow === key, bad = sides.some(({ r }) => BBF.todo(r) || r.on && (r.routeConflict || r.reusePending));
+      sides.sort((a, b) => '−+'.indexOf(a.side) - '−+'.indexOf(b.side));
+      return `<div class="set"><button type="button" class="set-row${sides.some(({ r }) => r.on) ? '' : ' off'}" data-bbrow="${esc(key)}" aria-expanded="${on}"><span class="set-n">${esc(base)}</span>${bad ? '<span class="pill warn">À relier</span>' : ''}${sides.map(({ r, side }) =>
+          `<span class="set-b${r.buttons.length ? '' : ' none'}">${side ? `<i>${side}</i> ` : ''}${r.buttons.length ? esc(r.buttons.map(short).join(', ')).replace(/bouton (?=\d)/g, '<span class="wide">bouton </span><span class="slim">B</span>') : '—'}</span>`).join('')}<span class="display-chev" aria-hidden="true">${on ? '▾' : '›'}</span></button>
+        ${on ? `<div class="set-open">${sides.map(({ r }) => `<div class="cmd" title="${esc([r.lmu,r.virtualButton?'Sortie virtuelle B'+r.virtualButton:'',r.reusedRole?'Rôle réutilisé : '+r.reusedRole:'',r.role].filter(Boolean).join(' · '))}"><label><input type="checkbox" data-bbcheck="${esc(r.id)}"${r.on ? ' checked' : ''}><span>${esc(r.label)}${r.kind===3&&r.seatLabel?'<small class="mut" style="display:block">'+esc(r.seatLabel)+'</small>':''}</span></label>
+          <span class="pills">${bbPills(r)}</span><button type="button" class="btn s" data-bbtest="${esc(r.id)}">Tester</button></div>`).join('')}</div>` : ''}</div>`;
+    }).join('') : '';
+    return f || q ? `<div class="set-h">${title}</div>${lines}`
+      : `<div class="fold"><button type="button" data-bbfold="${esc(group)}" aria-expanded="${open}"><span>${open ? '▾' : '▸'} ${esc(group)}</span><small>${items.size}</small></button>${lines}</div>`;
   }).join('');
 }
 
@@ -1367,7 +1406,7 @@ function renderNow() {
   renderNav();
   // Never redrawn under the pilot's typing.
   const typing = !!UI.screenDrag || document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && document.activeElement.type !== 'checkbox';
-  if (!typing) { const main=$('main'); const output=(UI.offline ? '<p class="note" role="alert">Le plugin ne répond plus : les informations affichées peuvent être anciennes.</p>' : '') + sectionTabs() + PAGES[UI.page](); if (main._emHtml !== output) { const focus=document.activeElement; const key=focus && main.contains(focus) ? JSON.stringify(focus.dataset) : null; main.innerHTML=output; main._emHtml=output; if (S.perf && S.perf.on) { UIM.b++; const t1 = performance.now(); requestAnimationFrame(() => { if (UIM.f.length < 20) UIM.f.push(fix(performance.now() - t1)); }); } if (key && key !== '{}') { const next=Array.from(main.querySelectorAll('button,input,select')).find(x=>JSON.stringify(x.dataset)===key); if(next) next.focus({preventScroll:true}); } } }
+  if (!typing) { const main=$('main'); const output=(UI.offline ? '<p class="note" role="alert">Le plugin ne répond plus : les informations affichées peuvent être anciennes.</p>' : '') + sectionTabs() + (COMMAND_ROWS.includes(UI.page) ? commandsPage() : PAGES[UI.page]()); if (main._emHtml !== output) { const focus=document.activeElement; const key=focus && main.contains(focus) ? JSON.stringify(focus.dataset) : null; main.innerHTML=output; main._emHtml=output; if (S.perf && S.perf.on) { UIM.b++; const t1 = performance.now(); requestAnimationFrame(() => { if (UIM.f.length < 20) UIM.f.push(fix(performance.now() - t1)); }); } if (key && key !== '{}') { const next=Array.from(main.querySelectorAll('button,input,select')).find(x=>JSON.stringify(x.dataset)===key); if(next) next.focus({preventScroll:true}); } } }
   renderGuide();
   if(!typing) renderUpdateNotice();
 }
@@ -1418,15 +1457,14 @@ document.addEventListener('click', async (e) => {
   if(d.commandLater!==undefined){UI.commandLater=true;UI.commandChange=false;render();return;}
   if(d.commandReopen!==undefined){UI.commandLater=false;UI.commandChange=true;UI.commandChoice='keep';UI.commandResetArm=false;render();return;}
   if(d.commandContinue!==undefined||d.commandExisting!==undefined){if(UI.commandSaving)return;UI.commandSaving=true;const method=d.commandExisting!==undefined?'existing':UI.commandChoice||'keep';const answer=await act({do:'commandMethod',method},true);UI.commandSaving=false;if(answer.ok){S.commandMethod=method;UI.commandChange=false;UI.commandLater=false;UI.commandResetArm=false;UI.commandReview=method!=='existing';if(method!=='existing'){UI.bbFilter='selected';UI.bbq='';}}render();return;}
-  if(d.commandCatalogue!==undefined){UI.bbFilter='selected';UI.bbq='';render();$('command-catalogue')?.scrollIntoView({block:'start'});return;}
+  if(d.commandCatalogue!==undefined){UI.bbFilter='';UI.bbq='';render();$('command-catalogue')?.scrollIntoView({block:'start'});return;}
   if(d.commandPrepare!==undefined){if(UI.commandSaving)return;UI.commandSaving=true;render();const result=await act({do:'bbPrepare',id:'selected'});UI.commandSaving=false;if(result.ok&&S.setup)delete S.setup.bb;render();return;}
   if(d.commandReset!==undefined){if(!UI.commandResetArm){UI.commandResetArm=true;render();return;}UI.commandResetArm=false;UI.commandSaving=true;render();const answer=await act({do:'zero',confirm:true});UI.commandSaving=false;if(answer.ok){S.commandMethod='existing';if(S.setup)delete S.setup.bb;UI.commandReview=false;}render();return;}
   if(d.commandResetCancel!==undefined){UI.commandResetArm=false;render();return;}
   if(d.commandRestore!==undefined){if(!UI.commandRestoreArm){UI.commandRestoreArm=true;render();return;}UI.commandRestoreArm=false;await act({do:'restore'});render();return;}
   if(d.commandRestoreCancel!==undefined){UI.commandRestoreArm=false;render();return;}
-  if(d.bbmine!==undefined){UI.bbFilter="associated";UI.bbq="";render();return;}
   if(d.bbscope){UI.bbScope=d.bbscope;render();return;}
-  if (d.bbfilter) { UI.bbFilter = d.bbfilter==='all'||UI.bbFilter===d.bbfilter?'':d.bbfilter; UI.bbq = ''; render(); return; }
+  if (d.bbfilter) { UI.bbFilter = d.bbfilter==='all'?'':d.bbfilter; UI.bbRow = null; UI.bbq = ''; render(); return; }
   if (d.arm) { UI.arm = UI.arm === d.arm ? null : d.arm; render(); return; }
   if (d.confirmact) { UI.arm = null; render(); act({ do: d.confirmact }); return; }
   if (d.developer!==undefined) { if(S.developerBuild!==true)return; UI.developer=!UI.developer;render();requestRefresh();return; }
@@ -1449,7 +1487,7 @@ document.addEventListener('click', async (e) => {
     if(UI.rotSaving||UI.rotGroup||UI.rotLearn||UI.rotStarting)return;
     UI.rotRemove=null;
     if(d.rotAdd!==undefined){const a=rotaryDraft();if(a.length<4){a.push({Name:'Rotary '+(a.length+1),Mode:0,Seconds:2,Positions:Array.from({length:12},(_,j)=>newRotaryPosition(j))});UI.rotSelected=a.length-1;}}
-    else UI.rotSelected=+d.rotOpen;
+    else UI.rotSelected=UI.rotSelected===+d.rotOpen?undefined:+d.rotOpen;
     UI.rotAdvanced=false;render();return;
   }
   if(d.rotRemove!==undefined){if(UI.rotSaving||UI.rotGroup||UI.rotLearn||UI.rotStarting)return;UI.rotRemove=+d.rotRemove;render();return;}
@@ -1486,7 +1524,7 @@ document.addEventListener('click', async (e) => {
     UI.rotSaving=false;if(answer.ok){if(S.rotary)S.rotary.config=JSON.parse(JSON.stringify(config));UI.rotDraft=null;UI.rotRemove=null;}render();return;
   }
   if(d.rotCancel!==undefined){if(UI.rotSaving)return;cancelRotaryCapture();UI.rotDraft=null;UI.rotSelected=undefined;UI.rotRemove=null;render();return;}
-  if(d.bbplugin!==undefined){UI.bbTab='Plugin';UI.bbq='';navigate('bb');return;}
+  if(d.bbplugin!==undefined){UI.bbPlug=true;navigate('bb');document.querySelector('[data-bbplug]')?.scrollIntoView({block:'start'});return;}
   if(d.rowOpen!==undefined){UI.rowOpen=UI.rowOpen===d.rowOpen?null:d.rowOpen;render();if(UI.rowOpen==='dashs')requestRefresh();return;}
   if(d.displayPicker!==undefined){if(UI.displayDraft||UI.displaySaving)return;UI.displayPicker=!UI.displayPicker;render();return;}
   if(d.displayAdd!==undefined){if(UI.displayDraft||UI.displaySaving)return;UI.displayAdd=d.displayAdd;UI.displayOpen=d.displayAdd;UI.displayPicker=false;UI.displayRemoved=null;render();return;}
@@ -1579,9 +1617,11 @@ document.addEventListener('click', async (e) => {
   if (d.gclose !== undefined) { UI.guide = false; render(); act({ do: 'guideLater' }, true); return; }
   if (d.gprev !== undefined) { UI.step = UI.step === 3 && !TEAM.some(k => S.modules[k]) ? 1 : Math.max(0, UI.step - 1); render(); return; }
   if (d.gnext !== undefined) { if (UI.step === 3) { UI.guide = false; UI.page = 'displays'; act({ do: 'guideDone' }, true); } else UI.step = UI.step === 1 && !TEAM.some(k => S.modules[k]) ? 3 : UI.step + 1; render(); return; }
-  if (d.bbcheck) { const r=S.bb.page?.rows?.find(x=>x.id===d.bbcheck); if(!r)return; const on=t.checked, previous=r.on; r.on=on; const filter=BBF[UI.bbFilter===undefined?'associated':UI.bbFilter]; if(filter&&!filter(r)){UI.bbFilter='';UI.bbTab=r.family;UI.bbOpen=UI.bbOpen||{};UI.bbOpen[r.group]=true;} render(); const result=await act({do:'bbCheck',id:r.id,on},true); if(!result.ok){r.on=previous;render();} return; }
+  if (d.bbcheck) { const r=S.bb.page?.rows?.find(x=>x.id===d.bbcheck); if(!r)return; const on=t.checked, previous=r.on; r.on=on; const filter=BBF[bbFilter(S.bb.page.rows)]; if(filter&&!filter(r)&&UI.bbRow){UI.bbFilter='';UI.bbOpen=UI.bbOpen||{};UI.bbOpen[UI.bbRow.split('|')[0]]=true;} render(); const result=await act({do:'bbCheck',id:r.id,on},true); if(!result.ok){r.on=previous;render();} return; }
   if (d.bbtest) { act({ do: 'bbTest', id: d.bbtest }); return; }
-  if (d.bbtab) { UI.bbTab = d.bbtab; UI.bbFilter=''; UI.bbq = ''; render(); return; }
+  if (d.bbrow !== undefined) { UI.bbRow = UI.bbRow === d.bbrow ? null : d.bbrow; render(); return; }
+  if (d.cmdrow) { navigate(UI.page === d.cmdrow ? 'commands' : d.cmdrow, true); document.querySelector('[data-row="' + d.cmdrow + '"]')?.scrollIntoView({ block: 'nearest' }); return; }
+  if (d.profpit !== undefined) { UI.profPit = UI.profPit === d.profpit ? null : d.profpit; render(); return; }
   if (d.bbfold) { UI.bbOpen = UI.bbOpen || {}; const el = t.getAttribute('aria-expanded') === 'true'; UI.bbOpen[d.bbfold] = !el; render(); return; }
   if (d.bbgarage) { UI.bbGarage = d.bbgarage === '1'; render(); return; }
   if (d.bbwrites !== undefined) { const v = !S.bb.page.writes; S.bb.page.writes = v; render(); act({ do: 'bbWrites', on: v }); return; }
@@ -1614,7 +1654,7 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'bbq') { UI.bbq = e.target.value; const l = $('bblist'); if (l && S.bb.page && S.bb.page.rows) { const g=S.bb.page; const verified=g.lmu?.controls===true&&g.mapper?.ready&&g.output?.usable&&!UI.bbStale&&!UI.offline; l.innerHTML=bbList(g.rows.map(r=>(r.kind===1||r.kind===3)&&!verified?{...r,ready:null,reusePending:false,secondaryOccupied:false,routeConflict:false}:r)); } }
 });
 document.addEventListener('toggle', (e) => { if(e.target.dataset?.rotAdvanced!==undefined)UI.rotAdvanced=e.target.open;if(e.target.dataset?.deckConfirm!==undefined)UI.deckConfirm=e.target.open;if(e.target.dataset?.deckHelp!==undefined)UI.deckHelp=e.target.open; }, true);
-document.addEventListener('toggle', (e) => { if (e.target.dataset?.bbmore !== undefined) UI.bbMore=e.target.open; if(e.target.dataset?.bbhelp!==undefined) UI.bbHelp=e.target.open; },true);
+document.addEventListener('toggle', (e) => { if (e.target.dataset?.bbmore !== undefined) UI.bbMore=e.target.open; if (e.target.dataset?.bbplug !== undefined) UI.bbPlug=e.target.open; if(e.target.dataset?.bbhelp!==undefined) UI.bbHelp=e.target.open; },true);
 document.addEventListener('toggle', (e) => { if(e.target.isConnected&&e.target.dataset?.diagAdvanced!==undefined)UI.diagAdvanced=e.target.open; },true);
 document.addEventListener('toggle', (e) => { if (e.target.isConnected && e.target.dataset && e.target.dataset.perfopen !== undefined && !!UI.perfOpen!==e.target.open) {UI.perfOpen=e.target.open;last='';render();requestRefresh();} }, true);
 document.addEventListener('toggle', e => {const key=e.target.dataset?.perfsection;if(e.target.isConnected&&key){UI.perfFolds=UI.perfFolds||{};UI.perfFolds[key]=e.target.open;}},true);
