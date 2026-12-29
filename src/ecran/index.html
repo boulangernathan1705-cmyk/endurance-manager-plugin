@@ -973,7 +973,7 @@ function pitSendButton(n){
 }
 function pitNextStep(rows){
   const send=rows.filter(x=>pitStep(x)==='send'), check=rows.filter(x=>pitStep(x)==='check');
-  const box=(title,action,note)=>'<section class="card stack" style="border-color:var(--accent)"><span class="small" style="color:var(--accent);letter-spacing:.08em;font-weight:700">PROCHAINE ÉTAPE</span><div class="row" style="flex-wrap:wrap"><b class="t" style="font-size:17px">'+title+'</b>'+action+'</div>'+(note?'<p class="mut small">'+note+'</p>':'')+'</section>';
+  const box=(title,action,note)=>'<section class="card stack" style="border-color:var(--accent)"><span class="small" style="color:var(--accent);letter-spacing:.08em;font-weight:700">PROCHAINE ÉTAPE</span><b style="font-size:17px">'+title+'</b><div class="btns">'+action+'</div>'+(note?'<p class="mut small">'+note+'</p>':'')+'</section>';
   if(send.length){
     const host=esc(new URL(S.pitProduction?.origin||'https://endurance-manager.app').host), track=S.game?.title==='En piste';
     return box('Envoyer '+send.length+' circuit'+(send.length>1?'s':'')+' aux pilotes',pitSendButton(send.length),
@@ -990,7 +990,7 @@ function pitCircuitLine(x,target){
   }).join('');
   const action=st==='check'||st==='redo'?'<button type="button" class="btn s" data-pit-open="'+key+'" aria-expanded="'+open+'">'+(open?'Fermer':st==='redo'?'Voir':'Contrôler')+'</button>'
     :'<span class="small" style="color:'+info.c+';white-space:nowrap">'+(st==='collect'?'encore '+pitLeft(x,target)+' passages':st==='send'?'prêt':'✓')+'</span>';
-  const detail=st==='check'||st==='redo'?'':'<button type="button" class="btn s" style="padding:2px 0;border:0;background:none;color:var(--muted);text-decoration:underline" data-pit-open="'+key+'" aria-expanded="'+open+'">'+(open?'Masquer les détails':'Détails')+'</button>';
+  const detail=st==='check'||st==='redo'?'':'<button type="button" class="btn s" style="align-self:flex-start;padding:2px 0;border:0;background:none;color:var(--muted);text-decoration:underline" data-pit-open="'+key+'" aria-expanded="'+open+'">'+(open?'Masquer les détails':'Détails')+'</button>';
   const target10=v=>Math.min(target,Math.max(0,Number(v)||0));
   const panel=open?'<div class="stack" style="gap:8px;margin-top:4px"><p class="mut small">'+(Number.isFinite(x.length)?Math.round(x.length).toLocaleString('fr-FR')+' m · ':'')+'entrées '+target10(x.entries)+'/'+target+', sorties '+target10(x.exits)+'/'+target+(x.entryAdjustment||x.exitAdjustment?' · corrections '+(x.entryAdjustment||0)+' m / '+(x.exitAdjustment||0)+' m':'')+'.</p>'+pitReviewControls(x)+'</div>':'';
   return '<div class="stack" style="gap:8px;padding:12px 0;border-top:1px solid var(--line2)"><div class="row"><b class="t">'+esc(x.track||'Tracé LMU')+'</b>'+action+'</div><div class="row" style="gap:6px;align-items:flex-start">'+steps+'</div>'+detail+panel+'</div>';
