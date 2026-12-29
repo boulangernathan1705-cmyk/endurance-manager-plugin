@@ -1393,8 +1393,12 @@ document.addEventListener('pointermove', e => {
   const g=UI.screenDrag; if(!g)return;
   g.el.style.left=(g.left+e.clientX-g.sx)+'px';g.el.style.top=(g.top+e.clientY-g.sy)+'px';
 });
+// An interrupted drag (touch taken over, window left) puts the screen back: the page redraws again.
+document.addEventListener('pointercancel', () => { if(!UI.screenDrag)return; UI.screenDrag=null; $('main')._emHtml=null; render(); });
 document.addEventListener('pointerup', async () => {
   const g=UI.screenDrag; if(!g)return; UI.screenDrag=null; g.el.classList.remove('dragging');
+  // Always redrawn: a screen that snaps back to its place gives the same page, but was moved by hand.
+  $('main')._emHtml=null;
   const d=S.displays, lay=displayLayout(), all=(d?.monitors||[]).map(m=>({...m,...displayAt(m,lay)})), me=all.find(m=>m.id===g.el.dataset.screen);
   if(!me){render();return;}
   let x=Math.round(Number(g.map.dataset.planX)+g.el.offsetLeft*g.k), y=Math.round(Number(g.map.dataset.planY)+g.el.offsetTop*g.k);

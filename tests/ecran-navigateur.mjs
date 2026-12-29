@@ -295,7 +295,16 @@ try {
   {const box=await page.locator('[data-screen="DISPLAY2"]').boundingBox();
    await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2,box.y+box.height/2+40,{steps:5});await page.mouse.up();await page.waitForTimeout(300);
    const moved=actions.filter(a=>a.do==='displayLayout').at(-1);
-   check(moved?.layout?.DISPLAY2?.y>0&&moved.layout.DISPLAY1?.x===0,'affichages : un écran du plan se déplace et s’enregistre');}
+   check(moved?.layout?.DISPLAY2?.y>0&&moved.layout.DISPLAY1?.x===0,'affichages : un écran du plan se déplace et s’enregistre');
+   // The same small move back to its snapped place, then an interrupted drag: the plan always shows the saved place.
+   const placed=()=>page.locator('[data-screen="DISPLAY2"]').evaluate(e=>[e.style.left,e.style.top].join());
+   const before=await placed(), at=await page.locator('[data-screen="DISPLAY2"]').boundingBox(), cx=at.x+at.width/2, cy=at.y+at.height/2;
+   await page.mouse.move(cx,cy);await page.mouse.down();await page.mouse.move(cx+1,cy,{steps:2});await page.mouse.up();await page.waitForTimeout(200);
+   check(await placed()===before,'affichages : un écran aimanté revient à sa place');
+   const sent=actions.filter(a=>a.do==='displayLayout').length;
+   await page.mouse.move(cx,cy);await page.mouse.down();await page.mouse.move(cx+60,cy+30,{steps:3});
+   await page.evaluate(()=>document.dispatchEvent(new PointerEvent('pointercancel',{bubbles:true})));await page.mouse.up();await page.waitForTimeout(200);
+   check(await placed()===before&&actions.filter(a=>a.do==='displayLayout').length===sent,'affichages : un glissement interrompu ne bouge ni n’enregistre rien');}
   await page.click('[data-display-picker]');
   check(await page.locator('[data-display-add="wall"]').count()===0,'affichages : le mur ne s’ajoute pas une deuxième fois');
   await page.click('[data-display-picker]');
