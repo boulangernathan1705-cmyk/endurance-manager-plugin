@@ -53,7 +53,7 @@ const state = (over = {}) => Object.assign({
     { name: '8a écran · construire l\'état · léger + commandes sans la liste', count: 266, avg: 3.2, min: 1.1, p50: 2.9, p90: 5, p95: 6.1, p99: 9.8, max: 12.4 },
     { name: '9a commandes EM · attente du fil de SimHub', count: 120, avg: 21.3, min: 0.4, p50: 18.2, p90: 50, p95: 61.5, p99: 151.2, max: 193.6 },
     { name: '13 API LMU · temps de réponse', count: 431, avg: 2.1, min: 0.6, p50: 1.4, p90: 3.9, p95: 5.2, p99: 12.5, max: 31 }] },
-  benchmark:{phase:'idle',scenarios:[{id:'A',name:'Accueil',seconds:120,game:'LMU fermé',instructions:'Ouvre Accueil'},{id:'D',name:'Mur des stands',seconds:300,game:'LMU en piste',instructions:'Ouvre le mur pilote'}],history:[]},
+  benchmark:{phase:'idle',scenarios:[{id:'A',name:'Mes affichages',seconds:120,game:'LMU fermé',instructions:'Ouvre Mes affichages'},{id:'D',name:'Mur des stands',seconds:300,game:'LMU en piste',instructions:'Ouvre le mur pilote'}],history:[]},
   site: { state: 'ok', title: 'Connecté', detail: 'Max · Équipe EM · endurance-manager.app · dernier envoi à 20:58', linked: true, verified: true, status: 'ok', checkedAt: '21:00', origin: 'https://endurance-manager.app' },
   game: { state: 'idle', title: 'Ouvert', detail: 'Au menu ou au garage' },
   modules: { relais: true, profils: true, bb: true, mur: true, memo: true, equipe: true, dev: true },
@@ -123,29 +123,34 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 820 } });
   await page.goto(at('home'));
   await page.waitForSelector('#main .page');
-  check(await page.locator('[data-pitcard]').count()===0 && await page.locator('#nav [data-go="collecte"]').count()===0,'accueil pilote : pas de bloc collecte ni onglet développeur');
-  check(!queries.at(-1)?.includes('pit=1'),'accueil : pas de lecture des compteurs détaillés');
+  check(await page.locator('[data-pitcard]').count()===0 && await page.locator('#nav [data-go="collecte"]').count()===0,'pilote : pas de bloc collecte ni onglet développeur');
+  check(!queries.at(-1)?.includes('pit=1'),'ouverture : pas de lecture des compteurs détaillés');
   // Setup: dash confirmed, deck steps « à refaire » (profile exported again since the import).
-  check(await page.locator('#nav .nv').count()===5,'navigation : cinq entrées principales');
+  check(await page.locator('#nav .nv').count()===4&&await page.textContent('h1')==='Mes affichages','navigation : quatre entrées, l’ancienne adresse de l’Accueil ouvre Mes affichages');
   const home = await page.textContent('#main');
-  check(/Affichage placé/.test(home) && /réimporte/.test(home) && /sur \d+ prêt/.test(home), 'accueil : suivi de configuration (confirmé, à refaire, progression)');
+  check(/À faire · \d/.test(home) && /réimporte/.test(home) && !/Affichage placé/.test(home), 'à faire : les étapes qui restent, sans celles déjà confirmées');
+  check(await page.locator('.todo-box [data-guide]').count()===1,'à faire : le guide peut reprendre');
   await page.waitForFunction(()=>document.querySelector('#main')?.textContent.includes('Essayer les boutons dans LMU, puis confirmer'));
-  // The Stream Deck profile changed with an update: said on the home page, gone once exported and imported.
+  // The Stream Deck profile changed with an update: said in « À faire », gone once exported and imported.
   current.deckNew = true; current.setup.deckImported.stale = false;
-  await page.reload(); await page.waitForFunction(()=>document.querySelector('#main')?.textContent.includes('Nouveau profil Stream Deck : installe-le'));
+  await page.reload(); await page.waitForFunction(()=>document.querySelector('.todo-box')?.textContent.includes('Nouveau profil Stream Deck'));
   if (photos) await page.screenshot({ path: `${photos}/accueil-nouveau-profil-stream-deck.png` });
   await page.locator('#main button[data-go="deck"]', { hasText: 'Voir' }).first().click(); await page.waitForSelector('[data-bb="bbDeck"]');
   check(/Nouveau profil Stream Deck : installe-le/.test(await page.textContent('#main')), 'page Stream Deck : nouveau profil à installer');
   current.deckNew = false;
   await page.goto(at('home')); await page.reload(); await page.waitForSelector('#main .page');
-  check(!/profil Stream Deck/i.test(await page.textContent('#main')), 'accueil : rien à dire quand le profil est le même');
+  check(!/profil Stream Deck/i.test(await page.textContent('#main')), 'à faire : rien sur le Stream Deck quand le profil est le même');
   const guide = current.guideFinished;
   current.setup.deckImported.stale = true; current.guideFinished = true;
   await page.reload(); await page.waitForSelector('#main .page');
-  check(/Profil Stream Deck exporté : importe-le/.test(await page.textContent('#main')), 'accueil : profil exporté, import à confirmer');
+  check(/Profil Stream Deck à importer/.test(await page.textContent('.todo-box')) && await page.locator('.todo-box .row').count()===1, 'à faire : profil exporté, import à confirmer, plus d’étapes une fois le guide fini');
+  current.setup.deckImported.stale = false;
+  await page.reload(); await page.waitForSelector('#main .page');
+  check(await page.locator('.todo-box').count()===0,'à faire : rien d’affiché quand tout est fait');
+  current.setup.deckImported.stale = true;
   current.guideFinished = guide;
   await page.reload(); await page.waitForSelector('#main .page');
-  check(await page.locator('[data-setup="bb"][data-on="1"]').count()===0,'accueil : associations détectées sans confirmation automatique ni reconfiguration forcée');
+  check(await page.locator('[data-setup="bb"][data-on="1"]').count()===0,'à faire : associations détectées sans confirmation automatique ni reconfiguration forcée');
   // Optional confirmation from the command page, no write to LMU.
   await page.goto(at('bb')); await page.waitForSelector('[data-setup="bb"][data-on="1"]');
   actions.length = 0;
@@ -348,7 +353,7 @@ try {
   await page.waitForTimeout(400);
   check(actions.some(a=>a.do==='brightnessSave'&&a.adaptive===true&&a.minimum===55),'luminosité : minimum enregistré tout de suite');
   await page.click('[data-row-open="light"]');
-  await page.goto(at('home'));
+  await page.goto(at('displays'));
   await page.waitForSelector('[data-display-launch="all"]');
   await page.click('[data-display-launch="all"]');
   await page.waitForTimeout(500);

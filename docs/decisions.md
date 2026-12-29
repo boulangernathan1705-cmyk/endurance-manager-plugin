@@ -246,6 +246,15 @@ Nathan trouvait bizarres « Mur pilote · fenêtre » et « Mur des stands pilot
   « Pour tous les affichages ». Le cadre « Dash EM · direct (DEV) » devient une ligne (Personnaliser dans son panneau).
 - « Overlay relais » s'appelle **Tours par relais** ; « Dashs Dash Studio » devient « Dashs du plugin ».
 
+## Plus d'Accueil (30/12/2026)
+
+Nathan : « ça fait doublon avec Mes affichages sinon on supprime l'accueil ». Choix du 30/12 : l'Accueil est supprimé.
+- Le plugin **s'ouvre sur Mes affichages** ; l'ancienne adresse `#home` y mène. Quatre entrées dans le menu.
+- En haut, un cadre **« À faire · N »** : mise à jour, profil Stream Deck à installer ou importer, étapes du guide tant
+  qu'il n'est pas fini. Rien à faire : pas de cadre.
+- L'état du site est dans Mon équipe, celui de LMU dans Paramètres › Assistance (Diagnostic).
+- « Tours par relais » remplace « Dashs & Overlays » partout, guide compris.
+
 ## Rangement de l'écran (27/12/2026)
 
 Nathan trouvait l'écran compliqué (trop d'onglets, réglages mal rangés, Luminosité en page par-dessus tout). Choix du

@@ -24,8 +24,8 @@ namespace EnduranceManager.SimHub
             public bool early;
         }
         public static readonly Scenario[] Scenarios={
-            new Scenario{id="A",name="Accueil",seconds=120,game="LMU fermé",instructions="Ferme LMU. Après le lancement, ouvre Accueil et n’y touche plus."},
-            new Scenario{id="B",name="Navigation",seconds=120,game="LMU fermé",instructions="Ferme LMU. Navigue normalement entre Accueil, Commandes, Affichages et Paramètres."},
+            new Scenario{id="A",name="Mes affichages",seconds=120,game="LMU fermé",instructions="Ferme LMU. Après le lancement, ouvre Mes affichages et n’y touche plus."},
+            new Scenario{id="B",name="Navigation",seconds=120,game="LMU fermé",instructions="Ferme LMU. Navigue normalement entre Affichages, Commandes, Mon équipe et Paramètres."},
             new Scenario{id="C",name="Télémétrie en piste",seconds=300,game="LMU en piste",instructions="Roule avec SimHub réduit et le mur pilote fermé. Garde les mêmes modules pour C et D."},
             new Scenario{id="D",name="Mur des stands",seconds=300,game="LMU en piste",instructions="Même voiture, circuit, IA et modules que C. Ouvre le mur pilote sur ton écran secondaire, réduis SimHub et roule."},
             new Scenario{id="E",name="Collecte des stands",seconds=300,game="LMU en piste",instructions="Choisis un circuit non validé, active la collecte et roule avec des IA."},

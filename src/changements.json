@@ -23,7 +23,7 @@
     },
     {
       "type": "mieux",
-      "text": "Le profil Stream Deck a changé : réinstalle-le depuis la page Stream Deck. L'accueil te le dit maintenant.",
+      "text": "Le profil Stream Deck a changé : réinstalle-le depuis la page Stream Deck. Mes affichages te le dit maintenant.",
       "page": "deck"
     },
     {
@@ -64,6 +64,11 @@
     {
       "type": "mieux",
       "text": "Mes affichages : glisse les écrans du plan pour les placer comme sur ton bureau.",
+      "page": "displays"
+    },
+    {
+      "type": "mieux",
+      "text": "Plus de page Accueil : le plugin s'ouvre sur Mes affichages, avec ce qu'il te reste à faire en haut.",
       "page": "displays"
     }
   ]

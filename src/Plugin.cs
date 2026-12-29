@@ -98,7 +98,7 @@ namespace EnduranceManager.SimHub
         [Newtonsoft.Json.JsonIgnore] public bool CommandsOn => Commands ?? (System.IO.File.Exists(CommandEngine.Kept) || System.IO.File.Exists(CommandEngine.Spare));
     }
 
-    [PluginDescription("Overlay relais, réglages voiture en course, black box sur boutons et mur des stands pour Le Mans Ultimate. Le partage avec l'équipe passe par le site, en option.")]
+    [PluginDescription("Tours par relais, réglages voiture en course, black box sur boutons et mur des stands pour Le Mans Ultimate. Le partage avec l'équipe passe par le site, en option.")]
     [PluginAuthor("Endurance Manager")]
     [PluginName("Endurance Manager")]
     public class EnduranceManagerPlugin : IPlugin, IDataPlugin, IWPFSettingsV2

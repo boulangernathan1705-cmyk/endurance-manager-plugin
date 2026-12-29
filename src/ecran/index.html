@@ -7,7 +7,7 @@
 <!--
   L'écran du plugin dans SimHub (maquette validée par Nathan le 22/11/2026, charte du site : styles/tokens.css et
   racing-theme.css). Servi par le plugin sur ce PC (WallServer.cs) ; lit /etat et envoie ses clics à /action (ScreenApi.cs).
-  Menu à gauche : Accueil, Pour moi, Avec mon équipe, Assistance. Le menu passe en icônes quand SimHub est étroit.
+  Menu à gauche : Affichages, Commandes, Mon équipe, Paramètres. L'écran s'ouvre sur Mes affichages. Le menu passe en icônes quand SimHub est étroit.
 -->
 <style>
 :root{
@@ -200,6 +200,7 @@ body{line-height:1.4}.page{gap:10px}.stack{gap:8px}.grid{gap:10px}
 main{padding:16px 20px 24px}.card{padding:11px 13px}.row{padding:7px 0;gap:10px}.state{padding:9px 12px}.field{padding:6px 9px;min-height:32px;font:inherit;border-color:var(--line)}
 .head{gap:10px}.lead{margin-top:3px}.head .eb:empty{display:none}h1{font-size:25px}.card h2{font-size:17px}
 details.card>summary{margin-top:0}.tile{padding:9px 11px;gap:3px}.section-tabs{margin-bottom:10px}
+.todo-box{border-color:var(--warn);margin-bottom:12px;padding:10px 14px}.todo-top{display:flex;align-items:center;justify-content:space-between;gap:10px}.todo-top b{color:var(--warn);font-size:13px}
 .display-page{max-width:1180px}.display-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .display-open{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:inherit;cursor:pointer;font:inherit}.display-open[disabled]{cursor:default}.display-chev{color:var(--muted);width:14px;text-align:center;flex:none}.display-actions{align-items:center}
 .display-h{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px;font-weight:600;display:flex;justify-content:space-between;align-items:center}.display-link{background:none;border:0;color:var(--accent);font:inherit;font-size:12px;letter-spacing:0;text-transform:none;cursor:pointer;padding:0}.display-block{border:1px solid var(--line);border-radius:4px;padding:10px;display:grid;gap:8px;margin-bottom:8px}
@@ -246,7 +247,6 @@ const ICON = {
   deck: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16M3 9h18M3 15h18"/>',
   site: '<path d="M9 15l6-6M8 16l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0M16 8l2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0" transform="translate(2 2) scale(.83)"/>',
   diagnostic: '<circle cx="12" cy="12" r="9"/><path d="M4 12h4l2-5 4 10 2-5h4"/>',
-  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   relais: '<rect x="3" y="5" width="18" height="5" rx="1"/><path d="M3 15h18M3 19h11"/>',
   profils: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   bb: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M3.5 10h6.5M14 10h6.5M12 14v7"/>',
@@ -263,7 +263,7 @@ const svg = (k) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" 
 
 // ── The modules ──────────────────────────────────────────────────────────────────────────────────────────────────
 const MOD = {
-  relais: { name: 'Dashs & Overlays', line: 'Écrans et overlay relais.', group: 'Pour moi', n: '01' },
+  relais: { name: 'Tours par relais', line: 'Énergie cible par tour pour les dashs Relais.', group: 'Pour moi', n: '01' },
   profils: { name: 'Profils voiture', line: 'Un bouton par profil, par voiture et circuit.', group: 'Pour moi', n: '02' },
   bb: { name: 'Commandes volant & Black box', line: 'Volant, Stream Deck et Control Mapper.', group: 'Pour moi', n: '03' },
   mur: { name: 'Mur des stands', line: 'Sur un 2e écran ou une tablette.', group: 'Pour moi', n: '04' },
@@ -273,15 +273,14 @@ const MOD = {
 };
 const SOLO = ['relais', 'profils', 'bb', 'mur'], TEAM = ['memo', 'equipe', 'dev'];
 const NAV = [
-  {key:'home',label:'Accueil',pages:[['home','Accueil']]},
   {key:'displays',label:'Affichages',pages:[['displays','Mes affichages']]},
   {key:'bb',label:'Commandes',pages:[['bb','Volant & Black Box'],['profils','Profils voiture'],['deck','Installer le Stream Deck'],['rotary','Rotaries']]},
   {key:'site',label:'Mon équipe',pages:[['team','Mon équipe']]},
   {key:'collecte',label:'Collecte',devOnly:true,pages:[['collecte','Collecte']]},
   {key:'maj',label:'Paramètres',pages:[['maj','Mises à jour'],['diagnostic','Assistance'],['benchmark','Tests de performance']]}
 ];
-// Old addresses (#relais, #mur, #teamwall, #settings) still open the right place: a page, or a row of Mes affichages.
-const canonicalPage = page => ({commands:'bb',site:'team',memo:'team',equipe:'team',teamwall:'team',relais:'displays',mur:'displays',settings:'maj',support:'diagnostic',guide:'diagnostic',dev:'diagnostic',souci:'diagnostic'})[page] || page;
+// Old addresses (#home, #mur, #teamwall, #settings) still open the right place: a page, or a row of Mes affichages.
+const canonicalPage = page => ({home:'displays',commands:'bb',site:'team',memo:'team',equipe:'team',teamwall:'team',relais:'displays',mur:'displays',settings:'maj',support:'diagnostic',guide:'diagnostic',dev:'diagnostic',souci:'diagnostic'})[page] || page;
 const ROW_OF = { relais: 'dashs', mur: 'mur' };
 const sectionOf = page => NAV.find(n=>n.pages.some(([key])=>key===page)) || NAV[0];
 
@@ -318,7 +317,7 @@ function navigate(page) {
   if (!wasCommands && wantsCommands()) UI.bbStale = !!bbCache;
   last = ''; render(); return requestRefresh();
 }
-const UI = { page: canonicalPage(load('page') || 'home'), tip: null, guide: false, step: 0, offline: false, lastError: '' };
+const UI = { page: canonicalPage(load('page') || 'displays'), tip: null, guide: false, step: 0, offline: false, lastError: '' };
 // #profils opens a page, #guide:2 the guide at a step (the pictures made by the CI, tests/Preview).
 (() => { const [pg, st] = location.hash.slice(1).split(':'); if (pg === 'guide') { UI.guide = true; UI.step = +st || 0; UI.seenGuide = true; } else if (pg) { UI.page = openRow(pg); UI.seenGuide = true; } })();
 // ?fenetre=maj / ?fenetre=installee: the small update window (UpdateWindow.cs).
@@ -476,7 +475,7 @@ async function poll() {
   const prefetch = !WIN && !bbPrefetched && !!S?.bb?.running;
   const askBB = wantsCommands() || prefetch;
   const askDash = !WIN && requestedPage === 'displays' && (UI.rowOpen === 'dashs' || !dashCache);
-  const query = [!WIN ? 'lite=1' : '', !WIN && (requestedPage==='profils'||UI.guide||(requestedPage==='home'&&S?.modules?.profils&&!S?.guideFinished)) ? 'profiles=1' : '', askBB ? 'bb=1' : '', askBB && requestedPage === 'bb' ? 'rows=1' : '', askDash ? 'dash=1' : '', !WIN && ['home','displays'].includes(requestedPage) ? 'displays=1' : '', !WIN && ['rotary','commands'].includes(requestedPage) ? 'rotary=1' : '', !WIN && requestedPage === 'diagnostic' && UI.developer ? 'deckdiag=1' : '', !WIN && requestedPage==='diagnostic' && UI.developer && UI.perfOpen ? 'perf=1' : '', !WIN && requestedPage==='collecte' ? 'pit=1' : '', !WIN && requestedPage==='benchmark' ? 'guided=1' : '', !WIN && requestedPage==='benchmark' && UI.benchDetails ? 'perf=1' : '', !WIN && requestedPage === 'deck' ? 'deck=1' : '', !WIN ? uiQuery() : ''].filter(Boolean).join('&');
+  const query = [!WIN ? 'lite=1' : '', !WIN && (requestedPage==='profils'||UI.guide||(requestedPage==='displays'&&S?.modules?.profils&&!S?.guideFinished)) ? 'profiles=1' : '', askBB ? 'bb=1' : '', askBB && requestedPage === 'bb' ? 'rows=1' : '', askDash ? 'dash=1' : '', !WIN && requestedPage==='displays' ? 'displays=1' : '', !WIN && ['rotary','commands'].includes(requestedPage) ? 'rotary=1' : '', !WIN && requestedPage === 'diagnostic' && UI.developer ? 'deckdiag=1' : '', !WIN && requestedPage==='diagnostic' && UI.developer && UI.perfOpen ? 'perf=1' : '', !WIN && requestedPage==='collecte' ? 'pit=1' : '', !WIN && requestedPage==='benchmark' ? 'guided=1' : '', !WIN && requestedPage==='benchmark' && UI.benchDetails ? 'perf=1' : '', !WIN && requestedPage === 'deck' ? 'deck=1' : '', !WIN ? uiQuery() : ''].filter(Boolean).join('&');
   const seq = actSeq;
   try {
     const next = await fetchJson('/etat' + (query ? '?' + query : ''), { headers: { 'X-EM': '1' } }, POLL_MS);
@@ -552,7 +551,7 @@ function toast(text, bad) {
 const sw = (key, label) => `<button type="button" class="sw" role="switch" aria-checked="${!!S.modules[key]}" aria-label="${esc(label || (key === 'relais' ? 'Tours par relais' : MOD[key].name))}" data-module="${key}"><span></span></button>`;
 const tip = (id, label, text, right) => `<button type="button" class="q" aria-label="${esc(label)}" aria-expanded="${UI.tip === id}" data-tip="${id}">?</button>` +
   (UI.tip === id ? `<div class="tip${right ? ' r' : ''}" role="note">${text}</div>` : '');
-const rubric = (eb) => UI.page === 'home' || WIN ? eb : sectionOf(UI.page).label;
+const rubric = (eb) => WIN ? eb : sectionOf(UI.page).label;
 const head = (key, title, lead) => {
   const m = MOD[key];
   return `<div class="head"><div><div class="eb">${esc(rubric(m.group))}</div><h1>${esc(title || m.name)}</h1>${lead ? `<p class="lead">${lead}</p>` : ''}</div>
@@ -567,7 +566,7 @@ const stateCard = (title, sub, cls, text, extra) => `<div class="state ${cls}"><
 
 // ── What a version changes (Update.cs, src/changements.json) ─────────────────────────────────────────────────────
 const TAG = { nouveau: 'Nouveau', mieux: 'Mieux', corrige: 'Corrigé' };
-const PLACE = { home: 'Accueil', site: 'Mon équipe › Connexion au site', deck: 'Commandes › Installer le Stream Deck', diagnostic: 'Assistance › Diagnostic et aide', guide: 'Assistance › Guide', souci: 'Assistance › Signaler un souci', maj: 'Assistance › Mises à jour' };
+const PLACE = { site: 'Mon équipe › Connexion au site', deck: 'Commandes › Installer le Stream Deck', diagnostic: 'Assistance › Diagnostic et aide', guide: 'Assistance › Guide', souci: 'Assistance › Signaler un souci', maj: 'Assistance › Mises à jour' };
 const where = (p) => PLACE[p] || (MOD[p] ? sectionOf(canonicalPage(p)).label + ' › ' + MOD[p].name : '');
 const changeList = (list, see) => (list || []).map((c) => `<div class="card chg"><div style="flex:1;min-width:0"><div><span class="tag ${esc(c.type)}">${esc(TAG[c.type] || c.type)}</span><b>${esc(c.text)}</b></div>`
   + `${where(c.page) ? `<div class="where">${esc(where(c.page))}</div>` : ''}</div>${see && where(c.page) ? `<button type="button" class="btn s" data-see="${esc(c.page)}">Voir</button>` : ''}</div>`).join('');
@@ -609,15 +608,14 @@ function renderNav() {
 }
 function sectionTabs(){
   const n=sectionOf(UI.page);
-  if(n.key==='home')return '';
   const visible=n.pages.filter(([k])=>k!=='benchmark'||S.developerBuild===true);if(visible.length<2)return '';
   return '<div class="tabs section-tabs" aria-label="'+esc(n.label)+'">'+visible.map(([k,name])=>'<button type="button" class="tab" data-go="'+k+'" '+(UI.page===k?'aria-selected="true"':'aria-selected="false"')+'>'+esc(name)+'</button>').join('')+'</div>';
 }
-function cockpitButtons(compact=false){
+function cockpitButtons(){
   const d=S.displays, busy=UI.offline;
   const ready=d?.tools?.some(t=>t.available&&d.config.some(a=>a.Tool===t.id&&a.Monitor));
   const running=d?.tools?.some(t=>t.wanted||t.running);
-  return '<div class="btns"><button type="button" class="btn p" data-display-launch="all" '+(busy||!ready||UI.displayDraft?'disabled':'')+'> '+(compact?'Tout lancer':'Lancer mon cockpit')+'</button><button type="button" class="btn" data-display-close="all" '+(busy||!running?'disabled':'')+'>Tout fermer</button></div>';
+  return '<div class="btns"><button type="button" class="btn p" data-display-launch="all" '+(busy||!ready||UI.displayDraft?'disabled':'')+'>Tout lancer</button><button type="button" class="btn" data-display-close="all" '+(busy||!running?'disabled':'')+'>Tout fermer</button></div>';
 }
 function hubTile(page,name,desc,status){
   return '<button type="button" class="tile" data-go="'+page+'"><span class="top"><b>'+esc(name)+'</b>'+(status?'<span class="pill">'+esc(status)+'</span>':'')+'</span><span class="mut small">'+esc(desc)+'</span></button>';
@@ -738,20 +736,29 @@ function perfSections(f, n) {
       + `<p class="mut small">Coût de la mesure : ${c.measures} mesures à ${n(c.nsPerMeasure)} ns + échantillonnage = ${n(c.totalMs)} ms en tout.</p>`);
 }
 function health(label, status, detail) { return `<div class="row"><div class="t"><b>${esc(label)}</b><div class="mut small">${esc(detail)}</div></div><span class="pill">${esc(status)}</span></div>`; }
-// An update brought a new Stream Deck profile, or it was exported and not imported yet: said until both are done.
-function deckNotice(button) {
+// What waits for the pilot, on top of Mes affichages (it replaced the home page, Nathan, 30/12/2026); nothing when all is
+// done. The setup steps leave with the guide; an update or a Stream Deck profile to install always shows.
+function todoBox() {
+  const items = [], add = (title, line, page, extra) => items.push({ title, line, page, extra });
   const imported = (S.setup || {}).deckImported;
-  if (S.deckNew) return stateCard('Nouveau profil Stream Deck : installe-le', 'Les touches ont changé avec la mise à jour du plugin.', 'wait', 'À installer', button);
-  // The task list says it already until the first setup is finished.
-  if (imported && imported.stale && S.guideFinished) return stateCard('Profil Stream Deck exporté : importe-le', 'Accepte-le dans Stream Deck, puis confirme-le sur la page Stream Deck.', 'wait', 'À importer', button);
-  return '';
+  if (S.update) add('Nouvelle version ' + S.update, 'Une mise à jour est disponible.', 'maj');
+  if (S.deckNew) add('Nouveau profil Stream Deck', 'Les touches ont changé : installe-le.', 'deck');
+  else if (imported && imported.stale && S.guideFinished) add('Profil Stream Deck à importer', 'Accepte-le dans Stream Deck, puis confirme-le.', 'deck');
+  if (!S.guideFinished) for (const t of setupTasks()) {
+    if (t.state === 'done' || (t.page === 'deck' && S.deckNew)) continue;
+    add(t.title, t.todo, t.page, t.confirm ? `<button class="btn s" type="button" data-setup="${t.confirm}" data-on="1">C’est fait</button>` : '');
+  }
+  const guide = S.guideFinished ? '' : '<button type="button" class="display-link" data-guide>Reprendre le guide</button>';
+  if (!items.length && !guide) return '';
+  return `<section class="card todo-box"><div class="todo-top"><b>${items.length ? 'À faire · ' + items.length : 'Guide à terminer'}</b>${guide}</div>${items.map((t) =>
+    `<div class="row"><div class="t"><b>${esc(t.title)}</b><div class="mut small">${esc(t.line)}</div></div>${t.extra || ''}<button class="btn s" type="button" data-go="${t.page}">Voir</button></div>`).join('')}</section>`;
 }
 function deckPage() {
   const b=S.bb||{},g=b.page,k=S.setup||{},d=S.deck,complete=!!(k.deckImported&&!k.deckImported.stale&&k.deckTested&&!k.deckTested.stale);
   const status=(name,value,cls='idle')=>'<div class="row"><div class="t">'+esc(name)+'</div><span class="st '+cls+'">'+esc(value)+'</span></div>';
   const confirm=(key,label)=>'<label class="setup-check"><input type="checkbox" data-setup="'+key+'" '+(k[key]?'checked':'')+'> '+label+(k[key]?.stale?' <span class="mut small">· À refaire</span>':'')+'</label>';
   return `<div class="page">${plain('','Installer le Stream Deck')}
-    ${S.deckNew?deckNotice(''):''}
+    ${S.deckNew?stateCard('Nouveau profil Stream Deck : installe-le','Les touches ont changé avec la mise à jour du plugin.','wait','À installer'):''}
     <section class="card stack"><div class="row"><div class="t"><h2>Profil Endurance Manager — Racing</h2><div class="mut small">${d?.exported?'Dernier export : '+esc(d.exported):'Pas encore exporté'}</div></div></div>
     <div class="btns"><button class="btn p" type="button" data-bb="bbDeck" ${b.running&&g&&!g.error&&!UI.bbStale&&!UI.offline?'':'disabled'}>Installer / actualiser le profil Racing</button><button class="btn" type="button" data-bb="bbDeckFolder">Ouvrir le dossier</button></div></section>
     <section class="card stack"><h2>Compatibilité</h2>${d?status('Logiciel Stream Deck',d.app?'Version '+d.app:d.running?'Lancé · version inconnue':'Non détecté',d.appOk===true?'ok':d.appOk===false?'wait':'idle')+status('Extension Dynamic Button',d.plugin?'Installée · '+d.plugin:'Non détectée',d.plugin?'ok':'wait')+status('SimHub',d.simhub?'Version '+d.simhub:'Version non vérifiée',d.simhubOk===true?'ok':d.simhubOk===false?'wait':'idle'):'<p class="mut small">Vérification…</p>'}
@@ -922,7 +929,7 @@ function extraRows(){
 }
 function displayPage(){
   const d=S.displays;
-  if(!d)return '<div class="page display-page">'+plain('Mon cockpit','Mes affichages','Gestionnaire Windows indisponible ou en cours de chargement.')+'<div class="display-list">'+murRow({d:null,cfg:[],busy:UI.offline,dirty:false,options:()=>''})+'</div>'+extraRows()+'</div>';
+  if(!d)return '<div class="page display-page">'+plain('Mon cockpit','Mes affichages','Gestionnaire Windows indisponible ou en cours de chargement.')+todoBox()+'<div class="display-list">'+murRow({d:null,cfg:[],busy:UI.offline,dirty:false,options:()=>''})+'</div>'+extraRows()+'</div>';
   const cfg=UI.displayDraft||d.config||[], busy=UI.offline||UI.displaySaving, dirty=!!UI.displayDraft;
   const labels={wall:'Mur des stands',dash:'Dash EM (DEV)',rotary:'Rotaries regroupés',rotary1:'Rotary 1',rotary2:'Rotary 2',rotary3:'Rotary 3',rotary4:'Rotary 4'};
   const group=cfg.find(a=>a.Tool==='rotary')?.Monitor;
@@ -956,7 +963,7 @@ function displayPage(){
   }).join('');
   const candidates=d.tools.filter(t=>t.id!=='wall'&&t.available&&!cfg.some(a=>a.Tool===t.id&&a.Monitor)&&UI.displayAdd!==t.id&&!(t.id==='dash'&&dev)&&!(t.id==='rotary'?separate:t.id.startsWith('rotary')&&!!group));
   const add=UI.displayPicker?'<div class="display-picker">'+(candidates.map(t=>'<button type="button" class="btn s" data-display-add="'+t.id+'">'+esc(labels[t.id])+'</button>').join('')||'<span class="mut small">Aucun autre affichage disponible.</span>')+'<button type="button" class="btn s ghost" data-display-picker>Annuler</button></div>':'<button class="btn s" type="button" data-display-picker '+(busy||dirty?'disabled':'')+'>+ Ajouter un affichage</button>';
-  return '<div class="page display-page"><div class="display-head">'+plain('','Mes affichages')+cockpitButtons(true)+'</div>'+displayMap(d,labels)+
+  return '<div class="page display-page"><div class="display-head">'+plain('','Mes affichages')+cockpitButtons()+'</div>'+todoBox()+displayMap(d,labels)+
     '<h2 class="display-h"><span>Sur mes écrans</span><button type="button" class="display-link" data-display-identify '+(busy?'disabled':'')+'>Identifier les écrans</button></h2>'+
     '<div class="display-list">'+murRow({d,cfg,busy,dirty,options})+rows+'</div><div class="display-footer">'+add+'</div>'+extraRows()+'</div>';
 }
@@ -1103,22 +1110,6 @@ const PAGES = {
   benchmark: benchmarkPage,
   diagnostic() { const b=S.bb||{}, g=b.page; return `<div class="page">${plain('Assistance','Diagnostic et aide','Les états vérifiés par le plugin, sans supposer que tes périphériques fonctionnent.') }<section class="card stack">${health('Plugin', UI.offline ? 'Données figées' : 'Chargé', S.build + (S.commit ? ' · ' + S.commit : ''))}${health('LMU',S.game.title,S.game.detail)}${health('Site',S.site.title,S.site.detail)}${health('Moteur de commandes', !S.modules.bb?'Désactivé':b.pending ? 'Redémarrage requis' : b.running ? 'Démarré' : 'Arrêté',(b.status||'') + (g?.version ? ' · version ' + g.version : '') + (UI.bbError ? ' · ' + UI.bbError : ''))}${health('Control Mapper',!S.modules.bb?'Désactivé':!UI.bbStale && !UI.offline && g?.mapper?.ready ? 'Accessible' : 'À vérifier',g?.mapper?.status||'Active les commandes si nécessaire')}${health('Mur des stands',S.mur.running?'Serveur démarré':S.modules.mur?'À vérifier':'Désactivé',S.mur.status)}${health('Stream Deck', S.setup?.deckTested && !S.setup.deckTested.stale ? 'Essayé le ' + S.setup.deckTested.at : 'À confirmer sur le matériel', 'L’export ne confirme pas l’import ou le fonctionnement des touches.')}${health('Mises à jour', S.update?'Disponible':S.upd.checkedOk?'À jour':'À vérifier', S.upd.checkError || (S.update ? 'Version ' + S.update + ' disponible.' : S.upd.checkedOk ? 'À jour.' : 'Vérification…'))}${UI.lastError ? health('Dernière erreur','À vérifier',UI.lastError) : ''}
   <div class="btns"><button class="btn p s" type="button" data-act="diagCopy">Copier mon diagnostic</button><span class="mut small" style="align-self:center">Sans ton code, ton nom ni tes dossiers.</span></div></section>${S.developerBuild===true?`<section class="card stack"><div class="row"><div class="t"><h2>Tests de performance</h2><p class="mut small">Choisis un scénario, lance le test et récupère les résultats automatiquement sauvegardés.</p></div><button class="btn p" data-go="benchmark">Ouvrir les tests</button></div></section>`:''}${S.developerBuild===true&&UI.developer? `<details class="card" data-diag-advanced ${UI.diagAdvanced?'open':''}><summary>Outils développeur · informations techniques</summary><div class="stack" style="margin-top:12px">${syncCard()}${S.deckDiagnostic ? `<section class="card stack"><h2>Valeurs Stream Deck · LMU</h2><p class="mut small">Compare ces données avec le MFD en changeant les réglages dans le jeu, voiture en piste. Le réglage garage n’est pas confirmé en temps réel.</p>${health('Demande stand',S.deckDiagnostic.pitRequest === 1 ? 'ON' : S.deckDiagnostic.pitRequest === 0 ? 'OFF' : '—','Scoring brut : ' + String(S.deckDiagnostic.pitRaw ?? '—') + ' · -1 : joueur non identifié ; 0–4 : état LMU ; autre : inconnu')}${health('Essuie-glaces · état brut',String(S.deckDiagnostic.wiper ?? '—'),'0 OFF · 1 AUTO · 2 LENT · 3 RAPIDE')}${health('Recharge · dernière valeur connue',String(S.deckDiagnostic.garageLevel ?? '—'),(S.deckDiagnostic.garageText || '') + (S.deckDiagnostic.regenSource ? ' · ' + S.deckDiagnostic.regenSource : ' · pas encore lue') + '. ' + (S.deckDiagnostic.regenNote || ''))}${health('mRegen · valeur brute mémoire',S.deckDiagnostic.rawRegen == null ? '—' : String(S.deckDiagnostic.rawRegen)+' kW','Ne pas confondre avec le niveau sélectionné.')}${health('Moteur hybride',String(S.deckDiagnostic.motorState ?? '—'),'0 absent · 1 inactif · 2 propulsion · 3 régénération')}</section>` : ''}${perfCard()}<div><button type="button" class="btn s" data-act="usbDisplayProbe" ${UI.offline||S.game.state==='ok'?'disabled':''}>Copier le diagnostic USB SimHub</button></div><div class="row"><div class="t"><b>Enregistrer une séance de test</b><div class="mut small">${esc(S.record)}</div></div><button class="sw" role="switch" aria-checked="${!!S.recording}" aria-label="Enregistrer une séance" data-record><span></span></button></div><button class="btn s" data-act="folder">Dossier des journaux</button>${moduleRows(['dev'])}</div></details>` : ''}<section class="card stack"><h2>Signaler un problème</h2><textarea id="note" class="field" rows="3" placeholder="Décris le problème…">${esc(UI.note||'')}</textarea><p class="mut small">Joint la version, les modules et le journal du plugin.</p><div><button class="btn p" data-signal>Envoyer</button></div></section><section class="card stack"><h2>Maintenance</h2><div class="btns"><button class="btn s" data-guide>Guide de configuration</button><button class="btn s" data-act="oldScreen">Écran de secours</button></div>${S.developerBuild===true?`<div class="row"><div class="t">Outils développeur</div><button class="sw" role="switch" aria-label="Outils développeur" aria-checked="${!!UI.developer}" data-developer><span></span></button></div>`:''}</section></div>`; },
-  home() {
-    const game=S.game,site=S.site,d=S.displays, tasks=setupTasks(), pending=tasks.filter(t=>t.state!=='done');
-    const configured=d?.config?.filter(a=>a.Monitor&&d.tools.some(t=>t.id===a.Tool&&t.available))||[];
-    const active=d?.tools?.filter(t=>t.wanted||t.running).length||0;
-    return `<div class="page">${plain('SimHub · Le Mans Ultimate','Accueil','Prépare ton cockpit et roule.')}
-      ${S.update?stateCard('Nouvelle version '+S.update,'Une mise à jour est disponible.','wait','Disponible','<button class="btn s" data-go="maj">Voir</button>'):''}
-      ${deckNotice('<button class="btn s" data-go="deck">Voir</button>')}
-      <section class="card stack"><div class="row"><div class="t"><h2>Mon cockpit</h2><p class="mut">${configured.length?configured.length+(configured.length>1?' affichages placés':' affichage placé')+' · '+(active?active+(active>1?' lancés':' lancé'):'rien de lancé'):'Aucun affichage placé'}</p></div><span class="pill${UI.offline?'':' on'}">${UI.offline?'Hors ligne':'Plugin chargé'}</span></div>
-      ${configured.length?cockpitButtons():'<div><button class="btn s" data-go="displays">Placer un affichage</button></div>'}
-      <p class="mut small">Les affichages Dash Studio restent gérés par SimHub.</p></section>
-      <div class="grid duo">${stateCard('Le Mans Ultimate',esc(game.detail),game.state,game.title)}${stateCard('Mon équipe',site.state==='ok'?'Compte associé et vérifié.':'Le site est facultatif.',site.state,site.title)}</div>
-      
-      ${!S.guideFinished&&pending.length?`<section class="card stack"><h2>À terminer · ${pending.length}</h2><div class="mut small">Les étapes utiles à ton cockpit.</div>${taskList()}</section>`:''}
-      ${S.guideFinished?'':'<div><button class="btn" data-guide>Reprendre le guide</button></div>'}
-      </div>`;
-  },
   commands() {
     return '<div class="page">'+plain('Mon cockpit','Commandes','Configure seulement les outils que tu utilises.')+'<div class="grid two">'+
       hubTile('bb','Volant & Black Box','Associer et tester les commandes.',S.modules.bb?'Activé':'Non activé')+
@@ -1290,7 +1281,7 @@ function renderGuide() {
     `<div class="eb">Facultatif</div><h2 id="g-t" style="font-size:22px">Relier le site de l’équipe</h2>`
       + (S.site.verified ? `<p style="color:var(--ok);font-weight:700">✓ Connecté · ${esc(S.site.detail)}</p>` : `<p class="mut">Sur le site : Espace pilote, « Crée ton code ». Reviens ici : le plugin le trouve tout seul, ou clique « Coller mon code ».</p>
         <div class="btns"><button type="button" class="btn p" data-act="paste">Coller mon code</button><button type="button" class="btn" data-site="/simhub.html#installer">Ouvrir le site</button></div>`),
-    `<div class="eb">Tes choix sont enregistrés</div><h2 id="g-t" style="font-size:26px">${on} module${on > 1 ? 's' : ''} sélectionné${on > 1 ? 's' : ''}</h2><p class="mut">Le suivi reste sur l’accueil : un module activé n’est pas forcément prêt. Le guide se relance depuis Assistance › Guide.</p>${taskList()}`,
+    `<div class="eb">Tes choix sont enregistrés</div><h2 id="g-t" style="font-size:26px">${on} module${on > 1 ? 's' : ''} sélectionné${on > 1 ? 's' : ''}</h2><p class="mut">Ce qui reste est en haut de Mes affichages, dans « À faire ». Le guide se relance depuis Assistance › Guide.</p>${taskList()}`,
   ][k];
   const markup = `<div class="shade"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="g-t">
     <div class="steps">${names.map((n, i) => `<div class="${i <= k ? 'done' : ''} ${i === k ? 'now' : ''}"><i></i>${i + 1} · ${n}</div>`).join('')}</div>
@@ -1372,7 +1363,7 @@ function uiQuery() {
 function renderNow() {
   if (WIN) { $('main').innerHTML = renderWin(); return; }
   UI.page=canonicalPage(UI.page);
-  if (!PAGES[UI.page] || (['collecte','benchmark'].includes(UI.page)&&S.developerBuild!==true)) UI.page = 'home';
+  if (!PAGES[UI.page] || (['collecte','benchmark'].includes(UI.page)&&S.developerBuild!==true)) UI.page = 'displays';
   renderNav();
   // Never redrawn under the pilot's typing.
   const typing = !!UI.screenDrag || document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && document.activeElement.type !== 'checkbox';
@@ -1587,7 +1578,7 @@ document.addEventListener('click', async (e) => {
   // « Plus tard »: closed for this SimHub run, shown again at the next start (never marked done). « Terminer »: done.
   if (d.gclose !== undefined) { UI.guide = false; render(); act({ do: 'guideLater' }, true); return; }
   if (d.gprev !== undefined) { UI.step = UI.step === 3 && !TEAM.some(k => S.modules[k]) ? 1 : Math.max(0, UI.step - 1); render(); return; }
-  if (d.gnext !== undefined) { if (UI.step === 3) { UI.guide = false; UI.page = 'home'; act({ do: 'guideDone' }, true); } else UI.step = UI.step === 1 && !TEAM.some(k => S.modules[k]) ? 3 : UI.step + 1; render(); return; }
+  if (d.gnext !== undefined) { if (UI.step === 3) { UI.guide = false; UI.page = 'displays'; act({ do: 'guideDone' }, true); } else UI.step = UI.step === 1 && !TEAM.some(k => S.modules[k]) ? 3 : UI.step + 1; render(); return; }
   if (d.bbcheck) { const r=S.bb.page?.rows?.find(x=>x.id===d.bbcheck); if(!r)return; const on=t.checked, previous=r.on; r.on=on; const filter=BBF[UI.bbFilter===undefined?'associated':UI.bbFilter]; if(filter&&!filter(r)){UI.bbFilter='';UI.bbTab=r.family;UI.bbOpen=UI.bbOpen||{};UI.bbOpen[r.group]=true;} render(); const result=await act({do:'bbCheck',id:r.id,on},true); if(!result.ok){r.on=previous;render();} return; }
   if (d.bbtest) { act({ do: 'bbTest', id: d.bbtest }); return; }
   if (d.bbtab) { UI.bbTab = d.bbtab; UI.bbFilter=''; UI.bbq = ''; render(); return; }

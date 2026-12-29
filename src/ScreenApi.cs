@@ -280,7 +280,7 @@ namespace EnduranceManager.SimHub
                     case "later":
                         plugin.DismissedUpdate = plugin.Updater.Available?.ToString(3);
                         UpdateWindow.Close(); return Ok();
-                    case "see": plugin.See((string)a["page"] ?? "home"); return Ok();
+                    case "see": plugin.See((string)a["page"] ?? "displays"); return Ok();
                     case "brightnessSave":
                         plugin.SaveBrightness((bool?)a["adaptive"] ?? false, (int?)a["fixedLevel"] ?? 100, (int?)a["minimum"] ?? 45);
                         return Ok("Luminosité enregistrée.");
