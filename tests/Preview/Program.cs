@@ -124,9 +124,9 @@ namespace EnduranceManager.SimHub.Preview
                             var catalog = dashState["dashboards"] as Newtonsoft.Json.Linq.JArray;
                             screen &= response.IsSuccessStatusCode && catalog != null && catalog.Count == 3
                                 && new[] { "blackbox", "banner", "column" }.All(key => catalog.Any(row => (string)row["key"] == key))
-                                && html.Contains("Dashs & Overlays") && html.Contains("Commandes volant & Black box")
+                                && html.Contains("Mes affichages") && html.Contains("Commandes volant & Black box")
                                 && html.Contains("Diagnostic et aide") && html.Contains("Connexion au site") && html.Contains("Dépannage et outils")
-                                && html.Contains("Le profil Racing est importé dans Stream Deck") && state.Contains("\"verified\"");
+                                && html.Contains("Profil accepté dans Stream Deck") && state.Contains("\"verified\"");
                         }
                     }
                     Console.WriteLine((screen ? "OK    " : "ÉCHEC ") + $"écran web : html {html.Length} o, /etat sans en-tête {(int)refused.StatusCode}, /etat {state.Length} o");
