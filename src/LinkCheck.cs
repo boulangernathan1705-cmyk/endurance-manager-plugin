@@ -82,7 +82,7 @@ namespace EnduranceManager.SimHub
         {
             try
             {
-                using (var request = new HttpRequestMessage(HttpMethod.Get, code.Origin + "/api/combos/plugin/status"))
+                using (var request = new HttpRequestMessage(HttpMethod.Get, code.Origin + "/api/combos/plugin/status" + (PitCatalogSync.ActiveRevision is long pit ? "?pit=" + pit : "")))
                 {
                     request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", code.Token);
                     using (var response = client.SendAsync(request).GetAwaiter().GetResult())

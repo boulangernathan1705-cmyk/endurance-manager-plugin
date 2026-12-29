@@ -228,8 +228,9 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 Choix de Nathan (page « Collecte : voir ce qui est fini ») : Mes circuits devient un tableau, une ligne par circuit et une
 coche par étape (Mesures, Contrôle, Envoi, Ton mur). « Ton mur » : ✓ si le circuit est dans le catalogue actif, ↻ s'il est
 envoyé et arrivera au prochain démarrage de SimHub. Les circuits finis se replient en une ligne verte. Sous un circuit en
-collecte, une phrase dit ce qui manque (entrées ou sorties). La colonne Pilotes viendra quand les plugins diront au site
-quelle version du catalogue ils ont (accepté le 29/12, à faire côté plugin et site).
+collecte, une phrase dit ce qui manque (entrées ou sorties). Colonne Pilotes : chaque plugin dit au site la révision du catalogue qu'il
+utilise (vérification de liaison, `?pit=N`) ; la Collecte lit le compte par révision (site PR #1317) et compte, pour un
+circuit, les pilotes dont la révision est au moins celle de son envoi. Plugins plus anciens : pas comptés.
 
 ## Mes affichages, une ligne par chose (29/12/2026)
 

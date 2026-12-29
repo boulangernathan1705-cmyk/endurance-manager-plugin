@@ -55,6 +55,11 @@
       "type": "nouveau",
       "text": "Collecte : sous un circuit en cours, ce qui manque (entrées ou sorties) et comment le faire compter.",
       "page": "collecte"
+    },
+    {
+      "type": "nouveau",
+      "text": "Collecte : la colonne Pilotes compte les pilotes qui ont reçu chaque circuit. Elle apparaît quand des plugins 0.5.5 l'ont dit au site.",
+      "page": "collecte"
     }
   ]
 }

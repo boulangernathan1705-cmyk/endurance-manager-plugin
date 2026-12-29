@@ -414,6 +414,11 @@ try {
   check((await page.locator('.pit-table').textContent()).includes('↻'),'collecte : envoyé, sur ton mur au prochain démarrage');
   await page.click('[data-pit-done]');
   check(await page.locator('.pit-table tr').count()===4,'collecte : circuits finis affichés sur demande');
+  current.pitPilots={total:2,revisions:{'3':1,'4':1}};
+  current.pitProgress.layouts.push({track:'Imola',length:4901,fingerprint:'v2:'+'d'.repeat(64),entries:10,exits:10,ready:true,validated:true,reviewed:true,publications:{'https://endurance-manager.app':{revision:4}}});
+  current.pitProgress.layouts[0].publications={'https://endurance-manager.app':{revision:3}};
+  await page.goto(at('collecte'));await page.waitForSelector('[data-pit-done]');
+  check((await page.locator('.pit-table').textContent()).includes('1/2')&&(await page.locator('[data-pit-done]').textContent()).includes('chez tous les pilotes'),'collecte : pilotes qui ont reçu chaque circuit');
   await page.goto(at('diagnostic'));await page.waitForSelector('[data-go="benchmark"]');
   await page.click('[data-go="benchmark"]');await page.waitForSelector('[data-benchscenario]');
   await page.selectOption('[data-benchscenario]','D');

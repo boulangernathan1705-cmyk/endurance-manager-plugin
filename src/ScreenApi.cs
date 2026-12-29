@@ -166,6 +166,7 @@ namespace EnduranceManager.SimHub
                 pitReferences = query.Contains("pit=1") ? PitReferenceCatalog.All : null,
                 pitProduction = new { origin = UpdateTrust.StableSite, linked = plugin.ProductionLink != null },
                 pitTodo = PitSpatialRoute.Todo(UpdateTrust.StableSite),
+                pitPilots = query.Contains("pit=1") ? PitCatalogSync.Pilots(plugin.ProductionLink) : null,
 #endif
                 profiles,
             };
