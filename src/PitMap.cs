@@ -737,6 +737,22 @@ namespace EnduranceManager.SimHub
                 return ReviewMatches(p) && p["review"]["publications"]?[origin] is JObject;
             }
         }
+        // Circuits waiting for Nathan (Collecte menu badge, 29/12/2026): to check on the mur, or validated and not yet in production.
+        internal static int Todo(string productionOrigin)
+        {
+            lock (FileGate)
+            {
+                int n = 0;
+                foreach (var row in AllProgress(FilePath).Properties())
+                {
+                    if (!(row.Value is JObject p) || p["format"]?.Value<int>() != 3) continue;
+                    if (PitCatalog.Get((string)p["track"], (double?)p["length"] ?? 0) != null) continue;
+                    if (ReviewMatches(p)) { if (!(p["review"]["publications"]?[productionOrigin] is JObject)) n++; }
+                    else if ((bool?)(p["candidate"] as JObject)?["ready"] == true || (bool?)(p["candidate"] as JObject)?["conflict"] == true) n++;
+                }
+                return n;
+            }
+        }
         internal static JArray ReviewedGeometries(string fingerprint = null)
         {
             lock (FileGate)

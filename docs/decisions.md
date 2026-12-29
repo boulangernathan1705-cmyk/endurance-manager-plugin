@@ -262,3 +262,6 @@ Nathan trouvait l'écran compliqué (trop d'onglets, réglages mal rangés, Lumi
   Garage ; air freins, aileron et calandre quittent le Stream Deck (black box).
 - Pneus usés demandés par Nathan : dans la rotation avec les neufs, comme la black box (un appui long, essayé d'abord,
   est retiré).
+- 0.5.5 (29/12/2026) : Stream Deck (#84) et Collecte (#85) réunis. Énergie − et + : appui bref 1 %, touche maintenue de
+  10 en 10 jusqu'au relâchement (Nathan : « faut que si on maintient ça continue de faire de 10 en 10 »). Remplace
+  l'appui long à un seul ±10 % et l'accélération 5, 10, 25 des mêmes rôles sur un volant.

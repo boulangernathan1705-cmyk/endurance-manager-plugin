@@ -243,15 +243,14 @@ def sid(*parts):
     return str(uuid.uuid5(uuid.NAMESPACE_URL, "em-streamdeck-dyn/" + "/".join(parts)))
 
 
-def dynamic(key, off_svg, r="", formula="", on_svg=None, on_when="", size=26, sample="", variants=(), margin=None, ink="#FFFFFFFF", long_r=""):
+def dynamic(key, off_svg, r="", formula="", on_svg=None, on_when="", size=26, sample="", variants=(), margin=None, ink="#FFFFFFFF"):
     """One dynamic button: base image, optional live text at the bottom (NCalc formula), optional second image while
-    on_when is true, press = Control Mapper role r. long_r: a long press runs that role, a short one runs r (Nathan,
-    27/12/2026). A variant (image, condition, True) blinks its red edge while the condition holds."""
+    on_when is true, press = Control Mapper role r, held as long as the key. A variant (image, condition, True) blinks its red edge while the condition holds."""
     def make(p):
         first = {"actionMode": 0, "labelMode": 3 if formula else 0, "iconMode": 0,
-                 "OnPress": {"ActionMode": 3, "ControlMapperRoleName": r} if r and not long_r else {},
-                 "OnShortPress": {"ActionMode": 3, "ControlMapperRoleName": r} if r and long_r else {},
-                 "OnLongPress": {"ActionMode": 3, "ControlMapperRoleName": long_r} if long_r else {},
+                 "OnPress": {"ActionMode": 3, "ControlMapperRoleName": r} if r else {},
+                 "OnShortPress": {},
+                 "OnLongPress": {},
                  "HasActionOverrides": False, "ButtonRenderer": {"IconStyle": icon_style(off_svg, font_size=size, live=bool(formula), margin=margin, text_color=ink)}, "StaticLabel": "",
                  "Uid": sid(key, "0"), "StateTitle": "Button state", "DisplayStateTitle": "Default state",
                  "IsEnabledExpression": {"Expression": ""}, "IsConditional": False}
@@ -651,18 +650,18 @@ def signed_band(label, sign, colour, ink="#0B0F14"):
     return box + bar + txt(90, 32, label.upper(), fit(label, 94, 15), c)
 
 
-def pair_key(key, label, fam, sign, r, formula, sample, size, missing, margin, long_r=""):
+def pair_key(key, label, fam, sign, r, formula, sample, size, missing, margin):
     # One setting on two keys, each with the live value (Nathan, 27/12/2026): energy, ratio, pressures.
     return dynamic(key + ("-plus" if sign > 0 else "-moins"), card(signed_band(label, sign, FAM[fam])), r=r,
                    formula=formula, size=size, sample=sample, margin=margin,
-                   on_svg=card(signed_band(label, sign, GREY), edge="#262F3B"), on_when=missing, long_r=long_r)
+                   on_svg=card(signed_band(label, sign, GREY), edge="#262F3B"), on_when=missing)
 
 
 def energy_pair(sign):
-    # The menu's level and the laps it gives. Short press ±1 %, long press ±10 %.
+    # The menu's level and the laps it gives. One role on OnPress, held as long as the key: the engine makes ±1 % of a
+    # short press and ±10 % steps until the release of a held one (PitService.BeginRefuelHold; Nathan, 29/12/2026).
     return pair_key("energie", "Énergie", "energy", sign, S + ("Énergie suivante" if sign > 0 else "Énergie précédente"),
-                    f"isnull([{ENGINE}Deck.VE.Text], '—')", "100 %\n37 T", 14, NO_VE, 12,
-                    long_r=S + ("Énergie +10" if sign > 0 else "Énergie -10"))
+                    f"isnull([{ENGINE}Deck.VE.Text], '—')", "100 %\n37 T", 14, NO_VE, 12)
 
 
 def ratio_pair(sign):

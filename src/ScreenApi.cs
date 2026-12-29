@@ -165,6 +165,7 @@ namespace EnduranceManager.SimHub
                 pitProgress = query.Contains("pit=1") ? PitSpatialRoute.Progress : null,
                 pitReferences = query.Contains("pit=1") ? PitReferenceCatalog.All : null,
                 pitProduction = new { origin = UpdateTrust.StableSite, linked = plugin.ProductionLink != null },
+                pitTodo = PitSpatialRoute.Todo(UpdateTrust.StableSite),
 #endif
                 profiles,
             };
@@ -385,8 +386,22 @@ namespace EnduranceManager.SimHub
                         string text = "";
                         OnScreen(() => { try { text = Clipboard.GetText(); } catch { } });
                         var code = LinkCode.Parse(text);
-                        if (code == null || code.Origin != UpdateTrust.StableSite)
-                            return new {ok=false,message="Copie d’abord ton code sur " + new Uri(UpdateTrust.StableSite).Host + " (Espace pilote, « Crée ton code »), puis reclique ici."};
+                        string prodHost = new Uri(UpdateTrust.StableSite).Host;
+                        // Say what the clipboard holds (29/12/2026: Nathan's paste failed with no clue why).
+                        // A code made on a community's address (tdz.endurance-manager.app…) is a production code too: same site,
+                        // same key (the site finds the key, not the address). It is kept with the main address, where the
+                        // catalogue lives. Only the test sites (dev, dev2…) are refused (Nathan 29/12/2026: "il ne veut pas le coller").
+                        if (code != null && code.Origin != UpdateTrust.StableSite)
+                        {
+                            string host = new Uri(code.Origin).Host, label = host.EndsWith("." + prodHost, StringComparison.Ordinal) ? host.Substring(0, host.Length - prodHost.Length - 1) : null;
+                            if (label == null || label.Contains(".") || System.Text.RegularExpressions.Regex.IsMatch(label, "^dev[0-9]*$"))
+                                return new {ok=false,message="Ce code vient du site de test (" + host + "). Il faut celui de " + prodHost + " : crée-le là-bas (Espace pilote, « Crée ton code »)."};
+                            code = new LinkCode { Origin = UpdateTrust.StableSite, Token = code.Token };
+                        }
+                        if (code == null)
+                            return new {ok=false,message=string.IsNullOrWhiteSpace(text)
+                                ? "Le presse-papiers est vide. Sur " + prodHost + ", Espace pilote : « Crée ton code », puis « Copier », puis reclique ici."
+                                : "Le presse-papiers ne contient pas de code Endurance Manager. Sur " + prodHost + ", Espace pilote : « Copier » à côté du code, puis reclique ici."};
                         plugin.SaveProductionCode(code.ToString());
                         return Ok("Code de production enregistré. Il sert seulement à envoyer les circuits.");
                     }
@@ -499,32 +514,47 @@ namespace EnduranceManager.SimHub
         // « Tout envoyer en production » (Nathan, 27/12/2026): every circuit validated here and not yet received by the
         // production site, one after the other, with the production code only. A failure stops nothing else: each
         // circuit says its own result, and pressing again sends only what is still missing (the site ignores a resend).
+        const int PublishAllBatch=6;
+        static int publishingAll;
+        static readonly HashSet<string> publishRefused=new HashSet<string>();
         object PublishAllToProduction()
         {
             var link=plugin.ProductionLink;
             if(link==null)return new {ok=false,message="Colle d’abord ton code du site de production."};
-            var rows=PitSpatialRoute.ReviewedGeometries().OfType<JObject>()
-                .Where(g=>!PitSpatialRoute.Published((string)g["revision"],link.Origin)).ToList();
-            if(rows.Count==0)return Ok("Rien à envoyer : tout ce qui est validé est déjà en production.");
-            var sent=new List<string>();var failed=new List<string>();
-            foreach(var geometry in rows)
+            // One press stays under the screen's 60 s wait (8 s per circuit at worst) and never runs twice at once.
+            if(System.Threading.Interlocked.Exchange(ref publishingAll,1)==1)return new {ok=false,message="Envoi déjà en cours."};
+            try
             {
-                string name=(string)geometry["track"]??"Circuit";
-                try
+                var rows=PitSpatialRoute.ReviewedGeometries().OfType<JObject>()
+                    .Where(g=>!PitSpatialRoute.Published((string)g["revision"],link.Origin))
+                    // A circuit the site refused goes after the others, so it never blocks the next press (Codex, #85).
+                    .OrderBy(g=>publishRefused.Contains((string)g["revision"])).ToList();
+                if(rows.Count==0)return Ok("Rien à envoyer : tout ce qui est validé est déjà en production.");
+                int left=Math.Max(0,rows.Count-PublishAllBatch);
+                var sent=new List<string>();var failed=new List<string>();
+                foreach(var geometry in rows.Take(PublishAllBatch))
                 {
-                    long revision=PitCatalogSync.Publish(link,geometry);
-                    PitSpatialRoute.RecordPublication((string)geometry["revision"],geometry,link.Origin,revision,out _);
-                    sent.Add(name);
+                    string name=(string)geometry["track"]??"Circuit", key=(string)geometry["revision"];
+                    try
+                    {
+                        long revision=PitCatalogSync.Publish(link,geometry);
+                        PitSpatialRoute.RecordPublication(key,geometry,link.Origin,revision,out _);
+                        publishRefused.Remove(key);
+                        sent.Add(name);
+                    }
+                    catch(Exception e)
+                    {
+                        // No token, response body or transport exception is ever exposed.
+                        publishRefused.Add(key);
+                        failed.Add(name+" ("+(e is InvalidOperationException?e.Message:"le site n’a pas répondu")+")");
+                    }
                 }
-                catch(Exception e)
-                {
-                    // No token, response body or transport exception is ever exposed.
-                    failed.Add(name+" ("+(e is InvalidOperationException?e.Message:"le site n’a pas répondu")+")");
-                }
+                string message=(sent.Count>0?"En production : "+string.Join(", ",sent)+". Les pilotes les reçoivent au prochain démarrage de SimHub.":"")
+                    +(failed.Count>0?(sent.Count>0?" ":"")+"Pas envoyé : "+string.Join(" ; ",failed)+".":"")
+                    +(left>0?" Encore "+left+" à envoyer : reclique.":"");
+                return new {ok=failed.Count==0,message};
             }
-            string message=(sent.Count>0?"En production : "+string.Join(", ",sent)+". Les pilotes les reçoivent au prochain démarrage de SimHub.":"")
-                +(failed.Count>0?(sent.Count>0?" ":"")+"Pas envoyé : "+string.Join(" ; ",failed)+".":"");
-            return new {ok=failed.Count==0,message};
+            finally{System.Threading.Interlocked.Exchange(ref publishingAll,0);}
         }
 
         object PublishPitReview(string fingerprint,string origin)

@@ -1,5 +1,5 @@
 {
-  "version": "0.5.3",
+  "version": "0.5.5",
   "changes": [
     {
       "type": "mieux",
@@ -18,8 +18,23 @@
     },
     {
       "type": "mieux",
+      "text": "Stream Deck : garde le doigt sur Énergie + ou −, ça avance de 10 en 10 jusqu'au relâchement. Appui bref : 1 %.",
+      "page": "bb"
+    },
+    {
+      "type": "mieux",
       "text": "Le profil Stream Deck a changé : réinstalle-le depuis la page Stream Deck. L'accueil te le dit maintenant.",
       "page": "deck"
+    },
+    {
+      "type": "mieux",
+      "text": "Édition DEV, Collecte redessinée : la prochaine étape en haut, chaque circuit sur Collecte, Contrôle, Envoi, Pilotes, et un chiffre sur l'onglet quand il y a quelque chose à faire.",
+      "page": "collecte"
+    },
+    {
+      "type": "corrige",
+      "text": "Édition DEV : le code de production collé depuis l'adresse d'une communauté est accepté ; sinon le plugin dit ce qui ne va pas. Un envoi part par 6 circuits au plus.",
+      "page": "collecte"
     }
   ]
 }

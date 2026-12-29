@@ -20,13 +20,14 @@ public sealed class PitService : IDisposable
 
 	private sealed class RefuelHold
 	{
-		public PitCommand Five;
+		public PitCommand One;
 		public PitCommand Ten;
-		public PitCommand TwentyFive;
 		public string Role;
 		public int Generation;
 		public DateTime Started = DateTime.UtcNow;
 		public DateTime Next;
+		// Taken once: by the release (a short press, one step) or by the first repeat (a held key, steps of ten).
+		public int Decided;
 	}
 
 	private RefuelHold refuelHold;
@@ -135,25 +136,28 @@ public sealed class PitService : IDisposable
 		}
 	}
 
+	// A short press is one step, sent on release; a held key goes ten by ten until it is released (Nathan, 29/12/2026).
 	// A release or an invalidated game/command generation cancels future writes. No repeat backlog.
-	public void BeginRefuelHold(string role, PitCommand first, PitCommand five, PitCommand ten, PitCommand twentyFive)
+	public void BeginRefuelHold(string role, PitCommand one, PitCommand ten)
 	{
 		if (!WritesEnabled || !GameRunning() || ReadOnlyReason != null) return;
 		var current = Volatile.Read(ref refuelHold);
 		if (current != null && current.Role == role && HoldValid(current)) return;
-		var hold = new RefuelHold { Role = role, Five = five, Ten = ten, TwentyFive = twentyFive, Generation = Volatile.Read(ref generation) };
-		hold.Next = hold.Started.AddMilliseconds(300);
+		if (current != null) EndRefuelHold(current.Role);
+		var hold = new RefuelHold { Role = role, One = one, Ten = ten, Generation = Volatile.Read(ref generation) };
+		hold.Next = hold.Started.AddMilliseconds(RefuelHoldMilliseconds);
 		Interlocked.Exchange(ref refuelHold, hold);
-		Enqueue(first);
+		signal.Release();
 	}
 
-	public void EndRefuelHold(string role)
+	public void EndRefuelHold(string role, bool step = true)
 	{
 		var hold = Volatile.Read(ref refuelHold);
-		if (hold != null && hold.Role == role) Interlocked.CompareExchange(ref refuelHold, null, hold);
+		if (hold == null || hold.Role != role || !ReferenceEquals(Interlocked.CompareExchange(ref refuelHold, null, hold), hold)) return;
+		if (step && hold.Generation == Volatile.Read(ref generation) && Interlocked.Exchange(ref hold.Decided, 1) == 0) Enqueue(hold.One);
 	}
 
-	public static int RefuelRepeatSteps(TimeSpan elapsed) => elapsed.TotalSeconds >= 2 ? 25 : elapsed.TotalSeconds >= 1 ? 10 : elapsed.TotalSeconds >= 0.3 ? 5 : 1;
+	public const int RefuelHoldMilliseconds = 400;
 
 	private bool HoldValid(RefuelHold hold) =>
 		hold != null && ReferenceEquals(Volatile.Read(ref refuelHold), hold) && WritesEnabled &&
@@ -200,10 +204,10 @@ public sealed class PitService : IDisposable
 							await signal.WaitAsync(50, cancel.Token).ConfigureAwait(false);
 							continue;
 						}
-						var command = RefuelRepeatSteps(DateTime.UtcNow - hold.Started) == 25 ? hold.TwentyFive :
-							RefuelRepeatSteps(DateTime.UtcNow - hold.Started) == 10 ? hold.Ten : hold.Five;
-						LastCommand = command.Name;
-						await Execute(command, cancel.Token, hold.Generation, () => HoldValid(hold)).ConfigureAwait(false);
+						// The first ten is due once the key was held long enough, even if the release comes during its write.
+						bool first = Interlocked.Exchange(ref hold.Decided, 1) == 0;
+						LastCommand = hold.Ten.Name;
+						await Execute(hold.Ten, cancel.Token, hold.Generation, () => first || HoldValid(hold)).ConfigureAwait(false);
 						hold.Next = DateTime.UtcNow.AddMilliseconds(150);
 						continue;
 					}

@@ -120,10 +120,8 @@ internal sealed class ControlMapperBridge : IDisposable
 						string row = menu.Rows.Any(r => (string)r["name"] == "VIRTUAL ENERGY:") ? "VIRTUAL ENERGY:" : "FUEL:";
 						menu.Step(row, direction * steps);
 					});
-					var five = Fast(5);
 					var ten = Fast(10);
-					var twentyFive = Fast(25);
-					refuelHolds[f.Role] = () => service.BeginRefuelHold(f.Role, c3, five, ten, twentyFive);
+					refuelHolds[f.Role] = () => service.BeginRefuelHold(f.Role, c3, ten);
 				}
 				handlers[f.Role] = delegate
 				{
@@ -354,7 +352,7 @@ internal sealed class ControlMapperBridge : IDisposable
 	public void Dispose()
 	{
 		disposed = true;
-		foreach (var role in refuelHolds.Keys) service.EndRefuelHold(role);
+		foreach (var role in refuelHolds.Keys) service.EndRefuelHold(role, step: false);
 		timer.Stop();
 		if (subscribed)
 		{

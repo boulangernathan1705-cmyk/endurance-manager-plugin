@@ -567,7 +567,70 @@ namespace EnduranceManager.SimHub.Replay
                     ok &= At(menu, "FL TIRE:") == expected && At(menu, "FR TIRE:") == 1;
                 }
             }
+            // The menu LMU 1.5 really gives in qualifying, read on Nathan's PC on 29/12/2026.
+            JArray Real(string wear, bool all)
+            {
+                var list = new JArray(new JObject { ["text"] = "Aucun changement" }, Tyre("Medium", false, "Neuf Medium"), Tyre("Hard", false, "Neuf Dur"),
+                    Tyre("Wet", false, "Neuf Mouillé"), Tyre("Medium", true, "Usé Medium  " + wear), Tyre("Hard", true, "INVALID"));
+                if (all) list.Add(Tyre("Wet", true, "Pneus mixtes"));
+                return list;
+            }
+            var real = new JArray(new JObject { ["name"] = "TIRES:", ["currentSetting"] = 0, ["settings"] = Real("99%", true) });
+            for (int i = 0; i < 4; i++) real.Add(new JObject { ["name"] = names[i], ["currentSetting"] = 0, ["settings"] = Real(i % 2 == 0 ? "99%" : "100%", false) });
+            var lmu = new EnduranceManager.Commands.PitMenu(real.ToString());
+            foreach (int expected in new[] { 1, 2, 3, 4, 0, 1 })
+            {
+                commands["Tyres.All.Cycle"].Apply(lmu);
+                ok &= At(lmu, "TIRES:") == expected && names.All(n => At(lmu, n) == expected);
+            }
+            foreach (int expected in new[] { 2, 3, 4, 0 })
+            {
+                commands["Tyres.RR.Cycle"].Apply(lmu);
+                ok &= At(lmu, "RR TIRE:") == expected && At(lmu, "RL TIRE:") == 1;
+            }
             if (!ok) Console.WriteLine("ÉCHEC pneus usés du menu des stands");
+            return ok;
+        }
+
+        // Énergie + and − (29/12/2026): a short press is one step, a held key goes ten by ten until its release, never beyond.
+        static bool EnergyHold(Dictionary<string, EnduranceManager.Commands.PitCommand> commands, EnduranceManager.Commands.PitMenu at100)
+        {
+            var transport = new DeckPitTransport { Menu = at100.Copy() };
+            transport.Menu.Set("VIRTUAL ENERGY:", 37);
+            int Level() => (int)transport.Menu.Find("VIRTUAL ENERGY:")["currentSetting"];
+            bool Reaches(Func<bool> done)
+            {
+                for (int i = 0; i < 100 && !done(); i++) Thread.Sleep(50);
+                return done();
+            }
+            EnduranceManager.Commands.PitCommand Ten(int sign) => new EnduranceManager.Commands.PitCommand("Ten", m => m.Step("VIRTUAL ENERGY:", 10 * sign));
+            bool ok = true;
+            using (var service = new EnduranceManager.Commands.PitService(transport) { GameRunning = () => true })
+            {
+                service.EnableWrites(true);
+                service.Start();
+                service.BeginRefuelHold("plus", commands["Refuel.Next"], Ten(1));
+                service.EndRefuelHold("plus");
+                ok &= Reaches(() => Level() == 38);
+                Thread.Sleep(600);
+                ok &= Level() == 38 && transport.Writes == 1;
+                service.BeginRefuelHold("plus", commands["Refuel.Next"], Ten(1));
+                ok &= Reaches(() => Level() >= 68);
+                service.EndRefuelHold("plus");
+                Thread.Sleep(400);
+                int stopped = Level();
+                ok &= stopped % 10 == 8 && stopped <= 88;
+                Thread.Sleep(600);
+                ok &= Level() == stopped;
+                service.BeginRefuelHold("minus", commands["Refuel.Previous"], Ten(-1));
+                service.EndRefuelHold("minus", step: false);
+                Thread.Sleep(600);
+                ok &= Level() == stopped;
+                service.BeginRefuelHold("minus", commands["Refuel.Previous"], Ten(-1));
+                ok &= Reaches(() => Level() == 0);
+                service.EndRefuelHold("minus");
+            }
+            if (!ok) Console.WriteLine("ÉCHEC énergie maintenue de 10 en 10");
             return ok;
         }
 
@@ -582,10 +645,7 @@ namespace EnduranceManager.SimHub.Replay
             var before = menu.Copy();
             commands["Driver.Cycle"].Apply(menu);
             bool ok = menu.SameSettings(before);
-            ok &= EnduranceManager.Commands.PitService.RefuelRepeatSteps(TimeSpan.FromMilliseconds(299)) == 1
-                && EnduranceManager.Commands.PitService.RefuelRepeatSteps(TimeSpan.FromMilliseconds(300)) == 5
-                && EnduranceManager.Commands.PitService.RefuelRepeatSteps(TimeSpan.FromSeconds(1)) == 10
-                && EnduranceManager.Commands.PitService.RefuelRepeatSteps(TimeSpan.FromSeconds(2)) == 25;
+            ok &= EnergyHold(commands, before);
             var full = before.Copy();
             full.Step("VIRTUAL ENERGY:", -25);
             ok &= full.Value("VIRTUAL ENERGY:") == "75%";
