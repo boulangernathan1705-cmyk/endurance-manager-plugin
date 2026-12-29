@@ -50,7 +50,7 @@ namespace EnduranceManager.SimHub
             if (guide != null) page.Children.Add(again);
 
             // Pour moi: SimHub alone.
-            var overlays = Page("Overlay relais", "Après chaque tour : ton temps, ton énergie et l'usure des pneus face à ta cible.");
+            var overlays = Page("Tours par relais", "Après chaque tour : ton temps, ton énergie et l'usure des pneus face à ta cible.");
             overlays.Children.Add(Switch("Activer ce module", plugin.Settings.Overlays, on => plugin.SetModule(x => x.Overlays = on)));
             overlays.Children.Add(BannerBox());
             // Black box sur boutons = the command engine, whole: its own screen below the switch when it runs.
@@ -118,7 +118,7 @@ namespace EnduranceManager.SimHub
             report.Children.Add(Switch("Enregistrer ma séance complète pour les tests (gros fichier, reste sur ce PC)", Tape.Recording, on => plugin.SetRecording(on)));
             report.Children.Add(recordText);
             var mine = new TabControl { Margin = new Thickness(0, 8, 0, 0) };
-            mine.Items.Add(Tab("Overlay relais", overlays));
+            mine.Items.Add(Tab("Tours par relais", overlays));
             mine.Items.Add(new TabItem { Header = "Réglages voiture en course", Content = new ProfilesControl(plugin) });
             // Its own screen is wide: no fixed-width page around it.
             commandsPage.Width = double.NaN;

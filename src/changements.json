@@ -35,6 +35,16 @@
       "type": "corrige",
       "text": "Édition DEV : le code de production collé depuis l'adresse d'une communauté est accepté ; sinon le plugin dit ce qui ne va pas. Un envoi part par 6 circuits au plus.",
       "page": "collecte"
+    },
+    {
+      "type": "mieux",
+      "text": "Mes affichages : le plan de tes écrans en haut, et le mur des stands sur une seule ligne (écran du PC et tablette).",
+      "page": "displays"
+    },
+    {
+      "type": "mieux",
+      "text": "« Overlay relais » s'appelle maintenant « Tours par relais ».",
+      "page": "displays"
     }
   ]
 }

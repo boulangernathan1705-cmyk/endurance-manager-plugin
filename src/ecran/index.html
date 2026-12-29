@@ -200,6 +200,10 @@ main{padding:16px 20px 24px}.card{padding:11px 13px}.row{padding:7px 0;gap:10px}
 .head{gap:10px}.lead{margin-top:3px}.head .eb:empty{display:none}h1{font-size:25px}.card h2{font-size:17px}
 details.card>summary{margin-top:0}.tile{padding:9px 11px;gap:3px}.section-tabs{margin-bottom:10px}
 .display-page{max-width:1180px}.display-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.display-open{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:inherit;cursor:pointer;font:inherit}.display-open[disabled]{cursor:default}.display-chev{color:var(--muted);width:14px;text-align:center;flex:none}.display-actions{align-items:center}
+.display-h{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px;font-weight:600;display:flex;justify-content:space-between;align-items:center}.display-link{background:none;border:0;color:var(--accent);font:inherit;font-size:12px;letter-spacing:0;text-transform:none;cursor:pointer;padding:0}.display-block{border:1px solid var(--line);border-radius:4px;padding:10px;display:grid;gap:8px;margin-bottom:8px}
+.display-plan{display:flex;gap:12px;align-items:stretch;flex-wrap:wrap}.display-map{position:relative;flex:1;min-width:220px}.display-screen{position:absolute;border:1px solid var(--line);border-radius:4px;background:var(--bg);padding:6px;font-size:12px;display:flex;flex-direction:column;gap:4px;overflow:hidden}.display-screen .mut{font-size:11px}.display-screen.used{border-color:var(--accent)}.display-tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:3px;padding:1px 5px;align-self:flex-start}.display-tag.on{color:var(--ok);border-color:var(--ok)}.display-tablet{border:1px solid var(--accent);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:4px;font-size:12px;width:96px;height:110px;align-self:center}
+@media(max-width:600px){.display-map{aspect-ratio:auto!important;max-width:none!important;display:flex;gap:6px;min-width:0}.display-screen{position:static!important;width:auto!important;height:auto!important;flex:1;min-height:70px}.display-tablet{height:auto;width:auto;flex:1}.display-plan{flex-direction:column}}
 .display-head h1{margin:0}.display-head>.head{margin:0;flex:1}.display-item.off .display-kind,.display-item.off .display-info{opacity:.45}.display-list{border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--panel)}
 .display-item+.display-item{border-top:1px solid var(--line)}.display-row{display:flex;align-items:center;gap:10px;padding:10px 12px;min-height:62px}
 .display-row>.display-kind{color:var(--muted);flex:none;display:flex}.display-info{flex:1;min-width:0}.display-info b{display:block;font-weight:600}.display-info .small{display:block;overflow-wrap:anywhere}
@@ -261,7 +265,7 @@ const MOD = {
   relais: { name: 'Dashs & Overlays', line: 'Écrans et overlay relais.', group: 'Pour moi', n: '01' },
   profils: { name: 'Profils voiture', line: 'Un bouton par profil, par voiture et circuit.', group: 'Pour moi', n: '02' },
   bb: { name: 'Commandes volant & Black box', line: 'Volant, Stream Deck et Control Mapper.', group: 'Pour moi', n: '03' },
-  mur: { name: 'Mur des stands pilote', line: 'Sur un 2e écran ou une tablette.', group: 'Pour moi', n: '04' },
+  mur: { name: 'Mur des stands', line: 'Sur un 2e écran ou une tablette.', group: 'Pour moi', n: '04' },
   memo: { name: 'Télémétrie Mémo', line: 'Tes tours dans les fiches de l’équipe.', group: 'Avec mon équipe', n: '01' },
   equipe: { name: 'Partage en direct', line: 'Mur des stands équipages.', group: 'Avec mon équipe', n: '02' },
   dev: { name: 'Aide au développement', line: 'Facultatif, aide à corriger le plugin.', group: 'Avec mon équipe', n: '03' },
@@ -544,7 +548,7 @@ function toast(text, bad) {
 }
 
 // ── Building blocks ──────────────────────────────────────────────────────────────────────────────────────────────
-const sw = (key, label) => `<button type="button" class="sw" role="switch" aria-checked="${!!S.modules[key]}" aria-label="${esc(label || (key === 'relais' ? 'Overlay relais' : MOD[key].name))}" data-module="${key}"><span></span></button>`;
+const sw = (key, label) => `<button type="button" class="sw" role="switch" aria-checked="${!!S.modules[key]}" aria-label="${esc(label || (key === 'relais' ? 'Tours par relais' : MOD[key].name))}" data-module="${key}"><span></span></button>`;
 const tip = (id, label, text, right) => `<button type="button" class="q" aria-label="${esc(label)}" aria-expanded="${UI.tip === id}" data-tip="${id}">?</button>` +
   (UI.tip === id ? `<div class="tip${right ? ' r' : ''}" role="note">${text}</div>` : '');
 const rubric = (eb) => UI.page === 'home' || WIN ? eb : sectionOf(UI.page).label;
@@ -628,7 +632,7 @@ function setupTasks() {
   const b = S.bb || {}, p = S.profiles || {}, m = S.modules, k = S.setup || {};
   const mark = (key) => k[key] ? (k[key].stale ? 'stale' : 'done') : 'todo';
   const tasks = [];
-  if (m.relais) tasks.push({ page: 'relais', title: 'Dashs Dash Studio', todo: 'Placer un overlay ou un dash dans Dash Studio', done: 'Affichage placé', state: mark('dash'), confirm: 'dash', at: k.dash && k.dash.at });
+  if (m.relais) tasks.push({ page: 'relais', title: 'Dashs du plugin', todo: 'Placer un overlay ou un dash dans Dash Studio', done: 'Affichage placé', state: mark('dash'), confirm: 'dash', at: k.dash && k.dash.at });
   if (m.bb) {
     if (b.pending) tasks.push({ page: 'bb', title: 'Commandes volant', todo: 'Redémarrer SimHub pour démarrer les commandes', state: 'blocked' });
     else if (!b.running) tasks.push({ page: 'diagnostic', title: 'Commandes volant', todo: 'Le moteur de commandes ne répond pas : voir le diagnostic', state: 'blocked' });
@@ -640,7 +644,7 @@ function setupTasks() {
     const st = (k.deckImported && k.deckImported.stale) || (k.deckTested && k.deckTested.stale) ? 'stale' : k.deckImported && k.deckTested ? 'done' : 'todo';
     tasks.push({ page: 'deck', title: 'Installer le Stream Deck', todo: st === 'stale' ? 'Profil exporté à nouveau : réimporte-le et réessaie les touches' : !k.deckImported ? 'Exporter puis importer le profil Racing' : 'Essayer les touches dans LMU', done: 'Profil importé et touches essayées', state: st });
   }
-  if (m.mur) tasks.push({ page: 'mur', title: 'Mur des stands pilote', todo: S.mur.running ? 'Ouvrir le mur sur ce PC ou une tablette' : 'Le serveur local ne démarre pas : voir le diagnostic', done: 'Serveur local prêt', state: S.mur.running ? 'done' : 'blocked' });
+  if (m.mur) tasks.push({ page: 'mur', title: 'Mur des stands', todo: S.mur.running ? 'Ouvrir le mur sur ce PC ou une tablette' : 'Le serveur local ne démarre pas : voir le diagnostic', done: 'Serveur local prêt', state: S.mur.running ? 'done' : 'blocked' });
   if (m.memo || m.equipe) tasks.push({ page: 'site', title: 'Connexion au site', todo: S.site.title + ' : relier ou vérifier le compte', done: 'Connecté et vérifié', state: S.site.state === 'ok' ? 'done' : S.site.state === 'bad' ? 'blocked' : 'todo' });
   return tasks;
 }
@@ -843,20 +847,24 @@ async function brightnessSave(){
   try{const r=await act({do:'brightnessSave',adaptive,fixedLevel,minimum});if(r.ok)S.brightness={...b,adaptive,fixedLevel,minimum};}
   finally{UI.brightnessSaving=false;render();}
 }
-// The other rows of Mes affichages: a module's switch sits on its row, a module that is off stays visible, greyed.
+// Every row of Mes affichages reads the same: icon, name (opens it), state, one button, arrow.
+// A module that is off stays visible, greyed, with its switch as its only button.
+function rowShell(attrs,icon,title,sub,openAttr,open,right,body,off){
+  return '<section class="display-item'+(off?' off':'')+'" '+attrs+'><div class="display-row"><span class="display-kind">'+icon+'</span>'+
+    (off?'<div class="display-info"><b>'+esc(title)+'</b><span class="mut small">Coupé</span></div>'
+      :'<button type="button" class="display-info display-open" '+openAttr+' aria-expanded="'+open+'"><b>'+esc(title)+'</b><span class="mut small">'+sub+'</span></button>')+
+    '<div class="display-actions">'+right+'</div>'+(off?'':'<span class="display-chev" aria-hidden="true">'+(open?'▾':'›')+'</span>')+'</div>'+(open?'<div class="display-editor">'+body+'</div>':'')+'</section>';
+}
 function extraRow(id,icon,title,sub,mod,body,status=''){
   const off=!!mod&&!S.modules[mod], open=UI.rowOpen===id&&!off;
-  return '<section class="display-item'+(off?' off':'')+'" data-row="'+id+'"><div class="display-row"><span class="display-kind">'+icon+'</span><div class="display-info"><b>'+esc(title)+'</b><span class="mut small">'+(off?'Coupé':sub)+'</span></div>'+
-    (status&&!off?'<span class="display-status">'+status+'</span>':'')+'<div class="display-actions">'+
-    (off?'':displayAction(open?'up':'settings',(open?'Réduire ':'Régler ')+title,'data-row-open="'+id+'"',false,'aria-expanded="'+open+'"'))+
-    (mod?sw(mod,'Activer '+title):'')+'</div></div>'+(open?'<div class="display-editor">'+body()+'</div>':'')+'</section>';
+  return rowShell('data-row="'+id+'"',icon,title,sub,'data-row-open="'+id+'"',open,(status&&!off?'<span class="display-status">'+status+'</span>':'')+(mod?sw(mod,(off?'Activer ':'Couper ')+title):''),open?body():'',off);
 }
 function murBody(){
   const m=S.mur, show=(u)=>esc(String(u||'').replace(/^http:\/\//,'').replace(/\/$/,''));
   const tablet=m.network?'<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">'+qrSvg(m.network,120)+'<div class="stack" style="flex:1;min-width:200px;gap:8px"><span class="mut small">Tablette ou téléphone sur le même wifi : scanne, ou tape l’adresse.</span><div class="addr"><b>'+show(m.network)+'</b><button type="button" class="btn s" data-act="copyWall">Copier</button></div><span class="mut small">Windows demande une fois d’autoriser SimHub sur le réseau privé : accepte.</span></div></div>'
     :(m.network||m.address)?'<p class="note">Ce PC n’est relié à aucun réseau local : le mur marche sur ce PC seulement.</p>':'';
   return tablet+'<div class="display-edit-foot">'+(m.network?'<span class="remove">'+armed('wallKey','Nouvelle clé','Confirmer : les tablettes devront rescanner')+'</span>':'')+
-    '<button type="button" class="btn s" data-act="wallBrowser">Dans le navigateur</button><button type="button" class="btn s" data-act="wallClose">Fermer</button><button type="button" class="btn s p" data-act="wall">Ouvrir sur ce PC</button></div>';
+    '<button type="button" class="btn s" data-act="wallBrowser">Dans le navigateur</button></div>';
 }
 function relaisBody(){
   const per=(100/S.laps).toFixed(1).replace('.',',');
@@ -869,49 +877,82 @@ function dashBody(){
   const tiles=DASHS.map(x=>{const installed=catalogue.find(d=>d.key===x.key);return '<article class="card dash-tile"><div class="dash-image"><img src="dashs/'+x.img+'" alt="Aperçu : '+esc(x.name)+'"></div><b>'+esc(x.name)+'</b><span class="mut small">'+esc(x.desc)+'</span><span class="st '+(installed?.present?'ok':'idle')+'">'+(!installed?'Vérification…':installed.present?'✓ Installé':'À installer')+'</span></article>';}).join('');
   return '<div class="dash-grid">'+tiles+'</div><p class="mut small">Tu les places et les lances dans Dash Studio. Tes dashs à toi ne sont jamais remplacés.</p><div class="display-edit-foot"><button type="button" class="btn s remove" data-act="dashFolder">Dossier des dashs</button><button type="button" class="btn s" data-act="dashInstall" '+(S.game.state==='ok'?'disabled':'')+'>Installer ou mettre à jour</button><button type="button" class="btn s p" data-act="dashStudio">Ouvrir Dash Studio</button></div>';
 }
+// The mur is one row: on a screen of this PC (the display manager's "wall" window) and on a tablet (the local server).
+function murRow(c){
+  const d=c.d, m=S.mur, off=!S.modules.mur, open=(UI.rowOpen==='mur'||UI.displayOpen==='wall')&&!off;
+  const t=d?.tools.find(x=>x.id==='wall'), saved=d?.config.find(x=>x.Tool==='wall'&&x.Monitor), a=c.cfg.find(x=>x.Tool==='wall')||{Tool:'wall',Monitor:'',Auto:false,AutoTrack:false};
+  const mon=saved&&d.monitors.find(x=>x.id===saved.Monitor), removing=UI.displayRemoved==='wall', running=t&&(t.running||t.wanted);
+  const sub=[mon?'Écran '+mon.number:saved?'Écran absent':'',m.running?(m.network?'tablette prête':'sur ce PC'):'serveur local arrêté'].filter(Boolean).join(' · ');
+  const right=(running?'<span class="display-status active"><span class="dot on"></span>Actif</span>'+displayAction('stop','Fermer le mur','data-act="wallClose"',c.busy):displayAction('play','Ouvrir le mur','data-act="wall"',c.busy||c.dirty));
+  let body='';
+  if(open){
+    const screen=!d?'<p class="mut small">Gestionnaire d’écrans indisponible.</p>':removing?'<p class="note">Retirer le mur de son écran ? Confirme pour enregistrer.</p>':
+      '<div class="display-fields"><label class="mut small">Écran<select class="field" data-display-field="Monitor" data-tool="wall" '+(c.busy?'disabled':'')+'>'+c.options(a)+'</select></label>'+
+      '<label class="mut small">Lancement<select class="field" data-display-field="LaunchMode" data-tool="wall" '+(c.busy||!a.Monitor?'disabled':'')+'><option value="manual" '+(!a.Auto&&!a.AutoTrack?'selected':'')+'>Quand je clique</option><option value="startup" '+(a.Auto?'selected':'')+'>Au démarrage de SimHub</option><option value="track" '+(a.AutoTrack?'selected':'')+'>En entrant en piste</option></select></label></div>';
+    const foot=(saved&&!removing?displayAction('trash','Retirer le mur de son écran','data-display-remove="wall"',c.busy):'')+
+      (c.dirty?'<button type="button" class="btn s" data-display-cancel '+(c.busy?'disabled':'')+'>Annuler</button><button type="button" class="btn p s" data-display-save '+(c.busy||(!removing&&!a.Monitor)?'disabled':'')+'>'+(removing?'Confirmer le retrait':'Enregistrer')+'</button>':'');
+    body='<div class="display-block"><b>Sur un écran de ce PC</b>'+screen+(foot?'<div class="display-edit-foot">'+foot+'</div>':'')+'</div>'+
+      '<div class="display-block"><b>Sur une tablette ou un téléphone</b>'+murBody()+'</div>'+
+      '<div class="display-edit-foot"><span class="mut small" style="margin-right:auto">Mur des stands allumé</span>'+sw('mur','Couper le mur des stands')+'</div>';
+  }
+  return rowShell('data-row="mur"',svg('mur'),'Mur des stands',sub,'data-row-open="mur"',open,off?sw('mur','Activer le mur des stands'):right,body,off);
+}
+// Drawn as Windows places them, each screen says what it shows (green while it runs), and the tablet beside them.
+function displayMap(d,labels){
+  const ms=d.monitors||[]; if(!ms.length)return '';
+  const x0=Math.min(...ms.map(m=>m.x)), y0=Math.min(...ms.map(m=>m.y)), W=Math.max(...ms.map(m=>m.x+m.width))-x0, H=Math.max(...ms.map(m=>m.y+m.height))-y0;
+  const box=ms.map(m=>{const on=(d.config||[]).filter(a=>a.Monitor===m.id).map(a=>{const t=d.tools.find(x=>x.id===a.Tool);return '<span class="display-tag'+(t&&(t.running||t.wanted)?' on':'')+'">'+esc(a.Tool==='wall'?'Mur des stands':labels[a.Tool]||a.Tool)+'</span>';}).join('');
+    return '<div class="display-screen'+(on?' used':'')+'" style="left:'+((m.x-x0)/W*100)+'%;top:'+((m.y-y0)/H*100)+'%;width:calc('+(m.width/W*100)+'% - 6px);height:calc('+(m.height/H*100)+'% - 6px)"><b>Écran '+m.number+'</b>'+(m.primary?'<span class="mut">principal</span>':'')+on+'</div>';}).join('');
+  const tab=S.modules.mur&&S.mur.running&&S.mur.network?'<div class="display-tablet"><b>Tablette</b><span class="display-tag on">Mur des stands</span></div>':'';
+  return '<section class="card display-plan"><div class="display-map" style="aspect-ratio:'+W+'/'+H+';max-width:calc(130px * '+(W/H)+')">'+box+'</div>'+tab+'</section>';
+}
 function extraRows(){
   const b=S.brightness||{adaptive:false,fixedLevel:100,minimum:45}, cat=S.dashboards||[], present=DASHS.filter(x=>cat.find(d=>d.key===x.key)?.present).length;
-  return extraRow('mur',svg('mur'),'Mur des stands pilote',S.mur.network?'Tablette, téléphone ou ce PC':'Sur ce PC','mur',murBody,S.mur.running?'<span class="dot on"></span>Prêt':'')+
-    extraRow('relais',svg('relais'),'Overlay relais','Objectif : '+S.laps+' tours par relais','relais',relaisBody)+
-    extraRow('dashs',svg('displays'),'Dashs Dash Studio','Black Box, Relais bandeau et colonne','',dashBody,cat.length?present+' sur 3 installés':'')+
-    extraRow('light',svg('light'),'Luminosité',b.adaptive?'Suit LMU · minimum '+Number(b.minimum)+' %':'Fixe · '+Number(b.fixedLevel)+' %','',brightnessBody);
+  return '<h2 class="display-h"><span>Dans Dash Studio</span></h2><div class="display-list">'+
+    extraRow('dashs',svg('displays'),'Dashs du plugin','Black Box, Relais bandeau et colonne','',dashBody,cat.length?present+' sur 3 installés':'')+
+    extraRow('relais',svg('relais'),'Tours par relais','Objectif : '+S.laps+' tours par relais','relais',relaisBody)+'</div>'+
+    '<h2 class="display-h"><span>Pour tous les affichages</span></h2><div class="display-list">'+
+    extraRow('light',svg('light'),'Luminosité',b.adaptive?'Suit LMU · minimum '+Number(b.minimum)+' %':'Fixe · '+Number(b.fixedLevel)+' %','',brightnessBody)+'</div>';
 }
 function displayPage(){
   const d=S.displays;
-  if(!d)return '<div class="page">'+plain('Mon cockpit','Mes affichages','Gestionnaire Windows indisponible ou en cours de chargement.')+'</div>';
+  if(!d)return '<div class="page display-page">'+plain('Mon cockpit','Mes affichages','Gestionnaire Windows indisponible ou en cours de chargement.')+'<div class="display-list">'+murRow({d:null,cfg:[],busy:UI.offline,dirty:false,options:()=>''})+'</div>'+extraRows()+'</div>';
   const cfg=UI.displayDraft||d.config||[], busy=UI.offline||UI.displaySaving, dirty=!!UI.displayDraft;
-  const labels={wall:'Mur pilote · fenêtre',dash:'Dash EM · pilote (DEV)',rotary:'Rotaries regroupés',rotary1:'Rotary 1',rotary2:'Rotary 2',rotary3:'Rotary 3',rotary4:'Rotary 4'};
+  const labels={wall:'Mur des stands',dash:'Dash EM (DEV)',rotary:'Rotaries regroupés',rotary1:'Rotary 1',rotary2:'Rotary 2',rotary3:'Rotary 3',rotary4:'Rotary 4'};
   const group=cfg.find(a=>a.Tool==='rotary')?.Monitor;
   const separate=cfg.some(a=>a.Tool!=='rotary'&&a.Tool.startsWith('rotary')&&a.Monitor);
   const options=a=>'<option value="">Non affecté</option>'+d.monitors.map(m=>'<option value="'+esc(m.id)+'" '+(m.id===a.Monitor?'selected':'')+'>'+esc('Écran '+m.number+' · '+m.width+' × '+m.height+(m.primary?' · principal':''))+'</option>').join('')+(a.Monitor&&!d.monitors.some(m=>m.id===a.Monitor)?'<option selected value="'+esc(a.Monitor)+'">Écran absent</option>':'');
-  const tiles=d.monitors.map(m=>'<div><b>Écran '+m.number+'</b><br><span class="mut small">'+m.width+' × '+m.height+(m.primary?' · Principal':'')+'</span></div>').join('');
-  const rows=d.tools.filter(t=>cfg.some(a=>a.Tool===t.id&&a.Monitor)||UI.displayAdd===t.id||UI.displayOpen===t.id).map(t=>{
+  const dev=S.developerBuild===true;
+  const rows=d.tools.filter(t=>t.id!=='wall'&&(cfg.some(a=>a.Tool===t.id&&a.Monitor)||UI.displayAdd===t.id||UI.displayOpen===t.id||(t.id==='dash'&&dev&&t.available))).map(t=>{
     const saved=d.config.find(x=>x.Tool===t.id), removing=UI.displayRemoved===t.id;
     const a=cfg.find(x=>x.Tool===t.id)||saved||{Tool:t.id,Monitor:'',Auto:false,AutoTrack:false,Corner:'topRight'};
     const conflict=t.id==='rotary'?separate:t.id.startsWith('rotary')&&!!group;
-    const state=t.error?t.error:t.running?'Actif':t.wanted?'En attente':t.available?'Arrêté':'Module désactivé';
+    const state=t.error?t.error:t.running?'Actif':t.wanted?'En attente':'';
     const editing=UI.displayOpen===t.id, mon=d.monitors.find(m=>m.id===a.Monitor);
-    const label=labels[t.id]||t.id, mode=a.AutoTrack?'Entrée en piste':a.Auto?'Démarrage SimHub':'Manuel';
-    const row='<section class="display-item"><div class="display-row"><span class="display-kind">'+svg((t.id==='wall'||t.id==='dash')?'mur':'rotary')+'</span><div class="display-info"><b>'+esc(label)+'</b><span class="mut small">'+(mon?'Écran '+mon.number:a.Monitor?'Écran absent':'Non affecté')+' · '+mode+'</span></div><span class="display-status '+(t.error?'error':t.running?'active':'')+'" title="'+esc(state)+'"><span class="dot '+(t.running?'on':'')+'"></span>'+esc(state)+'</span><div class="display-actions">'+
-      (t.wanted||t.running?displayAction('stop','Fermer '+label,'data-display-close="'+t.id+'"',busy):displayAction('play','Lancer '+label,'data-display-launch="'+t.id+'"',busy||dirty||!t.available||!saved?.Monitor))+
-      displayAction(editing?'up':'settings',editing?'Réduire '+label:'Configurer '+label,'data-display-open="'+t.id+'"',busy||dirty,'aria-expanded="'+editing+'"')+'</div></div>';
-    if(!editing)return row+'</section>';
-    const fields='<label class="mut small">Écran<select class="field" data-display-field="Monitor" data-tool="'+t.id+'" '+(busy||conflict?'disabled':'')+'>'+options(a)+'</select></label>'+
-      ((t.id==='wall'||t.id==='dash')?'<span class="mut small display-note">Plein écran sans bordure</span>':'<label class="mut small">Emplacement<select class="field" data-display-field="Corner" data-tool="'+t.id+'" '+(busy||conflict?'disabled':'')+'>'+[['topLeft','Haut gauche'],['topRight','Haut droite'],['bottomLeft','Bas gauche'],['bottomRight','Bas droite'],['free','Placement libre']].map(([v,n])=>'<option value="'+v+'" '+(a.Corner===v?'selected':'')+'>'+n+'</option>').join('')+'</select></label>')+
-      ((t.id==='wall'||t.id==='dash')?'':displayPlacement(a,busy||conflict))+
-      '<label class="mut small">Lancement automatique<select class="field" data-display-field="LaunchMode" data-tool="'+t.id+'" '+(busy||!a.Monitor||conflict?'disabled':'')+'><option value="manual" '+(!a.Auto&&!a.AutoTrack?'selected':'')+'>Manuel</option><option value="startup" '+(a.Auto?'selected':'')+'>Démarrage SimHub</option><option value="track" '+(a.AutoTrack?'selected':'')+'>Entrée en piste</option></select></label>';
-    return row+'<div class="display-editor">'+(removing?'<p class="note">Retirer '+esc(label)+' ? Confirme pour enregistrer.</p>':'<div class="display-fields">'+fields+'</div>')+
-      '<div class="display-edit-foot">'+(!removing&&saved?displayAction('trash','Retirer cet affichage','data-display-remove="'+t.id+'"',busy):'')+
-      (!removing&&t.id.startsWith('rotary')?'<button type="button" class="btn s ghost" data-go="rotary">Nommer les positions</button>':'')+
-      (!removing&&t.id!=='wall'&&t.id!=='dash'?'<button type="button" class="btn s" data-display-preview="'+t.id+'" '+(busy||conflict||!a.Monitor||S.game.state==='ok'?'disabled':'')+'>Aperçu · 5 s</button>':'')+
-      '<button type="button" class="btn s" data-display-cancel '+(busy?'disabled':'')+'>Annuler</button><button type="button" class="btn p s" data-display-save '+(busy||!dirty||(!removing&&!a.Monitor)||(!removing&&conflict)?'disabled':'')+'>'+ (removing?'Confirmer le retrait':'Enregistrer')+'</button></div></div></section>';
+    const label=labels[t.id]||t.id, mode=a.AutoTrack?'En entrant en piste':a.Auto?'Au démarrage de SimHub':'Quand je clique';
+    const sub=mon?'Écran '+mon.number+' · '+mode:a.Monitor?'Écran absent':'Pas encore placé';
+    const right=(state?'<span class="display-status '+(t.error?'error':t.running?'active':'')+'" title="'+esc(state)+'"><span class="dot '+(t.running?'on':'')+'"></span>'+esc(state)+'</span>':'')+
+      (t.wanted||t.running?displayAction('stop','Fermer '+label,'data-display-close="'+t.id+'"',busy):displayAction('play','Lancer '+label,'data-display-launch="'+t.id+'"',busy||dirty||!t.available||!saved?.Monitor));
+    let body='';
+    if(editing){
+      const fields='<label class="mut small">Écran<select class="field" data-display-field="Monitor" data-tool="'+t.id+'" '+(busy||conflict?'disabled':'')+'>'+options(a)+'</select></label>'+
+        (t.id==='dash'?'<span class="mut small display-note">Plein écran sans bordure</span>':'<label class="mut small">Emplacement<select class="field" data-display-field="Corner" data-tool="'+t.id+'" '+(busy||conflict?'disabled':'')+'>'+[['topLeft','Haut gauche'],['topRight','Haut droite'],['bottomLeft','Bas gauche'],['bottomRight','Bas droite'],['free','Placement libre']].map(([v,n])=>'<option value="'+v+'" '+(a.Corner===v?'selected':'')+'>'+n+'</option>').join('')+'</select></label>')+
+        (t.id==='dash'?'':displayPlacement(a,busy||conflict))+
+        '<label class="mut small">Lancement<select class="field" data-display-field="LaunchMode" data-tool="'+t.id+'" '+(busy||!a.Monitor||conflict?'disabled':'')+'><option value="manual" '+(!a.Auto&&!a.AutoTrack?'selected':'')+'>Quand je clique</option><option value="startup" '+(a.Auto?'selected':'')+'>Au démarrage de SimHub</option><option value="track" '+(a.AutoTrack?'selected':'')+'>En entrant en piste</option></select></label>';
+      body=(removing?'<p class="note">Retirer '+esc(label)+' ? Confirme pour enregistrer.</p>':'<div class="display-fields">'+fields+'</div>')+
+        '<div class="display-edit-foot">'+(!removing&&saved?displayAction('trash','Retirer cet affichage','data-display-remove="'+t.id+'"',busy):'')+
+        (!removing&&t.id==='dash'?'<a class="btn s ghost" href="/ecran/dash-lab.html">Personnaliser</a>':'')+
+        (!removing&&t.id.startsWith('rotary')?'<button type="button" class="btn s ghost" data-go="rotary">Nommer les positions</button>':'')+
+        (!removing&&t.id!=='dash'?'<button type="button" class="btn s" data-display-preview="'+t.id+'" '+(busy||conflict||!a.Monitor||S.game.state==='ok'?'disabled':'')+'>Aperçu · 5 s</button>':'')+
+        '<button type="button" class="btn s" data-display-cancel '+(busy?'disabled':'')+'>Annuler</button><button type="button" class="btn p s" data-display-save '+(busy||!dirty||(!removing&&!a.Monitor)||(!removing&&conflict)?'disabled':'')+'>'+(removing?'Confirmer le retrait':'Enregistrer')+'</button></div>';
+    }
+    return rowShell('data-display="'+t.id+'"',svg(t.id==='dash'?'mur':'rotary'),label,sub,'data-display-open="'+t.id+'" '+(busy||dirty?'disabled':''),editing,right,body,false);
   }).join('');
-  const candidates=d.tools.filter(t=>t.available&&!cfg.some(a=>a.Tool===t.id&&a.Monitor)&&UI.displayAdd!==t.id&&!(t.id==='rotary'?separate:t.id.startsWith('rotary')&&!!group));
-  const add=UI.displayPicker?'<div class="display-picker">'+(candidates.map(t=>'<button type="button" class="btn s" data-display-add="'+t.id+'">'+esc(labels[t.id])+'</button>').join('')||'<span class="mut small">Aucun autre affichage disponible. Un module coupé s’allume sur sa ligne.</span>')+'<button type="button" class="btn s ghost" data-display-picker>Annuler</button></div>':'<button class="btn s" type="button" data-display-picker '+(busy||dirty?'disabled':'')+'>+ Ajouter un affichage</button>';
-  return '<div class="page display-page"><div class="display-head">'+plain('','Mes affichages')+cockpitButtons(true)+'</div>'+
-    (S.developerBuild===true?'<section class="card"><div class="row"><div class="t"><b>Dash EM · direct (DEV)</b><div class="mut small">Ajoute « Dash EM · pilote (DEV) » dans Mes affichages, choisis son écran et lance-le. Personnalisation séparée, six dispositions automatiques.</div></div><a class="btn p" href="/ecran/dash-lab.html">Personnaliser</a></div></section>':'')+
-    '<div class="display-list">'+rows+extraRows()+'</div>'+
-    '<div class="display-footer">'+add+'<details data-display-monitors '+(UI.displayMonitors?'open':'')+'><summary>'+d.monitors.length+' écrans détectés</summary><div class="stack"><div class="display-monitor-grid">'+tiles+'</div><div><button type="button" class="btn s" data-display-identify '+(busy?'disabled':'')+'>Identifier les écrans</button></div></div></details></div></div>';
+  const candidates=d.tools.filter(t=>t.id!=='wall'&&t.available&&!cfg.some(a=>a.Tool===t.id&&a.Monitor)&&UI.displayAdd!==t.id&&!(t.id==='dash'&&dev)&&!(t.id==='rotary'?separate:t.id.startsWith('rotary')&&!!group));
+  const add=UI.displayPicker?'<div class="display-picker">'+(candidates.map(t=>'<button type="button" class="btn s" data-display-add="'+t.id+'">'+esc(labels[t.id])+'</button>').join('')||'<span class="mut small">Aucun autre affichage disponible.</span>')+'<button type="button" class="btn s ghost" data-display-picker>Annuler</button></div>':'<button class="btn s" type="button" data-display-picker '+(busy||dirty?'disabled':'')+'>+ Ajouter un affichage</button>';
+  return '<div class="page display-page"><div class="display-head">'+plain('','Mes affichages')+cockpitButtons(true)+'</div>'+displayMap(d,labels)+
+    '<h2 class="display-h"><span>Sur mes écrans</span><button type="button" class="display-link" data-display-identify '+(busy?'disabled':'')+'>Identifier les écrans</button></h2>'+
+    '<div class="display-list">'+murRow({d,cfg,busy,dirty,options})+rows+'</div><div class="display-footer">'+add+'</div>'+extraRows()+'</div>';
 }
 function displayPlacement(a,disabled){
   const range=(field,label,min,max,value)=>'<label class="mut small">'+label+' · '+value+' %<input style="width:100%;accent-color:var(--accent)" type="range" min="'+min+'" max="'+max+'" step="1" value="'+value+'" data-display-field="'+field+'" data-tool="'+a.Tool+'" '+(disabled?'disabled':'')+'></label>';
@@ -1393,7 +1434,7 @@ document.addEventListener('click', async (e) => {
   if(d.displayAdd!==undefined){if(UI.displayDraft||UI.displaySaving)return;UI.displayAdd=d.displayAdd;UI.displayOpen=d.displayAdd;UI.displayPicker=false;UI.displayRemoved=null;render();return;}
   if(d.displayOpen!==undefined){if(UI.displayDraft||UI.displaySaving)return;UI.displayOpen=UI.displayOpen===d.displayOpen?null:d.displayOpen;UI.displayAdd=null;UI.displayPicker=false;UI.displayRemoved=null;render();return;}
   if(d.displayRemove!==undefined){if(UI.displaySaving||UI.offline)return;UI.displayDraft=JSON.parse(JSON.stringify(UI.displayDraft||S.displays?.config||[])).filter(a=>a.Tool!==d.displayRemove);UI.displayRemoved=d.displayRemove;render();return;}
-  if(d.displaySave!==undefined){if(UI.displaySaving||UI.offline||!UI.displayDraft)return; UI.displaySaving=true;const config=UI.displayDraft;render();const a=await act({do:'displaySave',config});UI.displaySaving=false;if(a.ok){if(S.displays)S.displays.config=config;UI.displayDraft=null;UI.displayAdd=null;UI.displayOpen=null;UI.displayRemoved=null;}render();return;}
+  if(d.displaySave!==undefined){if(UI.displaySaving||UI.offline||!UI.displayDraft)return; UI.displaySaving=true;const config=UI.displayDraft;render();const a=await act({do:'displaySave',config});UI.displaySaving=false;if(a.ok){if(S.displays)S.displays.config=config;UI.displayDraft=null;UI.displayAdd=null;UI.displayOpen=null;UI.displayRemoved=null;if(UI.rowOpen==='mur')UI.rowOpen=null;}render();return;}
   if(d.displayCancel!==undefined){if(UI.displaySaving)return;UI.displayDraft=null;UI.displayAdd=null;UI.displayOpen=null;UI.displayRemoved=null;render();return;}
   if(d.displayPreview!==undefined){const assignment=(UI.displayDraft||S.displays?.config||[]).find(a=>a.Tool===d.displayPreview);if(assignment)act({do:'displayPreview',assignment});return;}
   if(d.displayIdentify!==undefined){act({do:'displayIdentify'});return;}
@@ -1512,7 +1553,6 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'note') UI.note = e.target.value;
   if (e.target.id === 'bbq') { UI.bbq = e.target.value; const l = $('bblist'); if (l && S.bb.page && S.bb.page.rows) { const g=S.bb.page; const verified=g.lmu?.controls===true&&g.mapper?.ready&&g.output?.usable&&!UI.bbStale&&!UI.offline; l.innerHTML=bbList(g.rows.map(r=>(r.kind===1||r.kind===3)&&!verified?{...r,ready:null,reusePending:false,secondaryOccupied:false,routeConflict:false}:r)); } }
 });
-document.addEventListener('toggle', (e) => { if(e.target.dataset?.displayMonitors!==undefined)UI.displayMonitors=e.target.open; },true);
 document.addEventListener('toggle', (e) => { if(e.target.dataset?.rotAdvanced!==undefined)UI.rotAdvanced=e.target.open;if(e.target.dataset?.deckConfirm!==undefined)UI.deckConfirm=e.target.open;if(e.target.dataset?.deckHelp!==undefined)UI.deckHelp=e.target.open; }, true);
 document.addEventListener('toggle', (e) => { if (e.target.dataset?.bbmore !== undefined) UI.bbMore=e.target.open; if(e.target.dataset?.bbhelp!==undefined) UI.bbHelp=e.target.open; },true);
 document.addEventListener('toggle', (e) => { if(e.target.isConnected&&e.target.dataset?.diagAdvanced!==undefined)UI.diagAdvanced=e.target.open; },true);

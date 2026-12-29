@@ -223,6 +223,18 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - Nathan envoie lui-même, quand il veut, d'un bouton dans SimHub (Collecte, DEV) : tout ce qui est validé et manque
   aux pilotes part en production, même si le plugin est relié au site de test. Détail : [stands-carte-lmu.md](stands-carte-lmu.md).
 
+## Mes affichages, une ligne par chose (29/12/2026)
+
+Nathan trouvait bizarres « Mur pilote · fenêtre » et « Mur des stands pilote » côte à côte : c'est le même mur. Choix du
+29/12 (page « Simplifier Mes affichages », option « Avec le plan de mes écrans ») :
+- En haut, le **plan des écrans** tel que Windows les place, avec ce que chacun affiche (vert quand c'est lancé) et la
+  tablette quand le mur y est prêt. Le plan sert à voir, il ne lance rien (idée refusée le 29/12).
+- **Une seule ligne « Mur des stands »** : écran du PC (fenêtre « wall » du gestionnaire) et tablette (QR, clé) dans son
+  panneau, avec l'interrupteur du module. Le bouton de la ligne ouvre ou ferme le mur.
+- Chaque ligne : nom (ouvre la ligne), état, un seul bouton, flèche. Groupes « Sur mes écrans », « Dans Dash Studio »,
+  « Pour tous les affichages ». Le cadre « Dash EM · direct (DEV) » devient une ligne (Personnaliser dans son panneau).
+- « Overlay relais » s'appelle **Tours par relais** ; « Dashs Dash Studio » devient « Dashs du plugin ».
+
 ## Rangement de l'écran (27/12/2026)
 
 Nathan trouvait l'écran compliqué (trop d'onglets, réglages mal rangés, Luminosité en page par-dessus tout). Choix du
