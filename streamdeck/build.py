@@ -1,8 +1,8 @@
-# Profil Stream Deck « Endurance Manager · Racing » (Stream Deck MK.2, 15 touches), maquette validée par Nathan le
+# Profils Stream Deck « Endurance Manager · Racing » (15 touches) et « Racing XL » (Stream Deck XL, 32 touches), maquette validée par Nathan le
 # 24/11/2026 : https://claude.ai/artifact/Gi7MJDFribekYZYFzec85g
 #
-# Fabrique « Endurance Manager Racing.streamDeckProfile » à côté de ce fichier : python3 streamdeck/build.py
-# (dépendance : cairosvg pour dessiner les touches). Le fichier produit est commité : les pilotes le double-cliquent.
+# Fabrique les deux fichiers « .streamDeckProfile » à côté de ce fichier : python3 streamdeck/build.py
+# (dépendance : cairosvg pour dessiner les touches). Les fichiers produits sont commités : les pilotes le double-cliquent.
 #
 # Toutes les touches de réglage sont des boutons dynamiques de SimHub 9.13.6 (plugin Stream Deck « Simhub dynamic
 # button », livré dans SimHub\_Addons\StreamDeckPlugins, Stream Deck 7.6 ou plus) : image SVG, valeur en direct
@@ -24,7 +24,21 @@ import zipfile
 import cairosvg
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "Endurance Manager Racing.streamDeckProfile")
+
+class Deck:
+    """One size of Stream Deck: its grid, its product id and its own ids (a pilot may have both profiles)."""
+    def __init__(self, name, file, preview, cols, rows, model, root_id, salt):
+        self.name, self.file, self.preview, self.cols, self.rows = name, file, preview, cols, rows
+        self.model, self.root_id, self.salt = model, root_id, salt
+        self.out = os.path.join(HERE, file)
+
+
+DECK15 = Deck("Endurance Manager · Racing", "Endurance Manager Racing.streamDeckProfile", "apercu.png", 5, 3, "20GBA9901",
+              "8F3A6C2E-5B1D-4E7A-9C40-2D6B1E0F7A11", "")
+DECK32 = Deck("Endurance Manager · Racing XL", "Endurance Manager Racing XL.streamDeckProfile", "apercu-xl.png", 8, 4, "20GAT9901",
+              "C1D57B0A-93E4-4F26-8B7D-51A0E6F3C832", "XL/")
+# The profile being built: the ids below depend on it.
+DECK = DECK15
 
 FAM = {"car": "#A78BFA", "stand": "#FB7A1C", "tyre": "#F9CF1B", "post": "#34D399", "cam": "#5FBEFA", "w": "#E6EBF1", "auto": "#38BDF8",
        "danger": "#FF1A1A", "energy": "#38BDF8", "ratio": "#2DD4BF", "wing": "#FDBA74", "grille": "#FACC15", "press": "#A3E635"}
@@ -216,7 +230,7 @@ def state(image, title="", show=False, size=16):
 
 
 def pid(name):
-    return str(uuid.uuid5(uuid.NAMESPACE_URL, "em-streamdeck/" + name))
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, "em-streamdeck/" + DECK.salt + name))
 
 
 # Key kinds, each returning a Stream Deck action (needs the profile for its images).
@@ -603,16 +617,6 @@ def minimum_key():
                    variants=[(ready, f"isnull([{need}],-1) >= 0 and isnull([{VE}],-1) >= [{need}] + 0.05")])
 
 
-def level_key(r, value, when):
-    # A level of the Énergie page, the value alone in big; all blue while the menu holds it (Nathan, 27/12/2026).
-    blue = FAM["energy"]
-    def art(selected):
-        if selected:
-            return card(txt(72, 28, "ÉNERGIE", 15, "#0B0F14") + txt(72, 104, value, fit(value, 128, 40), "#0B0F14"), fill=blue, edge=blue)
-        return card(tab("Énergie", blue) + txt(72, 104, value, fit(value, 128, 40), "#FFFFFF"))
-    return dynamic("niveau-" + value, art(False), r=r, on_svg=art(True), on_when=when)
-
-
 def new_tyres_key():
     return value_key("pneus-neufs", "Pneus neufs", "stand", f"isnull([{EM}StreamDeck.PneusNeufs], '—')", "Restants", "10",
                      sub_color=FAM["wing"], low=f"[{EM}StreamDeck.PneusNeufsBas]")
@@ -693,23 +697,14 @@ PAGES = {
         "4,0": next_page("Garage", "Garage", "profils, ratio, vues"),
         "4,1": driver_key(), "4,2": brakes_key(),
     },
-    "Énergie": {
-        # Kept (Nathan, 27/12/2026). Stream Deck always puts its back key top left.
-        "0,0": back(),
-        "1,0": level_key(S + "Énergie minimum", "0 %", f"[{VE}] = 0"),
-        "2,0": level_key(S + "Énergie à 25", "25 %", f"[{VE}] = 25"),
-        "3,0": level_key(S + "Énergie à 50", "50 %", f"[{VE}] = 50"),
-        "4,0": level_key(S + "Énergie à 75", "75 %", f"[{VE}] = 75"),
-        "4,1": level_key(S + "Énergie à 100", "100 %", f"[{VE}] = 100"),
-        "1,1": energy_pair(-1), "2,1": energy_pair(1), "3,1": minimum_key(),
-    },
     "Garage": {
         # Everything beside the stop itself (Nathan, 27/12/2026): profiles and limiter, ratio and pressures, the car's
-        # lights, the exact energy levels. The views and the seat are in their folders.
+        # lights. The views and the seat are in their folders. The keys 0 to 100 % are gone: Énergie + and − do it all
+        # (Nathan, 30/12/2026); their place stays black.
         "0,0": back(), "1,0": profile_key(1, "sec"), "2,0": profile_key(2, "inter"), "3,0": profile_key(3, "pluie"), "4,0": limiter_key(),
         "0,1": ratio_pair(-1), "1,1": ratio_pair(1), "2,1": pressure_pair(-1), "3,1": pressure_pair(1),
         "4,1": folder("Caméra", "cam", "Caméra", "", "cam"),
-        "0,2": headlights_key(), "1,2": wiper_key(), "2,2": flash_key(), "3,2": next_page("Énergie", "Niveaux", "0 à 100 %"),
+        "0,2": headlights_key(), "1,2": wiper_key(), "2,2": flash_key(),
         "4,2": folder("Poste", "seat", "Poste", "", "post"),
     },
     "Caméra": {
@@ -791,31 +786,74 @@ for page, prefix in [("Rétro gauche", "Rétro gauche"), ("Rétro droit", "Rétr
         "1,1": action(f"{P}{prefix} gauche", "left", "Gauche", "", "post"), "3,1": action(f"{P}{prefix} droite", "right", "Droite", "", "post"),
     }
 
-# The pages a folder opens: each page's parent is where its folder key is.
-CHILDREN = {"Stand": ["Garage"], "Garage": ["Énergie", "Caméra", "Poste"], "Caméra": ["Swingman", "Caméra libre", "Replay"], "Caméra libre": ["Objectif"],
-            "Poste": ["Rétros"], "Rétros": ["Rétro gauche", "Rétro droit", "Rétro central", "Rétros tous", "Largeur", "Angle central"]}
+
+# ── Stream Deck XL, 8 × 4 (Nathan, 30/12/2026) ──────────────────────────────────────────────────────────────────────
+# The same commands, fewer pages: Stand and Garage on one, the views with Swingman and the replay on another. The black keys
+# are there to read from afar, never to fill (Nathan, 30/12/2026): the stop on the left (tyres, PIT, energy), a black column, the
+# car on the right with its three profiles side by side at the top.
+def xl_pages():
+    st, ga, cam, sw, rp, lib, lens, po = (PAGES[n] for n in ("Stand", "Garage", "Caméra", "Swingman", "Replay", "Caméra libre", "Objectif", "Poste"))
+    pages = {
+        "Stand": {
+            "0,0": st["0,0"], "1,0": st["1,0"], "0,1": st["0,1"], "1,1": st["1,1"], "0,2": st["0,2"], "1,2": st["1,2"],
+            "0,3": ga["2,1"], "1,3": ga["3,1"],
+            "2,0": st["2,0"], "2,1": st["2,1"], "2,2": st["2,2"], "2,3": st["4,2"],
+            "3,0": st["3,0"], "3,1": st["3,1"], "3,2": st["3,2"], "3,3": st["4,1"],
+            "5,0": ga["1,0"], "6,0": ga["2,0"], "7,0": ga["3,0"], "5,1": ga["0,1"], "6,1": ga["1,1"], "7,1": ga["4,0"],
+            "5,2": ga["0,2"], "6,2": ga["1,2"], "7,2": ga["2,2"], "6,3": ga["4,1"], "7,3": ga["4,2"],
+        },
+        "Caméra": {
+            "0,0": back(), "1,0": cam["1,0"], "2,0": cam["2,0"], "3,0": cam["3,0"], "4,0": cam["4,0"],
+            "0,1": cam["1,1"], "1,1": cam["2,1"], "2,1": cam["3,1"], "3,1": cam["4,1"], "4,1": cam["0,1"],
+            "0,2": cam["0,2"], "1,2": cam["1,2"], "2,2": rp["1,2"], "3,2": rp["0,2"], "4,2": rp["2,2"],
+            "5,0": sw["1,0"], "6,0": sw["2,0"], "7,0": sw["3,0"], "5,1": sw["1,1"], "6,1": sw["4,0"], "7,1": sw["3,1"],
+            "5,2": sw["0,2"], "6,2": sw["2,2"], "7,2": sw["4,2"],
+            "0,3": rp["0,1"], "1,3": rp["1,1"], "2,3": rp["3,1"], "3,3": rp["2,1"], "4,3": rp["4,1"], "5,3": rp["1,0"], "6,3": rp["3,0"],
+            "7,3": cam["3,2"],
+        },
+        "Caméra libre": {
+            **{pos: key for pos, key in lib.items() if pos != "4,2"}, "4,2": lens["4,2"], "3,3": lens["3,0"], "4,3": lens["4,0"],
+            "5,0": lens["1,0"], "6,0": lens["0,1"], "7,0": lens["1,1"], "5,1": lens["2,0"], "6,1": lens["0,2"], "7,1": lens["1,2"],
+            "6,2": lens["3,1"], "7,2": lens["4,1"], "6,3": sw["3,2"], "7,3": rp["2,0"],
+        },
+        "Poste": {
+            # The seat on the left, the mirrors on the right.
+            **{pos: key for pos, key in po.items() if pos not in ("0,2", "4,1", "4,2")}, "4,1": po["4,2"],
+            "6,0": po["0,2"], "7,0": folder("Rétros tous", "mirror", "Rétros tous", "", "post"),
+            "6,1": folder("Rétro gauche", "mirror", "Rétro gauche", "", "post"), "7,1": folder("Rétro droit", "mirror", "Rétro droit", "", "post"),
+            "6,2": folder("Rétro central", "mirror", "Rétro central", "", "post"), "7,2": folder("Angle central", "target", "Angle central", "", "post"),
+            "6,3": folder("Largeur", "width", "Largeur", "", "post"),
+        },
+    }
+    # Every command of the 15-key profile is on the XL too: nothing lost by changing deck.
+    return {**pages, **{n: PAGES[n] for n in ("Rétro gauche", "Rétro droit", "Rétro central", "Rétros tous", "Largeur", "Angle central")}}
 
 
+def roles(manifests):
+    return {st["OnPress"]["ControlMapperRoleName"] for m in manifests.values() for a in (m["Controllers"][0]["Actions"] or {}).values()
+            for st in a["Settings"].get("StreamDeckButtonSetting", {}).get("States", []) if st.get("OnPress")}
 
-def build():
+
+def build(deck, pages):
+    global DECK
+    DECK = deck
     p = Profile()
-    root_id = "8F3A6C2E-5B1D-4E7A-9C40-2D6B1E0F7A11"
+    root_id = deck.root_id
     default_page = pid("défaut")
     manifests = {}
-    for name, keys in PAGES.items():
+    for name, keys in pages.items():
         actions = {pos: make(p) for pos, make in keys.items()}
-        for c in range(5):
-            for r in range(3):
-                actions.setdefault(f"{c},{r}", None)
-        actions = {k: v for k, v in actions.items() if v is not None}
+        for pos in actions:
+            c, r = map(int, pos.split(","))
+            assert c < deck.cols and r < deck.rows, (name, pos)
         for pos, a in actions.items():
             # The same key on two pages (Freins, Réparations…) stays two buttons: own ids per page and place.
             if "EMPreview" in a:
-                salt = name + "/" + pos + "/"
+                salt = deck.salt + name + "/" + pos + "/"
                 a["Settings"] = json.loads(re.sub(r'"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"',
                                                   lambda m: '"' + str(uuid.uuid5(uuid.NAMESPACE_URL, salt + m.group(1))) + '"',
                                                   json.dumps(a["Settings"], ensure_ascii=False)))
-            a["ActionID"] = str(uuid.uuid5(uuid.NAMESPACE_URL, name + "/" + pos + "/" + a["ActionID"]))
+            a["ActionID"] = str(uuid.uuid5(uuid.NAMESPACE_URL, deck.salt + name + "/" + pos + "/" + a["ActionID"]))
             p.preview[a["ActionID"]] = a.pop("EMPreview", {})
         manifests[pid(name)] = {"Controllers": [{"Actions": actions, "Type": "Keypad"}], "Icon": "", "Name": name}
     # Audit all pages, including the six mirror subpages.
@@ -833,7 +871,7 @@ def build():
     assert visited == set(manifests), ("Unreachable pages", set(manifests) - visited)
     for page_id, manifest in manifests.items():
         actions = manifest["Controllers"][0]["Actions"]
-        assert len(actions) <= 15
+        assert len(actions) <= deck.cols * deck.rows
         if page_id != pid(ROOT):
             assert any(a["UUID"] == "com.elgato.streamdeck.profile.backtoparent" for a in actions.values()), manifest["Name"]
             # Stream Deck puts its own back key top left of a folder page and drops one placed elsewhere (27/12/2026).
@@ -850,8 +888,8 @@ def build():
                 assert conditional["ButtonRenderer"]["IconStyle"]["Overrides"][0] == "Image", action["Name"]
     manifests[default_page] = {"Controllers": [{"Actions": None, "Type": "Keypad"}], "Icon": "", "Name": ""}
     root = {"Pages": {"Current": pid(ROOT), "Default": default_page, "Pages": [pid(ROOT)]},
-            "Name": "Endurance Manager · Racing", "Version": "3.0", "Device": {"Model": "20GBA9901", "UUID": ""}}
-    package = {"DeviceModel": "20GBA9901", "OSType": "Windows", "DeviceSettings": None, "OSVersion": "10.0",
+            "Name": deck.name, "Version": "3.0", "Device": {"Model": deck.model, "UUID": ""}}
+    package = {"DeviceModel": deck.model, "OSType": "Windows", "DeviceSettings": None, "OSVersion": "10.0",
                "RequiredPlugins": ["com.wotever.simhubdynamicbutton"], "AppVersion": "7.6.0.22849", "FormatVersion": 1}
     base = f"Profiles/{root_id}.sdProfile/"
     # Same input, same bytes: fixed dates and order in the archive, so the CI commits the profile only when a key changes.
@@ -861,7 +899,7 @@ def build():
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
             super().writestr(info, data)
-    with Zip(OUT, "w", zipfile.ZIP_DEFLATED) as z:
+    with Zip(deck.out, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("package.json", json.dumps(package, indent=2, ensure_ascii=False))
         z.writestr(base + "manifest.json", json.dumps(root, ensure_ascii=False))
         for page_id, m in manifests.items():
@@ -897,18 +935,18 @@ SHOWN.add(f"[{EM}StreamDeck.PitKeyState] = 0")
 TEXT_WIDTH = 128
 
 
-def preview(p, manifests, path):
+def preview(deck, pages, p, manifests):
     from PIL import Image, ImageDraw, ImageFont
     # Arial's metrics (SimHub's LabelFont): Liberation Sans, shipped with Ubuntu's Chrome on the CI runner.
     font_path = "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
     if not os.path.exists(font_path):
         raise SystemExit("Police Liberation Sans Bold absente (sudo apt-get install fonts-liberation) : l'aperçu mesure les textes avec elle.")
     overflow = []
-    order = list(PAGES)
+    order = list(pages)
     tiles = []
     for name in order:
         m = manifests[pid(name)]
-        sheet = Image.new("RGB", (5 * 152 + 8, 3 * 152 + 8), "#030506")
+        sheet = Image.new("RGB", (deck.cols * 152 + 8, deck.rows * 152 + 8), "#030506")
         for pos, a in (m["Controllers"][0]["Actions"] or {}).items():
             c, r = map(int, pos.split(","))
             meta = p.preview.get(a["ActionID"], {})
@@ -956,13 +994,17 @@ def preview(p, manifests, path):
     out = Image.new("RGB", (2 * w + 24, ((len(tiles) + 1) // 2) * (h + 24)), "#07090A")
     for i, t in enumerate(tiles):
         out.paste(t, ((i % 2) * (w + 24), (i // 2) * (h + 24)))
-    out.save(path)
+    out.save(os.path.join(HERE, deck.preview))
     # The CI fails on a text the real Stream Deck would cut (D5, 27/12/2026).
     if overflow:
         raise SystemExit("Texte trop grand pour sa touche :\n" + "\n".join(overflow))
 
 
 if __name__ == "__main__":
-    prof, mans = build()
-    preview(prof, mans, os.path.join(HERE, "apercu.png"))
-    print("écrit :", OUT)
+    found = {}
+    for deck, pages in ((DECK15, PAGES), (DECK32, xl_pages())):
+        prof, mans = build(deck, pages)
+        preview(deck, pages, prof, mans)
+        found[deck] = roles(mans)
+        print("écrit :", deck.out)
+    assert found[DECK15] == found[DECK32], ("commandes différentes entre les deux profils", found[DECK15] ^ found[DECK32])

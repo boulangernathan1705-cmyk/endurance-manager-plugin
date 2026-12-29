@@ -523,7 +523,7 @@ async function poll() {
 
 // One action of a kind at a time (a double click sends it once); never sent again by itself after a timeout: the pilot
 // checks the result first (an action may have been done even without an answer).
-const LONG = ['bbPrepare', 'bbUndo', 'cleanup', 'zero', 'restore', 'update', 'rollback', 'signal', 'diagCopy', 'perfExport', 'usbDisplayProbe', 'pitPublishAll'];
+const LONG = ['bbPrepare', 'bbDeckUpdate', 'bbUndo', 'cleanup', 'zero', 'restore', 'update', 'rollback', 'signal', 'diagCopy', 'perfExport', 'usbDisplayProbe', 'pitPublishAll'];
 async function act(body, quiet) {
   const key = [body.do, body.i, body.id, body.key, body.format, body.tool].filter((x) => x !== undefined).join(':');
   if (acting.has(key)) return { ok: false, busy: true };
@@ -641,7 +641,7 @@ function setupTasks() {
   if (m.profils) tasks.push({ page: 'profils', title: 'Profils voiture', todo: 'Charger la voiture et mémoriser un profil', done: 'Un profil mémorisé pour ' + (p.car || 'la voiture'), state: (p.slots || []).some((x) => x.drive.length) ? 'done' : 'todo' });
   if (k.deck) {
     const st = (k.deckImported && k.deckImported.stale) || (k.deckTested && k.deckTested.stale) ? 'stale' : k.deckImported && k.deckTested ? 'done' : 'todo';
-    tasks.push({ page: 'deck', title: 'Installer le Stream Deck', todo: st === 'stale' ? 'Profil exporté à nouveau : réimporte-le et réessaie les touches' : !k.deckImported ? 'Exporter puis importer le profil Racing' : 'Essayer les touches dans LMU', done: 'Profil importé et touches essayées', state: st });
+    tasks.push({ page: 'deck', title: 'Installer le Stream Deck', todo: st === 'stale' ? 'Profil changé : vérifie-le dans Stream Deck et réessaie les touches' : !k.deckImported ? 'Installer le profil Stream Deck' : 'Essayer les touches dans LMU', done: 'Profil importé et touches essayées', state: st });
   }
   if (m.mur) tasks.push({ page: 'mur', title: 'Mur des stands', todo: S.mur.running ? 'Ouvrir le mur sur ce PC ou une tablette' : 'Le serveur local ne démarre pas : voir le diagnostic', done: 'Serveur local prêt', state: S.mur.running ? 'done' : 'blocked' });
   if (m.memo || m.equipe) tasks.push({ page: 'site', title: 'Connexion au site', todo: S.site.title + ' : relier ou vérifier le compte', done: 'Connecté et vérifié', state: S.site.state === 'ok' ? 'done' : S.site.state === 'bad' ? 'blocked' : 'todo' });
@@ -742,7 +742,7 @@ function todoBox() {
   const items = [], add = (title, line, page, extra) => items.push({ title, line, page, extra });
   const imported = (S.setup || {}).deckImported;
   if (S.update) add('Nouvelle version ' + S.update, 'Une mise à jour est disponible.', 'maj');
-  if (S.deckNew) add('Nouveau profil Stream Deck', 'Les touches ont changé : installe-le.', 'deck');
+  if (S.deckNew) add('Nouveau profil Stream Deck', 'Les touches ont changé : mets ton profil à jour.', 'deck');
   else if (imported && imported.stale && S.guideFinished) add('Profil Stream Deck à importer', 'Accepte-le dans Stream Deck, puis confirme-le.', 'deck');
   if (!S.guideFinished) for (const t of setupTasks()) {
     if (t.state === 'done' || (t.page === 'deck' && S.deckNew)) continue;
@@ -753,19 +753,37 @@ function todoBox() {
   return `<section class="card todo-box"><div class="todo-top"><b>${items.length ? 'À faire · ' + items.length : 'Guide à terminer'}</b>${guide}</div>${items.map((t) =>
     `<div class="row"><div class="t"><b>${esc(t.title)}</b><div class="mut small">${esc(t.line)}</div></div>${t.extra || ''}<button class="btn s" type="button" data-go="${t.page}">Voir</button></div>`).join('')}</section>`;
 }
-function deckPage() {
-  const b=S.bb||{},g=b.page,k=S.setup||{},d=S.deck,complete=!!(k.deckImported&&!k.deckImported.stale&&k.deckTested&&!k.deckTested.stale);
-  const status=(name,value,cls='idle')=>'<div class="row"><div class="t">'+esc(name)+'</div><span class="st '+cls+'">'+esc(value)+'</span></div>';
-  const confirm=(key,label)=>'<label class="setup-check"><input type="checkbox" data-setup="'+key+'" '+(k[key]?'checked':'')+'> '+label+(k[key]?.stale?' <span class="mut small">· À refaire</span>':'')+'</label>';
-  return `<div class="page">${plain('','Installer le Stream Deck')}
-    ${S.deckNew?stateCard('Nouveau profil Stream Deck : installe-le','Les touches ont changé avec la mise à jour du plugin.','wait','À installer'):''}
-    <section class="card stack"><div class="row"><div class="t"><h2>Profil Endurance Manager — Racing</h2><div class="mut small">${d?.exported?'Dernier export : '+esc(d.exported):'Pas encore exporté'}</div></div></div>
-    <div class="btns"><button class="btn p" type="button" data-bb="bbDeck" ${b.running&&g&&!g.error&&!UI.bbStale&&!UI.offline?'':'disabled'}>Installer / actualiser le profil Racing</button><button class="btn" type="button" data-bb="bbDeckFolder">Ouvrir le dossier</button></div></section>
-    <section class="card stack"><h2>Compatibilité</h2>${d?status('Logiciel Stream Deck',d.app?'Version '+d.app:d.running?'Lancé · version inconnue':'Non détecté',d.appOk===true?'ok':d.appOk===false?'wait':'idle')+status('Extension Dynamic Button',d.plugin?'Installée · '+d.plugin:'Non détectée',d.plugin?'ok':'wait')+status('SimHub',d.simhub?'Version '+d.simhub:'Version non vérifiée',d.simhubOk===true?'ok':d.simhubOk===false?'wait':'idle'):'<p class="mut small">Vérification…</p>'}
-    ${status('Commandes voiture et stands',b.pending?'Redémarrage requis':b.running?'Actives':'Arrêtées',b.running&&!b.pending?'ok':'wait')}${status('Profils voiture',S.modules.profils?'Actifs':'Désactivés',S.modules.profils?'ok':'idle')}</section>
-    <details class="card" data-deck-confirm ${UI.deckConfirm===true||(!complete&&UI.deckConfirm!==false)?'open':''}><summary>${complete?'✓ Configuration confirmée':'Terminer l’installation'}</summary><div class="stack" style="margin-top:8px"><p class="mut small">Le plugin exporte le fichier ; importe-le dans Stream Deck, puis essaie les touches au garage dans LMU. Sauvegarde ton profil personnalisé avant de le remplacer.</p>${!k.deck?'<button type="button" class="btn s" data-setup="deck" data-on="1">J’ai un Stream Deck</button>':''}${confirm('deckImported','Le profil Racing est importé dans Stream Deck')}${confirm('deckTested','J’ai essayé les touches dans LMU')}</div></details>
-    <details class="card" data-deck-help ${UI.deckHelp?'open':''}><summary>Installation et dépannage</summary><p class="mut small">Stream Deck 7.6+ et SimHub 9.13.6+ sont recommandés. Le module Commandes doit être allumé.</p><details><summary>Mes touches affichent SH</summary><p class="mut">Vérifie que SimHub tourne et que Dynamic Button est installé. Ouvre Edit in SimHub. N’ajoute pas d’icône fixe : elle masque le rendu dynamique.</p></details><details><summary>Mon profil n’apparaît pas</summary><p class="mut">Ouvre le dossier exporté, importe le fichier .streamDeckProfile dans Stream Deck, puis vérifie la liste des profils.</p></details><details><summary>Mes touches ne réagissent pas</summary><p class="mut">Vérifie le moteur de commandes, le Control Mapper et la préparation LMU sur la page Commandes volant.</p></details><details><summary>Une touche affiche « — »</summary><p class="mut">LMU ne donne pas cette valeur pour cette voiture ou à ce moment (moteur coupé, voiture sans hybride). Le plugin n’invente jamais une valeur : « — » n’est pas 0.</p></details><details><summary>La recharge (regen) ne change pas en piste</summary><p class="mut">LMU met la recharge à jour au stand et en sortie des stands seulement. La touche montre la dernière valeur lue, avec son moment dans Diagnostic et aide.</p></details></details></div>`;
+// One size of Stream Deck: update the profile already there (no copy left behind, DeckInstall.cs), or install it.
+function deckSize(z) {
+  const b = S.bb || {}, g = b.page, ready = b.running && g && !g.error && !UI.bbStale && !UI.offline, busy = acting.has('bbDeckUpdate:' + z.key);
+  const [cls, st] = z.outdated ? ['wait', 'Nouveau profil disponible'] : z.installed ? ['ok', 'Installé'] : ['idle', 'Pas encore installé'];
+  const copies = z.copies === 1 ? 'mon ancienne copie' : 'mes ' + z.copies + ' anciennes copies';
+  return `<div class="stack" data-deck-size="${z.key}"><div class="row" style="border:0;padding:0"><div class="t"><b>${esc(z.label)}</b></div><span class="st ${cls}">${st}</span></div>
+    ${z.installed ? `<p class="mut small">Les touches sont remplacées dans ton profil, sans en créer un autre. Stream Deck se ferme quelques secondes. Tes changements faits à la main partent avec l’ancien profil, gardé dans Documents.</p>
+    ${z.copies ? `<label class="setup-check"><input type="checkbox" data-deck-copies="${z.key}" ${UI.deckCopies?.[z.key] ? 'checked' : ''} ${busy ? 'disabled' : ''}> Retirer aussi ${copies}</label>` : ''}
+    <div class="btns"><button class="btn p" type="button" data-bb="bbDeckUpdate" data-size="${z.key}" ${ready && !busy ? '' : 'disabled'}>${busy ? 'Mise à jour…' : 'Mettre à jour mon profil'}</button></div>`
+    : `<p class="mut small">Stream Deck s’ouvre et demande d’accepter le profil.</p><div class="btns"><button class="btn p" type="button" data-bb="bbDeck" data-size="${z.key}" ${ready ? '' : 'disabled'}>Installer le profil</button></div>`}</div>`;
 }
+// The page's content, without its title.
+function deckBody() {
+  const b=S.bb||{},k=S.setup||{},d=S.deck;
+  const status=(name,value,cls='idle')=>'<div class="row"><div class="t">'+esc(name)+'</div><span class="st '+cls+'">'+esc(value)+'</span></div>';
+  // Three steps (Nathan, 30/12/2026): the profile, Stream Deck's question, a try in the garage. An update ticks the second one.
+  const confirm=(key,label,line)=>'<label class="row"><input type="checkbox" data-setup="'+key+'" '+(k[key]&&!k[key].stale?'checked':'')+'><span class="t"><b>'+label+'</b><span class="mut small" style="display:block">'+(k[key]?.stale?'À refaire : le profil a changé. ':'')+line+'</span></span></label>';
+  // Only the decks seen on this PC; both when none is known.
+  const all=d?.sizes||[],seen=all.filter(z=>z.present||z.installed),shown=UI.deckAll||!seen.length?all:seen;
+  // Folded when everything fits; a version too old, a missing extension or stopped commands stay in sight.
+  const checks=d?[['Logiciel Stream Deck',d.app?'Version '+d.app:d.running?'Lancé · version inconnue':'Non détecté',d.appOk===true?'ok':d.appOk===false?'wait':'idle'],['Extension Dynamic Button',d.plugin?'Installée · '+d.plugin:'Non détectée',d.plugin?'ok':'wait'],['SimHub',d.simhub?'Version '+d.simhub:'Version non vérifiée',d.simhubOk===true?'ok':d.simhubOk===false?'wait':'idle'],
+    ['Commandes voiture et stands',b.pending?'Redémarrage requis':b.running?'Actives':'Arrêtées',b.running&&!b.pending?'ok':'wait'],['Profils voiture',S.modules.profils?'Actifs':'Désactivés',S.modules.profils?'ok':'idle']]:[];
+  const wrong=checks.filter(c=>c[2]!=='ok'),good=checks.filter(c=>c[2]==='ok');
+  return `<section class="card stack deck-steps">${d?shown.map(deckSize).join(''):'<p class="mut small">Vérification…</p>'}
+    ${shown.length<all.length?'<div><button type="button" class="link" data-deck-all>J’ai un autre Stream Deck</button></div>':''}
+    <div>${confirm('deckImported','Profil accepté dans Stream Deck','Stream Deck le demande à la première installation.')}${confirm('deckTested','Touches essayées dans LMU','Au garage, voiture à l’arrêt.')}</div></section>
+    ${wrong.length?`<section class="card" data-deck-wrong>${wrong.map(c=>status(...c)).join('')}</section>`:''}
+    ${good.length?`<details class="card" data-deck-compat ${UI.deckCompat?'open':''}><summary>${wrong.length?'Le reste est compatible':'✓ Tout est compatible'}</summary>${good.map(c=>status(...c)).join('')}</details>`:''}
+    <details class="card" data-deck-help ${UI.deckHelp?'open':''}><summary>Installation et dépannage</summary><p class="mut small">Stream Deck 7.6+ et SimHub 9.13.6+ sont recommandés. Le module Commandes doit être allumé.</p><details><summary>Mes touches affichent SH</summary><p class="mut">Vérifie que SimHub tourne et que Dynamic Button est installé. Ouvre Edit in SimHub. N’ajoute pas d’icône fixe : elle masque le rendu dynamique.</p></details><details><summary>Mon profil n’apparaît pas</summary><p class="mut">Ouvre le dossier et double-clique sur le fichier du profil. Attention : Stream Deck l’ajoute alors comme un profil de plus.</p><button class="btn s" type="button" data-bb="bbDeckFolder">Ouvrir le dossier</button></details><details><summary>Mes touches ne réagissent pas</summary><p class="mut">Vérifie le moteur de commandes, le Control Mapper et la préparation LMU sur la page Commandes volant.</p></details><details><summary>Une touche affiche « — »</summary><p class="mut">LMU ne donne pas cette valeur pour cette voiture ou à ce moment (moteur coupé, voiture sans hybride). Le plugin n’invente jamais une valeur : « — » n’est pas 0.</p></details><details><summary>La recharge (regen) ne change pas en piste</summary><p class="mut">LMU met la recharge à jour au stand et en sortie des stands seulement. La touche montre la dernière valeur lue, avec son moment dans Diagnostic et aide.</p></details></details>`;
+}
+function deckPage() { return `<div class="page">${plain('','Installer le Stream Deck')}${deckBody()}</div>`; }
 function rotaryPage(){
   if(!S.rotary)return '<div class="page">'+plain('','Mes rotaries','Chargement…')+'</div>';
   const place='<button type="button" class="link" data-go="displays">Les placer à l’écran : Mes affichages</button>';
@@ -1585,7 +1603,8 @@ document.addEventListener('click', async (e) => {
   if (d.bbfold) { UI.bbOpen = UI.bbOpen || {}; const el = t.getAttribute('aria-expanded') === 'true'; UI.bbOpen[d.bbfold] = !el; render(); return; }
   if (d.bbgarage) { UI.bbGarage = d.bbgarage === '1'; render(); return; }
   if (d.bbwrites !== undefined) { const v = !S.bb.page.writes; S.bb.page.writes = v; render(); act({ do: 'bbWrites', on: v }); return; }
-  if (d.bb) { if (d.bb === 'bbGarage') UI.bbGarage = false; act({ do: d.bb, ...(d.bb==='bbPrepare'?{id:UI.bbScope||'associated'}:{}) }); return; }
+  if (d.bb) { if (d.bb === 'bbGarage') UI.bbGarage = false; act({ do: d.bb, ...(d.bb==='bbPrepare'?{id:UI.bbScope||'associated'}:d.size?{id:d.size,on:!!UI.deckCopies?.[d.size]}:{}) }); if (d.size) { last=''; render(); } return; }
+  if (d.deckAll !== undefined) { UI.deckAll = true; last=''; render(); return; }
   if (d.act) {
     const map = { wall: { do: 'wall', on: false }, wallFull: { do: 'wall', on: true } };
     act(map[d.act] || { do: d.act });
@@ -1593,6 +1612,7 @@ document.addEventListener('click', async (e) => {
   }
 });
 document.addEventListener('change', (e) => {
+  if (e.target.dataset?.deckCopies) { UI.deckCopies = { ...UI.deckCopies, [e.target.dataset.deckCopies]: e.target.checked }; return; }
   const t = e.target;
   if(t.dataset.benchscenario!==undefined){UI.benchScenario=t.value;t.blur();render();return;}
   if(displayEdit(t)){t.blur();render();return;}
@@ -1613,7 +1633,7 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'note') UI.note = e.target.value;
   if (e.target.id === 'bbq') { UI.bbq = e.target.value; const l = $('bblist'); if (l && S.bb.page && S.bb.page.rows) { const g=S.bb.page; const verified=g.lmu?.controls===true&&g.mapper?.ready&&g.output?.usable&&!UI.bbStale&&!UI.offline; l.innerHTML=bbList(g.rows.map(r=>(r.kind===1||r.kind===3)&&!verified?{...r,ready:null,reusePending:false,secondaryOccupied:false,routeConflict:false}:r)); } }
 });
-document.addEventListener('toggle', (e) => { if(e.target.dataset?.rotAdvanced!==undefined)UI.rotAdvanced=e.target.open;if(e.target.dataset?.deckConfirm!==undefined)UI.deckConfirm=e.target.open;if(e.target.dataset?.deckHelp!==undefined)UI.deckHelp=e.target.open; }, true);
+document.addEventListener('toggle', (e) => { if(e.target.dataset?.rotAdvanced!==undefined)UI.rotAdvanced=e.target.open;if(e.target.dataset?.deckCompat!==undefined)UI.deckCompat=e.target.open;if(e.target.dataset?.deckHelp!==undefined)UI.deckHelp=e.target.open; }, true);
 document.addEventListener('toggle', (e) => { if (e.target.dataset?.bbmore !== undefined) UI.bbMore=e.target.open; if(e.target.dataset?.bbhelp!==undefined) UI.bbHelp=e.target.open; },true);
 document.addEventListener('toggle', (e) => { if(e.target.isConnected&&e.target.dataset?.diagAdvanced!==undefined)UI.diagAdvanced=e.target.open; },true);
 document.addEventListener('toggle', (e) => { if (e.target.isConnected && e.target.dataset && e.target.dataset.perfopen !== undefined && !!UI.perfOpen!==e.target.open) {UI.perfOpen=e.target.open;last='';render();requestRefresh();} }, true);

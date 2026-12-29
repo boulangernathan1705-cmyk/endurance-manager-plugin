@@ -22,7 +22,7 @@
   Voiture / Caméra / Poste avec Tester, Préparer LMU, Annuler, Control Mapper, profil Stream Deck, sauvegarde, lecture
   seule après une mise à jour de LMU). La page lui parle **par réflexion** (assemblage à part), avec les
   mêmes appels que son propre écran (`CommandsControl`) : `SetCommandVisible`, `Mapper.Test`,
-  `Preparer.Prepare` (commandes LMU cochées), `Preparer.Undo`, `Mapper.OpenMapper`, `ExportStreamDeckProfile`,
+  `Preparer.Prepare` (commandes LMU cochées), `Preparer.Undo`, `Mapper.OpenMapper`, `ExportStreamDeckProfile(fichier, ouvrir, dossier)`,
   `BackupMapping`, `AcknowledgeLmuVersion`, `Service.EnableWrites`, `SelfCheck`, `Preparer.State`. Les lignes ne sont
   demandées que quand la page est ouverte (`/etat?bb=1`). Son ancien écran reste dans « Plus » en secours.
 
