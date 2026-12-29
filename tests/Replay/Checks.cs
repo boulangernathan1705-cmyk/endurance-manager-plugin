@@ -583,6 +583,11 @@ namespace EnduranceManager.SimHub.Replay
                 commands["Tyres.All.Cycle"].Apply(lmu);
                 ok &= At(lmu, "TIRES:") == expected && names.All(n => At(lmu, n) == expected);
             }
+            string Left(params string[] rows) => EnduranceManager.Commands.PitCommands.UsedPercent(lmu, rows);
+            ok &= Left(names) == "" && Left("FL TIRE:") == "";
+            for (int i = 0; i < 3; i++) commands["Tyres.All.Cycle"].Apply(lmu);
+            ok &= Left("FL TIRE:") == "99 %" && Left("FR TIRE:") == "100 %" && Left(names) == "99 %";
+            for (int i = 0; i < 2; i++) commands["Tyres.All.Cycle"].Apply(lmu);
             foreach (int expected in new[] { 2, 3, 4, 0 })
             {
                 commands["Tyres.RR.Cycle"].Apply(lmu);

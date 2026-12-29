@@ -512,7 +512,7 @@ def keep_art(pos, code):
 
 
 def used_art(pos, code):
-    # A used tyre (Nathan, 27/12/2026): the letter in an empty circle of the compound's colour, « USÉ » under it.
+    # A used tyre (Nathan, 27/12/2026): the letter in an empty circle of the compound's colour, what is left of it (« 99 % ») under it.
     c = GOMME[code]
     return card(tab(pos, c, "#FFFFFF" if code == 3 else "#0B0F14") + f'<circle cx="72" cy="80" r="27" fill="none" stroke="{c}" stroke-width="6"/>'
                 + txt(72, 92, TYRE_LETTER[code], 34, "#FFFFFF" if code == 3 else c), edge=c, edge_w=3)
@@ -527,7 +527,7 @@ def tyre_key(wheel, pos, r):
     used = f"isnull([{ENGINE}Pit.Tyre.{wheel}.Used], 0) = 1"
     fresh = f"isnull([{ENGINE}Pit.Tyre.{wheel}.Used], 0) <> 1"
     return dynamic("pneu-" + wheel, tyre_art(pos, "?"), r=r,
-                   formula=f"if(isnull([{compound}], -1) = 0 and {mounted} <> '', 'GARDER ' + {mounted}, if({used}, 'USÉ', isnull([{ENGINE}Pit.Tyre.{wheel}.Name], '—')))",
+                   formula=f"if(isnull([{compound}], -1) = 0 and {mounted} <> '', 'GARDER ' + {mounted}, if({used}, isnull([{ENGINE}Pit.Tyre.{wheel}.Percent], 'USÉ'), isnull([{ENGINE}Pit.Tyre.{wheel}.Name], '—')))",
                    size=9, sample={"FL": "MEDIUM", "FR": "SOFT", "RL": "HARD", "RR": "SOFT"}[wheel], margin=12,
                    variants=[(tyre_art(pos, letter, code=code), f"[{compound}] = {code}" + (f" and {mounted} = ''" if code == 0 else f" and {fresh}"))
                              for code, letter in TYRE_LETTER.items()]
@@ -550,7 +550,7 @@ def four_tyres_key():
     used = f"isnull([{ENGINE}Pit.Tyres.Used], 0) = 1"
     fresh = f"isnull([{ENGINE}Pit.Tyres.Used], 0) <> 1"
     lead = f"[{ENGINE}Pit.Tyre.FL.Compound]"
-    return dynamic("pneus-4", art(None, "?"), r=S + "Pneus 4 roues gomme suivante en boucle", formula=f"if({used}, 'USÉS', {name})",
+    return dynamic("pneus-4", art(None, "?"), r=S + "Pneus 4 roues gomme suivante en boucle", formula=f"if({used}, isnull([{ENGINE}Pit.Tyres.Percent], 'USÉS'), {name})",
                    size=9, sample="MEDIUM", margin=10,
                    variants=[(art(code, TYRE_LETTER[code]), f"{name} = '{n}' and {fresh}") for code, n in names.items()]
                    + [(used_art("4 pneus", code), f"{used} and {lead} = {code}") for code in MOUNTED.values()]

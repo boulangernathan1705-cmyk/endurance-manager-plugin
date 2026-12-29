@@ -433,6 +433,26 @@ public static class PitCommands
 	// A tyre already run, as LMU's menu says it (« isUsed »).
 	public static bool IsUsedTyre(JToken choice) => choice is JObject && choice["isUsed"]?.Type == JTokenType.Boolean && (bool)choice["isUsed"];
 
+	// « 99 % » of the used tyres the menu puts on these wheels, the lowest one, from LMU's own text (« Usé Medium  99% »).
+	// « USÉ » when LMU gives no figure, nothing when a wheel gets no used tyre (Nathan, 29/12/2026).
+	public static string UsedPercent(PitMenu menu, params string[] rows)
+	{
+		int? lowest = null;
+		foreach (string row in rows)
+		{
+			if (menu == null || !menu.Rows.Any(r => (string?)r["name"] == row)) return "";
+			JObject line = menu.Find(row);
+			JArray choices = (JArray)line["settings"];
+			int current = (int)line["currentSetting"];
+			if (current < 0 || current >= choices.Count || !IsUsedTyre(choices[current])) return "";
+			Match figure = Regex.Match((string?)choices[current]["text"] ?? "", @"(\d{1,3})(?:[.,]\d+)?\s*%");
+			if (!figure.Success) continue;
+			int percent = int.Parse(figure.Groups[1].Value, CultureInfo.InvariantCulture);
+			if (lowest == null || percent < lowest) lowest = percent;
+		}
+		return lowest == null ? "USÉ" : lowest + " %";
+	}
+
 	private static bool HasUsed(PitMenu menu, string name) => ((JArray)menu.Find(name)["settings"]).Any(c => IsUsedTyre(c) && PitMenu.IsAvailableChoice(c));
 
 	// « 4 pneus »: the next choice the four wheels can all take, new and used tyres in LMU's order, like the black box

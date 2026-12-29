@@ -227,10 +227,12 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 			Show("Pit.Tyre." + text3 + ".Name", () => CompoundName(row));
 			Show("Pit.Tyre." + text3 + ".Badge", () => Badge(CompoundName(row)));
 			Show("Pit.Tyre." + text3 + ".Used", () => UsedTyre(row));
+			Show("Pit.Tyre." + text3 + ".Percent", () => Memo("p" + row, () => PitCommands.UsedPercent(Service.State.Menu, row)));
 		}
 		Show("Pit.Tyres.Name", () => CompoundName("TIRES:"));
 		Show("Pit.Tyres.Badge", () => Badge(CompoundName("TIRES:")));
 		Show("Pit.Tyres.Used", () => PitCommands.Wheels.All(w => UsedTyre(w + " TIRE:") == 1) ? 1 : 0);
+		Show("Pit.Tyres.Percent", () => Memo("pTIRES", () => PitCommands.UsedPercent(Service.State.Menu, PitCommands.Wheels.Select(w => w + " TIRE:").ToArray())));
 		Show("Pit.VE.Step", delegate
 		{
 			double num = Number("VIRTUAL ENERGY:");

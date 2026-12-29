@@ -34,7 +34,7 @@ Stream Deck d'exemple : https://claude.ai/artifact/HVenvrqK7bwcjsoJ9sDDpv (avant
   4 pneus, pneus neufs), arrêt (PIT avec le temps d'arrêt dessous, réparations, pénalité), énergie (+ et −, chacune avec
   le niveau et les tours, appui bref ±1 %, touche maintenue de 10 en 10 ; pour finir), « > Garage », pilote, freins.
 - Pneus : chaque appui passe au choix suivant du menu de LMU, pneus neufs et usés, comme la black box. Un pneu usé montre
-  sa lettre dans un cercle vide et « USÉ ». « 4 pneus » passe les choix qu'une des roues n'a pas.
+  sa lettre dans un cercle vide et ce qu'il en reste (« 99 % »). « 4 pneus » passe les choix qu'une des roues n'a pas.
 - Garage : les 3 profils, limiteur ; ratio − et +, pressions − et +, « Caméra » ; phares, essuie-glace, appel de
   phares, « > Niveaux », « Poste ». Vues dans Caméra ; FOV, VR et rétro dans Poste.
 - Air freins, aileron et calandre ne sont plus sur le Stream Deck : ils se règlent dans la black box.

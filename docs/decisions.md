@@ -265,3 +265,5 @@ Nathan trouvait l'écran compliqué (trop d'onglets, réglages mal rangés, Lumi
 - 0.5.5 (29/12/2026) : Stream Deck (#84) et Collecte (#85) réunis. Énergie − et + : appui bref 1 %, touche maintenue de
   10 en 10 jusqu'au relâchement (Nathan : « faut que si on maintient ça continue de faire de 10 en 10 »). Remplace
   l'appui long à un seul ±10 % et l'accélération 5, 10, 25 des mêmes rôles sur un volant.
+- Pneu usé : le pourcentage restant donné par LMU (« 99 % ») à la place de « USÉ » (Nathan, 29/12/2026) ; « 4 pneus »
+  montre le plus bas des quatre.
