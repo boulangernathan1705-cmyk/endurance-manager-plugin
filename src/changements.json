@@ -22,8 +22,13 @@
       "page": "bb"
     },
     {
-      "type": "mieux",
-      "text": "Le profil Stream Deck a changé : réinstalle-le depuis la page Stream Deck. Mes affichages te le dit maintenant.",
+      "type": "nouveau",
+      "text": "Stream Deck : « Mettre à jour mon profil » remplace les touches dans ton profil, sans en ajouter un autre.",
+      "page": "deck"
+    },
+    {
+      "type": "nouveau",
+      "text": "Un profil pour le Stream Deck XL (32 touches) : l'arrêt à gauche, la voiture à droite, sur une seule page.",
       "page": "deck"
     },
     {

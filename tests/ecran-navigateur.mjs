@@ -31,7 +31,9 @@ const state = (over = {}) => Object.assign({
   upd: { changes: [], phase: null, error: null, checkedOk: true, checkError: null, manual: false, rollback: true, last: 'Version 0.3.0 installée et vérifiée.' },
   installed: [], go: { n: 0, page: null }, guideDone: true, guideFinished: true, commandMethod:'existing',
   setup: { dash: { at: '2026-11-28 21:10', stale: false }, deck: { at: '2026-11-28 21:12', stale: false }, deckImported: { at: '2026-11-28 21:15', stale: true } },
-  deck: { app: '7.6.1', appOk: true, running: true, plugin: '1.4.2', simhub: '9.13.7', simhubOk: true, installer: true, exported: '28/11 21:14', fingerprint: 'aaaaaaaaaaaa' },
+  deck: { app: '7.6.1', appOk: true, running: true, plugin: '1.4.2', simhub: '9.13.7', simhubOk: true, installer: true, sizes: [
+    { key: '15', label: '15 touches', present: true, installed: true, copies: 2, outdated: false, exported: '28/11 21:14' },
+    { key: '32', label: 'Stream Deck XL, 32 touches', present: false, installed: false, copies: 0, outdated: false, exported: null }] },
   sync: { waiting: 2, held: 1, lastSent: '28/11 20:58', lastRefusal: null, reports: { on: true, waiting: 3, held: 0, refused: 1, lastRefusal: '(403) module coupé', lastSent: '20:40' } },
   perf: { on: true, scenario: 'B écran secondaire', startedAt: '2026-11-28 21:00:00', stoppedAt: null, seconds: 1260, cores: 16,
     context: { version: '0.3.0 (abc1234)', voiture: 'Porsche 963', circuit: 'Le Mans', 'séance': 'essais 1' },
@@ -128,16 +130,17 @@ try {
   // Setup: dash confirmed, deck steps « à refaire » (profile exported again since the import).
   check(await page.locator('#nav .nv').count()===4&&await page.textContent('h1')==='Mes affichages','navigation : quatre entrées, l’ancienne adresse de l’Accueil ouvre Mes affichages');
   const home = await page.textContent('#main');
-  check(/À faire · \d/.test(home) && /réimporte/.test(home) && !/Affichage placé/.test(home), 'à faire : les étapes qui restent, sans celles déjà confirmées');
+  check(/À faire · \d/.test(home) && /réessaie les touches/.test(home) && !/Affichage placé/.test(home), 'à faire : les étapes qui restent, sans celles déjà confirmées');
   check(await page.locator('.todo-box [data-guide]').count()===1,'à faire : le guide peut reprendre');
   await page.waitForFunction(()=>document.querySelector('#main')?.textContent.includes('Essayer les boutons dans LMU, puis confirmer'));
   // The Stream Deck profile changed with an update: said in « À faire », gone once exported and imported.
   current.deckNew = true; current.setup.deckImported.stale = false;
   await page.reload(); await page.waitForFunction(()=>document.querySelector('.todo-box')?.textContent.includes('Nouveau profil Stream Deck'));
   if (photos) await page.screenshot({ path: `${photos}/accueil-nouveau-profil-stream-deck.png` });
-  await page.locator('#main button[data-go="deck"]', { hasText: 'Voir' }).first().click(); await page.waitForSelector('[data-bb="bbDeck"]');
-  check(/Nouveau profil Stream Deck : installe-le/.test(await page.textContent('#main')), 'page Stream Deck : nouveau profil à installer');
-  current.deckNew = false;
+  await page.locator('#main button[data-go="deck"]', { hasText: 'Voir' }).first().click(); await page.waitForSelector('[data-bb="bbDeckUpdate"]');
+  current.deck.sizes[0].outdated = true;
+  await page.waitForFunction(()=>/Nouveau profil disponible/.test(document.querySelector('#main').textContent));
+  current.deckNew = false; current.deck.sizes[0].outdated = false;
   await page.goto(at('home')); await page.reload(); await page.waitForSelector('#main .page');
   check(!/profil Stream Deck/i.test(await page.textContent('#main')), 'à faire : rien sur le Stream Deck quand le profil est le même');
   const guide = current.guideFinished;
@@ -266,10 +269,27 @@ try {
   current.modules.relais=true;
   await page.goto(at('maj'));await page.waitForSelector('#main .page');
   check(await page.locator('[data-module]').count()===0&&await page.locator('.section-tabs [data-go="settings"]').count()===0,'paramètres : plus d’onglet Modules');
-  await page.goto(at('deck'));await page.waitForSelector('[data-bb="bbDeck"]');
+  await page.goto(at('deck'));await page.waitForSelector('[data-bb="bbDeckUpdate"]');
   check(await page.locator('[data-row="deck"] .display-editor [data-module]').count()===0&&await page.locator('[data-row="deck"] h1').count()===0,'stream deck : sa ligne ouverte, sans interrupteur ni deuxième titre');
+  // The installed profile is updated in place; only the deck this PC has is shown, the other on request.
+  check(await page.locator('[data-deck-size]').count()===1&&/mes 2 anciennes copies/.test(await page.textContent('#main')),'stream deck : seulement le modèle de ce PC, ses copies proposées au retrait');
+  if (photos) await page.screenshot({ path: `${photos}/stream-deck.png` });
+  check(await page.locator('[data-deck-wrong]').count()===0||!/Stream Deck/.test(await page.textContent('[data-deck-wrong]')),'stream deck : compatibilité repliée quand tout va');
+  current.deck.appOk=false;await page.waitForFunction(()=>/Logiciel Stream Deck/.test(document.querySelector('[data-deck-wrong]')?.textContent||''));
+  check(await page.locator('[data-deck-wrong]').isVisible(),'stream deck : version trop ancienne toujours visible');current.deck.appOk=true;
+  await page.click('[data-bb="bbDeckUpdate"]');await page.waitForTimeout(300);
+  let deckAct=actions.filter(a=>a.do==='bbDeckUpdate').at(-1);
+  check(deckAct?.id==='15'&&deckAct.on===false,'stream deck : mise à jour sans toucher aux copies tant que ce n’est pas coché');
+  await page.check('[data-deck-copies="15"]');await page.waitForTimeout(4300);
+  check(await page.locator('[data-deck-copies="15"]').isChecked(),'stream deck : le choix reste coché après une lecture');
+  await page.click('[data-bb="bbDeckUpdate"]');await page.waitForTimeout(300);
+  deckAct=actions.filter(a=>a.do==='bbDeckUpdate').at(-1);
+  check(deckAct?.on===true,'stream deck : copies retirées si le pilote le demande');
+  await page.click('[data-deck-all]');await page.waitForSelector('[data-deck-size="32"] [data-bb="bbDeck"]');
+  await page.click('[data-deck-size="32"] [data-bb="bbDeck"]');await page.waitForTimeout(300);
+  check(actions.filter(a=>a.do==='bbDeck').at(-1)?.id==='32','stream deck : version 32 touches installable');
   await page.click('[data-cmdrow="deck"]');
-  check(await page.locator('.display-editor').count()===0&&await page.locator('[data-row="deck"] .pill.warn').textContent()==='À importer','commandes : une ligne se referme, son état reste visible');
+  check(await page.locator('.display-editor').count()===0&&await page.locator('[data-row="deck"] .pill.warn').textContent()==='À installer','commandes : une ligne se referme, son état reste visible');
   // Profiles: one table, renamed and applied from it, the next stop's lines on demand.
   current.profiles.slots[0].pit=[{key:'TIRES',k:'Pneus',v:'Medium',on:true},{key:'WING',k:'Aileron',v:'P10',on:false}];
   current.profiles.slots[1].drive=[{k:'TC',v:'7'},{k:'ABS',v:'4'}];

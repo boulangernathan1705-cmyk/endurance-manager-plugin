@@ -312,3 +312,9 @@ Nathan trouvait l'écran compliqué (trop d'onglets, réglages mal rangés, Lumi
   l'appui long à un seul ±10 % et l'accélération 5, 10, 25 des mêmes rôles sur un volant.
 - Pneu usé : le pourcentage restant donné par LMU (« 99 % ») à la place de « USÉ » (Nathan, 29/12/2026) ; « 4 pneus »
   montre le plus bas des quatre.
+- 30/12/2026, Nathan : « on peut le mettre à jour sans que ça ajoute un profil ? ». Bouton « Mettre à jour mon profil » : les
+  touches sont remplacées dans le profil installé, l'ancien est gardé en sauvegarde (`streamdeck/README.md`).
+- 30/12/2026, Nathan : deux versions du profil, 15 touches et Stream Deck XL (32). Plus de touches 0 à 100 % (« inutile »).
+  Les cases noires servent à mieux lire, pas à ajouter des boutons : une page remplie (pneus comme sur la voiture et vues
+  directes) a été refusée le soir même.
+- 30/12/2026 : page Stream Deck du plugin en trois étapes, compatibilité repliée quand tout va.

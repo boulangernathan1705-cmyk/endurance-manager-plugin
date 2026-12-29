@@ -463,15 +463,23 @@ namespace EnduranceManager.SimHub.Replay
             try
             {
                 DeckCheck.Documents = dir; DeckCheck.ProgramFiles = dir; DeckCheck.AppData = dir; DeckCheck.Running = () => false;
+                var d15 = DeckSize.Keys15; var d32 = DeckSize.Keys32;
                 Is(DeckCheck.ProfileFingerprint() == null, "pas exporté : pas d'empreinte");
                 Directory.CreateDirectory(Path.Combine(dir, "Endurance Manager"));
-                File.WriteAllText(DeckCheck.ExportedFile, "profil 1");
+                File.WriteAllText(DeckCheck.ExportedFile(d15), "profil 1");
                 string first = DeckCheck.ProfileFingerprint();
-                File.WriteAllText(DeckCheck.ExportedFile, "profil 2");
-                Is(first != null && first.Length == 12 && DeckCheck.ProfileFingerprint() != first, "empreinte du profil exporté");
-                Is(System.Text.RegularExpressions.Regex.IsMatch(DeckCheck.CarriedFingerprint ?? "", "^[0-9a-f]{12}$"), "empreinte du profil livré avec le plugin");
-                Is(DeckCheck.NewProfile(first, DeckCheck.CarriedFingerprint) && !DeckCheck.NewProfile(DeckCheck.CarriedFingerprint, DeckCheck.CarriedFingerprint)
-                    && !DeckCheck.NewProfile(null, DeckCheck.CarriedFingerprint) && !DeckCheck.NewProfile(first, null), "nouveau profil Stream Deck : dit seulement s'il diffère de celui exporté");
+                File.WriteAllText(DeckCheck.ExportedFile(d15), "profil 2");
+                string second = DeckCheck.ProfileFingerprint();
+                Is(first != null && first.Length == 12 && second != first, "empreinte du profil exporté");
+                File.WriteAllText(DeckCheck.ExportedFile(d32), "profil XL");
+                Is(DeckCheck.ProfileFingerprint().Length == 12 && DeckCheck.ProfileFingerprint() != second, "deux tailles exportées : l'empreinte suit les deux");
+                File.Delete(DeckCheck.ExportedFile(d32));
+                string carried = DeckCheck.Carried(d15);
+                Is(System.Text.RegularExpressions.Regex.IsMatch(carried ?? "", "^[0-9a-f]{12}$") && System.Text.RegularExpressions.Regex.IsMatch(DeckCheck.Carried(d32) ?? "", "^[0-9a-f]{12}$") && carried != DeckCheck.Carried(d32), "empreintes des deux profils livrés avec le plugin");
+                Is(DeckCheck.NewProfile(first, carried) && !DeckCheck.NewProfile(carried, carried)
+                    && !DeckCheck.NewProfile(null, carried) && !DeckCheck.NewProfile(first, null), "nouveau profil Stream Deck : dit seulement s'il diffère de celui exporté");
+                Is(DeckCheck.AnyNew(), "profil exporté différent de celui livré : dit");
+                DeckInPlace(dir);
                 var plugins = Path.Combine(dir, "Elgato", "StreamDeck", "Plugins", DeckCheck.DynamicButton);
                 Directory.CreateDirectory(plugins);
                 File.WriteAllText(Path.Combine(plugins, "manifest.json"), "{\"Version\":\"1.4.2\"}");
@@ -479,6 +487,72 @@ namespace EnduranceManager.SimHub.Replay
                 Is((string)state["plugin"] == "1.4.2" && state["app"].Type == Newtonsoft.Json.Linq.JTokenType.Null && state["appOk"].Type == Newtonsoft.Json.Linq.JTokenType.Null, "extension lue, Stream Deck absent = inconnu");
             }
             finally { Directory.Delete(dir, true); }
+        }
+
+        // The installed profile updated in place (DeckInstall.cs), with invented Stream Deck folders and a program that is
+        // never really closed.
+        static void DeckInPlace(string dir)
+        {
+            var size = DeckSize.Keys15;
+            string root = DeckInstall.ProfilesFolder;
+            string Profile(string id, string name, string model, string device, int hoursAgo)
+            {
+                string folder = Path.Combine(root, id + ".sdProfile");
+                Directory.CreateDirectory(Path.Combine(folder, "Profiles", "OLD", "Images"));
+                File.WriteAllText(Path.Combine(folder, "Profiles", "OLD", "manifest.json"), id);
+                File.WriteAllText(Path.Combine(folder, "Profiles", "OLD", "Images", "a.png"), id);
+                string manifest = Path.Combine(folder, "manifest.json");
+                File.WriteAllText(manifest, new Newtonsoft.Json.Linq.JObject { ["Device"] = new Newtonsoft.Json.Linq.JObject { ["Model"] = model, ["UUID"] = device }, ["Name"] = name, ["AppIdentifier"] = "lmu.exe",
+                    ["Pages"] = new Newtonsoft.Json.Linq.JObject { ["Current"] = "old" }, ["Version"] = "3.0" }.ToString());
+                File.SetLastWriteTimeUtc(manifest, DateTime.UtcNow.AddHours(-hoursAgo));
+                return folder;
+            }
+            string Name(string folder) => (string)Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(Path.Combine(folder, "manifest.json")))["Name"];
+            string repo = AppContext.BaseDirectory;
+            while (repo != null && !File.Exists(Path.Combine(repo, "streamdeck", size.File))) repo = Path.GetDirectoryName(repo);
+            string file = Path.Combine(repo, "streamdeck", size.File);
+
+            var program = DeckInstall.Program; var quit = DeckInstall.Quit; var start = DeckInstall.Start; var pause = DeckInstall.Pause; var running = DeckCheck.Running;
+            bool on = true, obeys = true; int started = 0;
+            try
+            {
+                DeckInstall.Program = () => "StreamDeck.exe"; DeckInstall.Pause = ms => { }; DeckCheck.Running = () => on;
+                DeckInstall.Quit = () => { if (obeys) on = false; };
+                DeckInstall.Start = exe => { on = true; started++; };
+
+                Is(DeckInstall.Ours(size).Count == 0 && !DeckInstall.Update(size, file, false).Ok && on, "aucun profil installé : rien n'est fermé");
+                string first = Profile("AAA", "Endurance Manager · Racing", "20GBA9901", "deck", 90), copy = Profile("BBB", "Endurance Manager · Racing copie", "20GBA9901", "deck", 9),
+                    current = Profile("CCC", "Endurance Manager · Racing copie 1", "20GBA9901", "deck", 1), mine = Profile("DDD", "Endurance Manager · Racing Spa perso", "20GBA9901", "deck", 0),
+                    other = Profile("EEE", "Bureau", "20GBA9901", "deck", 0), xl = Profile("FFF", "Endurance Manager · Racing", "20GAT9901", "xl", 0);
+                Is(DeckInstall.Ours(size).Select(p => p.Folder).SequenceEqual(new[] { current, copy, first }), "le profil utilisé en dernier, puis ses copies ; jamais ceux du pilote ni ceux d'un autre Stream Deck");
+                Is(DeckInstall.Ours(DeckSize.Keys32).Single().Folder == xl, "Stream Deck XL reconnu à son modèle");
+
+                obeys = false;
+                var stuck = DeckInstall.Update(size, file, true);
+                Is(!stuck.Ok && File.Exists(Path.Combine(current, "Profiles", "OLD", "manifest.json")) && Directory.Exists(copy) && started == 0, "Stream Deck ne se ferme pas : rien ne change");
+                obeys = true;
+
+                string bad = Path.Combine(dir, "mauvais.streamDeckProfile"); File.WriteAllText(bad, "pas une archive");
+                Is(!DeckInstall.Update(size, bad, true).Ok && File.Exists(Path.Combine(current, "Profiles", "OLD", "manifest.json")) && Directory.Exists(copy) && started == 1, "fichier illisible : l'ancien profil reste, Stream Deck revient");
+
+                var done = DeckInstall.Update(size, file, false);
+                var manifest = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(Path.Combine(current, "manifest.json")));
+                Is(done.Ok && started == 2 && on, "profil mis à jour, Stream Deck relancé : " + done.Message);
+                Is((string)manifest["Device"]["UUID"] == "deck" && (string)manifest["AppIdentifier"] == "lmu.exe", "le Stream Deck du profil et ses autres réglages restent");
+                string page = ((string)manifest["Pages"]["Current"]).ToUpperInvariant();
+                Is(!Directory.Exists(Path.Combine(current, "Profiles", "OLD")) && File.Exists(Path.Combine(current, "Profiles", page, "manifest.json")), "les anciennes touches laissent la place aux nouvelles");
+                Is(Name(current) == "Endurance Manager · Racing copie 1" && Directory.GetDirectories(root).Length == 6, "aucun profil de plus ; le nom reste tant qu'un autre porte le nom d'origine");
+                Is(Directory.GetFiles(DeckInstall.BackupRoot, "a.png", SearchOption.AllDirectories).Any(f => File.ReadAllText(f) == "CCC"), "l'ancien profil est gardé dans Documents");
+
+                Is(DeckInstall.Update(size, file, true).Ok && !Directory.Exists(first) && !Directory.Exists(copy) && Name(current) == "Endurance Manager · Racing", "copies retirées, le profil reprend son nom");
+                Is(Directory.Exists(mine) && Directory.Exists(other) && Directory.Exists(xl) && Directory.GetFiles(DeckInstall.BackupRoot, "a.png", SearchOption.AllDirectories).Select(File.ReadAllText).Intersect(new[] { "AAA", "BBB" }).Count() == 2, "les autres profils restent, les copies retirées sont gardées");
+                on = false; started = 0;
+                Is(DeckInstall.Update(size, file, false).Ok && started == 0 && !on, "Stream Deck fermé : mis à jour sans l'ouvrir");
+            }
+            finally
+            {
+                DeckInstall.Program = program; DeckInstall.Quit = quit; DeckInstall.Start = start; DeckInstall.Pause = pause; DeckCheck.Running = running;
+            }
         }
 
         sealed class Probe { public bool GuideDone { get; set; } public System.Collections.Generic.Dictionary<string, string> Setup { get; set; } = new System.Collections.Generic.Dictionary<string, string>(); }

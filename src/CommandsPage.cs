@@ -303,8 +303,17 @@ namespace EnduranceManager.SimHub
                     OnScreen(() => { var mapper = Get(P, "Mapper"); if (mapper != null) Call(mapper, "OpenMapper"); });
                     return new { ok = true, message = (string)null };
                 case "bbDeck":
-                    OnScreen(() => answer = new { ok = true, message = "Fichier exporté (import à confirmer dans Stream Deck) : " + Text(Call(P, "ExportStreamDeckProfile")) });
+                    OnScreen(() => { Call(P, "ExportStreamDeckProfile", DeckSize.Find(id).File, true, null); answer = new { ok = true, message = "Accepte le profil dans Stream Deck." }; });
                     return answer;
+                case "bbDeckUpdate":
+                    // The commands on the screen's thread; closing Stream Deck and its files outside it (a few seconds).
+                    var size = DeckSize.Find(id);
+                    string file = null;
+                    OnScreen(() => file = Text(Call(P, "ExportStreamDeckProfile", size.File, false, System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Endurance Manager"))));
+                    var updated = DeckInstall.Update(size, file, on);
+                    // In Documents only once it is on the Stream Deck: until then « Nouveau profil » must stay.
+                    if (updated.Ok) OnScreen(() => Call(P, "ExportStreamDeckProfile", size.File, false, null));
+                    return new { ok = updated.Ok, message = updated.Message };
                 case "bbBackup":
                     OnScreen(() => { Call(P, "BackupMapping"); answer = new { ok = true, message = "Mapping sauvegardé dans " + Text(Get(P.GetType(), "BackupRoot")) + "." }; });
                     return answer;

@@ -36,12 +36,16 @@ Stream Deck d'exemple : https://claude.ai/artifact/HVenvrqK7bwcjsoJ9sDDpv (avant
 - Pneus : chaque appui passe au choix suivant du menu de LMU, pneus neufs et usés, comme la black box. Un pneu usé montre
   sa lettre dans un cercle vide et ce qu'il en reste (« 99 % »). « 4 pneus » passe les choix qu'une des roues n'a pas.
 - Garage : les 3 profils, limiteur ; ratio − et +, pressions − et +, « Caméra » ; phares, essuie-glace, appel de
-  phares, « > Niveaux », « Poste ». Vues dans Caméra ; FOV, VR et rétro dans Poste.
+  phares, une case noire, « Poste ». Vues dans Caméra ; FOV, VR et rétro dans Poste.
 - Air freins, aileron et calandre ne sont plus sur le Stream Deck : ils se règlent dans la black box.
 - PIT : orange « DEMANDÉ » ; à l'arrêt, vert « À L'ARRÊT » et le temps restant descend (l'estimation lue avant l'arrêt,
   moins le temps passé) ; rouge « RENTRE CE TOUR » quand l'énergie (le carburant sans énergie virtuelle) ne tient pas un
   tour de plus après celui-ci, sauf si elle tient jusqu'au drapeau. Calcul : `src/DeckStop.cs`.
-- Niveaux (page Énergie) : 0, 25, 50, 75, 100 %, énergie − et +, pour finir. Seulement l'énergie.
+- Pas de touche 0, 25, 50, 75, 100 % : énergie − et + (1 %, puis de 10 en 10) et « Pour finir » suffisent (Nathan, 30/12/2026).
+- Stream Deck XL (`xl_pages()` dans `build.py`, 8 × 4, profil « Endurance Manager · Racing XL ») : les mêmes commandes, vérifié
+  par `build.py`. Les cases noires servent à lire de loin, jamais à ajouter des touches (Nathan, 30/12/2026) :
+  l'arrêt à gauche (pneus, PIT, énergie), une colonne noire, la voiture à droite avec les 3 profils côte à côte en haut.
+  Caméra réunit vues, Swingman et replay. Pas encore essayé sur un vrai Stream Deck XL.
 - Pénalités : type SG/DT/TEMPS, échéance exacte issue du menu STOP/GO si disponible, sinon estimation sur trois tours observés (préfixe ~). Aucune échéance inventée si le plugin démarre avec une pénalité active. Appui = effectuer/reporter le Stop & Go. Le décompte natif et la cartographie thermique restent à confirmer en jeu.
 - Phares : ON/OFF ; le mode auto/manuel doit être vérifié en jeu. Essuie-glaces : OFF/AUTO/LENT/RAPIDE.
 - Une couleur par famille : voir les règles du profil plus haut.
@@ -57,17 +61,27 @@ Stream Deck d'exemple : https://claude.ai/artifact/HVenvrqK7bwcjsoJ9sDDpv (avant
 
 ## Quand le profil change
 
-Une mise à jour du plugin ne change pas le profil déjà importé dans Stream Deck. L'accueil du plugin le dit :
-« Nouveau profil Stream Deck : installe-le ». Il compare le profil livré avec le plugin (empreinte écrite à la
+Une mise à jour du plugin ne change pas le profil déjà importé dans Stream Deck. Mes affichages le dit : « Nouveau profil
+Stream Deck : mets ton profil à jour ». Il compare le profil livré avec le plugin (empreinte écrite à la
 compilation, `src/EmpreinteStreamDeck.targets`) et celui exporté dans Documents. Rien ne s'affiche s'ils sont identiques,
 ou si le pilote n'a jamais exporté de profil.
 
+« Mettre à jour mon profil » (page Stream Deck, `src/DeckInstall.cs`, 30/12/2026) remplace les touches du profil déjà
+installé. Ouvrir le fichier `.streamDeckProfile` ajoute toujours un profil de plus : Stream Deck n'a pas d'import qui
+remplace. Ses profils sont des dossiers (`%APPDATA%\Elgato\StreamDeck\ProfilesV3\<identifiant>.sdProfile`) au même format
+que notre fichier. Le plugin demande à Stream Deck de se fermer (`streamdeck://app/quit`, jamais de force), copie l'ancien
+profil dans `Documents\Endurance Manager\Sauvegardes Stream Deck`, écrit nos pages dans le même dossier (même identifiant,
+même place, même Stream Deck), puis le relance. Le profil choisi est celui utilisé en dernier parmi ceux qui portent notre
+nom (« … copie 1 » compris) ; un profil renommé par le pilote n'est jamais touché. Les anciennes copies ne partent, vers la
+sauvegarde, que si le pilote le coche. Refusé en piste. Le modèle est lu dans les profils (`20GAA`, `20GBA`, `20GBL` : 15
+touches ; `20GAT` : XL). Lu sur le PC de Nathan avec Stream Deck 8.0.1 ; la mise à jour elle-même reste à essayer en vrai.
+
 ## Refaire le profil
 
-`python3 streamdeck/build.py` (avec `cairosvg`, `pillow` et la police Liberation Sans) réécrit le profil et
-`apercu.png`. L'aperçu écrit le texte en direct à la taille mesurée sur le MK.2 (taille 16 de SimHub = 39 px sur 144,
+`python3 streamdeck/build.py` (avec `cairosvg`, `pillow` et la police Liberation Sans) réécrit les deux profils,
+`apercu.png` et `apercu-xl.png`. L'aperçu écrit le texte en direct à la taille mesurée sur le MK.2 (taille 16 de SimHub = 39 px sur 144,
 Arial gras) et le coupe aux espaces comme SimHub : `build.py` échoue si un texte déborde de sa touche. Les touches sont
-décrites dans `PAGES` de `build.py`.
+décrites dans `PAGES` (15 touches) et `xl_pages()` (XL) de `build.py`.
 
 Format d'une touche : celui des boutons exportés par SimHub (`.shsdb`), gardé dans les réglages de l'action Stream
 Deck. Lu dans les modèles de SimHub (`SimHub\StreamDeckButtonsTemplates`) et dans une touche faite par Nathan le
@@ -102,4 +116,4 @@ Retour en jeu : `StreamDeck.PitRequestState` vaut -1 avant le premier appui. La 
 - Le profil est refait par la CI à chaque PR ; l'archive est reproductible, il n'est recommité que si une touche change.
 - Un changement visuel important du profil se montre d'abord en aperçu (`apercu.png` dans la PR) avant validation.
 - L'export depuis le plugin n'écrase jamais un fichier différent du même nom dans Documents : l'ancien est gardé à côté,
-  daté. Stream Deck importe le profil comme un profil de plus : les profils personnels des pilotes ne sont pas touchés.
+  daté. Les profils personnels des pilotes ne sont jamais touchés.

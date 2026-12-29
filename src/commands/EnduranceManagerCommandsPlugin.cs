@@ -669,9 +669,10 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 		return double.IsNaN(d) || double.IsInfinity(d) ? (double?)null : d;
 	}
 
-	internal string ExportStreamDeckProfile()
+	// One of the profiles carried (15 keys or XL) written in Documents, and the commands of its keys ticked. Opened: Stream
+	// Deck asks to import it, always as one more profile; DeckInstall.cs replaces the installed one instead.
+	internal string ExportStreamDeckProfile(string profileName = "Endurance Manager Racing.streamDeckProfile", bool open = true, string folder = null)
 	{
-		const string profileName = "Endurance Manager Racing.streamDeckProfile";
 		Assembly assembly = typeof(EnduranceManagerCommandsPlugin).Assembly;
 		using (Stream stream = assembly.GetManifestResourceStream("fonctions-du-profil.txt"))
 		{
@@ -693,7 +694,7 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 				}
 			}
 		}
-		string text = Documents;
+		string text = folder ?? Documents;
 		Directory.CreateDirectory(text);
 		string text2 = Path.Combine(text, profileName);
 		using (Stream stream2 = assembly.GetManifestResourceStream(profileName))
@@ -711,7 +712,10 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 			}
 			File.WriteAllBytes(text2, carried);
 		}
-		Process.Start(text2);
+		if (open)
+		{
+			Process.Start(text2);
+		}
 		return text2;
 	}
 

@@ -122,7 +122,7 @@ namespace EnduranceManager.SimHub
                 guideFinished = s.GuideDone,
                 commit = Updater.Commit,
                 setup,
-                deckNew = DeckCheck.NewProfile(deckFingerprint, DeckCheck.CarriedFingerprint),
+                deckNew = deckNew ?? (deckNew = DeckCheck.AnyNew()).Value,
                 commandMethod=SetupMarks.CommandMethod(s.Setup),
                 deck,
                 sync = new
@@ -467,19 +467,22 @@ namespace EnduranceManager.SimHub
                     case "reportsDelete": Report.DeleteAll(); return Ok("Rapports en attente supprimés.");
                     case "engineScreen": return EngineScreen();
                     case "bbDeckFolder":
-                        string deckFolder = System.IO.Path.GetDirectoryName(DeckCheck.ExportedFile);
+                        string deckFolder = DeckCheck.ExportFolder;
                         System.IO.Directory.CreateDirectory(deckFolder);
                         Process.Start(new ProcessStartInfo(deckFolder) { UseShellExecute = true });
                         return Ok("Dossier des profils ouvert.");
-                    case "bbCheck": case "bbTest": case "bbPrepare": case "bbUndo": case "bbMapper": case "bbDeck": case "bbBackup": case "bbGarage": case "bbWrites":
+                    case "bbCheck": case "bbTest": case "bbPrepare": case "bbUndo": case "bbMapper": case "bbDeck": case "bbDeckUpdate": case "bbBackup": case "bbGarage": case "bbWrites":
                         if(what=="bbPrepare") {
                             if(plugin.GameState!="menu")return new {ok=false,message="Ouvre LMU au menu ou au garage avant la préparation."};
                             var result=plugin.CommandsPage.PrepareKeeping((string)a["id"]=="associated",()=>{if(plugin.GameState!="menu")throw new InvalidOperationException("LMU n’est plus au menu ou au garage.");Repartir.BackupForMaintenance(plugin);});
                             if((bool?)JObject.FromObject(result)["ok"]==true)Forget("bb");return result;
                         }
+                        // Stream Deck closes for a few seconds: not while driving.
+                        if (what == "bbDeckUpdate" && plugin.GameState == "track") return new { ok = false, message = "Rentre au garage avant de mettre à jour le profil." };
                         var acted = plugin.CommandsPage.Act(what, (string)a["id"], on);
                         // Read again once the file is written: the home page's « Nouveau profil » goes away with it.
-                        if (what == "bbDeck") deckFingerprint = null;
+                        if (what == "bbDeck" || what == "bbDeckUpdate") { deckFingerprint = null; deckNew = null; }
+                        if (what == "bbDeckUpdate" && (bool?)JObject.FromObject(acted)["ok"] == true) { Mark("deck", true); Mark("deckImported", true); }
                         return acted;
                     case "oldScreen": OnScreen(() => plugin.Shell?.ShowModules()); return Ok();
                     default: return new { ok = false, message = "Inconnu : " + what };
@@ -588,6 +591,7 @@ namespace EnduranceManager.SimHub
 
         // The Stream Deck profile's fingerprint, read again only after an export (a file hash, not at each reading).
         string deckFingerprint;
+        bool? deckNew;
 
         object Mark(string key, bool on)
         {
