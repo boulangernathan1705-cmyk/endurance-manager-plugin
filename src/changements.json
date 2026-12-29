@@ -45,6 +45,16 @@
       "type": "mieux",
       "text": "« Overlay relais » s'appelle maintenant « Tours par relais ».",
       "page": "displays"
+    },
+    {
+      "type": "mieux",
+      "text": "Collecte : un tableau avec une coche par étape. Les circuits finis se replient, et « Ton mur » dit s'ils sont actifs ou au prochain démarrage.",
+      "page": "collecte"
+    },
+    {
+      "type": "nouveau",
+      "text": "Collecte : sous un circuit en cours, ce qui manque (entrées ou sorties) et comment le faire compter.",
+      "page": "collecte"
     }
   ]
 }

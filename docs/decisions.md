@@ -223,6 +223,14 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - Nathan envoie lui-même, quand il veut, d'un bouton dans SimHub (Collecte, DEV) : tout ce qui est validé et manque
   aux pilotes part en production, même si le plugin est relié au site de test. Détail : [stands-carte-lmu.md](stands-carte-lmu.md).
 
+## Collecte en tableau (29/12/2026)
+
+Choix de Nathan (page « Collecte : voir ce qui est fini ») : Mes circuits devient un tableau, une ligne par circuit et une
+coche par étape (Mesures, Contrôle, Envoi, Ton mur). « Ton mur » : ✓ si le circuit est dans le catalogue actif, ↻ s'il est
+envoyé et arrivera au prochain démarrage de SimHub. Les circuits finis se replient en une ligne verte. Sous un circuit en
+collecte, une phrase dit ce qui manque (entrées ou sorties). La colonne Pilotes viendra quand les plugins diront au site
+quelle version du catalogue ils ont (accepté le 29/12, à faire côté plugin et site).
+
 ## Mes affichages, une ligne par chose (29/12/2026)
 
 Nathan trouvait bizarres « Mur pilote · fenêtre » et « Mur des stands pilote » côte à côte : c'est le même mur. Choix du

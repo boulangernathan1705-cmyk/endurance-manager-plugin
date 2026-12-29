@@ -383,7 +383,7 @@ try {
   // DEV guided flow is available without the developer switch.
   current=state({developerBuild:true,perf:null,pitEnabled:true,pitTodo:1,pitProgress:{target:10,layouts:[{track:'Le Mans',length:13626,entries:3,exits:10,exitMeasured:true,rawEntries:3,rawExits:10}]},pitReferences:[]});
    await page.goto(at('collecte'));await page.waitForFunction(()=>document.querySelector('#main')?.textContent.includes('Mes circuits'));
-   check(await page.locator('#main').textContent().then(x=>x.includes('encore 7 passages')&&!x.includes('PROCHAINE ÉTAPE')),'collecte : passages restants, rien à faire');
+   check(await page.locator('#main').textContent().then(x=>x.includes('Il manque 7 entrées')&&!x.includes('PROCHAINE ÉTAPE')),'collecte : ce qui manque, rien à faire');
    check(queries.some(q=>q.includes('pit=1')),'collecte : état dédié demandé');
  current.pitProgress.layouts=[{track:'Spa',length:6982,fingerprint:'v2:'+'a'.repeat(64),at:'2026-12-11T11:00:00.123Z',entries:10,exits:10,entryMeasured:true,exitMeasured:true,rawEntries:10,rawExits:10,ready:true,entryAdjustment:0,exitAdjustment:0}];
  await page.goto(at('collecte'));await page.waitForFunction(()=>document.querySelector('#main')?.textContent.includes('Contrôler Spa'));
@@ -408,6 +408,12 @@ try {
  await page.locator('[data-pit-review="approve"]').click();
  await page.waitForFunction(()=>document.querySelector('#main').textContent.includes('En production. Les pilotes le reçoivent'));
  check(actions.some(a=>a.do==='pitReviewApprove'&&a.origin==='https://endurance-manager.app'&&a.checks.every(Boolean)),'collecte : validation et publication explicites sur le site lié');
+  current.pitProgress.layouts=[{track:'Spa',length:6982,fingerprint:'v2:'+'b'.repeat(64),entries:10,exits:10,ready:true,validated:true,reviewed:true},{track:'Monza',length:5781,fingerprint:'v2:'+'c'.repeat(64),entries:10,exits:10,ready:true,reviewed:true,publications:{'https://endurance-manager.app':{revision:4}}}];
+  await page.goto(at('collecte'));await page.waitForSelector('[data-pit-done]');
+  check(await page.locator('.pit-table tr').count()===3&&(await page.locator('[data-pit-done]').textContent()).includes('1 terminé'),'collecte : circuit fini replié en une ligne');
+  check((await page.locator('.pit-table').textContent()).includes('↻'),'collecte : envoyé, sur ton mur au prochain démarrage');
+  await page.click('[data-pit-done]');
+  check(await page.locator('.pit-table tr').count()===4,'collecte : circuits finis affichés sur demande');
   await page.goto(at('diagnostic'));await page.waitForSelector('[data-go="benchmark"]');
   await page.click('[data-go="benchmark"]');await page.waitForSelector('[data-benchscenario]');
   await page.selectOption('[data-benchscenario]','D');
