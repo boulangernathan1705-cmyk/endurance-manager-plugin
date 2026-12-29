@@ -8,7 +8,7 @@
     },
     {
       "type": "corrige",
-      "text": "Édition DEV : coller le code de production dit ce qui ne va pas (code du site de test, presse-papiers vide), et un envoi part par 6 circuits au plus.",
+      "text": "Édition DEV : le code de production collé depuis l'adresse d'une communauté est accepté ; sinon le plugin dit ce qui ne va pas. Un envoi part par 6 circuits au plus.",
       "page": "collecte"
     }
   ]

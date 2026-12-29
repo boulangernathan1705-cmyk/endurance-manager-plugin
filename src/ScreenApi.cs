@@ -387,8 +387,16 @@ namespace EnduranceManager.SimHub
                         var code = LinkCode.Parse(text);
                         string prodHost = new Uri(UpdateTrust.StableSite).Host;
                         // Say what the clipboard holds (29/12/2026: Nathan's paste failed with no clue why).
+                        // A code made on a community's address (tdz.endurance-manager.app…) is a production code too: same site,
+                        // same key (the site finds the key, not the address). It is kept with the main address, where the
+                        // catalogue lives. Only the test sites (dev, dev2…) are refused (Nathan 29/12/2026: "il ne veut pas le coller").
                         if (code != null && code.Origin != UpdateTrust.StableSite)
-                            return new {ok=false,message="Ce code vient de " + new Uri(code.Origin).Host + ". Il faut celui de " + prodHost + " : crée-le là-bas (Espace pilote, « Crée ton code »)."};
+                        {
+                            string host = new Uri(code.Origin).Host, label = host.EndsWith("." + prodHost, StringComparison.Ordinal) ? host.Substring(0, host.Length - prodHost.Length - 1) : null;
+                            if (label == null || label.Contains(".") || System.Text.RegularExpressions.Regex.IsMatch(label, "^dev[0-9]*$"))
+                                return new {ok=false,message="Ce code vient du site de test (" + host + "). Il faut celui de " + prodHost + " : crée-le là-bas (Espace pilote, « Crée ton code »)."};
+                            code = new LinkCode { Origin = UpdateTrust.StableSite, Token = code.Token };
+                        }
                         if (code == null)
                             return new {ok=false,message=string.IsNullOrWhiteSpace(text)
                                 ? "Le presse-papiers est vide. Sur " + prodHost + ", Espace pilote : « Crée ton code », puis « Copier », puis reclique ici."
