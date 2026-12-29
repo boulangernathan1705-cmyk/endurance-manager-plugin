@@ -237,7 +237,9 @@ circuit, les pilotes dont la révision est au moins celle de son envoi. Plugins 
 Nathan trouvait bizarres « Mur pilote · fenêtre » et « Mur des stands pilote » côte à côte : c'est le même mur. Choix du
 29/12 (page « Simplifier Mes affichages », option « Avec le plan de mes écrans ») :
 - En haut, le **plan des écrans** tel que Windows les place, avec ce que chacun affiche (vert quand c'est lancé) et la
-  tablette quand le mur y est prêt. Le plan sert à voir, il ne lance rien (idée refusée le 29/12).
+  tablette quand le mur y est prêt. Le plan sert à voir, il ne lance rien (idée refusée le 29/12). On peut glisser
+  les écrans pour les placer comme sur le bureau (Nathan, 30/12) : enregistré dans les réglages (`DisplayLayout`),
+  aimanté aux bords des autres écrans, « Comme Windows » remet la place de Windows.
 - **Une seule ligne « Mur des stands »** : écran du PC (fenêtre « wall » du gestionnaire) et tablette (QR, clé) dans son
   panneau, avec l'interrupteur du module. Le bouton de la ligne ouvre ou ferme le mur.
 - Chaque ligne : nom (ouvre la ligne), état, un seul bouton, flèche. Groupes « Sur mes écrans », « Dans Dash Studio »,

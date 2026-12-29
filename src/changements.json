@@ -60,6 +60,11 @@
       "type": "nouveau",
       "text": "Collecte : la colonne Pilotes compte les pilotes qui ont reçu chaque circuit. Elle apparaît quand des plugins 0.5.5 l'ont dit au site.",
       "page": "collecte"
+    },
+    {
+      "type": "mieux",
+      "text": "Mes affichages : glisse les écrans du plan pour les placer comme sur ton bureau.",
+      "page": "displays"
     }
   ]
 }

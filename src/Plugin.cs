@@ -26,6 +26,9 @@ namespace EnduranceManager.SimHub
         public bool AdaptiveBrightness { get; set; }
         public int FixedBrightness { get; set; } = 100;
         public int MinimumBrightness { get; set; } = 45;
+        // Mes affichages: where the pilot put each screen on the plan, as on his desk (monitor id -> x, y in Windows
+        // pixels). Empty: as Windows places them.
+        public string DisplayLayout { get; set; } = "";
         // The link code (the pilot's permanent key to the site). In memory only: written to SimHub's settings encrypted
         // for this Windows account (DPAPI, « CodeProtege »), never in clear any more (0.3.0, docs/securite-0.3.0.md).
         [Newtonsoft.Json.JsonIgnore]
@@ -694,6 +697,27 @@ namespace EnduranceManager.SimHub
         readonly DisplayBrightness brightness = new DisplayBrightness();
         public int Brightness => brightness.Read(Settings.AdaptiveBrightness, Settings.FixedBrightness, Settings.MinimumBrightness,
             GameState == "track" ? api.CurrentLight() : null);
+        public void SaveDisplayLayout(Newtonsoft.Json.Linq.JObject layout)
+        {
+            var clean = new Newtonsoft.Json.Linq.JObject();
+            if (layout != null)
+            {
+                if (layout.Count > 16) throw new ArgumentException("Trop d'écrans.");
+                foreach (var p in layout.Properties())
+                {
+                    var o = p.Value as Newtonsoft.Json.Linq.JObject;
+                    if (p.Name.Length == 0 || p.Name.Length > 128 || o?["x"]?.Type != Newtonsoft.Json.Linq.JTokenType.Integer || o["y"]?.Type != Newtonsoft.Json.Linq.JTokenType.Integer) throw new ArgumentException("Plan des écrans invalide.");
+                    long x = (long)o["x"], y = (long)o["y"];
+                    if (Math.Abs(x) > 100000 || Math.Abs(y) > 100000) throw new ArgumentException("Plan des écrans invalide.");
+                    clean[p.Name] = new Newtonsoft.Json.Linq.JObject { ["x"] = x, ["y"] = y };
+                }
+            }
+            var old = Settings.DisplayLayout;
+            Settings.DisplayLayout = clean.Count == 0 ? "" : clean.ToString(Newtonsoft.Json.Formatting.None);
+            try { this.SaveCommonSettings("GeneralSettings", Settings); }
+            catch { Settings.DisplayLayout = old; throw; }
+        }
+
         public void SaveBrightness(bool adaptive, int fixedLevel, int minimum)
         {
             if (fixedLevel < 20 || fixedLevel > 100 || minimum < 40 || minimum > 100) throw new ArgumentException("Luminosité hors limites.");

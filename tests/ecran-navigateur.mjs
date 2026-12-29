@@ -292,6 +292,10 @@ try {
   await page.waitForSelector('[data-display-picker]');
   check(await page.locator('[data-display-field="Monitor"]').count()===0,'affichages : aucun éditeur inutile avant ajout');
   check(await page.locator('[data-row="mur"]').count()===1&&await page.locator('[data-display="wall"]').count()===0&&await page.locator('.display-screen').count()===2,'affichages : le mur sur une seule ligne, plan des deux écrans');
+  {const box=await page.locator('[data-screen="DISPLAY2"]').boundingBox();
+   await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2,box.y+box.height/2+40,{steps:5});await page.mouse.up();await page.waitForTimeout(300);
+   const moved=actions.filter(a=>a.do==='displayLayout').at(-1);
+   check(moved?.layout?.DISPLAY2?.y>0&&moved.layout.DISPLAY1?.x===0,'affichages : un écran du plan se déplace et s’enregistre');}
   await page.click('[data-display-picker]');
   check(await page.locator('[data-display-add="wall"]').count()===0,'affichages : le mur ne s’ajoute pas une deuxième fois');
   await page.click('[data-display-picker]');

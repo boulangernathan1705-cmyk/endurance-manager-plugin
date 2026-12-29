@@ -143,6 +143,7 @@ namespace EnduranceManager.SimHub
                 dashboards,
                 brightness = new { adaptive = s.AdaptiveBrightness, fixedLevel = s.FixedBrightness, minimum = s.MinimumBrightness, current = plugin.Brightness },
                 displays = query.Contains("displays=1") ? plugin.Displays?.State() : null,
+                displayLayout = query.Contains("displays=1") ? s.DisplayLayout : null,
                 rotary = (query ?? "").Contains("rotary=1") ? new { config = s.Rotaries ?? new RotaryConfig[0], captureAvailable = plugin.RotaryCaptureAvailable, capture = plugin.RotaryCapture.View(DateTimeOffset.UtcNow), states = Enumerable.Range(1, RotaryDefinition.MaxRotaries).Select(i => plugin.Rotary.View(i, DateTimeOffset.UtcNow)).ToArray() } : null,
                 deckDiagnostic,
                 bb = new { running = plugin.Commands.Running, pending = s.CommandsOn != plugin.Commands.StartAttempted, status = plugin.Commands.Status, page = bbPage, buttons },
@@ -283,6 +284,9 @@ namespace EnduranceManager.SimHub
                     case "brightnessSave":
                         plugin.SaveBrightness((bool?)a["adaptive"] ?? false, (int?)a["fixedLevel"] ?? 100, (int?)a["minimum"] ?? 45);
                         return Ok("Luminosité enregistrée.");
+                    case "displayLayout":
+                        plugin.SaveDisplayLayout(a["layout"] as JObject);
+                        return Ok();
                     case "displaySave":
                         if (plugin.Displays == null) return new { ok = false, message = "Gestionnaire Windows indisponible." };
                         if (!(a["config"] is JArray displayList) || displayList.Count > DisplayManager.Tools.Length) return new { ok = false, message = "Affectations invalides." };
