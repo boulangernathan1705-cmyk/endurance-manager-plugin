@@ -505,38 +505,45 @@ namespace EnduranceManager.SimHub
         // circuit says its own result, and pressing again sends only what is still missing (the site ignores a resend).
         const int PublishAllBatch=6;
         static int publishingAll;
+        static readonly HashSet<string> publishRefused=new HashSet<string>();
         object PublishAllToProduction()
         {
             var link=plugin.ProductionLink;
             if(link==null)return new {ok=false,message="Colle d’abord ton code du site de production."};
-            var rows=PitSpatialRoute.ReviewedGeometries().OfType<JObject>()
-                .Where(g=>!PitSpatialRoute.Published((string)g["revision"],link.Origin)).ToList();
-            if(rows.Count==0)return Ok("Rien à envoyer : tout ce qui est validé est déjà en production.");
             // One press stays under the screen's 60 s wait (8 s per circuit at worst) and never runs twice at once.
             if(System.Threading.Interlocked.Exchange(ref publishingAll,1)==1)return new {ok=false,message="Envoi déjà en cours."};
-            int left=Math.Max(0,rows.Count-PublishAllBatch);
-            var sent=new List<string>();var failed=new List<string>();
-            try{
-            foreach(var geometry in rows.Take(PublishAllBatch))
+            try
             {
-                string name=(string)geometry["track"]??"Circuit";
-                try
+                var rows=PitSpatialRoute.ReviewedGeometries().OfType<JObject>()
+                    .Where(g=>!PitSpatialRoute.Published((string)g["revision"],link.Origin))
+                    // A circuit the site refused goes after the others, so it never blocks the next press (Codex, #85).
+                    .OrderBy(g=>publishRefused.Contains((string)g["revision"])).ToList();
+                if(rows.Count==0)return Ok("Rien à envoyer : tout ce qui est validé est déjà en production.");
+                int left=Math.Max(0,rows.Count-PublishAllBatch);
+                var sent=new List<string>();var failed=new List<string>();
+                foreach(var geometry in rows.Take(PublishAllBatch))
                 {
-                    long revision=PitCatalogSync.Publish(link,geometry);
-                    PitSpatialRoute.RecordPublication((string)geometry["revision"],geometry,link.Origin,revision,out _);
-                    sent.Add(name);
+                    string name=(string)geometry["track"]??"Circuit", key=(string)geometry["revision"];
+                    try
+                    {
+                        long revision=PitCatalogSync.Publish(link,geometry);
+                        PitSpatialRoute.RecordPublication(key,geometry,link.Origin,revision,out _);
+                        publishRefused.Remove(key);
+                        sent.Add(name);
+                    }
+                    catch(Exception e)
+                    {
+                        // No token, response body or transport exception is ever exposed.
+                        publishRefused.Add(key);
+                        failed.Add(name+" ("+(e is InvalidOperationException?e.Message:"le site n’a pas répondu")+")");
+                    }
                 }
-                catch(Exception e)
-                {
-                    // No token, response body or transport exception is ever exposed.
-                    failed.Add(name+" ("+(e is InvalidOperationException?e.Message:"le site n’a pas répondu")+")");
-                }
+                string message=(sent.Count>0?"En production : "+string.Join(", ",sent)+". Les pilotes les reçoivent au prochain démarrage de SimHub.":"")
+                    +(failed.Count>0?(sent.Count>0?" ":"")+"Pas envoyé : "+string.Join(" ; ",failed)+".":"")
+                    +(left>0?" Encore "+left+" à envoyer : reclique.":"");
+                return new {ok=failed.Count==0,message};
             }
-            }finally{System.Threading.Interlocked.Exchange(ref publishingAll,0);}
-            string message=(sent.Count>0?"En production : "+string.Join(", ",sent)+". Les pilotes les reçoivent au prochain démarrage de SimHub.":"")
-                +(failed.Count>0?(sent.Count>0?" ":"")+"Pas envoyé : "+string.Join(" ; ",failed)+".":"")
-                +(left>0?" Encore "+left+" à envoyer : reclique.":"");
-            return new {ok=failed.Count==0,message};
+            finally{System.Threading.Interlocked.Exchange(ref publishingAll,0);}
         }
 
         object PublishPitReview(string fingerprint,string origin)

@@ -983,7 +983,7 @@ function pitNextStep(rows){
   return '';
 }
 function pitCircuitLine(x,target){
-  const st=pitStep(x), i=st==='redo'?1:PIT_STEP_ORDER.indexOf(st), info=PIT_STEPS[st], key=esc(x.fingerprint||''), open=UI.pitOpen===x.fingerprint;
+  const st=pitStep(x), i=st==='redo'?1:PIT_STEP_ORDER.indexOf(st), info=PIT_STEPS[st], key=esc(x.fingerprint||''), open=UI.pitCircuit===x.fingerprint;
   const steps=PIT_STEP_NAMES.map((name,k)=>{
     const color=st==='done'||k<i?'var(--ok)':k===i?info.c:'var(--line2)';
     return '<div class="stack" style="gap:4px;flex:1;min-width:0"><div style="height:6px;border-radius:3px;background:'+color+'"></div><span class="small" style="color:'+(k===i&&st!=='done'?info.c:'var(--muted)')+';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+name+'</span></div>';
@@ -1056,7 +1056,7 @@ const PAGES = {
         <div class="mut small">${x.drive.length ? 'Réglages mémorisés' : 'Profil vide'} · Bouton « EM - Profil ${x.i + 1} »</div>
         ${x.drive.length ? `<div class="met" style="margin-top:10px">${x.drive.map((d) => `<div><small>${esc(d.k)}</small><b>${esc(d.v)}</b></div>`).join('')}</div>`
           : '<p class="mut small" style="margin-top:10px">Vide : roule, règle la voiture, puis maintiens le bouton 2 s (ou « Mémoriser »).</p>'}
-        ${x.pit.length ? `<details data-pitopen="${x.i}"${(UI.pitOpen || {})[x.i] ? ' open' : ''}><summary>Prochain arrêt · ${x.pit.filter((l) => l.on).length} lignes sur ${x.pit.length}</summary>${x.pit.map((l) => `<label><input type="checkbox" data-pit="${x.i}" data-key="${esc(l.key)}" ${l.on ? 'checked' : ''}><span>${esc(l.k)} : ${esc(l.v)}</span></label>`).join('')}</details>` : ''}
+        ${x.pit.length ? `<details data-pitopen="${x.i}"${(UI.pitCircuit || {})[x.i] ? ' open' : ''}><summary>Prochain arrêt · ${x.pit.filter((l) => l.on).length} lignes sur ${x.pit.length}</summary>${x.pit.map((l) => `<label><input type="checkbox" data-pit="${x.i}" data-key="${esc(l.key)}" ${l.on ? 'checked' : ''}><span>${esc(l.k)} : ${esc(l.v)}</span></label>`).join('')}</details>` : ''}
         ${p.other ? '' : `<div class="btns" style="margin-top:12px"><button type="button" class="btn s" data-memorise="${x.i}">Mémoriser</button><button type="button" class="btn s" data-apply="${x.i}">Appliquer</button></div>`}
       </article>`;
     return `<div class="page">${head('profils', '', 'Un bouton du volant par profil.')}
@@ -1410,7 +1410,7 @@ document.addEventListener('click', async (e) => {
     if(d.pitProd==='send'&&!UI.pitPublishAllBusy){UI.pitPublishAllBusy=true;render();await act({do:'pitPublishAll'});UI.pitPublishAllBusy=false;render();requestRefresh();}
     return;
   }
-  if(d.pitOpen!==undefined){UI.pitOpen=UI.pitOpen===d.pitOpen?null:d.pitOpen;UI.pitReview=null;render();return;}
+  if(d.pitOpen!==undefined){UI.pitCircuit=UI.pitCircuit===d.pitOpen?null:d.pitOpen;UI.pitReview=null;render();return;}
   if(d.pitReview){
     const action=d.pitReview,x=S.pitProgress?.layouts?.find(row=>row.fingerprint===d.key),r=UI.pitReview;
     if(action==='exportAll'){await act({do:'pitReviewExport'});return;}
@@ -1509,7 +1509,7 @@ document.addEventListener('toggle', (e) => { if(e.target.isConnected&&e.target.d
 document.addEventListener('toggle', (e) => { if (e.target.isConnected && e.target.dataset && e.target.dataset.perfopen !== undefined && !!UI.perfOpen!==e.target.open) {UI.perfOpen=e.target.open;last='';render();requestRefresh();} }, true);
 document.addEventListener('toggle', e => {const key=e.target.dataset?.perfsection;if(e.target.isConnected&&key){UI.perfFolds=UI.perfFolds||{};UI.perfFolds[key]=e.target.open;}},true);
 // « Prochain arrêt » stays open across the screen's refreshes (each poll rebuilds the page).
-document.addEventListener('toggle', (e) => { const i = e.target.dataset && e.target.dataset.pitopen; if (i !== undefined) { UI.pitOpen = UI.pitOpen || {}; UI.pitOpen[i] = e.target.open; } }, true);
+document.addEventListener('toggle', (e) => { const i = e.target.dataset && e.target.dataset.pitopen; if (i !== undefined) { UI.pitCircuit = UI.pitCircuit || {}; UI.pitCircuit[i] = e.target.open; } }, true);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = ''; if (wantsCommands() && bbCache) UI.bbStale = true; requestRefresh(); } else if(S&&!WIN){if(UI.rotGroup||UI.rotLearn||UI.rotStarting){cancelRotaryCapture();render();}renderUpdateNotice();} });
 poll();
 </script>
