@@ -1,35 +1,70 @@
 {
-  "version": "0.5.2",
+  "version": "0.5.5",
   "changes": [
     {
-      "type": "nouveau",
-      "text": "Profil Stream Deck refait pour le stand : il s'ouvre sur Stand, une colonne par sujet, pneus aux couleurs du jeu.",
+      "type": "mieux",
+      "text": "Stream Deck : deux pages au lieu de trois. Stand pour l'arrêt, avec le temps sous PIT ; Garage pour le reste.",
       "page": "bb"
     },
     {
       "type": "nouveau",
-      "text": "Énergie ±1 % (±10 % par appui long) avec les tours donnés, « Pour finir » met au menu l'énergie qu'il faut, pneus neufs restants.",
+      "text": "Stream Deck : PIT compte à rebours à l'arrêt et passe au rouge quand il faut rentrer ce tour.",
+      "page": "bb"
+    },
+    {
+      "type": "nouveau",
+      "text": "Stream Deck : les pneus usés sont dans la rotation avec les neufs, avec leur pourcentage, comme dans la black box.",
       "page": "bb"
     },
     {
       "type": "mieux",
-      "text": "TC, ABS, batterie et antiroulis quittent le Stream Deck : ils se règlent aux molettes du volant.",
+      "text": "Stream Deck : garde le doigt sur Énergie + ou −, ça avance de 10 en 10 jusqu'au relâchement. Appui bref : 1 %.",
       "page": "bb"
     },
     {
+      "type": "nouveau",
+      "text": "Stream Deck : « Mettre à jour mon profil » remplace les touches dans ton profil, sans en ajouter un autre.",
+      "page": "deck"
+    },
+    {
+      "type": "nouveau",
+      "text": "Un profil pour le Stream Deck XL (32 touches), tout sur une page. Sa touche Accueil ramène à ton propre menu Stream Deck.",
+      "page": "deck"
+    },
+    {
       "type": "mieux",
-      "text": "Écran rangé : Affichages sur une seule liste (mur, overlay, dashs, luminosité), un interrupteur par module, « Mon équipe ».",
+      "text": "Mes affichages : le plan de tes écrans en haut, et le mur des stands sur une seule ligne (écran du PC et tablette).",
       "page": "displays"
     },
     {
-      "type": "nouveau",
-      "text": "Édition DEV, Collecte : « Tout envoyer en production » envoie en un clic les circuits validés qui manquent aux pilotes.",
-      "page": "collecte"
+      "type": "mieux",
+      "text": "« Overlay relais » s'appelle maintenant « Tours par relais ».",
+      "page": "displays"
     },
     {
-      "type": "corrige",
-      "text": "Collecte dit « Test seulement » pour un circuit publié sur le site de test : les pilotes ne l'ont pas encore.",
-      "page": "collecte"
+      "type": "mieux",
+      "text": "Mes affichages : glisse les écrans du plan pour les placer comme sur ton bureau.",
+      "page": "displays"
+    },
+    {
+      "type": "mieux",
+      "text": "Plus de page Accueil : le plugin s'ouvre sur Mes affichages, avec ce qu'il te reste à faire en haut.",
+      "page": "displays"
+    },
+    {
+      "type": "mieux",
+      "text": "Commandes : une seule page, une ligne par réglage avec − et +, et tes profils côte à côte dans un tableau.",
+      "page": "commands"
+    },
+    {
+      "type": "mieux",
+      "text": "Mon équipe et Paramètres : une ligne par chose. Le diagnostic dit « Tout va bien » ou nomme ce qui ne va pas.",
+      "page": "maj"
+    },
+    {
+      "type": "nouveau",
+      "text": "Mon équipe : tu vois qui de l'équipe roule en ce moment, avec le lien vers le mur équipage.",
+      "page": "team"
     }
   ]
 }

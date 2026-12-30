@@ -64,7 +64,6 @@ namespace EnduranceManager.SimHub
     // Ce que ce PC a pour le Stream Deck, lu seulement sur la page Stream Deck (quelques fichiers, aucun réseau).
     public static class DeckCheck
     {
-        public const string Profile = "Endurance Manager Racing.streamDeckProfile";
         public const string DynamicButton = "com.wotever.simhubdynamicbutton.sdPlugin";
 
         // Folders replaced by the tests.
@@ -73,13 +72,40 @@ namespace EnduranceManager.SimHub
         public static string Documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         public static Func<bool> Running = () => { try { return Process.GetProcessesByName("StreamDeck").Length > 0; } catch { return false; } };
 
-        public static string ExportedFile => Path.Combine(Documents, "Endurance Manager", Profile);
+        public static string ExportFolder => Path.Combine(Documents, "Endurance Manager");
+        public static string ExportedFile(DeckSize size) => Path.Combine(ExportFolder, size.File);
 
         // The exported profile's fingerprint (12 hex), null when not exported yet.
+        public static string Fingerprint(DeckSize size)
+        {
+            try { string file = ExportedFile(size); return File.Exists(file) ? UpdateTrust.Sha256File(file).Substring(0, 12) : null; } catch { return null; }
+        }
+
+        // What the pilot confirms (« importé », « essayé ») is about the profiles exported here: one, or the 15 keys and the XL.
         public static string ProfileFingerprint()
         {
-            try { return File.Exists(ExportedFile) ? UpdateTrust.Sha256File(ExportedFile).Substring(0, 12) : null; } catch { return null; }
+            var prints = DeckSize.All.Select(Fingerprint).Where(p => p != null).ToArray();
+            return prints.Length == 0 ? null : string.Concat(prints.Select(p => p.Substring(0, 12 / prints.Length)));
         }
+
+        // The fingerprint of the profiles this version of the plugin carries, a line each (written at build time, EmpreinteStreamDeck.targets).
+        static readonly Lazy<Dictionary<string, string>> carried = new Lazy<Dictionary<string, string>>(() =>
+        {
+            using (var stream = typeof(DeckCheck).Assembly.GetManifestResourceStream("empreinte-streamdeck.txt"))
+                return stream == null ? new Dictionary<string, string>() : new StreamReader(stream).ReadToEnd().Split('\n').Select(l => l.Trim().Split(' ')).Where(l => l.Length == 2).ToDictionary(l => l[0], l => l[1]);
+        });
+        public static string Carried(DeckSize size) => carried.Value.TryGetValue(size.Key, out var print) ? print : null;
+        public static bool AnyNew() => DeckSize.All.Any(size => NewProfile(Fingerprint(size), Carried(size)));
+
+        public static string Exported(DeckSize size)
+        {
+            try { string file = ExportedFile(size); return File.Exists(file) ? File.GetLastWriteTime(file).ToString("dd/MM HH:mm") : null; } catch { return null; }
+        }
+
+        // A new profile came with an update (Nathan, 27/12/2026): the pilot exported one, and this version carries another.
+        // Never exported (no Stream Deck), or unknown: nothing to say.
+        public static bool NewProfile(string exportedPrint, string carriedPrint) =>
+            !string.IsNullOrEmpty(exportedPrint) && !string.IsNullOrEmpty(carriedPrint) && !string.Equals(exportedPrint, carriedPrint, StringComparison.OrdinalIgnoreCase);
 
         public static object State(string simhubFolder)
         {
@@ -95,8 +121,6 @@ namespace EnduranceManager.SimHub
             }
             catch { plugin = "installée"; }
             string simhub = simhubFolder == null ? null : SimHubVersion(Path.Combine(simhubFolder, "SimHubWPF.exe"));
-            DateTime? exported = null;
-            try { if (File.Exists(ExportedFile)) exported = File.GetLastWriteTime(ExportedFile); } catch { }
             string installer = simhubFolder == null ? null : Path.Combine(simhubFolder, "_Addons", "StreamDeckPlugins", "com.wotever.simhubdynamicbutton.streamDeckPlugin");
             return new
             {
@@ -107,8 +131,7 @@ namespace EnduranceManager.SimHub
                 simhub,
                 simhubOk = AtLeast(simhub, 9, 13, 6),
                 installer = installer != null && File.Exists(installer),
-                exported = exported?.ToString("dd/MM HH:mm"),
-                fingerprint = ProfileFingerprint(),
+                sizes = DeckInstall.State(),
             };
         }
 

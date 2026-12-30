@@ -76,7 +76,7 @@ namespace EnduranceManager.SimHub
             this.done = done;
             mine = new List<Choice>
             {
-                new Choice { Name = "Overlay relais", Text = "Après chaque tour : ton temps, ton énergie et l'usure des pneus face à ta cible.",
+                new Choice { Name = "Tours par relais", Text = "Après chaque tour : ton temps, ton énergie et l'usure des pneus face à ta cible.",
                     Get = s => s.Overlays, Set = (p, on) => p.SetModule(x => x.Overlays = on) },
                 new Choice { Name = "Réglages voiture en course", Text = "Tes réglages perso de la black box en une touche.",
                     Get = s => s.Profiles, Set = (p, on) => p.SetModule(x => x.Profiles = on) },
@@ -208,10 +208,10 @@ namespace EnduranceManager.SimHub
             return body;
         }
 
-        UIElement Overlay() => Info("Overlay relais",
+        UIElement Overlay() => Info("Tours par relais",
             "Dans SimHub › Dash Studio › Overlays, choisis « Endurance Manager · Bandeau » ou « Endurance Manager · Colonne ».",
             "Il s'affiche en essais et en course, voiture en piste.",
-            "Règle le nombre de tours par relais dans l'onglet Overlay relais : il fixe ta cible d'énergie par tour.");
+            "Règle le nombre de tours par relais dans l’onglet Tours par relais : il fixe ta cible d'énergie par tour.");
 
         UIElement Profiles() => Info("Réglages voiture en course",
             "Un bouton du volant par profil (Sec, Inter, Pluie…) : 1er appui, un popup montre ce qui change ; 2e appui dans les 5 s, la voiture passe dans ce profil ; appui de 2 s, il mémorise tes réglages du moment.",
@@ -224,7 +224,7 @@ namespace EnduranceManager.SimHub
             "Ensuite, donne tes boutons du volant ou du Stream Deck à chaque commande.");
 
         UIElement Wall() => Info("Mur des stands",
-            "Dans Endurance Manager › Affichages › Mur des stands pilote, clique sur « Ouvrir le mur ». N’utilise pas Dash Studio pour le mur.",
+            "Dans Endurance Manager › Affichages › Mur des stands, clique sur « Ouvrir le mur ». N’utilise pas Dash Studio pour le mur.",
             "Il se remplit dès que tu roules : classement, pneus, énergie, chrono, réglages.",
             "Rien ne passe par le site.");
 

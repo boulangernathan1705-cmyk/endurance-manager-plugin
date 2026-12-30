@@ -40,6 +40,7 @@
   <ItemGroup>
     <Compile Remove="bin\**;obj\**" />
     <EmbeddedResource Include="..\..\streamdeck\Endurance Manager Racing.streamDeckProfile" LogicalName="Endurance Manager Racing.streamDeckProfile" />
+    <EmbeddedResource Include="..\..\streamdeck\Endurance Manager Racing XL.streamDeckProfile" LogicalName="Endurance Manager Racing XL.streamDeckProfile" />
     <EmbeddedResource Include="fonctions-du-profil.txt" LogicalName="fonctions-du-profil.txt" />
   </ItemGroup>
 </Project>

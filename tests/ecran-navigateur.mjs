@@ -31,7 +31,9 @@ const state = (over = {}) => Object.assign({
   upd: { changes: [], phase: null, error: null, checkedOk: true, checkError: null, manual: false, rollback: true, last: 'Version 0.3.0 installée et vérifiée.' },
   installed: [], go: { n: 0, page: null }, guideDone: true, guideFinished: true, commandMethod:'existing',
   setup: { dash: { at: '2026-11-28 21:10', stale: false }, deck: { at: '2026-11-28 21:12', stale: false }, deckImported: { at: '2026-11-28 21:15', stale: true } },
-  deck: { app: '7.6.1', appOk: true, running: true, plugin: '1.4.2', simhub: '9.13.7', simhubOk: true, installer: true, exported: '28/11 21:14', fingerprint: 'aaaaaaaaaaaa' },
+  deck: { app: '7.6.1', appOk: true, running: true, plugin: '1.4.2', simhub: '9.13.7', simhubOk: true, installer: true, sizes: [
+    { key: '15', label: '15 touches', present: true, installed: true, copies: 2, outdated: false, exported: '28/11 21:14' },
+    { key: '32', label: 'Stream Deck XL, 32 touches', present: false, installed: false, copies: 0, outdated: false, exported: null }] },
   sync: { waiting: 2, held: 1, lastSent: '28/11 20:58', lastRefusal: null, reports: { on: true, waiting: 3, held: 0, refused: 1, lastRefusal: '(403) module coupé', lastSent: '20:40' } },
   perf: { on: true, scenario: 'B écran secondaire', startedAt: '2026-11-28 21:00:00', stoppedAt: null, seconds: 1260, cores: 16,
     context: { version: '0.3.0 (abc1234)', voiture: 'Porsche 963', circuit: 'Le Mans', 'séance': 'essais 1' },
@@ -53,7 +55,7 @@ const state = (over = {}) => Object.assign({
     { name: '8a écran · construire l\'état · léger + commandes sans la liste', count: 266, avg: 3.2, min: 1.1, p50: 2.9, p90: 5, p95: 6.1, p99: 9.8, max: 12.4 },
     { name: '9a commandes EM · attente du fil de SimHub', count: 120, avg: 21.3, min: 0.4, p50: 18.2, p90: 50, p95: 61.5, p99: 151.2, max: 193.6 },
     { name: '13 API LMU · temps de réponse', count: 431, avg: 2.1, min: 0.6, p50: 1.4, p90: 3.9, p95: 5.2, p99: 12.5, max: 31 }] },
-  benchmark:{phase:'idle',scenarios:[{id:'A',name:'Accueil',seconds:120,game:'LMU fermé',instructions:'Ouvre Accueil'},{id:'D',name:'Mur des stands',seconds:300,game:'LMU en piste',instructions:'Ouvre le mur pilote'}],history:[]},
+  benchmark:{phase:'idle',scenarios:[{id:'A',name:'Mes affichages',seconds:120,game:'LMU fermé',instructions:'Ouvre Mes affichages'},{id:'D',name:'Mur des stands',seconds:300,game:'LMU en piste',instructions:'Ouvre le mur pilote'}],history:[]},
   site: { state: 'ok', title: 'Connecté', detail: 'Max · Équipe EM · endurance-manager.app · dernier envoi à 20:58', linked: true, verified: true, status: 'ok', checkedAt: '21:00', origin: 'https://endurance-manager.app' },
   game: { state: 'idle', title: 'Ouvert', detail: 'Au menu ou au garage' },
   modules: { relais: true, profils: true, bb: true, mur: true, memo: true, equipe: true, dev: true },
@@ -123,14 +125,35 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 820 } });
   await page.goto(at('home'));
   await page.waitForSelector('#main .page');
-  check(await page.locator('[data-pitcard]').count()===0 && await page.locator('#nav [data-go="collecte"]').count()===0,'accueil pilote : pas de bloc collecte ni onglet développeur');
-  check(!queries.at(-1)?.includes('pit=1'),'accueil : pas de lecture des compteurs détaillés');
+  check(await page.locator('[data-pitcard]').count()===0 && await page.locator('#nav [data-go="collecte"]').count()===0,'pilote : pas de bloc collecte ni onglet développeur');
+  check(!queries.at(-1)?.includes('pit=1'),'ouverture : pas de lecture des compteurs détaillés');
   // Setup: dash confirmed, deck steps « à refaire » (profile exported again since the import).
-  check(await page.locator('#nav .nv').count()===5,'navigation : cinq entrées principales');
+  check(await page.locator('#nav .nv').count()===4&&await page.textContent('h1')==='Mes affichages','navigation : quatre entrées, l’ancienne adresse de l’Accueil ouvre Mes affichages');
   const home = await page.textContent('#main');
-  check(/Affichage placé/.test(home) && /réimporte/.test(home) && /sur \d+ prêt/.test(home), 'accueil : suivi de configuration (confirmé, à refaire, progression)');
+  check(/À faire · \d/.test(home) && /réessaie les touches/.test(home) && !/Affichage placé/.test(home), 'à faire : les étapes qui restent, sans celles déjà confirmées');
+  check(await page.locator('.todo-box [data-guide]').count()===1,'à faire : le guide peut reprendre');
   await page.waitForFunction(()=>document.querySelector('#main')?.textContent.includes('Essayer les boutons dans LMU, puis confirmer'));
-  check(await page.locator('[data-setup="bb"][data-on="1"]').count()===0,'accueil : associations détectées sans confirmation automatique ni reconfiguration forcée');
+  // The Stream Deck profile changed with an update: said in « À faire », gone once exported and imported.
+  current.deckNew = true; current.setup.deckImported.stale = false;
+  await page.reload(); await page.waitForFunction(()=>document.querySelector('.todo-box')?.textContent.includes('Nouveau profil Stream Deck'));
+  if (photos) await page.screenshot({ path: `${photos}/accueil-nouveau-profil-stream-deck.png` });
+  await page.locator('#main button[data-go="deck"]', { hasText: 'Voir' }).first().click(); await page.waitForSelector('[data-bb="bbDeckUpdate"]');
+  current.deck.sizes[0].outdated = true;
+  await page.waitForFunction(()=>/Nouveau profil disponible/.test(document.querySelector('#main').textContent));
+  current.deckNew = false; current.deck.sizes[0].outdated = false;
+  await page.goto(at('home')); await page.reload(); await page.waitForSelector('#main .page');
+  check(!/profil Stream Deck/i.test(await page.textContent('#main')), 'à faire : rien sur le Stream Deck quand le profil est le même');
+  const guide = current.guideFinished;
+  current.setup.deckImported.stale = true; current.guideFinished = true;
+  await page.reload(); await page.waitForSelector('#main .page');
+  check(/Profil Stream Deck à importer/.test(await page.textContent('.todo-box')) && await page.locator('.todo-box .row').count()===1, 'à faire : profil exporté, import à confirmer, plus d’étapes une fois le guide fini');
+  current.setup.deckImported.stale = false;
+  await page.reload(); await page.waitForSelector('#main .page');
+  check(await page.locator('.todo-box').count()===0,'à faire : rien d’affiché quand tout est fait');
+  current.setup.deckImported.stale = true;
+  current.guideFinished = guide;
+  await page.reload(); await page.waitForSelector('#main .page');
+  check(await page.locator('[data-setup="bb"][data-on="1"]').count()===0,'à faire : associations détectées sans confirmation automatique ni reconfiguration forcée');
   // Optional confirmation from the command page, no write to LMU.
   await page.goto(at('bb')); await page.waitForSelector('[data-setup="bb"][data-on="1"]');
   actions.length = 0;
@@ -160,37 +183,37 @@ try {
   await page.goto(at('home')); await page.waitForSelector('#main .page');
   check(await page.locator('#updateOverlay [role="dialog"]').count()===0,'mise à jour : aucun dialogue en piste');
   current=state();
-  await page.goto(at('maj')); await page.waitForSelector('#main .page');
+  await page.goto(at('maj')); await page.click('[data-row-open="version"]');
   check(await page.locator('[data-channel]').count()===0 && await page.locator('[data-arm="rollback"]').count()===1,'mises à jour : aucun choix de canal, retour arrière conservé');
   // Commands: filters « À configurer » (TC+) and « Sans bouton associé » (TC+, ABS+).
   await page.goto(at('bb'));
   await page.waitForSelector('[data-bbfilter="todo"]');
+  check(await page.locator('h1').textContent()==='Commandes'&&await page.locator('.section-tabs').count()===0&&await page.locator('[data-cmdrow]').count()===4&&await page.locator('[data-row="bb"] .display-editor').count()===1,'commandes : une page, quatre lignes, l’ancienne adresse ouvre la sienne');
   await page.click('[data-bbfilter="todo"]');
   let list = await page.textContent('#bblist');
-  check(/TC \+/.test(list) && !/ABS \+/.test(list) && !/Carburant/.test(list), 'Commandes : filtre « À configurer »');
+  check(/TC/.test(list) && !/ABS/.test(list) && !/Carburant/.test(list), 'Commandes : filtre « À configurer »');
   await page.click('[data-bbfilter="nobutton"]');
   list = await page.textContent('#bblist');
-  check(/TC \+/.test(list) && /ABS \+/.test(list) && !/Carburant/.test(list), 'Commandes : filtre « Sans bouton associé »');
+  check(/TC/.test(list) && /ABS/.test(list) && !/Carburant/.test(list), 'Commandes : filtre « Sans bouton associé »');
 
   // A checkbox changes only the selection, never removes the command from the catalogue.
-  await page.click('[data-bbfilter="selected"]');
+  await page.click('[data-bbrow$="|TC"]');
   await page.locator('[data-bbcheck="car.tc"]').uncheck();
   await page.waitForFunction(()=>document.querySelector('[data-bbcheck="car.tc"]')?.checked===false);
   check(await page.locator('[data-bbcheck="car.tc"]').count()===1,'commande décochée : reste visible même depuis un filtre');
-  await page.click('[data-bbfilter="unselected"]');
-  check(await page.locator('[data-bbcheck="car.tc"]').count()===1,'commande décochée : retrouvée dans Non sélectionnées');
+  check(await page.locator('.set-row.off[data-bbrow$="|TC"]').count()===1,'commande décochée : grisée dans Toutes');
   await page.locator('[data-bbcheck="car.tc"]').check();
   await page.waitForFunction(()=>document.querySelector('[data-bbcheck="car.tc"]')?.checked===true);
   check(await page.locator('[data-bbcheck="car.tc"]').count()===1,'commande recochée : reste visible');
   await page.click('[data-bbfilter="all"]'); await page.fill('#bbq','Caméra suivante');
+  await page.waitForSelector('[data-bbrow$="|Caméra"]');await page.click('[data-bbrow$="|Caméra"]');
   check(await page.locator('[data-bbcheck="cam.next"]').count()===1,'recherche : retrouve une commande non sélectionnée dans une autre famille');
   await page.fill('#bbq','');
   const online=current; current=state(); current.bb.page={...current.bb.page,lmu:{...current.bb.page.lmu,connected:false,controls:false,menu:false},prepare:{busy:false,summary:'Préparation arrêtée : An error occurred while sending the request.',log:[]},rows:rows.map(r=>({...r,buttons:r.id==='car.tc'?['B33']:r.buttons}))};
   await page.goto(at('bb')); await page.waitForSelector('[data-bbmore]'); await page.locator('[data-bbmore] summary').click();
-  check(await page.locator('[data-bb="bbPrepare"]').isDisabled() && /0/.test(await page.locator('[data-bbfilter="todo"]').textContent()) && /LMU non vérifiable/.test(await page.locator('#main').textContent()) && !/An error occurred/.test(await page.locator('#main').textContent()),'LMU fermé : aucune fausse préparation, aucun ancien message anglais');
-  await page.click('[data-bbtab="Voiture"]');
+  check(await page.locator('[data-bb="bbPrepare"]').isDisabled() && await page.locator('[data-bbfilter="todo"]').count()===0 && /LMU fermé/.test(await page.locator('.cmd-state').textContent()) && !/An error occurred/.test(await page.locator('#main').textContent()),'LMU fermé : aucune fausse préparation, aucun ancien message anglais');
   check(/B33/.test(await page.locator('#bblist').textContent()),'LMU fermé : association existante conservée');
-  await page.click('[data-bbfilter="todo"]');check(/Rien dans ce filtre/.test(await page.locator('#bblist').textContent()),'LMU fermé : filtre exclut les inconnues');
+  await page.click('[data-bbrow$="|TC"]');check(/LMU non vérifiable/.test(await page.locator('#bblist').textContent()),'LMU fermé : la ligne dit que la liaison n’est pas vérifiable');
   current=online; await page.goto(at('bb')); await page.waitForSelector('[data-bbmore]'); await page.locator('[data-bbmore] summary').click();
   check(await page.locator('[data-bb="bbPrepare"]').isDisabled(),'pas de préparation par défaut des fonctions sans bouton');
   await page.click('[data-bbscope="selected"]');check(await page.locator('[data-bb="bbPrepare"]').isEnabled(),'LMU lisible : préparation du catalogue explicitement choisie');
@@ -228,11 +251,11 @@ try {
   ];
   current.bb.page.comboStatus='Rétro gauche haut : impulsion envoyée ; effet à vérifier dans LMU.';
   await page.goto(at('bb'));await page.waitForSelector('[data-combo-status]');
-  check((await page.locator('#bblist').textContent()).includes('Rétroviseur gauche')&&(await page.locator('#bblist').textContent()).includes('Rétroviseur droit')&&(await page.locator('#bblist').textContent()).includes('Liaison siège à préparer'),'rétros : regroupement et liaison manquante');
+  check((await page.locator('#bblist').textContent()).includes('Rétroviseur gauche')&&(await page.locator('#bblist').textContent()).includes('Rétroviseur droit')&&await page.locator('#bblist .pill.warn').count()===2,'rétros : regroupement et liaison manquante');
   check((await page.locator('[data-bb="bbPrepare"]').textContent()).includes('Relier 1 commande')&&await page.locator('[data-bb="bbPrepare"]').isEnabled(),'rétros : dépendance de siège partagée comptée une fois');
   check((await page.locator('[data-combo-status]').textContent()).includes('effet à vérifier'),'rétros : résultat final sans confirmation inventée');
-  await page.click('[data-bbtab="Plugin"]');
-  check((await page.locator('#bblist').textContent()).includes('EM - Mur pilote - Ouvrir/Fermer')&&(await page.locator('#bblist').textContent()).includes('EM - Profil 1'),'commandes : les boutons du plugin listés à un seul endroit');
+  await page.click('[data-bbplug] summary');
+  check((await page.locator('[data-bbplug]').textContent()).includes('EM - Mur pilote - Ouvrir/Fermer')&&(await page.locator('[data-bbplug]').textContent()).includes('EM - Profil 1'),'commandes : les boutons du plugin listés à un seul endroit');
   await page.click('[data-bbmore] summary');
   check(await page.locator('[data-bbmore] [data-bb="bbPrepare"]').count()===1&&await page.locator('#main details[data-resetopen]').count()===0,'commandes : un seul repli « Dépannage et outils »');
   if(photos){mkdirSync(photos,{recursive:true});await page.screenshot({path:photos+'/commandes-plugin-depannage.png',fullPage:true});}
@@ -245,12 +268,78 @@ try {
   check(await page.locator('[data-row="relais"].off [data-module="relais"]').count()===1&&await page.locator('[data-row="relais"] [data-row-open]').count()===0,'affichages : module coupé grisé, interrupteur sur sa ligne');
   current.modules.relais=true;
   await page.goto(at('maj'));await page.waitForSelector('#main .page');
-  check(await page.locator('[data-module]').count()===0&&await page.locator('.section-tabs [data-go="settings"]').count()===0,'paramètres : plus d’onglet Modules');
-  await page.goto(at('deck'));await page.waitForSelector('[data-bb="bbDeck"]');
-  check(await page.locator('[data-module]').count()===0&&await page.locator('h1').textContent()==='Installer le Stream Deck','stream deck : installation et états sans interrupteurs');
+  check(await page.locator('h1').textContent()==='Paramètres'&&await page.locator('.section-tabs').count()===0&&await page.locator('[data-module]').count()===1&&await page.locator('.display-editor').count()===0,'paramètres : une page sans onglets, lignes fermées');
+  for(const [old,row] of [['diagnostic','diag'],['support','diag'],['souci','report'],['dev','dev']]){await page.goto(at(old));await page.waitForSelector('.display-editor');
+    check(await page.locator('[data-row="'+row+'"] .display-editor').count()===1,'paramètres : ancienne adresse '+old+' sur sa ligne');}
+  // A problem names itself on the closed row; the rest is folded.
+  current.modules.mur=true;current.mur={...current.mur,running:false,status:'Port déjà pris'};
+  await page.goto(at('maj'));await page.waitForSelector('[data-row="diag"] .pill.warn');
+  check(/Mur des stands/.test(await page.textContent('[data-row="diag"]')),'diagnostic : le problème est nommé sans ouvrir');
+  await page.click('[data-row-open="diag"]');
+  check(/Port déjà pris/.test(await page.textContent('[data-row="diag"]'))&&await page.locator('[data-act="diagCopy"]').count()===1,'diagnostic : détail et copie dans la ligne');
+  current=state();current.update='9.9.9';current.game={state:'ok',title:'En piste',detail:''};
+  await page.goto(at('maj'));await page.waitForSelector('[data-row="version"] .display-editor');
+  check(await page.locator('[data-row="version"] [data-act="update"]').isDisabled(),'version : une mise à jour ouvre sa ligne, bouton bloqué en piste');
+  current=state();
+  await page.goto(at('deck'));await page.waitForSelector('[data-bb="bbDeckUpdate"]');
+  check(await page.locator('[data-row="deck"] .display-editor [data-module]').count()===0&&await page.locator('[data-row="deck"] h1').count()===0,'stream deck : sa ligne ouverte, sans interrupteur ni deuxième titre');
+  // The installed profile is updated in place; only the deck this PC has is shown, the other on request.
+  check(await page.locator('[data-deck-size]').count()===1&&/mes 2 anciennes copies/.test(await page.textContent('#main')),'stream deck : seulement le modèle de ce PC, ses copies proposées au retrait');
+  if (photos) await page.screenshot({ path: `${photos}/stream-deck.png` });
+  check(await page.locator('[data-deck-wrong]').count()===0||!/Stream Deck/.test(await page.textContent('[data-deck-wrong]')),'stream deck : compatibilité repliée quand tout va');
+  current.deck.appOk=false;await page.waitForFunction(()=>/Logiciel Stream Deck/.test(document.querySelector('[data-deck-wrong]')?.textContent||''));
+  check(await page.locator('[data-deck-wrong]').isVisible(),'stream deck : version trop ancienne toujours visible');current.deck.appOk=true;
+  await page.click('[data-bb="bbDeckUpdate"]');await page.waitForTimeout(300);
+  let deckAct=actions.filter(a=>a.do==='bbDeckUpdate').at(-1);
+  check(deckAct?.id==='15'&&deckAct.on===false,'stream deck : mise à jour sans toucher aux copies tant que ce n’est pas coché');
+  await page.check('[data-deck-copies="15"]');await page.waitForTimeout(4300);
+  check(await page.locator('[data-deck-copies="15"]').isChecked(),'stream deck : le choix reste coché après une lecture');
+  await page.click('[data-bb="bbDeckUpdate"]');await page.waitForTimeout(300);
+  deckAct=actions.filter(a=>a.do==='bbDeckUpdate').at(-1);
+  check(deckAct?.on===true,'stream deck : copies retirées si le pilote le demande');
+  await page.click('[data-deck-all]');await page.waitForSelector('[data-deck-size="32"] [data-bb="bbDeck"]');
+  await page.click('[data-deck-size="32"] [data-bb="bbDeck"]');await page.waitForTimeout(300);
+  check(actions.filter(a=>a.do==='bbDeck').at(-1)?.id==='32','stream deck : version 32 touches installable');
+  Object.assign(current.deck.sizes[1],{installed:true,present:true,menus:[{id:'AAA',name:'Bureau'},{id:'BBB',name:'Stream'}],menu:'AAA'});
+  await page.waitForSelector('[data-deck-menu="32"]');await page.selectOption('[data-deck-menu="32"]','BBB');
+  if (photos) await page.screenshot({ path: `${photos}/stream-deck-xl.png` });
+  await page.click('[data-deck-size="32"] [data-bb="bbDeckUpdate"]');await page.waitForTimeout(300);
+  check(actions.filter(a=>a.do==='bbDeckUpdate').at(-1)?.menu==='BBB','stream deck : la touche Accueil ouvre le profil choisi');
+  await page.click('[data-cmdrow="deck"]');
+  check(await page.locator('.display-editor').count()===0&&await page.locator('[data-row="deck"] .pill.warn').textContent()==='À installer','commandes : une ligne se referme, son état reste visible');
+  // Profiles: one table, renamed and applied from it, the next stop's lines on demand.
+  current.profiles.slots[0].pit=[{key:'TIRES',k:'Pneus',v:'Medium',on:true},{key:'WING',k:'Aileron',v:'P10',on:false}];
+  current.profiles.slots[1].drive=[{k:'TC',v:'7'},{k:'ABS',v:'4'}];
+  await page.click('[data-cmdrow="profils"]');await page.waitForSelector('.prof-table .diff');
+  check(await page.locator('.prof-table .diff').allTextContents().then(v=>v.join())==='7'&&await page.locator('[data-rename]').count()===3&&await page.locator('[data-apply="2"]').isDisabled(),'profils : tableau, seule la valeur différente est colorée, un profil vide ne s’applique pas');
+  await page.click('[data-profpit="0"]');
+  check(await page.locator('.prof-pit [data-pit="0"]').count()===2,'profils : lignes du prochain arrêt sur demande');
+  // Narrow window: nothing sticks out of an open row.
+  await page.setViewportSize({width:390,height:844});
+  for(const id of ['profils','rotary','deck','bb']){await page.goto(at(id));await page.waitForSelector('.cmd-in');await page.waitForTimeout(150);
+    const out=await page.evaluate(()=>{const m=document.querySelector('.cmd-in'),x=m.getBoundingClientRect().right;return [...m.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>x+1).length;});
+    check(out===0,'commandes : '+id+' tient à 390 px');}
+  await page.setViewportSize({width:1280,height:820});
+  // Two sides of one setting on one line; the module off leaves its switch.
+  current.bb.page.rows=[{id:'k1',family:'Voiture',group:'Électronique',label:'TC précédent',kind:1,ready:true,on:true,buttons:['GT Neo bouton 34'],role:'a'},{id:'k2',family:'Voiture',group:'Électronique',label:'TC suivant',kind:1,ready:true,on:true,buttons:['GT Neo bouton 33'],role:'b'}];
+  await page.goto(at('bb'));await page.waitForSelector('[data-bbrow]');
+  check(await page.locator('[data-bbrow]').count()===1&&/TC\s*− bouton 34\s*\+ bouton 33/.test(await page.locator('[data-bbrow]').innerText()),'commandes : − et + sur la même ligne');
+  await page.click('[data-bbrow]');check(await page.locator('[data-bbtest]').count()===2,'commandes : la ligne ouverte garde les deux « Tester »');
+  current.bb.page.mapper={ready:false,roles:0,status:'Coupé'};
+  await page.goto(at('commands'));await page.waitForSelector('[data-row="bb"] .pill.warn');
+  check(await page.locator('[data-row="bb"] .pill.warn').textContent()==='Control Mapper à relier'&&await page.locator('.display-editor').count()===0,'commandes : un problème se voit sans rien ouvrir');
+  current=state();
   await page.goto(at('team'));await page.waitForSelector('[data-module="equipe"]');
-  check(await page.locator('h1').textContent()==='Mon équipe'&&await page.locator('[data-site="/mur.html"]').count()===1,'mon équipe : partages et mur équipage au même endroit');
-  await page.goto(at('teamwall'));await page.waitForSelector('[data-module="equipe"]');
+  check(await page.locator('h1').textContent()==='Mon équipe'&&await page.locator('[data-row]').count()===3&&await page.locator('[data-driving]').count()===0&&queries.some(q=>q.includes('team=1')),'mon équipe : trois lignes, personne en piste');
+  current.site={...current.site,linked:true,state:'ok',title:'Connecté'};current.driving=[{name:'Leo <b>',track:'Spa',car:'Ferrari 499P'}];current.sync={...current.sync,waiting:2};
+  await page.goto(at('team'));await page.waitForSelector('[data-driving]');
+  check(await page.locator('[data-driving] [data-site="/mur.html"]').count()===1&&/Leo <b>/.test(await page.textContent('[data-driving]')),'mon équipe : le coéquipier en piste, vers le mur');
+  check(await page.locator('[data-act="paste"]').count()===0&&/2 en attente/.test(await page.textContent('[data-row="memo"]')),'mon équipe : relié, pas de gros bouton ; envoi en attente visible');
+  current.site={...current.site,linked:false,state:'idle',title:'Pas relié'};
+  await page.goto(at('team'));await page.waitForSelector('[data-row="account"] .btn.p[data-act="paste"]');
+  check(await page.locator('[data-driving]').count()===0,'mon équipe : sans compte, la ligne s’ouvre sur « Coller mon code »');
+  current=state();
+  await page.goto(at('teamwall'));await page.waitForSelector('[data-row="equipe"] [data-site="/mur.html"]');
   check(await page.locator('h1').textContent()==='Mon équipe','mur équipage : ancienne adresse vers Mon équipe');
   // Rotary: direct editing, explicit confirmation for individual capture, automatic multi-position capture.
   await page.goto(at('rotary'));await page.waitForSelector('[data-rot-add]');
@@ -276,9 +365,26 @@ try {
   await page.goto(at('displays'));
   await page.waitForSelector('[data-display-picker]');
   check(await page.locator('[data-display-field="Monitor"]').count()===0,'affichages : aucun éditeur inutile avant ajout');
+  check(await page.locator('[data-row="mur"]').count()===1&&await page.locator('[data-display="wall"]').count()===0&&await page.locator('.display-screen').count()===2,'affichages : le mur sur une seule ligne, plan des deux écrans');
+  {const box=await page.locator('[data-screen="DISPLAY2"]').boundingBox();
+   await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2,box.y+box.height/2+40,{steps:5});await page.mouse.up();await page.waitForTimeout(300);
+   const moved=actions.filter(a=>a.do==='displayLayout').at(-1);
+   check(moved?.layout?.DISPLAY2?.y>0&&moved.layout.DISPLAY1?.x===0,'affichages : un écran du plan se déplace et s’enregistre');
+   // The same small move back to its snapped place, then an interrupted drag: the plan always shows the saved place.
+   const placed=()=>page.locator('[data-screen="DISPLAY2"]').evaluate(e=>[e.style.left,e.style.top].join());
+   const before=await placed(), at=await page.locator('[data-screen="DISPLAY2"]').boundingBox(), cx=at.x+at.width/2, cy=at.y+at.height/2;
+   await page.mouse.move(cx,cy);await page.mouse.down();await page.mouse.move(cx+1,cy,{steps:2});await page.mouse.up();await page.waitForTimeout(200);
+   check(await placed()===before,'affichages : un écran aimanté revient à sa place');
+   const sent=actions.filter(a=>a.do==='displayLayout').length;
+   await page.mouse.move(cx,cy);await page.mouse.down();await page.mouse.move(cx+60,cy+30,{steps:3});
+   await page.evaluate(()=>document.dispatchEvent(new PointerEvent('pointercancel',{bubbles:true})));await page.mouse.up();await page.waitForTimeout(200);
+   check(await placed()===before&&actions.filter(a=>a.do==='displayLayout').length===sent,'affichages : un glissement interrompu ne bouge ni n’enregistre rien');}
   await page.click('[data-display-picker]');
-  await page.click('[data-display-add="wall"]');
+  check(await page.locator('[data-display-add="wall"]').count()===0,'affichages : le mur ne s’ajoute pas une deuxième fois');
+  await page.click('[data-display-picker]');
+  await page.click('[data-row-open="mur"]');
   await page.waitForSelector('[data-display-field="Monitor"][data-tool="wall"]');
+  check(await page.locator('[data-row="mur"] svg.qr').count()===1,'affichages : écran du PC et tablette dans la ligne du mur');
   await page.selectOption('[data-display-field="Monitor"][data-tool="wall"]','DISPLAY2');
   await page.selectOption('[data-display-field="LaunchMode"][data-tool="wall"]','track');
   check(await page.locator('[data-display-picker]').isDisabled(),'affichages : un seul éditeur non enregistré à la fois');
@@ -316,7 +422,7 @@ try {
   await page.waitForTimeout(400);
   check(actions.some(a=>a.do==='brightnessSave'&&a.adaptive===true&&a.minimum===55),'luminosité : minimum enregistré tout de suite');
   await page.click('[data-row-open="light"]');
-  await page.goto(at('home'));
+  await page.goto(at('displays'));
   await page.waitForSelector('[data-display-launch="all"]');
   await page.click('[data-display-launch="all"]');
   await page.waitForTimeout(500);
@@ -324,13 +430,13 @@ try {
   await page.waitForTimeout(500);
   check(actions.some(a=>a.do==='displayLaunch'&&a.tool==='all')&&actions.some(a=>a.do==='displayClose'&&a.tool==='all'),'écrans : lancement et fermeture groupés');
   await page.goto(at('displays'));
-  await page.waitForSelector('[data-display-open="wall"]');
-  await page.click('[data-display-open="wall"]');
+  await page.waitForSelector('.display-screen .display-tag');
+  check((await page.locator('.display-screen.used').allTextContents()).some(t=>t.startsWith('Écran 2')&&t.includes('Mur des stands')),'affichages : le plan montre le mur sur son écran');
+  await page.click('[data-row-open="mur"]');
   await page.click('[data-display-remove="wall"]');
   check(await page.locator('.display-editor [data-display-save]').textContent()==='Confirmer le retrait','affichages : retrait confirmé dans la ligne');
   await page.click('[data-display-cancel]');
-  check(await page.locator('[data-display-open="wall"]').count()===1,'affichages : annulation du retrait');
-  await page.click('[data-display-open="wall"]');
+  check(await page.locator('[data-display-remove="wall"]').count()===1,'affichages : annulation du retrait');
   await page.click('[data-display-remove="wall"]');
   await page.click('[data-display-save]');
   await page.waitForTimeout(500);
@@ -360,14 +466,16 @@ try {
   // PUBLIC never offers development tools, even from Assistance.
   current=state({developerBuild:false,perf:null});
   await page.goto(at('diagnostic'));await page.waitForSelector('#main .page');
-  check(await page.locator('[data-go="benchmark"], [data-developer], [data-go="collecte"]').count()===0,'PUBLIC : aucun outil de développement');
+  check(await page.locator('[data-go="benchmark"], [data-row="tools"], [data-go="collecte"]').count()===0,'PUBLIC : aucun outil de développement');
   // DEV guided flow is available without the developer switch.
-  current=state({developerBuild:true,perf:null,pitEnabled:true,pitProgress:{target:10,layouts:[{track:'Le Mans',length:13626,entries:3,exits:10,exitMeasured:true,rawEntries:3,rawExits:10}]},pitReferences:[]});
-   await page.goto(at('collecte'));await page.waitForSelector('progress');
-   check(await page.locator('progress[aria-label="Entrées"]').getAttribute('value')==='3' && await page.locator('progress[aria-label="Sorties"]').getAttribute('value')==='10','collecte : deux compteurs indépendants');
+  current=state({developerBuild:true,perf:null,pitEnabled:true,pitTodo:1,pitProgress:{target:10,layouts:[{track:'Le Mans',length:13626,entries:3,exits:10,exitMeasured:true,rawEntries:3,rawExits:10}]},pitReferences:[]});
+   await page.goto(at('collecte'));await page.waitForFunction(()=>document.querySelector('#main')?.textContent.includes('Mes circuits'));
+   check(await page.locator('#main').textContent().then(x=>x.includes('Il manque 7 entrées')&&!x.includes('PROCHAINE ÉTAPE')),'collecte : ce qui manque, rien à faire');
    check(queries.some(q=>q.includes('pit=1')),'collecte : état dédié demandé');
  current.pitProgress.layouts=[{track:'Spa',length:6982,fingerprint:'v2:'+'a'.repeat(64),at:'2026-12-11T11:00:00.123Z',entries:10,exits:10,entryMeasured:true,exitMeasured:true,rawEntries:10,rawExits:10,ready:true,entryAdjustment:0,exitAdjustment:0}];
- await page.goto(at('collecte'));await page.waitForSelector('[data-pit-review="adjust"]');
+ await page.goto(at('collecte'));await page.waitForFunction(()=>document.querySelector('#main')?.textContent.includes('Contrôler Spa'));
+ check(await page.locator('#nav [data-go="collecte"] .nv-count').textContent()==='1','collecte : chiffre des choses à faire sur l’onglet');
+ await page.locator('[data-pit-open]').first().click();await page.waitForSelector('[data-pit-review="adjust"]');
  const minus=page.locator('[data-pit-review="adjust"][data-direction="entry"][data-delta="-1"]');
  const plusExit=page.locator('[data-pit-review="adjust"][data-direction="exit"][data-delta="1"]');
  await minus.click();await page.waitForFunction(()=>document.querySelector('[data-pit-review="adjust"][data-direction="entry"][data-delta="-1"]')?.nextElementSibling?.textContent==='-1 m');
@@ -387,6 +495,17 @@ try {
  await page.locator('[data-pit-review="approve"]').click();
  await page.waitForFunction(()=>document.querySelector('#main').textContent.includes('En production. Les pilotes le reçoivent'));
  check(actions.some(a=>a.do==='pitReviewApprove'&&a.origin==='https://endurance-manager.app'&&a.checks.every(Boolean)),'collecte : validation et publication explicites sur le site lié');
+  current.pitProgress.layouts=[{track:'Spa',length:6982,fingerprint:'v2:'+'b'.repeat(64),entries:10,exits:10,ready:true,validated:true,reviewed:true},{track:'Monza',length:5781,fingerprint:'v2:'+'c'.repeat(64),entries:10,exits:10,ready:true,reviewed:true,publications:{'https://endurance-manager.app':{revision:4}}}];
+  await page.goto(at('collecte'));await page.waitForSelector('[data-pit-done]');
+  check(await page.locator('.pit-table tr').count()===3&&(await page.locator('[data-pit-done]').textContent()).includes('1 terminé'),'collecte : circuit fini replié en une ligne');
+  check((await page.locator('.pit-table').textContent()).includes('↻'),'collecte : envoyé, sur ton mur au prochain démarrage');
+  await page.click('[data-pit-done]');
+  check(await page.locator('.pit-table tr').count()===4,'collecte : circuits finis affichés sur demande');
+  current.pitPilots={total:2,revisions:{'3':1,'4':1}};
+  current.pitProgress.layouts.push({track:'Imola',length:4901,fingerprint:'v2:'+'d'.repeat(64),entries:10,exits:10,ready:true,validated:true,reviewed:true,publications:{'https://endurance-manager.app':{revision:4}}});
+  current.pitProgress.layouts[0].publications={'https://endurance-manager.app':{revision:3}};
+  await page.goto(at('collecte'));await page.waitForSelector('[data-pit-done]');
+  check((await page.locator('.pit-table').textContent()).includes('1/2')&&(await page.locator('[data-pit-done]').textContent()).includes('chez tous les pilotes'),'collecte : pilotes qui ont reçu chaque circuit');
   await page.goto(at('diagnostic'));await page.waitForSelector('[data-go="benchmark"]');
   await page.click('[data-go="benchmark"]');await page.waitForSelector('[data-benchscenario]');
   await page.selectOption('[data-benchscenario]','D');
@@ -408,12 +527,11 @@ try {
   for (const width of [1280, 860]) {
     await page.setViewportSize({ width, height: 820 });
     await page.goto(at('diagnostic'));
-    await page.waitForSelector('[data-developer]');
+    await page.waitForSelector('[data-row-open="tools"]');
     check(await page.locator('[data-perfopen]').count()===0,'assistance : benchmark masqué par défaut');
-    await page.click('[data-developer]');
+    await page.click('[data-row-open="tools"]');
     await page.waitForSelector('[data-perfopen]', {state:'attached'});
     check(await page.locator('#nav [data-go="collecte"]').count()===1,'DEV : onglet collecte restauré');
-    await page.locator('[data-diag-advanced] > summary').click();
     await page.locator('[data-perfopen] > summary').click();
     await page.waitForSelector('[data-perfsection="6. Stabilité"]', {state:'attached'});
     await page.evaluate(() => document.querySelectorAll('[data-perfopen] details').forEach(d => { d.open=true; }));
@@ -427,7 +545,7 @@ try {
   queries.length = 0;
   current={...current,perf:{...current.perf,seconds:current.perf.seconds+1}};
   await page.waitForTimeout(3500);
-  check(queries.some((q) => /[?&]p=diagnostic/.test(q) && /[?&]ui=r%3A\d/.test(q)), 'mesure allumée : page et temps de rendu envoyés avec /etat');
+  check(queries.some((q) => /[?&]p=maj/.test(q) && /[?&]ui=r%3A\d/.test(q)), 'mesure allumée : page et temps de rendu envoyés avec /etat');
   current = state({ perf: null });
   await page.goto(at('home'));
   await page.waitForSelector('#main .page');
@@ -446,11 +564,10 @@ try {
   // A stopped measure: export CSV / JSON, copy, reset after confirmation.
   current = state({ developerBuild:true, perf: Object.assign({}, state().perf, { on: false, stoppedAt: '2026-11-28 21:21:00' }) });
   await page.goto(at('diagnostic'));
-  await page.waitForSelector('[data-developer]');
+  await page.waitForSelector('[data-row-open="tools"]');
     check(await page.locator('[data-perfopen]').count()===0,'assistance : benchmark masqué par défaut');
-    await page.click('[data-developer]');
+    await page.click('[data-row-open="tools"]');
     await page.waitForSelector('[data-perfopen]', {state:'attached'});
-  await page.locator('[data-diag-advanced] > summary').click();
   await page.locator('[data-perfopen] > summary').click();
   await page.waitForSelector('[data-perfsection="6. Stabilité"]', {state:'attached'});
   actions.length = 0;

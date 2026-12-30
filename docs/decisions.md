@@ -223,6 +223,61 @@ Conserver V9.1 comme référence de développement, ne pas lancer de V10 graphiq
 - Nathan envoie lui-même, quand il veut, d'un bouton dans SimHub (Collecte, DEV) : tout ce qui est validé et manque
   aux pilotes part en production, même si le plugin est relié au site de test. Détail : [stands-carte-lmu.md](stands-carte-lmu.md).
 
+## Collecte en tableau (29/12/2026)
+
+Choix de Nathan (page « Collecte : voir ce qui est fini ») : Mes circuits devient un tableau, une ligne par circuit et une
+coche par étape (Mesures, Contrôle, Envoi, Ton mur). « Ton mur » : ✓ si le circuit est dans le catalogue actif, ↻ s'il est
+envoyé et arrivera au prochain démarrage de SimHub. Les circuits finis se replient en une ligne verte. Sous un circuit en
+collecte, une phrase dit ce qui manque (entrées ou sorties). Colonne Pilotes : chaque plugin dit au site la révision du catalogue qu'il
+utilise (vérification de liaison, `?pit=N`) ; la Collecte lit le compte par révision (site PR #1317) et compte, pour un
+circuit, les pilotes dont la révision est au moins celle de son envoi. Plugins plus anciens : pas comptés.
+
+## Mes affichages, une ligne par chose (29/12/2026)
+
+Nathan trouvait bizarres « Mur pilote · fenêtre » et « Mur des stands pilote » côte à côte : c'est le même mur. Choix du
+29/12 (page « Simplifier Mes affichages », option « Avec le plan de mes écrans ») :
+- En haut, le **plan des écrans** tel que Windows les place, avec ce que chacun affiche (vert quand c'est lancé) et la
+  tablette quand le mur y est prêt. Le plan sert à voir, il ne lance rien (idée refusée le 29/12). On peut glisser
+  les écrans pour les placer comme sur le bureau (Nathan, 30/12) : enregistré dans les réglages (`DisplayLayout`),
+  aimanté aux bords des autres écrans, « Comme Windows » remet la place de Windows.
+- **Une seule ligne « Mur des stands »** : écran du PC (fenêtre « wall » du gestionnaire) et tablette (QR, clé) dans son
+  panneau, avec l'interrupteur du module. Le bouton de la ligne ouvre ou ferme le mur.
+- Chaque ligne : nom (ouvre la ligne), état, un seul bouton, flèche. Groupes « Sur mes écrans », « Dans Dash Studio »,
+  « Pour tous les affichages ». Le cadre « Dash EM · direct (DEV) » devient une ligne (Personnaliser dans son panneau).
+- « Overlay relais » s'appelle **Tours par relais** ; « Dashs Dash Studio » devient « Dashs du plugin ».
+
+## Commandes en une seule page (30/12/2026)
+
+Choix de Nathan (page « Simplifier Commandes », D1 à D4 oui, D5 non) :
+- **Une page, quatre lignes** comme Mes affichages : Volant & Black Box, Rotaries, Stream Deck, Profils voiture. Plus
+  d'onglets ; les anciennes adresses (#bb, #rotary, #deck, #profils) ouvrent leur ligne, #commands les montre fermées.
+- L'état est sur la ligne : « Prêt », ou le problème (Control Mapper, manette, LMU, à relier). Quand tout va bien, une
+  phrase remplace les trois cadres LMU, Control Mapper et sortie.
+- **Un réglage par ligne**, − et + ensemble (`bbSide`). La ligne ouverte garde la case et « Tester ». Filtres : Avec
+  bouton, Sans bouton, Toutes ; « Pas reliées à LMU » seulement s'il y en a.
+- **Profils en tableau**, en couleur ce qui diffère du premier profil ; l'exemple de popup disparaît.
+- Stream Deck en trois étapes : exporter, accepter, essayer (fil Stream Deck).
+- Refusé : montrer la position du rotary à côté du bouton.
+
+## Mon équipe et Paramètres (30/12/2026)
+
+Choix de Nathan (page « Simplifier Mon équipe et Paramètres », D1 à D3 oui) :
+- **Mon équipe** : trois lignes (compte, Télémétrie Mémo, Partage en direct). « Coller mon code » n'est le gros bouton que
+  sans compte ; un envoi en attente se voit sur la ligne.
+- **Paramètres** : une page sans onglets. Diagnostic : « Tout va bien » ou le nom du problème. Outils et tests DEV en bas,
+  absents de l'édition publique ; plus d'interrupteur « Outils développeur ». Les anciennes adresses ouvrent leur ligne.
+- **Qui roule** (`TeamDriving.cs`) : lu seulement page ouverte, toutes les 30 s, par le relais du site (`/drivers`), sans
+  ouvrir le direct. Personne en piste, ou relais trop ancien : rien d'affiché.
+
+## Plus d'Accueil (30/12/2026)
+
+Nathan : « ça fait doublon avec Mes affichages sinon on supprime l'accueil ». Choix du 30/12 : l'Accueil est supprimé.
+- Le plugin **s'ouvre sur Mes affichages** ; l'ancienne adresse `#home` y mène. Quatre entrées dans le menu.
+- En haut, un cadre **« À faire · N »** : mise à jour, profil Stream Deck à installer ou importer, étapes du guide tant
+  qu'il n'est pas fini. Rien à faire : pas de cadre.
+- L'état du site est dans Mon équipe, celui de LMU dans Paramètres › Diagnostic.
+- « Tours par relais » remplace « Dashs & Overlays » partout, guide compris.
+
 ## Rangement de l'écran (27/12/2026)
 
 Nathan trouvait l'écran compliqué (trop d'onglets, réglages mal rangés, Luminosité en page par-dessus tout). Choix du
@@ -239,3 +294,39 @@ Nathan trouvait l'écran compliqué (trop d'onglets, réglages mal rangés, Lumi
 - Rotaries : la page renvoie à Mes affichages, la ligne rotary renvoie à « Nommer les positions ».
 - Même en-tête partout (nom de la rubrique, puis titre) ; Paramètres prend l'icône engrenage.
 - Refusés : recherche d'un réglage, écran « En piste » qui cache les réglages, menu par moment (Préparer/Rouler/…).
+
+## Stream Deck : page Garage (27/12/2026)
+
+- Plan « pneu par pneu en course » choisi par Nathan : Stand et Stand suite inchangés.
+- Voiture, et les vues les plus utilisées de Caméra et Poste, deviennent une seule page « Garage » (profils, limiteur,
+  4 vues, FOV, VR, rétro). Caméra et Poste restent des dossiers pour le reste. Phares, essuie-glace et appel de
+  phares quittent le Stream Deck : ils sont au volant.
+- Puis (même soir) : PIT montre le temps d'arrêt dessous, la touche Temps pit disparaît (case libre sur Stand).
+  Les 3 profils et le limiteur montent sur Stand suite ; les pressions passent sur Niveaux. Phares, essuie-glace,
+  appel de phares et vue spectateur reviennent en haut du Garage. Arrêts tout prêts : refusés à nouveau.
+- Touches des 4 roues : même dessin que « 4 pneus » (onglet et grande lettre dans un rond de la couleur de la gomme),
+  sans le dessin du pneu. « GARDER » : « = » et une pastille de la gomme montée.
+- Revue du soir, 8 choix pris par Nathan (https://claude.ai/artifact/NS23UNBMiMBTjw2xcUNxqM) :
+  - l'accueil du plugin prévient quand une mise à jour apporte un nouveau profil Stream Deck ;
+  - PIT aéré, vert « À L'ARRÊT » avec le temps qui descend, rouge « RENTRE CE TOUR » quand l'énergie ne tient pas un
+    tour de plus ;
+  - « > Garage » dans la case libre de Stand ; ratio et pressions en deux touches avec la valeur, sur Stand suite ;
+    niveau 50 % ; la page Niveaux ne garde que l'énergie ;
+  - « + » dans une forme pleine et « − » dans une forme vide, partout ; texte blanc sur l'onglet rouge.
+- Puis Nathan supprime la page « Stand suite » : freins sur Stand ; profils, limiteur, ratio, pressions et Niveaux sur
+  Garage ; air freins, aileron et calandre quittent le Stream Deck (black box).
+- Pneus usés demandés par Nathan : dans la rotation avec les neufs, comme la black box (un appui long, essayé d'abord,
+  est retiré).
+- 0.5.5 (29/12/2026) : Stream Deck (#84) et Collecte (#85) réunis. Énergie − et + : appui bref 1 %, touche maintenue de
+  10 en 10 jusqu'au relâchement (Nathan : « faut que si on maintient ça continue de faire de 10 en 10 »). Remplace
+  l'appui long à un seul ±10 % et l'accélération 5, 10, 25 des mêmes rôles sur un volant.
+- Pneu usé : le pourcentage restant donné par LMU (« 99 % ») à la place de « USÉ » (Nathan, 29/12/2026) ; « 4 pneus »
+  montre le plus bas des quatre.
+- 30/12/2026, Nathan : « on peut le mettre à jour sans que ça ajoute un profil ? ». Bouton « Mettre à jour mon profil » : les
+  touches sont remplacées dans le profil installé, l'ancien est gardé en sauvegarde (`streamdeck/README.md`).
+- 30/12/2026, Nathan : deux versions du profil, 15 touches et Stream Deck XL (32). Plus de touches 0 à 100 % (« inutile »).
+  Les cases noires servent à mieux lire, pas à ajouter des boutons : une page remplie (pneus comme sur la voiture et vues
+  directes) a été refusée le soir même.
+- 30/12/2026, XL : rangée du bas choisie par Nathan (Accueil, ratio, pressions, freins, Caméra, Poste), pilote et limiteur
+  sous les profils. « Accueil » ramène au menu Stream Deck du pilote.
+- 30/12/2026 : page Stream Deck du plugin en trois étapes, compatibilité repliée quand tout va.

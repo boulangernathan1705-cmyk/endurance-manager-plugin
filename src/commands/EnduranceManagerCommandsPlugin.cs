@@ -226,9 +226,13 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 			});
 			Show("Pit.Tyre." + text3 + ".Name", () => CompoundName(row));
 			Show("Pit.Tyre." + text3 + ".Badge", () => Badge(CompoundName(row)));
+			Show("Pit.Tyre." + text3 + ".Used", () => UsedTyre(row));
+			Show("Pit.Tyre." + text3 + ".Percent", () => Memo("p" + row, () => PitCommands.UsedPercent(Service.State.Menu, row)));
 		}
 		Show("Pit.Tyres.Name", () => CompoundName("TIRES:"));
 		Show("Pit.Tyres.Badge", () => Badge(CompoundName("TIRES:")));
+		Show("Pit.Tyres.Used", () => PitCommands.Wheels.All(w => UsedTyre(w + " TIRE:") == 1) ? 1 : 0);
+		Show("Pit.Tyres.Percent", () => Memo("pTIRES", () => PitCommands.UsedPercent(Service.State.Menu, PitCommands.Wheels.Select(w => w + " TIRE:").ToArray())));
 		Show("Pit.VE.Step", delegate
 		{
 			double num = Number("VIRTUAL ENERGY:");
@@ -665,9 +669,10 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 		return double.IsNaN(d) || double.IsInfinity(d) ? (double?)null : d;
 	}
 
-	internal string ExportStreamDeckProfile()
+	// One of the profiles carried (15 keys or XL) written in Documents, and the commands of its keys ticked. Opened: Stream
+	// Deck asks to import it, always as one more profile; DeckInstall.cs replaces the installed one instead.
+	internal string ExportStreamDeckProfile(string profileName = "Endurance Manager Racing.streamDeckProfile", bool open = true, string folder = null)
 	{
-		const string profileName = "Endurance Manager Racing.streamDeckProfile";
 		Assembly assembly = typeof(EnduranceManagerCommandsPlugin).Assembly;
 		using (Stream stream = assembly.GetManifestResourceStream("fonctions-du-profil.txt"))
 		{
@@ -689,7 +694,7 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 				}
 			}
 		}
-		string text = Documents;
+		string text = folder ?? Documents;
 		Directory.CreateDirectory(text);
 		string text2 = Path.Combine(text, profileName);
 		using (Stream stream2 = assembly.GetManifestResourceStream(profileName))
@@ -707,7 +712,10 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 			}
 			File.WriteAllBytes(text2, carried);
 		}
-		Process.Start(text2);
+		if (open)
+		{
+			Process.Start(text2);
+		}
 		return text2;
 	}
 
@@ -768,6 +776,19 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 			return -1.0;
 		}
 		return result;
+	}
+
+	// 1 when the menu puts a used tyre on this wheel, 0 otherwise, -1 without the menu.
+	private int UsedTyre(string row)
+	{
+		return Memo("u" + row, () =>
+		{
+			PitMenu menu = Service.State.Menu;
+			if (menu == null || !menu.Rows.Any((JObject r) => (string?)r["name"] == row)) return -1;
+			JObject line = menu.Find(row);
+			JArray choices = (JArray)line["settings"];
+			return choices.Count > 0 && PitCommands.IsUsedTyre(choices[(int)line["currentSetting"]]) ? 1 : 0;
+		});
 	}
 
 	private int CompoundRaw(string row)

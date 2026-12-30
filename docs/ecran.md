@@ -67,6 +67,9 @@ Lecture immédiate à la navigation, une seule requête locale en vol, précharg
 
 ## Refonte de simplicité 0.4.0 (29/11/2026)
 
+> Depuis le 30/12/2026, l'Accueil n'existe plus : le plugin s'ouvre sur Mes affichages, avec « À faire » en haut (`todoBox()`).
+> Commandes est une seule page (`commandsPage()`), une ligne par sous-page.
+
 - Navigation principale réduite à cinq destinations : Accueil, Affichages, Commandes, Mon équipe, Paramètres. Les anciennes pages, identifiants et liens restent accessibles comme sous-pages. Pas de changement des actions serveur, moteurs de commandes, télémétrie ou formats site.
 - Accueil : état du cockpit, lancement/fermeture des fenêtres natives, état du jeu et du compte, suivi de configuration uniquement s'il reste des étapes. Ne pas prétendre que Dash Studio est piloté par le gestionnaire natif.
 - Affichages : liste des affectations existantes ; ajout depuis les outils disponibles ; détails ouverts sur demande, moniteurs et outils annexes repliés. QR tablette, catalogue et secours restent dans la rubrique Affichages. Les fenêtres USB dédiées et anciens dashs restent gérés dans SimHub.
@@ -115,3 +118,4 @@ Maintenance : préparation/retrait interdits en piste ; nettoyage attend le reto
 
 ### 04/12/2026 — redémarrage 0.4.8
 La fermeture de fenêtre peut laisser SimHub dans la zone de notification. L'assistant PowerShell identifie le PID et son heure de création et confirme qu'il détient le handle du processus avant toute demande de fermeture WPF. Signal d'autorisation unique par tentative, arrêt normal attendu 30 s, arrêt forcé ciblé si nécessaire, sortie vérifiée avant relance. En cas d'assistant absent/bloqué, ne pas fermer SimHub ; le journal est créé côté plugin avant son lancement. Aucun changement de préférence de minimisation, aucune API SimHub non vérifiée. Le test Windows lance le vrai script avec un processus de test, pas SimHub. Essai réel requis avec l'option de réduction activée/désactivée ; la transition 0.4.7 vers 0.4.8 utilise encore l'ancien assistant.
+- 30/12/2026 : Mon équipe (`teamPage`) et Paramètres (`settingsPage`) en lignes, voir `decisions.md` ; `/etat?team=1` ajoute `driving` (coéquipiers en piste).

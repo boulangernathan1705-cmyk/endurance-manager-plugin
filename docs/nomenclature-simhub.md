@@ -1247,6 +1247,8 @@ Les propriétés enregistrées directement dans Plugin.Init utilisent le même d
 | Ecrans | Diagnostic.EcransActifsTexte |
 | StreamDeck.PitRequestState | Commandes.StreamDeck.Stands.DemandeEtatBrut |
 | StreamDeck.PitScoringRaw | Commandes.StreamDeck.Stands.EtatScoringBrut |
+| StreamDeck.PitKeyState | Commandes.StreamDeck.Stands.ToucheEtatBrut |
+| StreamDeck.PitKeyTime | Commandes.StreamDeck.Stands.ToucheTempsTexte |
 | StreamDeck.WiperState | Commandes.StreamDeck.EssuieGlaces.NiveauBrut |
 | StreamDeck.RegenLevelText | Commandes.StreamDeck.Hybride.RechargeTexte |
 | StreamDeck.RegenLevel | Commandes.StreamDeck.Hybride.RechargeNiveau |

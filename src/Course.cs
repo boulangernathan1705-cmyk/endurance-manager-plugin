@@ -124,6 +124,8 @@ namespace EnduranceManager.SimHub
         // Weather.* (forecast nodes of the session, the current one, time until each) and Session.* (its settings).
         public Dictionary<string, object> Weather = new Dictionary<string, object>(), Session = new Dictionary<string, object>();
         public bool InPits, InGarage;
+        // The energy (the fuel without virtual energy) does not hold one more lap after this one (DeckStop.cs).
+        public bool MustComeIn;
         public double? LastStop;
         public string MenuFuel, MenuVe, MenuRepair, MenuBrakes, MenuDriver, MenuWing, MenuGrille, MenuAll;
         public string[] MenuTyre = new string[4], MenuPressure = new string[4];
@@ -722,6 +724,7 @@ namespace EnduranceManager.SimHub
 #if EM_DEV
             if (left == 0) { view.FuelNeeded = view.FuelToRefill = view.FuelToRefillSafe = 0; if (CarCapabilities.Classify(s)==CarCapabilities.Family.Hypercar || CarCapabilities.Classify(s)==CarCapabilities.Family.Gt3 || veMean>0) view.VeNeeded=view.VeToRefill=view.VeToRefillSafe=0; }
 #endif
+            view.MustComeIn = DeckStop.MustComeIn(view.VeLapsLeft ?? view.FuelLapsLeft, fraction, left);
             var stop = session?.Stops?.LastOrDefault();
             view.LastStop = stop != null ? R(stop.Stationary, 1) : null;
 

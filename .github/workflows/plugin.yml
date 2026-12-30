@@ -169,14 +169,16 @@ jobs:
           $engineBytes.Dispose()
           if ($plugin.GetManifestResourceNames() | Where-Object { $_ -like 'migration/*' }) { throw 'Ressource de compatibilité indésirable' }
           foreach ($name in 'EnduranceManager.Commands.Migration.Migrator','EnduranceManager.Commands.Migration.IdentityState','EnduranceManager.Commands.LegacyNames') { if ($engine.GetType($name, $false)) { throw 'Type de compatibilité indésirable' } }
-          $profile = $engine.GetManifestResourceStream('Endurance Manager Racing.streamDeckProfile')
-          if ($null -eq $profile) { throw 'Profil Racing absent de la DLL du plugin.' }
-          try {
-            $actual = (Get-FileHash -InputStream $profile -Algorithm SHA256).Hash
-            $expected = (Get-FileHash -LiteralPath 'streamdeck/Endurance Manager Racing.streamDeckProfile' -Algorithm SHA256).Hash
-            if ($actual -ne $expected) { throw 'Le profil Racing embarqué diffère du profil Stream Deck du dépôt.' }
-          } finally {
-            $profile.Dispose()
+          foreach ($file in 'Endurance Manager Racing.streamDeckProfile', 'Endurance Manager Racing XL.streamDeckProfile') {
+            $profile = $engine.GetManifestResourceStream($file)
+            if ($null -eq $profile) { throw "$file absent de la DLL du plugin." }
+            try {
+              $actual = (Get-FileHash -InputStream $profile -Algorithm SHA256).Hash
+              $expected = (Get-FileHash -LiteralPath "streamdeck/$file" -Algorithm SHA256).Hash
+              if ($actual -ne $expected) { throw "$file embarqué diffère du profil Stream Deck du dépôt." }
+            } finally {
+              $profile.Dispose()
+            }
           }
 
       - name: Vérifier l'API SimHub utilisée
@@ -532,75 +534,78 @@ jobs:
       - name: Générer le profil et son aperçu
         run: python streamdeck/build.py
       - name: Identité du profil généré
-        run: python tools/identite/verifier.py --archive "streamdeck/Endurance Manager Racing.streamDeckProfile"
+        run: python tools/identite/verifier.py --archive "streamdeck/Endurance Manager Racing.streamDeckProfile" --archive "streamdeck/Endurance Manager Racing XL.streamDeckProfile"
       - name: Vérifier les dix valeurs électroniques
         run: |
           python - <<'PY'
           import base64, json, zipfile
           from pathlib import Path
           expected = set()  # réglages en roulant aux molettes du volant, plus sur le Stream Deck (27/12/2026)
-          with zipfile.ZipFile('streamdeck/Endurance Manager Racing.streamDeckProfile') as z:
-              assert z.testzip() is None
-              root_path, = (name for name in z.namelist()
-                            if name.startswith('Profiles/') and name.count('/') == 2 and name.endswith('/manifest.json'))
-              root = json.loads(z.read(root_path))
-              assert root['Version'] == '3.0', root['Version']
-              for page_id in [root['Pages']['Current'], root['Pages']['Default'], *root['Pages']['Pages']]:
-                  assert str(Path(root_path).parent / 'Profiles' / page_id.upper() / 'manifest.json') in z.namelist(), page_id
-              values = set()
-              pit_key_checked = False
-              regen_key_checked = False
-              wiper_key_checked = False
-              for name in z.namelist():
-                  if not name.endswith('manifest.json'):
-                      continue
-                  manifest = json.loads(z.read(name))
-                  for controller in manifest.get('Controllers', []):
-                      for action in (controller.get('Actions') or {}).values():
-                          states = action.get('Settings', {}).get('StreamDeckButtonSetting', {}).get('States', [])
-                          if action.get('Name') == 'demande-stand':
-                              assert len(states) == 3
-                              assert all(not s.get('RichLabel') for s in states)
-                              assert states[0]['OnPress']['ControlMapperRoleName'] == "EM - Voiture - Demande d'arrêt"
-                              for s, label in zip(states, ['INDISPONIBLE', 'DEMANDÉ', 'APPUI = DEMANDER']):
-                                  svg = base64.b64decode(s['ButtonRenderer']['IconStyle']['Image']).decode()
-                                  assert '>' + label + '</text>' in svg
-                              assert states[1]['IsEnabledExpression']['Expression'] == '[EnduranceManagerPlugin.StreamDeck.PitRequestState] = 1'
-                              assert states[2]['IsEnabledExpression']['Expression'] == '[EnduranceManagerPlugin.StreamDeck.PitRequestState] = 0'
-                              pit_key_checked = True
-                          if action.get('Name') == 'wipers':
-                              assert len(states) == 5
-                              assert states[0]['OnPress']['ControlMapperRoleName'] == 'EM - Voiture - Essuie-glace'
-                              assert all(not s.get('RichLabel') for s in states)
-                              for s, label in zip(states, ['—', 'AUTO', 'OFF', 'LENT', 'RAPIDE']):
-                                  svg = base64.b64decode(s['ButtonRenderer']['IconStyle']['Image']).decode()
-                                  assert '>' + label + '</text>' in svg
-                              for s, code in zip(states[1:], [1, 0, 2, 3]):
-                                  assert s['IsEnabledExpression']['Expression'] == f'[EnduranceManagerPlugin.StreamDeck.WiperState] = {code}'
-                              wiper_key_checked = True
-                          if action.get('Name', '').startswith('recharge'):
-                              assert states[0]['RichLabel'][0]['Formula']['Expression'] == "isnull([EnduranceManagerPlugin.StreamDeck.RegenLevelText], '—')"
-                              regen_key_checked = True
-                          for state in states:
-                              for label in state.get('RichLabel', []):
-                                  expr = label.get('Formula', {}).get('Expression', '')
-                                  prefix = '[EnduranceManagerPlugin.Voiture.Reglages.'
-                                  if expr.startswith(prefix):
-                                      values.add(expr[len(prefix):-1])
-                                  elif expr.startswith('isnull(' + prefix):
-                                      values.add(expr.split(prefix, 1)[1].split(']', 1)[0])
-                          for state in action.get('States', []):
-                              if state.get('Image'):
-                                  assert str(Path(name).parent / state['Image']) in z.namelist()
-              assert values == expected, (values, expected)
-              assert pit_key_checked and wiper_key_checked and not regen_key_checked
+          for file in ('Endurance Manager Racing.streamDeckProfile', 'Endurance Manager Racing XL.streamDeckProfile'):
+              with zipfile.ZipFile(f'streamdeck/{file}') as z:
+                  assert z.testzip() is None
+                  root_path, = (name for name in z.namelist()
+                                if name.startswith('Profiles/') and name.count('/') == 2 and name.endswith('/manifest.json'))
+                  root = json.loads(z.read(root_path))
+                  assert root['Version'] == '3.0', root['Version']
+                  for page_id in [root['Pages']['Current'], root['Pages']['Default'], *root['Pages']['Pages']]:
+                      assert str(Path(root_path).parent / 'Profiles' / page_id.upper() / 'manifest.json') in z.namelist(), page_id
+                  values = set()
+                  pit_key_checked = False
+                  regen_key_checked = False
+                  wiper_key_checked = False
+                  for name in z.namelist():
+                      if not name.endswith('manifest.json'):
+                          continue
+                      manifest = json.loads(z.read(name))
+                      for controller in manifest.get('Controllers', []):
+                          for action in (controller.get('Actions') or {}).values():
+                              states = action.get('Settings', {}).get('StreamDeckButtonSetting', {}).get('States', [])
+                              if action.get('Name') == 'demande-stand':
+                                  assert len(states) == 5
+                                  assert states[0]['RichLabel'][0]['Formula']['Expression'] == "isnull([EnduranceManagerPlugin.StreamDeck.PitKeyTime], '—')"
+                                  assert states[0]['OnPress']['ControlMapperRoleName'] == "EM - Voiture - Demande d'arrêt"
+                                  for s, label in zip(states, ['PIT', 'DEMANDÉ', 'PIT', "À L'ARRÊT", 'RENTRE CE TOUR']):
+                                      svg = base64.b64decode(s['ButtonRenderer']['IconStyle']['Image']).decode()
+                                      assert '>' + label + '</text>' in svg
+                                  for s, code in zip(states[1:], [1, 0, 2, 3]):
+                                      assert s['IsEnabledExpression']['Expression'] == f'[EnduranceManagerPlugin.StreamDeck.PitKeyState] = {code}'
+                                  pit_key_checked = True
+                              if action.get('Name') == 'wipers':
+                                  assert len(states) == 5
+                                  assert states[0]['OnPress']['ControlMapperRoleName'] == 'EM - Voiture - Essuie-glace'
+                                  assert all(not s.get('RichLabel') for s in states)
+                                  for s, label in zip(states, ['—', 'AUTO', 'OFF', 'LENT', 'RAPIDE']):
+                                      svg = base64.b64decode(s['ButtonRenderer']['IconStyle']['Image']).decode()
+                                      assert '>' + label + '</text>' in svg
+                                  for s, code in zip(states[1:], [1, 0, 2, 3]):
+                                      assert s['IsEnabledExpression']['Expression'] == f'[EnduranceManagerPlugin.StreamDeck.WiperState] = {code}'
+                                  wiper_key_checked = True
+                              if action.get('Name', '').startswith('recharge'):
+                                  assert states[0]['RichLabel'][0]['Formula']['Expression'] == "isnull([EnduranceManagerPlugin.StreamDeck.RegenLevelText], '—')"
+                                  regen_key_checked = True
+                              for state in states:
+                                  for label in state.get('RichLabel', []):
+                                      expr = label.get('Formula', {}).get('Expression', '')
+                                      prefix = '[EnduranceManagerPlugin.Voiture.Reglages.'
+                                      if expr.startswith(prefix):
+                                          values.add(expr[len(prefix):-1])
+                                      elif expr.startswith('isnull(' + prefix):
+                                          values.add(expr.split(prefix, 1)[1].split(']', 1)[0])
+                              for state in action.get('States', []):
+                                  if state.get('Image'):
+                                      assert str(Path(name).parent / state['Image']) in z.namelist()
+                  assert values == expected, (values, expected)
+                  assert pit_key_checked and wiper_key_checked and not regen_key_checked
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: streamdeck-profile-${{ github.sha }}
           path: |
             streamdeck/Endurance Manager Racing.streamDeckProfile
+            streamdeck/Endurance Manager Racing XL.streamDeckProfile
             streamdeck/apercu.png
+            streamdeck/apercu-xl.png
       - name: Ranger le profil généré sur la branche
         id: profil
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
@@ -609,7 +614,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add 'streamdeck/Endurance Manager Racing.streamDeckProfile' streamdeck/apercu.png
+          git add 'streamdeck/Endurance Manager Racing.streamDeckProfile' 'streamdeck/Endurance Manager Racing XL.streamDeckProfile' streamdeck/apercu.png streamdeck/apercu-xl.png
           git diff --cached --quiet && exit 0
           git commit -m 'Régénérer le profil Stream Deck [skip ci]'
           git push origin "HEAD:refs/heads/$HEAD_REF"

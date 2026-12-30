@@ -11,12 +11,6 @@ public static class PitCommands
 {
 	public static readonly string[] Wheels = new string[4] { "FL", "FR", "RL", "RR" };
 
-	private static readonly string[] NoChangeLabels = new string[14]
-	{
-		"NO CHANGE", "DO NOT CHANGE", "NONE", "NO", "OFF", "DON'T REPAIR", "DO NOT REPAIR", "NO REPAIRS", "NE PAS CHANGER", "AUCUN",
-		"AUCUNE", "AUCUN CHANGEMENT", "NON", "NE PAS RÉPARER"
-	};
-
 	public static IList<PitCommand> Create()
 	{
 		List<PitCommand> list = new List<PitCommand>();
@@ -127,14 +121,14 @@ public static class PitCommands
 			string row3 = text3 + " TIRE:";
 			list.Add(new PitCommand("Tyres." + text3 + ".Cycle", delegate(PitMenu m)
 			{
-				CycleTyre(m, row3);
+				CycleRow(m, row3);
 			}));
 		}
 		list.Add(new PitCommand("Tyres.All.Cycle", delegate(PitMenu m)
 		{
-			string text8 = (m.Rows.Any((JObject r) => (string?)r["name"] == "TIRES:") ? "TIRES:" : "FL TIRE:");
-			CycleTyre(m, text8);
-			SyncWheels(m, text8);
+			// The line for the four wheels; the front left leads when LMU offers used tyres only wheel by wheel.
+			bool all = m.Rows.Any((JObject r) => (string?)r["name"] == "TIRES:") && (HasUsed(m, "TIRES:") || !HasUsed(m, "FL TIRE:"));
+			CycleAll(m, all ? "TIRES:" : "FL TIRE:");
 		}));
 		string[] array2 = new string[4] { "Soft", "Medium", "Hard", "Wet" };
 		foreach (string text4 in array2)
@@ -242,7 +236,7 @@ public static class PitCommands
 			CycleRow(m, "R WING:");
 		}));
 		// Stream Deck « Énergie » page (Nathan, 26/12/2026): one key per level, as LMU's menu gives it (the level to reach).
-		foreach (int level in new int[3] { 25, 75, 100 })
+		foreach (int level in new int[4] { 25, 50, 75, 100 })
 		{
 			int target = level;
 			list.Add(new PitCommand("Refuel.Set" + target, delegate(PitMenu m)
@@ -436,19 +430,67 @@ public static class PitCommands
 		menu.Set(name, list[(num + 1) % list.Count]);
 	}
 
-	private static void CycleTyre(PitMenu menu, string name)
+	// A tyre already run, as LMU's menu says it (« isUsed »).
+	public static bool IsUsedTyre(JToken choice) => choice is JObject && choice["isUsed"]?.Type == JTokenType.Boolean && (bool)choice["isUsed"];
+
+	// « 99 % » of the used tyres the menu puts on these wheels, the lowest one, from LMU's own text (« Usé Medium  99% »).
+	// « USÉ » when LMU gives no figure, nothing when a wheel gets no used tyre (Nathan, 29/12/2026).
+	public static string UsedPercent(PitMenu menu, params string[] rows)
 	{
-		JObject jObject = menu.Find(name);
-		JArray choices = (JArray)jObject["settings"];
-		List<int> list = (from i in Enumerable.Range(0, choices.Count)
-			where PitMenu.IsAvailableChoice(choices[i]) && (NoChangeLabels.Contains(PitMenu.Text(choices[i]).Trim().ToUpperInvariant()) || (choices[i] is JObject && choices[i]["isUsed"] != null && choices[i]["isUsed"].Type == JTokenType.Boolean && !(bool)choices[i]["isUsed"]))
-			select i).ToList();
-		if (list.Count < 2)
+		int? lowest = null;
+		foreach (string row in rows)
 		{
-			throw new InvalidOperationException("Aucune autre gomme proposée : " + name);
+			if (menu == null || !menu.Rows.Any(r => (string?)r["name"] == row)) return "";
+			JObject line = menu.Find(row);
+			JArray choices = (JArray)line["settings"];
+			int current = (int)line["currentSetting"];
+			if (current < 0 || current >= choices.Count || !IsUsedTyre(choices[current])) return "";
+			Match figure = Regex.Match((string?)choices[current]["text"] ?? "", @"(\d{1,3})(?:[.,]\d+)?\s*%");
+			if (!figure.Success) continue;
+			int percent = int.Parse(figure.Groups[1].Value, CultureInfo.InvariantCulture);
+			if (lowest == null || percent < lowest) lowest = percent;
 		}
-		int num = list.IndexOf((int)jObject["currentSetting"]);
-		menu.Set(name, list[(num + 1) % list.Count]);
+		return lowest == null ? "USÉ" : lowest + " %";
+	}
+
+	private static bool HasUsed(PitMenu menu, string name) => ((JArray)menu.Find(name)["settings"]).Any(c => IsUsedTyre(c) && PitMenu.IsAvailableChoice(c));
+
+	// « 4 pneus »: the next choice the four wheels can all take, new and used tyres in LMU's order, like the black box
+	// (Nathan, 27/12/2026). A choice one wheel does not have is passed over.
+	private static void CycleAll(PitMenu menu, string master)
+	{
+		JObject row = menu.Find(master);
+		JArray choices = (JArray)row["settings"];
+		int current = (int)row["currentSetting"];
+		for (int step = 1; step < choices.Count; step++)
+		{
+			int next = (current + step) % choices.Count;
+			if (!PitMenu.IsAvailableChoice(choices[next])) continue;
+			int[] wheels = Wheels.Select(w => SameTyre(choices, next, (JArray)menu.Find(w + " TIRE:")["settings"])).ToArray();
+			if (wheels.Any(i => i < 0)) continue;
+			menu.Set(master, next);
+			for (int w = 0; w < Wheels.Length; w++) menu.Set(Wheels[w] + " TIRE:", wheels[w]);
+			// Led by the front left: the line for the four wheels follows when it has this choice.
+			if (master != "TIRES:" && menu.Rows.FirstOrDefault(r => (string)r["name"] == "TIRES:") is JObject four)
+			{
+				int same = SameTyre(choices, next, (JArray)four["settings"]);
+				if (same >= 0) menu.Set("TIRES:", same);
+			}
+			return;
+		}
+		throw new InvalidOperationException("Aucune autre gomme proposée pour les 4 roues.");
+	}
+
+	// The same choice on another line, -1 when it has none. A tyre is matched by compound, new or used, and rank: a used
+	// tyre's text can differ from one wheel to the next (wear).
+	private static int SameTyre(JArray from, int index, JArray own)
+	{
+		bool Same(JToken choice) => PitMenu.IsAvailableChoice(choice) && (from[index] is JObject tyre && !string.IsNullOrWhiteSpace((string)tyre["type"])
+			? choice is JObject && (string)choice["type"] == (string)tyre["type"] && IsUsedTyre(choice) == IsUsedTyre(tyre)
+			: PitMenu.Text(choice) == PitMenu.Text(from[index]));
+		int rank = from.Take(index).Count(Same);
+		int[] matches = Enumerable.Range(0, own.Count).Where(i => Same(own[i])).ToArray();
+		return rank < matches.Length ? matches[rank] : -1;
 	}
 
 	private static void SelectNone(PitMenu menu, string name)

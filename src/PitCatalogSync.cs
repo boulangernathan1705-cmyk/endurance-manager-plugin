@@ -46,7 +46,44 @@ namespace EnduranceManager.SimHub
                 return new {status,revision=a?.manifest?.revision,count=PitCatalog.LayoutKeys().Length,complete=PitCatalog.Complete,pending=d!=null&&d.manifest.revision!=a?.manifest?.revision};
             }
         }
+        // The revision in use since this SimHub start, said to the site with the link check (LinkCheck.cs): the
+        // administrator's Collecte page counts the pilots who have each circuit.
+        public static long? ActiveRevision=>active?.manifest?.revision;
 #if EM_DEV
+        // Collecte (DEV): how many pilots' plugins use each revision, read from the production site at most every
+        // 5 minutes, in the background, while the page is open. Nothing without a production code.
+        static volatile object pilots;
+        static DateTime pilotsAt;
+        static int pilotsBusy;
+        internal static object Pilots(LinkCode link)
+        {
+            if(link==null)return null;
+            if(DateTime.UtcNow>=pilotsAt&&Interlocked.Exchange(ref pilotsBusy,1)==0)
+            {
+                pilotsAt=DateTime.UtcNow.AddMinutes(5);
+                ThreadPool.QueueUserWorkItem(_=>{try{pilots=ReadPilots(link)??pilots;}catch{}finally{pilotsBusy=0;}});
+            }
+            return pilots;
+        }
+        static object ReadPilots(LinkCode link)
+        {
+            using(var client=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false}){Timeout=TimeSpan.FromSeconds(8)})
+            using(var request=new HttpRequestMessage(HttpMethod.Get,link.Origin+"/api/combos/plugin/pit-catalogue/pilots"))
+            {
+                request.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",link.Token);
+                using(var response=client.SendAsync(request).GetAwaiter().GetResult())
+                {
+                    if(!response.IsSuccessStatusCode)return null;
+                    var body=response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+                    if(body.Length>MaxManifest)return null;
+                    var j=JObject.Parse(body);
+                    if(j["total"]?.Type!=JTokenType.Integer||!(j["revisions"] is JObject r))return null;
+                    var revisions=new System.Collections.Generic.Dictionary<string,int>();
+                    foreach(var p in r.Properties())if(long.TryParse(p.Name,out _)&&p.Value.Type==JTokenType.Integer)revisions[p.Name]=(int)p.Value;
+                    return new{total=(int)j["total"],revisions};
+                }
+            }
+        }
         internal static long Publish(LinkCode link, JObject geometry)
         {
             if(link==null||!LinkCode.TrustedOrigin(link.Origin))throw new InvalidOperationException("Relie le plugin à ton compte administrateur sur le site.");
