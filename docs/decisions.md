@@ -259,13 +259,23 @@ Choix de Nathan (page « Simplifier Commandes », D1 à D4 oui, D5 non) :
 - Stream Deck en trois étapes : exporter, accepter, essayer (fil Stream Deck).
 - Refusé : montrer la position du rotary à côté du bouton.
 
+## Mon équipe et Paramètres (30/12/2026)
+
+Choix de Nathan (page « Simplifier Mon équipe et Paramètres », D1 à D3 oui) :
+- **Mon équipe** : trois lignes (compte, Télémétrie Mémo, Partage en direct). « Coller mon code » n'est le gros bouton que
+  sans compte ; un envoi en attente se voit sur la ligne.
+- **Paramètres** : une page sans onglets. Diagnostic : « Tout va bien » ou le nom du problème. Outils et tests DEV en bas,
+  absents de l'édition publique ; plus d'interrupteur « Outils développeur ». Les anciennes adresses ouvrent leur ligne.
+- **Qui roule** (`TeamDriving.cs`) : lu seulement page ouverte, toutes les 30 s, par le relais du site (`/drivers`), sans
+  ouvrir le direct. Personne en piste, ou relais trop ancien : rien d'affiché.
+
 ## Plus d'Accueil (30/12/2026)
 
 Nathan : « ça fait doublon avec Mes affichages sinon on supprime l'accueil ». Choix du 30/12 : l'Accueil est supprimé.
 - Le plugin **s'ouvre sur Mes affichages** ; l'ancienne adresse `#home` y mène. Quatre entrées dans le menu.
 - En haut, un cadre **« À faire · N »** : mise à jour, profil Stream Deck à installer ou importer, étapes du guide tant
   qu'il n'est pas fini. Rien à faire : pas de cadre.
-- L'état du site est dans Mon équipe, celui de LMU dans Paramètres › Assistance (Diagnostic).
+- L'état du site est dans Mon équipe, celui de LMU dans Paramètres › Diagnostic.
 - « Tours par relais » remplace « Dashs & Overlays » partout, guide compris.
 
 ## Rangement de l'écran (27/12/2026)

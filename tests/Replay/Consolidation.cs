@@ -176,6 +176,24 @@ namespace EnduranceManager.SimHub.Replay
                 web.Add(status, HttpStatusCode.OK, "pas du json");
                 check.Verify(code);
                 Is(check.For(code).State == LinkCheck.Offline, "réponse illisible = pas confirmé");
+                // « Mon équipe »: who is driving (TeamDriving.cs). The pilot's key goes to the site only, the relay gets the pass.
+                var team = new TeamDriving(web, () => now);
+                string passUrl = code.Origin + "/api/combos/plugin/live/watch/pass", drivers = "https://relais-dev.endurance-manager.app/drivers?pass=abc.def";
+                web.Add(passUrl, HttpStatusCode.OK, "{\"url\":\"wss://relais-dev.endurance-manager.app/socket?pass=abc.def\"}");
+                web.Add(drivers, HttpStatusCode.OK, "{\"drivers\":[{\"name\":\"Leo\",\"track\":\"Spa\",\"car\":\"Ferrari 499P\"},{\"name\":5}]}");
+                web.Seen.Clear();
+                team.Read(code);
+                Is(web.Seen.Count == 2 && web.Seen[0].Auth == "Bearer " + code.Token && web.Seen[1].Url == drivers && web.Seen[1].Auth == null, "qui roule : clé au site seulement, laissez-passer au relais");
+                now = now.AddSeconds(30);
+                team.Read(code);
+                Is(web.Seen.Count == 3, "qui roule : laissez-passer gardé");
+                now = now.AddMinutes(5);
+                web.Add(passUrl, HttpStatusCode.OK, "{\"url\":\"wss://evil.example/socket?pass=abc.def\"}");
+                team.Read(code);
+                Is(!web.Seen.Any(r => r.Url.Contains("evil")), "qui roule : autre adresse jamais suivie");
+                web.Routes.Remove(passUrl); web.Routes.Remove(drivers);
+                Is(team.For(null) == null, "qui roule : rien sans code");
+                now = new DateTime(2026, 11, 28, 20, 0, 0);
                 // Tick: no new request before it is due (the screen's refreshes never cost a request).
                 int before = web.Seen.Count;
                 for (int i = 0; i < 50; i++) check.Tick(code);

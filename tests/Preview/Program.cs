@@ -125,7 +125,7 @@ namespace EnduranceManager.SimHub.Preview
                             screen &= response.IsSuccessStatusCode && catalog != null && catalog.Count == 3
                                 && new[] { "blackbox", "banner", "column" }.All(key => catalog.Any(row => (string)row["key"] == key))
                                 && html.Contains("Mes affichages") && html.Contains("Commandes volant & Black box")
-                                && html.Contains("Diagnostic et aide") && html.Contains("Connexion au site") && html.Contains("Dépannage et outils")
+                                && html.Contains("Signaler un problème") && html.Contains("Connexion au site") && html.Contains("Dépannage et outils")
                                 && html.Contains("Profil accepté dans Stream Deck") && state.Contains("\"verified\"");
                         }
                     }

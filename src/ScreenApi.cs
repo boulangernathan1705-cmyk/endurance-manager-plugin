@@ -138,6 +138,7 @@ namespace EnduranceManager.SimHub
 #endif
                 site = new { site.state, site.title, site.detail, linked = saved != null, verified = check.State == LinkCheck.Ok, status = plugin.TeamOn && code != null ? check.State : code == null ? "none" : "off", checkedAt = check.CheckedAt?.ToString("HH:mm"), origin = code?.Origin },
                 game = new { game.state, game.title, game.detail },
+                driving = query.Contains("team=1") ? teamDriving.For(plugin.Link) : null,
                 modules = new { relais = s.Overlays, profils = s.Profiles, bb = s.CommandsOn, mur = s.Wall, memo = s.Enabled, equipe = s.Share, dev = s.Report },
                 laps = s.StintLaps,
                 dashboards,
@@ -174,6 +175,8 @@ namespace EnduranceManager.SimHub
             Perf.End("8q · assemblage de la réponse (états des modules, mise à jour, mur)", perfAnswer);
             return answer;
         }
+
+        readonly TeamDriving teamDriving = new TeamDriving();
 
         // The track picked in the « Circuit » list to look at another combo of the car (null = the one in LMU).
         string viewTrack;

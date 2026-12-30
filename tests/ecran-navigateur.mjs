@@ -183,7 +183,7 @@ try {
   await page.goto(at('home')); await page.waitForSelector('#main .page');
   check(await page.locator('#updateOverlay [role="dialog"]').count()===0,'mise à jour : aucun dialogue en piste');
   current=state();
-  await page.goto(at('maj')); await page.waitForSelector('#main .page');
+  await page.goto(at('maj')); await page.click('[data-row-open="version"]');
   check(await page.locator('[data-channel]').count()===0 && await page.locator('[data-arm="rollback"]').count()===1,'mises à jour : aucun choix de canal, retour arrière conservé');
   // Commands: filters « À configurer » (TC+) and « Sans bouton associé » (TC+, ABS+).
   await page.goto(at('bb'));
@@ -268,7 +268,19 @@ try {
   check(await page.locator('[data-row="relais"].off [data-module="relais"]').count()===1&&await page.locator('[data-row="relais"] [data-row-open]').count()===0,'affichages : module coupé grisé, interrupteur sur sa ligne');
   current.modules.relais=true;
   await page.goto(at('maj'));await page.waitForSelector('#main .page');
-  check(await page.locator('[data-module]').count()===0&&await page.locator('.section-tabs [data-go="settings"]').count()===0,'paramètres : plus d’onglet Modules');
+  check(await page.locator('h1').textContent()==='Paramètres'&&await page.locator('.section-tabs').count()===0&&await page.locator('[data-module]').count()===1&&await page.locator('.display-editor').count()===0,'paramètres : une page sans onglets, lignes fermées');
+  for(const [old,row] of [['diagnostic','diag'],['support','diag'],['souci','report'],['dev','dev']]){await page.goto(at(old));await page.waitForSelector('.display-editor');
+    check(await page.locator('[data-row="'+row+'"] .display-editor').count()===1,'paramètres : ancienne adresse '+old+' sur sa ligne');}
+  // A problem names itself on the closed row; the rest is folded.
+  current.modules.mur=true;current.mur={...current.mur,running:false,status:'Port déjà pris'};
+  await page.goto(at('maj'));await page.waitForSelector('[data-row="diag"] .pill.warn');
+  check(/Mur des stands/.test(await page.textContent('[data-row="diag"]')),'diagnostic : le problème est nommé sans ouvrir');
+  await page.click('[data-row-open="diag"]');
+  check(/Port déjà pris/.test(await page.textContent('[data-row="diag"]'))&&await page.locator('[data-act="diagCopy"]').count()===1,'diagnostic : détail et copie dans la ligne');
+  current=state();current.update='9.9.9';current.game={state:'ok',title:'En piste',detail:''};
+  await page.goto(at('maj'));await page.waitForSelector('[data-row="version"] .display-editor');
+  check(await page.locator('[data-row="version"] [data-act="update"]').isDisabled(),'version : une mise à jour ouvre sa ligne, bouton bloqué en piste');
+  current=state();
   await page.goto(at('deck'));await page.waitForSelector('[data-bb="bbDeckUpdate"]');
   check(await page.locator('[data-row="deck"] .display-editor [data-module]').count()===0&&await page.locator('[data-row="deck"] h1').count()===0,'stream deck : sa ligne ouverte, sans interrupteur ni deuxième titre');
   // The installed profile is updated in place; only the deck this PC has is shown, the other on request.
@@ -318,8 +330,16 @@ try {
   check(await page.locator('[data-row="bb"] .pill.warn').textContent()==='Control Mapper à relier'&&await page.locator('.display-editor').count()===0,'commandes : un problème se voit sans rien ouvrir');
   current=state();
   await page.goto(at('team'));await page.waitForSelector('[data-module="equipe"]');
-  check(await page.locator('h1').textContent()==='Mon équipe'&&await page.locator('[data-site="/mur.html"]').count()===1,'mon équipe : partages et mur équipage au même endroit');
-  await page.goto(at('teamwall'));await page.waitForSelector('[data-module="equipe"]');
+  check(await page.locator('h1').textContent()==='Mon équipe'&&await page.locator('[data-row]').count()===3&&await page.locator('[data-driving]').count()===0&&queries.some(q=>q.includes('team=1')),'mon équipe : trois lignes, personne en piste');
+  current.site={...current.site,linked:true,state:'ok',title:'Connecté'};current.driving=[{name:'Leo <b>',track:'Spa',car:'Ferrari 499P'}];current.sync={...current.sync,waiting:2};
+  await page.goto(at('team'));await page.waitForSelector('[data-driving]');
+  check(await page.locator('[data-driving] [data-site="/mur.html"]').count()===1&&/Leo <b>/.test(await page.textContent('[data-driving]')),'mon équipe : le coéquipier en piste, vers le mur');
+  check(await page.locator('[data-act="paste"]').count()===0&&/2 en attente/.test(await page.textContent('[data-row="memo"]')),'mon équipe : relié, pas de gros bouton ; envoi en attente visible');
+  current.site={...current.site,linked:false,state:'idle',title:'Pas relié'};
+  await page.goto(at('team'));await page.waitForSelector('[data-row="account"] .btn.p[data-act="paste"]');
+  check(await page.locator('[data-driving]').count()===0,'mon équipe : sans compte, la ligne s’ouvre sur « Coller mon code »');
+  current=state();
+  await page.goto(at('teamwall'));await page.waitForSelector('[data-row="equipe"] [data-site="/mur.html"]');
   check(await page.locator('h1').textContent()==='Mon équipe','mur équipage : ancienne adresse vers Mon équipe');
   // Rotary: direct editing, explicit confirmation for individual capture, automatic multi-position capture.
   await page.goto(at('rotary'));await page.waitForSelector('[data-rot-add]');
@@ -446,7 +466,7 @@ try {
   // PUBLIC never offers development tools, even from Assistance.
   current=state({developerBuild:false,perf:null});
   await page.goto(at('diagnostic'));await page.waitForSelector('#main .page');
-  check(await page.locator('[data-go="benchmark"], [data-developer], [data-go="collecte"]').count()===0,'PUBLIC : aucun outil de développement');
+  check(await page.locator('[data-go="benchmark"], [data-row="tools"], [data-go="collecte"]').count()===0,'PUBLIC : aucun outil de développement');
   // DEV guided flow is available without the developer switch.
   current=state({developerBuild:true,perf:null,pitEnabled:true,pitTodo:1,pitProgress:{target:10,layouts:[{track:'Le Mans',length:13626,entries:3,exits:10,exitMeasured:true,rawEntries:3,rawExits:10}]},pitReferences:[]});
    await page.goto(at('collecte'));await page.waitForFunction(()=>document.querySelector('#main')?.textContent.includes('Mes circuits'));
@@ -507,12 +527,11 @@ try {
   for (const width of [1280, 860]) {
     await page.setViewportSize({ width, height: 820 });
     await page.goto(at('diagnostic'));
-    await page.waitForSelector('[data-developer]');
+    await page.waitForSelector('[data-row-open="tools"]');
     check(await page.locator('[data-perfopen]').count()===0,'assistance : benchmark masqué par défaut');
-    await page.click('[data-developer]');
+    await page.click('[data-row-open="tools"]');
     await page.waitForSelector('[data-perfopen]', {state:'attached'});
     check(await page.locator('#nav [data-go="collecte"]').count()===1,'DEV : onglet collecte restauré');
-    await page.locator('[data-diag-advanced] > summary').click();
     await page.locator('[data-perfopen] > summary').click();
     await page.waitForSelector('[data-perfsection="6. Stabilité"]', {state:'attached'});
     await page.evaluate(() => document.querySelectorAll('[data-perfopen] details').forEach(d => { d.open=true; }));
@@ -526,7 +545,7 @@ try {
   queries.length = 0;
   current={...current,perf:{...current.perf,seconds:current.perf.seconds+1}};
   await page.waitForTimeout(3500);
-  check(queries.some((q) => /[?&]p=diagnostic/.test(q) && /[?&]ui=r%3A\d/.test(q)), 'mesure allumée : page et temps de rendu envoyés avec /etat');
+  check(queries.some((q) => /[?&]p=maj/.test(q) && /[?&]ui=r%3A\d/.test(q)), 'mesure allumée : page et temps de rendu envoyés avec /etat');
   current = state({ perf: null });
   await page.goto(at('home'));
   await page.waitForSelector('#main .page');
@@ -545,11 +564,10 @@ try {
   // A stopped measure: export CSV / JSON, copy, reset after confirmation.
   current = state({ developerBuild:true, perf: Object.assign({}, state().perf, { on: false, stoppedAt: '2026-11-28 21:21:00' }) });
   await page.goto(at('diagnostic'));
-  await page.waitForSelector('[data-developer]');
+  await page.waitForSelector('[data-row-open="tools"]');
     check(await page.locator('[data-perfopen]').count()===0,'assistance : benchmark masqué par défaut');
-    await page.click('[data-developer]');
+    await page.click('[data-row-open="tools"]');
     await page.waitForSelector('[data-perfopen]', {state:'attached'});
-  await page.locator('[data-diag-advanced] > summary').click();
   await page.locator('[data-perfopen] > summary').click();
   await page.waitForSelector('[data-perfsection="6. Stabilité"]', {state:'attached'});
   actions.length = 0;
