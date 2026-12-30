@@ -28,18 +28,8 @@
     },
     {
       "type": "nouveau",
-      "text": "Un profil pour le Stream Deck XL (32 touches) : l'arrêt à gauche, la voiture à droite, sur une seule page.",
+      "text": "Un profil pour le Stream Deck XL (32 touches), tout sur une page. Sa touche Accueil ramène à ton propre menu Stream Deck.",
       "page": "deck"
-    },
-    {
-      "type": "mieux",
-      "text": "Édition DEV, Collecte redessinée : la prochaine étape en haut, chaque circuit sur Collecte, Contrôle, Envoi, Pilotes, et un chiffre sur l'onglet quand il y a quelque chose à faire.",
-      "page": "collecte"
-    },
-    {
-      "type": "corrige",
-      "text": "Édition DEV : le code de production collé depuis l'adresse d'une communauté est accepté ; sinon le plugin dit ce qui ne va pas. Un envoi part par 6 circuits au plus.",
-      "page": "collecte"
     },
     {
       "type": "mieux",
@@ -50,21 +40,6 @@
       "type": "mieux",
       "text": "« Overlay relais » s'appelle maintenant « Tours par relais ».",
       "page": "displays"
-    },
-    {
-      "type": "mieux",
-      "text": "Collecte : un tableau avec une coche par étape. Les circuits finis se replient, et « Ton mur » dit s'ils sont actifs ou au prochain démarrage.",
-      "page": "collecte"
-    },
-    {
-      "type": "nouveau",
-      "text": "Collecte : sous un circuit en cours, ce qui manque (entrées ou sorties) et comment le faire compter.",
-      "page": "collecte"
-    },
-    {
-      "type": "nouveau",
-      "text": "Collecte : la colonne Pilotes compte les pilotes qui ont reçu chaque circuit. Elle apparaît quand des plugins 0.5.5 l'ont dit au site.",
-      "page": "collecte"
     },
     {
       "type": "mieux",
@@ -85,11 +60,6 @@
       "type": "mieux",
       "text": "Mon équipe et Paramètres : une ligne par chose. Le diagnostic dit « Tout va bien » ou nomme ce qui ne va pas.",
       "page": "maj"
-    },
-    {
-      "type": "nouveau",
-      "text": "Mon équipe : tu vois qui de l'équipe roule en ce moment, avec le lien vers le mur équipage.",
-      "page": "team"
     }
   ]
 }
