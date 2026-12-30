@@ -288,6 +288,11 @@ try {
   await page.click('[data-deck-all]');await page.waitForSelector('[data-deck-size="32"] [data-bb="bbDeck"]');
   await page.click('[data-deck-size="32"] [data-bb="bbDeck"]');await page.waitForTimeout(300);
   check(actions.filter(a=>a.do==='bbDeck').at(-1)?.id==='32','stream deck : version 32 touches installable');
+  Object.assign(current.deck.sizes[1],{installed:true,present:true,menus:[{id:'AAA',name:'Bureau'},{id:'BBB',name:'Stream'}],menu:'AAA'});
+  await page.waitForSelector('[data-deck-menu="32"]');await page.selectOption('[data-deck-menu="32"]','BBB');
+  if (photos) await page.screenshot({ path: `${photos}/stream-deck-xl.png` });
+  await page.click('[data-deck-size="32"] [data-bb="bbDeckUpdate"]');await page.waitForTimeout(300);
+  check(actions.filter(a=>a.do==='bbDeckUpdate').at(-1)?.menu==='BBB','stream deck : la touche Accueil ouvre le profil choisi');
   await page.click('[data-cmdrow="deck"]');
   check(await page.locator('.display-editor').count()===0&&await page.locator('[data-row="deck"] .pill.warn').textContent()==='À installer','commandes : une ligne se referme, son état reste visible');
   // Profiles: one table, renamed and applied from it, the next stop's lines on demand.

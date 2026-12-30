@@ -286,7 +286,7 @@ namespace EnduranceManager.SimHub
 
         // ── What the page asks ──────────────────────────────────────────────────────────────────────────────────────
         // The answer { ok, message } as the rest of the screen.
-        public object Act(string what, string id, bool on)
+        public object Act(string what, string id, bool on, string menu = null)
         {
             if (P == null) return new { ok = false, message = engine.Status };
             Volatile.Write(ref lastRows, null);
@@ -310,7 +310,7 @@ namespace EnduranceManager.SimHub
                     var size = DeckSize.Find(id);
                     string file = null;
                     OnScreen(() => file = Text(Call(P, "ExportStreamDeckProfile", size.File, false, System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Endurance Manager"))));
-                    var updated = DeckInstall.Update(size, file, on);
+                    var updated = DeckInstall.Update(size, file, on, menu);
                     // In Documents only once it is on the Stream Deck: until then « Nouveau profil » must stay.
                     if (updated.Ok) OnScreen(() => Call(P, "ExportStreamDeckProfile", size.File, false, null));
                     return new { ok = updated.Ok, message = updated.Message };

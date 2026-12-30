@@ -479,7 +479,7 @@ namespace EnduranceManager.SimHub
                         }
                         // Stream Deck closes for a few seconds: not while driving.
                         if (what == "bbDeckUpdate" && plugin.GameState == "track") return new { ok = false, message = "Rentre au garage avant de mettre à jour le profil." };
-                        var acted = plugin.CommandsPage.Act(what, (string)a["id"], on);
+                        var acted = plugin.CommandsPage.Act(what, (string)a["id"], on, (string)a["menu"]);
                         // Read again once the file is written: the home page's « Nouveau profil » goes away with it.
                         if (what == "bbDeck" || what == "bbDeckUpdate") { deckFingerprint = null; deckNew = null; }
                         if (what == "bbDeckUpdate" && (bool?)JObject.FromObject(acted)["ok"] == true) { Mark("deck", true); Mark("deckImported", true); }

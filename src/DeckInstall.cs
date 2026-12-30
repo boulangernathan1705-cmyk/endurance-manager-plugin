@@ -24,12 +24,14 @@ namespace EnduranceManager.SimHub
     public sealed class DeckSize
     {
         public readonly string Key, Label, Name, File;
+        // It has the « Accueil » key, back to the pilot's own menu.
+        public readonly bool Home;
         readonly string[] models;
 
-        DeckSize(string key, string label, string name, string file, params string[] models) { Key = key; Label = label; Name = name; File = file; this.models = models; }
+        DeckSize(string key, string label, string name, string file, bool home, params string[] models) { Key = key; Label = label; Name = name; File = file; Home = home; this.models = models; }
 
-        public static readonly DeckSize Keys15 = new DeckSize("15", "15 touches", "Endurance Manager · Racing", "Endurance Manager Racing.streamDeckProfile", "20GAA", "20GBA", "20GBL");
-        public static readonly DeckSize Keys32 = new DeckSize("32", "Stream Deck XL, 32 touches", "Endurance Manager · Racing XL", "Endurance Manager Racing XL.streamDeckProfile", "20GAT");
+        public static readonly DeckSize Keys15 = new DeckSize("15", "15 touches", "Endurance Manager · Racing", "Endurance Manager Racing.streamDeckProfile", false, "20GAA", "20GBA", "20GBL");
+        public static readonly DeckSize Keys32 = new DeckSize("32", "Stream Deck XL, 32 touches", "Endurance Manager · Racing XL", "Endurance Manager Racing XL.streamDeckProfile", true, "20GAT");
         public static readonly DeckSize[] All = { Keys15, Keys32 };
 
         public static DeckSize Find(string key) => All.FirstOrDefault(s => s.Key == key) ?? Keys15;
@@ -56,6 +58,10 @@ namespace EnduranceManager.SimHub
         public static string BackupRoot => Path.Combine(DeckCheck.Documents, "Endurance Manager", "Sauvegardes Stream Deck");
 
         public sealed class Installed { public string Folder, Name, Model, Device; public DateTime Used; }
+
+        // Our « Accueil » key: Stream Deck's own « Switch Profile », to the pilot's menu.
+        const string SwitchProfile = "com.elgato.streamdeck.profile.rotate";
+        static string Id(Installed profile) => Path.GetFileNameWithoutExtension(profile.Folder).ToUpperInvariant();
 
         static int busy;
 
@@ -86,6 +92,31 @@ namespace EnduranceManager.SimHub
             return ours.Where(p => p.Device == ours[0].Device).ToList();
         }
 
+        // The pilot's own profiles on this deck, where « Accueil » may lead: the one last used first.
+        static List<Installed> Menus(DeckSize size, List<Installed> profiles, Installed ours) =>
+            profiles.Where(p => size.Fits(p.Model) && !size.Named(p.Name) && (ours == null || p.Device == ours.Device)).OrderByDescending(p => p.Used).ToList();
+
+        // Where the « Accueil » key of an installed profile leads now, null without such a key or before any choice.
+        static string Menu(Installed profile)
+        {
+            try
+            {
+                foreach (var page in Directory.GetDirectories(Path.Combine(profile.Folder, "Profiles")))
+                {
+                    string manifest = Path.Combine(page, "manifest.json");
+                    if (!File.Exists(manifest)) continue;
+                    string text = File.ReadAllText(manifest);
+                    if (!text.Contains(SwitchProfile)) continue;
+                    foreach (var key in Switches(JObject.Parse(text)))
+                        if ((string)key["Settings"]?["ProfileUUID"] is string id && id != "") return id.ToUpperInvariant();
+                }
+            }
+            catch { /* unreadable: nothing chosen */ }
+            return null;
+        }
+        static IEnumerable<JObject> Switches(JObject page) => (page["Controllers"] as JArray ?? new JArray()).Select(c => c["Actions"] as JObject).Where(a => a != null)
+            .SelectMany(a => a.Properties()).Select(p => p.Value as JObject).Where(a => a != null && (string)a["UUID"] == SwitchProfile);
+
         // For the Stream Deck page: each size, whether this PC has such a deck, our profile on it and its leftover copies.
         public static object State()
         {
@@ -93,6 +124,8 @@ namespace EnduranceManager.SimHub
             return DeckSize.All.Select(size =>
             {
                 var ours = Ours(size, profiles);
+                var menus = size.Home && ours.Count > 0 ? Menus(size, profiles, ours[0]) : new List<Installed>();
+                string menu = menus.Count == 0 ? null : Menu(ours[0]);
                 return new
                 {
                     key = size.Key,
@@ -100,6 +133,8 @@ namespace EnduranceManager.SimHub
                     present = profiles.Any(p => size.Fits(p.Model)),
                     installed = ours.Count > 0,
                     copies = Math.Max(0, ours.Count - 1),
+                    menus = menus.Select(p => new { id = Id(p), name = p.Name }).ToArray(),
+                    menu = menus.Any(p => Id(p) == menu) ? menu : menus.Select(Id).FirstOrDefault(),
                     outdated = DeckCheck.NewProfile(DeckCheck.Fingerprint(size), DeckCheck.Carried(size)),
                     exported = DeckCheck.Exported(size),
                 };
@@ -108,7 +143,7 @@ namespace EnduranceManager.SimHub
 
         // Replaces the keys of the installed profile with those of this file. Says what happened, never throws half-way:
         // the old profile is put back.
-        public static (bool Ok, string Message) Update(DeckSize size, string file, bool removeCopies)
+        public static (bool Ok, string Message) Update(DeckSize size, string file, bool removeCopies, string menu = null)
         {
             if (Interlocked.Exchange(ref busy, 1) == 1) return (false, "Mise à jour déjà en cours.");
             try
@@ -120,7 +155,7 @@ namespace EnduranceManager.SimHub
                 if (wasRunning && !Close()) return (false, "Stream Deck ne s’est pas fermé. Ferme-le (icône près de l’heure, clic droit, Quitter), puis réessaie. Rien n’a changé.");
                 bool ok = false;
                 string message;
-                try { message = Replace(size, ours, file, removeCopies); ok = true; }
+                try { message = Replace(size, ours, file, removeCopies, menu); ok = true; }
                 catch (Exception e) { Report.Error("Stream Deck", e); message = "Mise à jour impossible : " + e.Message + " Ton ancien profil est remis."; }
                 // Whatever happened, Stream Deck comes back.
                 bool back = false;
@@ -147,7 +182,7 @@ namespace EnduranceManager.SimHub
             return false;
         }
 
-        static string Replace(DeckSize size, List<Installed> ours, string file, bool removeCopies)
+        static string Replace(DeckSize size, List<Installed> ours, string file, bool removeCopies, string menu)
         {
             var target = ours[0];
             // Read again: Stream Deck has just written its profiles.
@@ -168,6 +203,19 @@ namespace EnduranceManager.SimHub
                     }
                 }
             if (carried?["Pages"] == null || pages.Count == 0) throw new InvalidDataException("profil du plugin illisible.");
+
+            // « Accueil »: the profile asked for, or the one it led to, or the pilot's last used one.
+            var menus = Menus(size, Profiles(), target).Select(Id).ToList();
+            string home = new[] { menu?.ToUpperInvariant(), Menu(target) }.FirstOrDefault(id => id != null && menus.Contains(id)) ?? menus.FirstOrDefault();
+            if (home != null)
+                foreach (string name in pages.Keys.Where(n => n.EndsWith("manifest.json")).ToList())
+                {
+                    string text = Encoding.UTF8.GetString(pages[name]);
+                    if (!text.Contains(SwitchProfile)) continue;
+                    var page = JObject.Parse(text);
+                    foreach (var key in Switches(page)) key["Settings"]["ProfileUUID"] = home;
+                    pages[name] = new UTF8Encoding(false).GetBytes(page.ToString(Formatting.None));
+                }
 
             string backup = Path.Combine(BackupRoot, DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss"));
             for (int n = 2; Directory.Exists(backup); n++) backup = Path.Combine(BackupRoot, DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss") + " " + n);

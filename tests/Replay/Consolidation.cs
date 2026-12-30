@@ -546,6 +546,15 @@ namespace EnduranceManager.SimHub.Replay
 
                 Is(DeckInstall.Update(size, file, true).Ok && !Directory.Exists(first) && !Directory.Exists(copy) && Name(current) == "Endurance Manager · Racing", "copies retirées, le profil reprend son nom");
                 Is(Directory.Exists(mine) && Directory.Exists(other) && Directory.Exists(xl) && Directory.GetFiles(DeckInstall.BackupRoot, "a.png", SearchOption.AllDirectories).Select(File.ReadAllText).Intersect(new[] { "AAA", "BBB" }).Count() == 2, "les autres profils restent, les copies retirées sont gardées");
+                // « Accueil » (XL): the pilot's own profile, the last used one, then the one chosen, kept by the next update.
+                var big = DeckSize.Keys32; string bigFile = Path.Combine(repo, "streamdeck", big.File);
+                Profile("G1", "Bureau XL", "20GAT9901", "xl", 5); Profile("G2", "Stream", "20GAT9901", "xl", 2); Profile("G3", "Ailleurs", "20GAT9901", "autre", 0);
+                string Home() => Directory.GetFiles(Path.Combine(xl, "Profiles"), "manifest.json", SearchOption.AllDirectories).Select(File.ReadAllText).Where(t => t.Contains("profile.rotate"))
+                    .SelectMany(t => Newtonsoft.Json.Linq.JObject.Parse(t).Descendants().OfType<Newtonsoft.Json.Linq.JObject>()).Where(o => ((string)o["UUID"] ?? "").EndsWith("profile.rotate") && o["Settings"] != null)
+                    .Select(o => (string)o["Settings"]["ProfileUUID"]).Single();
+                Is(DeckInstall.Update(big, bigFile, false).Ok && Home() == "G2", "touche Accueil : le profil du pilote utilisé en dernier, sur le même Stream Deck");
+                Is(DeckInstall.Update(big, bigFile, false, "g1").Ok && Home() == "G1", "touche Accueil : le profil choisi");
+                Is(DeckInstall.Update(big, bigFile, false).Ok && Home() == "G1" && DeckInstall.Update(big, bigFile, false, "G3").Ok && Home() == "G1", "touche Accueil : le choix reste à la mise à jour suivante, un profil d'un autre Stream Deck est ignoré");
                 on = false; started = 0;
                 Is(DeckInstall.Update(size, file, false).Ok && started == 0 && !on, "Stream Deck fermé : mis à jour sans l'ouvrir");
             }

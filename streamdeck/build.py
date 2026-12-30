@@ -104,6 +104,7 @@ I = {
     "reset": "M4 8a9 9 0 1 1 0 9M4 2v7h7",
     "clock": "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M12 6v6l5 3",
     "width": "M2 12h20M7 7l-5 5 5 5M17 7l5 5-5 5",
+    "house": "M3 11l9-8 9 8M5.5 9.5V20h13V9.5M10 20v-6h4v6",
     "none": "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M5 5l14 14",
 }
 
@@ -361,6 +362,18 @@ def back(kind="back"):
                 "Resources": None, "Settings": {}, "State": 0, "Name": "Accueil" if kind == "home" else "Retour",
                 "States": [state(p.image(svg_key(None, "", "", "w", kind)))], "LinkedTitle": False,
                 "UUID": "com.elgato.streamdeck.profile.backtoparent", "ActionID": "retour"}
+    return make
+
+
+def own_menu():
+    """Leaves for the pilot's own Stream Deck profile (Nathan, 30/12/2026). Which one is theirs to say: filled by the plugin
+    when it installs the update (DeckInstall.cs), or chosen in Stream Deck after a first import."""
+    def make(p):
+        return {"Plugin": {"UUID": "com.elgato.streamdeck.profile.rotate", "Name": "Switch Profile", "Version": "1.0"},
+                "Resources": None, "Settings": {"DeviceUUID": "", "ProfileUUID": ""}, "State": 0, "Name": "Accueil",
+                "States": [state(p.image(card(f'<rect x="40" y="18" width="64" height="64" rx="10" fill="#FFFFFF"/>' + glyph("house", "#000000", 44, 28)
+                                              + txt(72, 116, "ACCUEIL", 16, "#FFFFFF"), fill="#000000", edge="#FFFFFF", edge_w=3)))], "LinkedTitle": False,
+                "UUID": "com.elgato.streamdeck.profile.rotate", "ActionID": "accueil"}
     return make
 
 
@@ -789,18 +802,18 @@ for page, prefix in [("Rétro gauche", "Rétro gauche"), ("Rétro droit", "Rétr
 
 # ── Stream Deck XL, 8 × 4 (Nathan, 30/12/2026) ──────────────────────────────────────────────────────────────────────
 # The same commands, fewer pages: Stand and Garage on one, the views with Swingman and the replay on another. The black keys
-# are there to read from afar, never to fill (Nathan, 30/12/2026): the stop on the left (tyres, PIT, energy), black under
-# the limiter and the three profiles, side by side at the top right. The bottom row is Nathan's: ratio, pressures, driver,
-# brakes, views, seat.
+# are there to read from afar, never to fill (Nathan, 30/12/2026): the stop on the left (tyres, PIT, energy), a black gap,
+# the car on the right with its three profiles side by side at the top, the driver and the limiter under them. The bottom row
+# is Nathan's: back to the pilot's own menu, ratio, pressures, brakes, views, seat.
 def xl_pages():
     st, ga, cam, sw, rp, lib, lens, po = (PAGES[n] for n in ("Stand", "Garage", "Caméra", "Swingman", "Replay", "Caméra libre", "Objectif", "Poste"))
     pages = {
         "Stand": {
             "0,0": st["0,0"], "1,0": st["1,0"], "0,1": st["0,1"], "1,1": st["1,1"], "0,2": st["0,2"], "1,2": st["1,2"],
             "2,0": st["2,0"], "2,1": st["2,1"], "2,2": st["2,2"], "3,0": st["3,0"], "3,1": st["3,1"], "3,2": st["3,2"],
-            "4,0": ga["4,0"], "5,0": ga["1,0"], "6,0": ga["2,0"], "7,0": ga["3,0"],
+            "6,1": st["4,1"], "7,1": ga["4,0"], "5,0": ga["1,0"], "6,0": ga["2,0"], "7,0": ga["3,0"],
             "5,2": ga["0,2"], "6,2": ga["1,2"], "7,2": ga["2,2"],
-            "0,3": ga["0,1"], "1,3": ga["1,1"], "2,3": ga["2,1"], "3,3": ga["3,1"], "4,3": st["4,1"], "5,3": st["4,2"],
+            "0,3": own_menu(), "1,3": ga["0,1"], "2,3": ga["1,1"], "3,3": ga["2,1"], "4,3": ga["3,1"], "5,3": st["4,2"],
             "6,3": ga["4,1"], "7,3": ga["4,2"],
         },
         "Caméra": {

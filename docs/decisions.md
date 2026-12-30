@@ -317,4 +317,6 @@ Nathan trouvait l'écran compliqué (trop d'onglets, réglages mal rangés, Lumi
 - 30/12/2026, Nathan : deux versions du profil, 15 touches et Stream Deck XL (32). Plus de touches 0 à 100 % (« inutile »).
   Les cases noires servent à mieux lire, pas à ajouter des boutons : une page remplie (pneus comme sur la voiture et vues
   directes) a été refusée le soir même.
+- 30/12/2026, XL : rangée du bas choisie par Nathan (Accueil, ratio, pressions, freins, Caméra, Poste), pilote et limiteur
+  sous les profils. « Accueil » ramène au menu Stream Deck du pilote.
 - 30/12/2026 : page Stream Deck du plugin en trois étapes, compatibilité repliée quand tout va.

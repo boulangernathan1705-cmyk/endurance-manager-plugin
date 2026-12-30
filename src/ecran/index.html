@@ -768,8 +768,9 @@ function deckSize(z) {
   return `<div class="stack" data-deck-size="${z.key}"><div class="row" style="border:0;padding:0"><div class="t"><b>${esc(z.label)}</b></div><span class="st ${cls}">${st}</span></div>
     ${z.installed ? `<p class="mut small">Les touches sont remplacées dans ton profil, sans en créer un autre. Stream Deck se ferme quelques secondes. Tes changements faits à la main partent avec l’ancien profil, gardé dans Documents.</p>
     ${z.copies ? `<label class="setup-check"><input type="checkbox" data-deck-copies="${z.key}" ${UI.deckCopies?.[z.key] ? 'checked' : ''} ${busy ? 'disabled' : ''}> Retirer aussi ${copies}</label>` : ''}
+    ${z.menus?.length ? `<label class="row" style="border:0;padding:0"><span class="t"><b>Touche Accueil</b><span class="mut small" style="display:block">Ton profil qu’elle ouvre</span></span><select class="field" style="width:auto;max-width:50%" data-deck-menu="${z.key}" ${busy ? 'disabled' : ''}>${z.menus.map(p => `<option value="${esc(p.id)}" ${(UI.deckMenu?.[z.key] || z.menu) === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : ''}
     <div class="btns"><button class="btn p" type="button" data-bb="bbDeckUpdate" data-size="${z.key}" ${ready && !busy ? '' : 'disabled'}>${busy ? 'Mise à jour…' : 'Mettre à jour mon profil'}</button></div>`
-    : `<p class="mut small">Stream Deck s’ouvre et demande d’accepter le profil.</p><div class="btns"><button class="btn p" type="button" data-bb="bbDeck" data-size="${z.key}" ${ready ? '' : 'disabled'}>Installer le profil</button></div>`}</div>`;
+    : `<p class="mut small">Stream Deck s’ouvre et demande d’accepter le profil.${z.key === '32' ? ' Mets-le ensuite à jour ici une fois, pour choisir ce que la touche Accueil ouvre.' : ''}</p><div class="btns"><button class="btn p" type="button" data-bb="bbDeck" data-size="${z.key}" ${ready ? '' : 'disabled'}>Installer le profil</button></div>`}</div>`;
 }
 // The page's content, without its title.
 function deckBody() {
@@ -1642,7 +1643,7 @@ document.addEventListener('click', async (e) => {
   if (d.bbfold) { UI.bbOpen = UI.bbOpen || {}; const el = t.getAttribute('aria-expanded') === 'true'; UI.bbOpen[d.bbfold] = !el; render(); return; }
   if (d.bbgarage) { UI.bbGarage = d.bbgarage === '1'; render(); return; }
   if (d.bbwrites !== undefined) { const v = !S.bb.page.writes; S.bb.page.writes = v; render(); act({ do: 'bbWrites', on: v }); return; }
-  if (d.bb) { if (d.bb === 'bbGarage') UI.bbGarage = false; act({ do: d.bb, ...(d.bb==='bbPrepare'?{id:UI.bbScope||'associated'}:d.size?{id:d.size,on:!!UI.deckCopies?.[d.size]}:{}) }); if (d.size) { last=''; render(); } return; }
+  if (d.bb) { if (d.bb === 'bbGarage') UI.bbGarage = false; act({ do: d.bb, ...(d.bb==='bbPrepare'?{id:UI.bbScope||'associated'}:d.size?{id:d.size,on:!!UI.deckCopies?.[d.size],...(UI.deckMenu?.[d.size]?{menu:UI.deckMenu[d.size]}:{})}:{}) }); if (d.size) { last=''; render(); } return; }
   if (d.deckAll !== undefined) { UI.deckAll = true; last=''; render(); return; }
   if (d.act) {
     const map = { wall: { do: 'wall', on: false }, wallFull: { do: 'wall', on: true } };
@@ -1651,6 +1652,7 @@ document.addEventListener('click', async (e) => {
   }
 });
 document.addEventListener('change', (e) => {
+  if (e.target.dataset?.deckMenu) { UI.deckMenu = { ...UI.deckMenu, [e.target.dataset.deckMenu]: e.target.value }; e.target.blur(); return; }
   if (e.target.dataset?.deckCopies) { UI.deckCopies = { ...UI.deckCopies, [e.target.dataset.deckCopies]: e.target.checked }; return; }
   const t = e.target;
   if(t.dataset.benchscenario!==undefined){UI.benchScenario=t.value;t.blur();render();return;}
