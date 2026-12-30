@@ -60,6 +60,11 @@
       "type": "mieux",
       "text": "Mon équipe et Paramètres : une ligne par chose. Le diagnostic dit « Tout va bien » ou nomme ce qui ne va pas.",
       "page": "maj"
+    },
+    {
+      "type": "nouveau",
+      "text": "Mon équipe : tu vois qui de l'équipe roule en ce moment, avec le lien vers le mur équipage.",
+      "page": "equipe"
     }
   ]
 }
