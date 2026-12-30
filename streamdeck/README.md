@@ -44,7 +44,8 @@ Stream Deck d'exemple : https://claude.ai/artifact/HVenvrqK7bwcjsoJ9sDDpv (avant
 - Pas de touche 0, 25, 50, 75, 100 % : énergie − et + (1 %, puis de 10 en 10) et « Pour finir » suffisent (Nathan, 30/12/2026).
 - Stream Deck XL (`xl_pages()` dans `build.py`, 8 × 4, profil « Endurance Manager · Racing XL ») : les mêmes commandes, vérifié
   par `build.py`. Les cases noires servent à lire de loin, jamais à ajouter des touches (Nathan, 30/12/2026) :
-  l'arrêt à gauche (pneus, PIT, énergie), une colonne noire, la voiture à droite avec les 3 profils côte à côte en haut.
+  l'arrêt à gauche (pneus, PIT, énergie) ; en haut à droite le limiteur puis les 3 profils côte à côte, du noir dessous ;
+  rangée du bas : ratio, pressions, pilote, freins, Caméra, Poste.
   Caméra réunit vues, Swingman et replay. Pas encore essayé sur un vrai Stream Deck XL.
 - Pénalités : type SG/DT/TEMPS, échéance exacte issue du menu STOP/GO si disponible, sinon estimation sur trois tours observés (préfixe ~). Aucune échéance inventée si le plugin démarre avec une pénalité active. Appui = effectuer/reporter le Stop & Go. Le décompte natif et la cartographie thermique restent à confirmer en jeu.
 - Phares : ON/OFF ; le mode auto/manuel doit être vérifié en jeu. Essuie-glaces : OFF/AUTO/LENT/RAPIDE.

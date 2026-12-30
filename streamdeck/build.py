@@ -789,18 +789,19 @@ for page, prefix in [("Rétro gauche", "Rétro gauche"), ("Rétro droit", "Rétr
 
 # ── Stream Deck XL, 8 × 4 (Nathan, 30/12/2026) ──────────────────────────────────────────────────────────────────────
 # The same commands, fewer pages: Stand and Garage on one, the views with Swingman and the replay on another. The black keys
-# are there to read from afar, never to fill (Nathan, 30/12/2026): the stop on the left (tyres, PIT, energy), a black column, the
-# car on the right with its three profiles side by side at the top.
+# are there to read from afar, never to fill (Nathan, 30/12/2026): the stop on the left (tyres, PIT, energy), black under
+# the limiter and the three profiles, side by side at the top right. The bottom row is Nathan's: ratio, pressures, driver,
+# brakes, views, seat.
 def xl_pages():
     st, ga, cam, sw, rp, lib, lens, po = (PAGES[n] for n in ("Stand", "Garage", "Caméra", "Swingman", "Replay", "Caméra libre", "Objectif", "Poste"))
     pages = {
         "Stand": {
             "0,0": st["0,0"], "1,0": st["1,0"], "0,1": st["0,1"], "1,1": st["1,1"], "0,2": st["0,2"], "1,2": st["1,2"],
-            "0,3": ga["2,1"], "1,3": ga["3,1"],
-            "2,0": st["2,0"], "2,1": st["2,1"], "2,2": st["2,2"], "2,3": st["4,2"],
-            "3,0": st["3,0"], "3,1": st["3,1"], "3,2": st["3,2"], "3,3": st["4,1"],
-            "5,0": ga["1,0"], "6,0": ga["2,0"], "7,0": ga["3,0"], "5,1": ga["0,1"], "6,1": ga["1,1"], "7,1": ga["4,0"],
-            "5,2": ga["0,2"], "6,2": ga["1,2"], "7,2": ga["2,2"], "6,3": ga["4,1"], "7,3": ga["4,2"],
+            "2,0": st["2,0"], "2,1": st["2,1"], "2,2": st["2,2"], "3,0": st["3,0"], "3,1": st["3,1"], "3,2": st["3,2"],
+            "4,0": ga["4,0"], "5,0": ga["1,0"], "6,0": ga["2,0"], "7,0": ga["3,0"],
+            "5,2": ga["0,2"], "6,2": ga["1,2"], "7,2": ga["2,2"],
+            "0,3": ga["0,1"], "1,3": ga["1,1"], "2,3": ga["2,1"], "3,3": ga["3,1"], "4,3": st["4,1"], "5,3": st["4,2"],
+            "6,3": ga["4,1"], "7,3": ga["4,2"],
         },
         "Caméra": {
             "0,0": back(), "1,0": cam["1,0"], "2,0": cam["2,0"], "3,0": cam["3,0"], "4,0": cam["4,0"],
