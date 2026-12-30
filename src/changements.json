@@ -64,7 +64,7 @@
     {
       "type": "nouveau",
       "text": "Mon équipe : tu vois qui de l'équipe roule en ce moment, avec le lien vers le mur équipage.",
-      "page": "equipe"
+      "page": "team"
     }
   ]
 }
