@@ -338,6 +338,6 @@ Choix de Nathan après la page de décision « Gestion du Stream Deck et directi
 - **D2 acceptée (option B, PR #86)** : laisser le choix entre **Essentiel** (Stand et Garage, par défaut) et **Complet** (avec Caméra, Replay, Poste et rétros) avant l'installation. Remplace le profil unique à 15 pages décidé le 27/12/2026.
 - **D3 acceptée (PR #86)** : corriger les trois bugs vérifiés (`StreamDeckRoles` lisant `ControlMapperRoleName` et `rolename`, `fonctions-du-profil.txt` aligné sur le profil livré, `ProgramW6432` dans `Setup.cs`).
 - **D4 acceptée (PR #86)** : détecter les mises à jour sur le vrai profil installé dans `ProfilesV3` (`em-empreinte.txt`), pas seulement sur la copie dans `Documents`.
-- **D6 acceptée comme idée** : pack de touches individuelles `.shsdb` à la carte (Mini, Neo, Plus). À proposer en deux ou trois options avant de coder.
+- **D6 acceptée (option A, branche `feat/streamdeck-touches-shsdb`)** : bouton « Exporter les touches (.shsdb) » dans l'écran Stream Deck pour les pilotes sur Mini, Neo, Plus ou montage libre. Exporte les 25 touches Essentiel (24 commandes + indicateur pneus neufs) en fichiers `.shsdb` individuels avec `LISEZ-MOI.txt` dans `Documents\Endurance Manager\Touches Stream Deck`.
 - **D5 refusée** (ne pas réaliser) : bouton « Tester » depuis l'aperçu du plugin.
 - **D7 sans réponse** (ne rien faire) : grille Stream Deck tactile sur téléphone ou tablette.

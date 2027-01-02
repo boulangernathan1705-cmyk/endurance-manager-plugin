@@ -648,9 +648,7 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 		}
 	}
 
-	// One of the profiles carried (15 keys or XL, Complet or Essentiel) written in Documents, and the commands of its keys ticked. Opened: Stream
-	// Deck asks to import it, always as one more profile; DeckInstall.cs updates the installed one instead.
-	internal string ExportStreamDeckProfile(string profileName = "Endurance Manager Racing.streamDeckProfile", bool open = true, string folder = null)
+	private byte[] LoadProfileAndTickCommands(string profileName)
 	{
 		Assembly assembly = typeof(EnduranceManagerCommandsPlugin).Assembly;
 		byte[] carried;
@@ -672,6 +670,14 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 				Mapper.RefreshRoles();
 			}
 		}
+		return carried;
+	}
+
+	// One of the profiles carried (15 keys or XL, Complet or Essentiel) written in Documents, and the commands of its keys ticked. Opened: Stream
+	// Deck asks to import it, always as one more profile; DeckInstall.cs updates the installed one instead.
+	internal string ExportStreamDeckProfile(string profileName = "Endurance Manager Racing.streamDeckProfile", bool open = true, string folder = null)
+	{
+		byte[] carried = LoadProfileAndTickCommands(profileName);
 		string text = folder ?? Documents;
 		Directory.CreateDirectory(text);
 		string text2 = Path.Combine(text, profileName);
@@ -686,6 +692,19 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 			Process.Start(text2);
 		}
 		return text2;
+	}
+
+	// Exports every dynamic button of the Essentiel profile as an individual SimHub .shsdb file (Mini, Neo, Plus, custom layouts).
+	internal string ExportStreamDeckKeys(string profileName = "Endurance Manager Racing Essentiel.streamDeckProfile", bool open = true, string folder = null)
+	{
+		byte[] carried = LoadProfileAndTickCommands(profileName);
+		string targetFolder = folder ?? Path.Combine(Documents, "Touches Stream Deck");
+		StreamDeckKeyExporter.Export(carried, targetFolder);
+		if (open)
+		{
+			Process.Start(new ProcessStartInfo(targetFolder) { UseShellExecute = true });
+		}
+		return targetFolder;
 	}
 
 	private T Memo<T>(string key, Func<T> compute)

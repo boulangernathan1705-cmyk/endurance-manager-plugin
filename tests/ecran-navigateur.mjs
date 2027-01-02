@@ -324,6 +324,10 @@ try {
   if (photos) await page.screenshot({ path: `${photos}/stream-deck-xl.png` });
   await page.click('[data-deck-size="32"] [data-bb="bbDeckUpdate"]');await page.waitForTimeout(300);
   check(actions.filter(a=>a.do==='bbDeckUpdate').at(-1)?.menu==='BBB','stream deck : la touche Accueil ouvre le profil choisi');
+  // D6: export individual .shsdb keys for Mini / Neo / Plus.
+  check(await page.locator('[data-bb="bbDeckKeys"]').isVisible(),'stream deck : bouton export touches .shsdb visible');
+  await page.click('[data-bb="bbDeckKeys"]');await page.waitForTimeout(200);
+  check(actions.filter(a=>a.do==='bbDeckKeys').length===1,'stream deck : clic sur Exporter les touches (.shsdb) envoie bbDeckKeys');
   await page.click('[data-cmdrow="deck"]');
   check(await page.locator('.display-editor').count()===0&&await page.locator('[data-row="deck"] .pill.warn').textContent()==='À installer','commandes : une ligne se referme, son état reste visible');
   // Profiles: one table, renamed and applied from it, the next stop's lines on demand.

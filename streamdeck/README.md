@@ -104,6 +104,14 @@ Format d'une touche : celui des boutons exportés par SimHub (`.shsdb`), gardé 
 Deck. Lu dans les modèles de SimHub (`SimHub\StreamDeckButtonsTemplates`) et dans une touche faite par Nathan le
 24/11/2026 (appui sur un rôle : `"OnPress": {"ActionMode": 3, "ControlMapperRoleName": "…"}`).
 
+## Touches à la carte (`.shsdb`, D6 option A — 02/01/2027)
+
+Pour les pilotes sur **Stream Deck Mini, Neo, Plus** ou tout agencement personnalisé, le bouton
+**Exporter les touches (.shsdb)** (page Stream Deck, `src/commands/StreamDeckKeyExporter.cs`) extrait les **25 touches
+Essentiel** (24 commandes LMU + indicateur `pneus-neufs`) directement depuis le profil Essentiel embarqué vers
+`Documents\Endurance Manager\Touches Stream Deck`, avec un `LISEZ-MOI.txt` pas à pas. Chaque fichier s'importe dans
+SimHub via *Edit in SimHub → Import button (.shsdb)*. Import réel à confirmer une fois dans SimHub Windows.
+
 ## Finition graphique du 28/11/2026
 
 Boutons +/− simplifiés, valeurs de stands compactes, états de profils séparés, pilote unique grisé avec nom abrégé, demande de stand basée sur l'état de scoring et retour visuel temporaire d'appel de phares. Le cas sans autre pilote devient une commande sans changement au lieu d'une erreur. La correspondance de l'état de scoring, la détection du pilote unique et le rendu physique restent à confirmer en jeu. Aucun changement du contrat site.
