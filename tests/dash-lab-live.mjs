@@ -58,17 +58,17 @@ try{
 
   assert.match(await widget('speed').textContent(),/187/);
   assert.match(await widget('delta').textContent(),/−0,217/);
-  assert.equal(await widget('delta').evaluate(el=>parseFloat(el.style.height)),68);
+  assert.equal(await widget('delta').evaluate(el=>parseFloat(el.style.height)),62);
   assert.match(await widget('weather').textContent(),/ACTUEL/);
   assert.match(await widget('weather').textContent(),/\+45 s/);
   assert.doesNotMatch(await widget('weather').textContent(),/Partiellement/);
   assert.match(await widget('fuel').textContent(),/31.2 L/);assert.match(await widget('fuel').textContent(),/~9.3 T/);if(ve)assert.match(await widget('ve').textContent(),/~7.2 T/);
   assert.equal(await widget('ve').count(),ve?1:0);
   const ratio=widget('finish').locator('[data-ratio="optimal"] text');assert.equal(await ratio.count(),ve?1:0);
-  if(ve){assert.equal(await ratio.textContent(),'RATIO 0,75');assert.equal(await ratio.getAttribute('font-size'),'9');assert.equal(await ratio.getAttribute('y'),'18');}
+  if(ve){assert.equal(await ratio.textContent(),'RATIO 0,75');assert.equal(await ratio.getAttribute('font-size'),'10.5');assert.equal(await ratio.getAttribute('y'),'18');}
   assert.equal(await widget('finish').locator('svg text').count(),ve?9:8);
   assert.doesNotMatch(await widget('finish').textContent(),/RATIO MENU LMU/);
-  assert.match(await widget('window').textContent(),/P8 · ~62.1 s/);
+  assert.match(await widget('window').textContent(),/P8 · ~62,1 s/);
   assert.equal(await widget('hybrid').count(),category==='hyh'?1:0);await checkGeometry(page);
    fixture={...fixture,CurrentLap:23,StintLaps:'4',EnergyStintLaps:12,DashTimeLeft:'00:00',Finish:0,Dash:{...fixture.Dash,maxLaps:76,timeOfDay:52320}};
    await page.waitForFunction(()=>{const t=document.querySelector('[data-id="race"]')?.textContent||'';return t.includes('00:00')&&t.includes('23 / 76')&&t.includes('12')&&t.includes('14:32')});
@@ -81,8 +81,8 @@ try{
  }
  // New shared energy model: explicit unavailable versus startup estimate; no exact-HUD claim.
  fixture={...fixture,EnergyLabel:'ÉNERGIE VIRTUELLE',CurrentLap:20,SafeLaps:1.4,Dash:{...fixture.Dash,category:'gt3',energyModel:{version:1,hasVe:true,fuelLaps:10,veLaps:7.2,fuelLapsSource:'LMU_EXPECTED_USAGE',veLapsSource:'EM'},pitEndLap:21,invalid:true,sectorLive:[{time:32.5,reference:33,invalid:false},{time:null,reference:40,invalid:false},{time:null,reference:48,invalid:false}]}};
- await page.waitForFunction(()=>document.querySelector('[data-id="fuel"]')?.textContent.includes('~10.0 T')&&document.querySelector('[data-id="window"]')?.textContent.includes('T21')&&document.querySelector('[data-id="sectors"]')?.textContent.includes('32,500'));
- assert.match(await widget('ve').textContent(),/~7.2 T/);
+ await page.waitForFunction(()=>document.querySelector('[data-id="fuel"]')?.textContent.includes('~10,0 T')&&document.querySelector('[data-id="window"]')?.textContent.includes('T21')&&document.querySelector('[data-id="sectors"]')?.textContent.includes('32,500'));
+ assert.match(await widget('ve').textContent(),/~7,2 T/);
  assert.equal(await widget('timing').locator('svg text').nth(1).getAttribute('fill'),'#ff5964');
  fixture.Dash.energyModel.veLaps=null;fixture.Dash.pitEndLap=null;fixture.Dash.invalid=false;
  await page.waitForFunction(()=>document.querySelector('[data-id="ve"]')?.textContent.includes('— T')&&document.querySelector('[data-id="window"]')?.textContent.includes('ATTENTE CONSOMMATION'));
@@ -93,12 +93,15 @@ try{
  await checkGeometry(page);
  fixture.Dash.pitOptions[0]={lap:8,feasible:false,veTarget:null};
  await page.waitForFunction(()=>document.querySelector('[data-id="window"]')?.textContent.includes('×'));
+ fixture.CurrentLap=13;
+ await page.waitForFunction(()=>document.querySelector('[data-id="window"]')?.textContent.includes('FIN ESTIMÉE DÉPASSÉE'));
+ fixture.CurrentLap=8;
  delete fixture.Dash.pitOptions;
  delete fixture.Dash.energyModel;delete fixture.Dash.pitEndLap;delete fixture.Dash.sectorLive;delete fixture.Dash.invalid;
  // Same known category, different native capabilities: adapt the stock row, not the driver's saved coordinates.
  fixture={...fixture,Class:'LMP2',TC:'4',TCCut:'2',TCSlip:'3',ABS:'1',Bias:'52.5',Dash:{...fixture.Dash,category:'lmp2',tcMax:8,cutMax:0,slipMax:6,absMax:0,mapMax:1,mapLevel:1,map:'Course',hybridMap:false,motorPower:undefined}};
  await page.waitForFunction(()=>document.querySelector('[data-id="tc"]')?.textContent.includes('4')&&document.querySelector('[data-id="tcslip"]')&&!document.querySelector('[data-id="tccut"]'));
- assert.match(await widget('bb').textContent(),/52.5/);
+ assert.match(await widget('bb').textContent(),/52,5/);
  assert.equal(await widget('bb').locator('path[stroke="#d4ad60"]').count(),0);
  assert.match(await widget('map').textContent(),/Course/);await checkGeometry(page);
  fixture.TC='99';fixture.Dash.tcMax=6;
@@ -151,7 +154,7 @@ try{
  fastOverride={gear:'3',rpm:6500,shift:null};await expectShift(0,'lmu-max');
  fastOverride=null;
  trafficFixture={session:10,front:[{id:2,badge:'HY',color:'#FFE4002B',name:'A Driver',seconds:4.7,metres:70}],rear:[{id:3,badge:'P2',color:'#FF0057B8',name:'B Driver',seconds:3.1,metres:50}]};
- await page.waitForFunction(()=>document.querySelector('[data-id="front"]')?.textContent.includes('4.7 s')&&document.querySelector('[data-id="rear"]')?.textContent.includes('3.1 s'));
+ await page.waitForFunction(()=>document.querySelector('[data-id="front"]')?.textContent.includes('4,7 s')&&document.querySelector('[data-id="rear"]')?.textContent.includes('3,1 s'));
  assert.match(await widget('front').textContent(),/DEVANT/);assert.match(await widget('rear').textContent(),/DERRIÈRE/);await checkGeometry(page);
    fixture.SectorFlags=[0,1,0];await page.waitForFunction(()=>document.querySelector('[data-id="flag"]')?.textContent.includes('JAUNE SUR CIRCUIT')&&!document.querySelector('[data-id="front"]')&&document.querySelector('[data-id="rear"]'));await checkGeometry(page);
    fixture.Yellow=true;await page.waitForFunction(()=>document.querySelector('[data-id="flag"]')?.textContent.includes('DRAPEAU JAUNE')&&!document.querySelector('[data-id="front"]')&&!document.querySelector('[data-id="rear"]'));await checkGeometry(page);delete fixture.SectorFlags;delete fixture.Yellow;
@@ -186,12 +189,14 @@ try{
  fixture={...fixture,Live:true,SessionCode:10,Dash:{category:'gt3',pitState:4,inPits:true,garage:false,pitLimiter:false}};
  await page.waitForFunction(()=>document.querySelector('[data-id="pit"]')?.textContent.includes('SORTIE DES STANDS'));
  assert.match(await widget('pit').textContent(),/LIMITEUR INACTIF/);
+ assert.match(await widget('finish').textContent(),/TOURS RESTANTS/);
+ assert.match(await widget('window').textContent(),/ARRÊT EN COURS/);
  // Partial data is honest: a service timer and planned tyres are not actual service progress.
  fixture={...fixture,Live:true,SessionCode:10,Dash:{category:'gt3',pitState:3,garage:false,boxElapsed:7.2,veDelivered:12.3,tyresRenewed:[true,null,true,null],repairObserved:true,pitPlan:{fuel:'25 L',energy:'80%',tyres:['Soft','NoChange','Wet',null],estimate:42,repairTime:2}}};
- await page.waitForFunction(()=>document.querySelector('[data-id="service"]')?.textContent.includes('7.2 s'));
+ await page.waitForFunction(()=>document.querySelector('[data-id="service"]')?.textContent.includes('7,2 s'));
  assert.match(await widget('service').textContent(),/S \/ = \/ W \/ —/);
  assert.match(await widget('service').textContent(),/PROGRESSION DES INTERVENTIONS NON FOURNIE/);
- assert.match(await widget('service').textContent(),/\+12.3 %/);
+ assert.match(await widget('service').textContent(),/\+12,3 %/);
  assert.match(await widget('service').textContent(),/2\/4 RENOUVELLEMENTS OBSERVÉS/);
  assert.match(await widget('service').textContent(),/RÉDUCTION DÉGÂTS OBSERVÉE/);
  assert.equal(await widget('gear').count(),0);assert.equal(await widget('delta').count(),0);

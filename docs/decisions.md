@@ -341,3 +341,15 @@ Choix de Nathan après la page de décision « Gestion du Stream Deck et directi
 - **D6 acceptée (option A, branche `feat/streamdeck-touches-shsdb`)** : bouton « Exporter les touches (.shsdb) » dans l'écran Stream Deck pour les pilotes sur Mini, Neo, Plus ou montage libre. Exporte les 25 touches Essentiel (24 commandes + indicateur pneus neufs) en fichiers `.shsdb` individuels avec `LISEZ-MOI.txt` dans `Documents\Endurance Manager\Touches Stream Deck`.
 - **D5 refusée** (ne pas réaliser) : bouton « Tester » depuis l'aperçu du plugin.
 - **D7 sans réponse** (ne rien faire) : grille Stream Deck tactile sur téléphone ou tablette.
+
+## Dashboards : audit du 02/01/2027
+
+Choix de Nathan après l'audit des dashboards (`main` `bed5331`, `0.5.5`) et la comparaison de symétrie :
+- **D1 acceptée** : dans `src/ecran/dash-lab.html`, le cadre « Conso et fin de course » se base sur le vrai type de séance (`SessionCode` 10..13) et non sur `scenario === 'race'`, pour ne plus basculer en `AUTONOMIE EST.` / `RYTHME MOYEN` pendant les arrêts aux stands en course.
+- **D2 acceptée** : dans `Pit Window B2`, distinction explicite entre fenêtre dépassée (`FIN ESTIMÉE DÉPASSÉE · RENTRE`) et arrêt déjà en cours (`ARRÊT EN COURS`, sans `SI ARRÊT MAINTENANT`).
+- **D3 acceptée** : les cadres `Pit Limiter` et `Interventions` s'adaptent à la colonne centrale (`236×348 px`, alignés sur les bandes 2 et 3) sans écrasement de texte.
+- **D4 acceptée** : contrastes WCAG AA sur Carburant (`#a62647`), Énergie virtuelle (`#23529c`), badge GTE (`#9c4e08`) et Pit Window (`#8fd0ff` / `#ff8b92`), agrandissement des micro-libellés et harmonisation des virgules françaises.
+- **D5 acceptée** : dans `src/BlackBoxDash.cs`, traduction complète en français (`Tout réparer`, `Carrosserie`, `Suspension`, `Ne pas réparer`, `Neufs`) et suppression des `:` incohérents (`Énergie Virtuelle`, `Pneus`, conduits de freins).
+- **D7 acceptée avec ajustement véhicule** : grille symétrique en 4 bandes (`12 px` de marges partout, colonnes miroir `360 / 236 / 360`, espacements `10 px`, rotatifs `+19 %` plus hauts) en gardant la silhouette voiture/dégâts agrandie dans le couloir central sans modifier les pneus ni les freins.
+- **D6 refusée** : le Dash EM reste réservé à l'édition `EM_DEV` et conserve son stockage actuel.
+
