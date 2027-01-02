@@ -28,15 +28,17 @@ namespace EnduranceManager.SimHub
         // The game's names when its API answers in English, written as its French screen shows them (Nathan's captures).
         static readonly Dictionary<string, string> Names = new Dictionary<string, string>
         {
-            ["DAMAGE"] = "Dommages", ["DRIVER"] = "Pilote", ["VIRTUAL ENERGY"] = "Énergie Virtuelle:", ["FUEL RATIO"] = "Ratio carburant",
-            ["TIRES"] = "Pneus:", ["FL TIRE"] = "Pneu AvG", ["FR TIRE"] = "Pneu AvD", ["RL TIRE"] = "Pneu ArrG", ["RR TIRE"] = "Pneu ArrD",
+            ["DAMAGE"] = "Dommages", ["DRIVER"] = "Pilote", ["VIRTUAL ENERGY"] = "Énergie Virtuelle", ["FUEL RATIO"] = "Ratio carburant",
+            ["TIRES"] = "Pneus", ["FL TIRE"] = "Pneu AvG", ["FR TIRE"] = "Pneu AvD", ["RL TIRE"] = "Pneu ArrG", ["RR TIRE"] = "Pneu ArrD",
             ["R WING"] = "Aileron", ["GRILLE"] = "Grille", ["FL PRESS"] = "Pression AvG", ["FR PRESS"] = "Pression AvD", ["RL PRESS"] = "Pression ArrG",
-            ["RR PRESS"] = "Pression ArrD", ["F BRAKE DUCT"] = "CONDUIT FREIN AVANT :", ["R BRAKE DUCT"] = "CONDUIT FREIN ARR :",
+            ["RR PRESS"] = "Pression ArrD", ["F BRAKE DUCT"] = "Conduit frein avant", ["R BRAKE DUCT"] = "Conduit frein arr.",
             ["REPLACE BRAKES"] = "Remplacer les freins"
         };
         static readonly Dictionary<string, string> Texts = new Dictionary<string, string>
         {
-            ["NO CHANGE"] = "Aucun changement", ["OPEN"] = "Ouvert", ["CLOSED"] = "Fermé", ["NO"] = "Non", ["YES"] = "Oui"
+            ["NO CHANGE"] = "Aucun changement", ["OPEN"] = "Ouvert", ["CLOSED"] = "Fermé", ["NO"] = "Non", ["YES"] = "Oui",
+            ["REPAIR ALL"] = "Tout réparer", ["REPAIR BODY"] = "Carrosserie", ["REPAIR SUSPENSION"] = "Suspension",
+            ["DO NOT REPAIR"] = "Ne pas réparer", ["NEW"] = "Neufs"
         };
 
         public static string Label(MenuItem item) => Names.TryGetValue(item.Name, out var fr) ? fr : string.IsNullOrEmpty(item.Label) ? item.Name : item.Label;

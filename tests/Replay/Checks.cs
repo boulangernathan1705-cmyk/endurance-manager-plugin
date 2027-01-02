@@ -1,4 +1,4 @@
-﻿// Les tests : pour chaque séance de fixtures/, la mémoire de LMU refaite (Synth), rejouée dans le plugin (Replayer),
+// Les tests : pour chaque séance de fixtures/, la mémoire de LMU refaite (Synth), rejouée dans le plugin (Replayer),
 // puis comparée à ce que le plugin avait vraiment envoyé ce jour-là : mêmes tours, mêmes arrêts, mêmes chiffres.
 // Ensuite le mur : les messages du plugin passent par le salon (room-bridge.mjs, le code du site) et arrivent au mur
 // dans SimHub (Wall), dont on vérifie les cases.
@@ -1004,8 +1004,10 @@ namespace EnduranceManager.SimHub.Replay
             object V(string name) => props[name]();
             box.Update(Menu());
             Is(box.Chosen == "DAMAGE" && box.Top == 0, "Premier menu lu : curseur sur la 1re ligne, fenêtre en haut");
-            Is((string)V("BlackBox.1.Nom") == "Dommages" && (string)V("BlackBox.2.Nom") == "Énergie Virtuelle:", "Noms du jeu en français");
+            Is((string)V("BlackBox.1.Nom") == "Dommages" && (string)V("BlackBox.2.Nom") == "Énergie Virtuelle", "Noms du jeu en français");
+            Is((string)V("BlackBox.4.Nom") == "Pneus", "Libellé Pneus sans deux-points");
             Is((string)V("BlackBox.5.Valeur") == "Aucun changement", "« No Change » écrit « Aucun changement »");
+            Is(BlackBox.Text(new MenuItem { Text = "Repair All" }) == "Tout réparer" && BlackBox.Text(new MenuItem { Text = "New" }) == "Neufs", "« Repair All » et « New » traduits en français");
             Is((bool)V("BlackBox.Bas") && !(bool)V("BlackBox.Haut"), "Flèche du bas seulement");
             box.Update(Menu(("VIRTUAL ENERGY", 3)));
             Is(box.Chosen == "VIRTUAL ENERGY" && (bool)V("BlackBox.2.Choisie") && !(bool)V("BlackBox.1.Choisie"), "Énergie changée : 2e ligne en rouge");
