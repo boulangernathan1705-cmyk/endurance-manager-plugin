@@ -30,6 +30,7 @@
   </ItemGroup>
   <ItemGroup>
     <Reference Include="System.Net.Http" />
+    <Reference Include="System.IO.Compression" />
   </ItemGroup>
   <ItemGroup Condition="'$(OS)' != 'Windows_NT'">
     <Reference Include="PresentationCore" />
@@ -41,6 +42,8 @@
     <Compile Remove="bin\**;obj\**" />
     <EmbeddedResource Include="..\..\streamdeck\Endurance Manager Racing.streamDeckProfile" LogicalName="Endurance Manager Racing.streamDeckProfile" />
     <EmbeddedResource Include="..\..\streamdeck\Endurance Manager Racing XL.streamDeckProfile" LogicalName="Endurance Manager Racing XL.streamDeckProfile" />
+    <EmbeddedResource Include="..\..\streamdeck\Endurance Manager Racing Essentiel.streamDeckProfile" LogicalName="Endurance Manager Racing Essentiel.streamDeckProfile" />
+    <EmbeddedResource Include="..\..\streamdeck\Endurance Manager Racing XL Essentiel.streamDeckProfile" LogicalName="Endurance Manager Racing XL Essentiel.streamDeckProfile" />
     <EmbeddedResource Include="fonctions-du-profil.txt" LogicalName="fonctions-du-profil.txt" />
   </ItemGroup>
 </Project>

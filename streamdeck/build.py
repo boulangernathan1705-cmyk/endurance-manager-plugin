@@ -37,6 +37,10 @@ DECK15 = Deck("Endurance Manager · Racing", "Endurance Manager Racing.streamDec
               "8F3A6C2E-5B1D-4E7A-9C40-2D6B1E0F7A11", "")
 DECK32 = Deck("Endurance Manager · Racing XL", "Endurance Manager Racing XL.streamDeckProfile", "apercu-xl.png", 8, 4, "20GAT9901",
               "C1D57B0A-93E4-4F26-8B7D-51A0E6F3C832", "XL/")
+DECK15_ESS = Deck("Endurance Manager · Racing", "Endurance Manager Racing Essentiel.streamDeckProfile", None, 5, 3, "20GBA9901",
+                  "8F3A6C2E-5B1D-4E7A-9C40-2D6B1E0F7A11", "")
+DECK32_ESS = Deck("Endurance Manager · Racing XL", "Endurance Manager Racing XL Essentiel.streamDeckProfile", None, 8, 4, "20GAT9901",
+                  "C1D57B0A-93E4-4F26-8B7D-51A0E6F3C832", "XL/")
 # The profile being built: the ids below depend on it.
 DECK = DECK15
 
@@ -1014,11 +1018,27 @@ def preview(deck, pages, p, manifests):
         raise SystemExit("Texte trop grand pour sa touche :\n" + "\n".join(overflow))
 
 
+def essentiel_15():
+    """Stand and Garage only: course controls without Camera, Replay, Poste or Mirrors."""
+    return {
+        "Stand": PAGES["Stand"],
+        "Garage": {pos: key for pos, key in PAGES["Garage"].items() if pos not in ("4,1", "4,2")},
+    }
+
+
+def essentiel_32():
+    """XL single page: Stand + Garage without Camera or Poste."""
+    stand = xl_pages()["Stand"]
+    return {"Stand": {pos: key for pos, key in stand.items() if pos not in ("6,3", "7,3")}}
+
+
 if __name__ == "__main__":
     found = {}
-    for deck, pages in ((DECK15, PAGES), (DECK32, xl_pages())):
+    for deck, pages in ((DECK15, PAGES), (DECK32, xl_pages()), (DECK15_ESS, essentiel_15()), (DECK32_ESS, essentiel_32())):
         prof, mans = build(deck, pages)
-        preview(deck, pages, prof, mans)
+        if deck.preview:
+            preview(deck, pages, prof, mans)
         found[deck] = roles(mans)
         print("écrit :", deck.out)
-    assert found[DECK15] == found[DECK32], ("commandes différentes entre les deux profils", found[DECK15] ^ found[DECK32])
+    assert found[DECK15] == found[DECK32], ("commandes différentes entre les deux profils complets", found[DECK15] ^ found[DECK32])
+    assert found[DECK15_ESS] == found[DECK32_ESS], ("commandes différentes entre les deux profils essentiels", found[DECK15_ESS] ^ found[DECK32_ESS])

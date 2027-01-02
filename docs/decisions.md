@@ -330,3 +330,14 @@ Nathan trouvait l'écran compliqué (trop d'onglets, réglages mal rangés, Lumi
 - 30/12/2026, XL : rangée du bas choisie par Nathan (Accueil, ratio, pressions, freins, Caméra, Poste), pilote et limiteur
   sous les profils. « Accueil » ramène au menu Stream Deck du pilote.
 - 30/12/2026 : page Stream Deck du plugin en trois étapes, compatibilité repliée quand tout va.
+
+## Stream Deck : audit du 02/01/2027
+
+Choix de Nathan après la page de décision « Gestion du Stream Deck et direction du plugin SimHub » (audit `main` `4b9a98c`, `0.5.5`), regroupés dans la PR #86 sur sa demande :
+- **D1 acceptée (option A, PR #86)** : aperçu interactif des vraies vignettes du profil dans le plugin (clic sur une touche = nom, effet LMU et rôle SimHub) et **mise à jour douce** dans `DeckInstall.cs`. Seules les touches EM reconnues sont actualisées à leur position actuelle ; les déplacements faits dans Elgato, les touches personnelles et les touches supprimées sont conservés. Remplace l'écrasement complet des pages décidé le 30/12/2026.
+- **D2 acceptée (option B, PR #86)** : laisser le choix entre **Essentiel** (Stand et Garage, par défaut) et **Complet** (avec Caméra, Replay, Poste et rétros) avant l'installation. Remplace le profil unique à 15 pages décidé le 27/12/2026.
+- **D3 acceptée (PR #86)** : corriger les trois bugs vérifiés (`StreamDeckRoles` lisant `ControlMapperRoleName` et `rolename`, `fonctions-du-profil.txt` aligné sur le profil livré, `ProgramW6432` dans `Setup.cs`).
+- **D4 acceptée (PR #86)** : détecter les mises à jour sur le vrai profil installé dans `ProfilesV3` (`em-empreinte.txt`), pas seulement sur la copie dans `Documents`.
+- **D6 acceptée comme idée** : pack de touches individuelles `.shsdb` à la carte (Mini, Neo, Plus). À proposer en deux ou trois options avant de coder.
+- **D5 refusée** (ne pas réaliser) : bouton « Tester » depuis l'aperçu du plugin.
+- **D7 sans réponse** (ne rien faire) : grille Stream Deck tactile sur téléphone ou tablette.

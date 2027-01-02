@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
@@ -591,6 +592,8 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 		return text;
 	}
 
+	internal static HashSet<string> ReadStreamDeckRoles(string elgatoRoot) => StreamDeckRolesReader.ReadInstalledRoles(elgatoRoot);
+
 	internal HashSet<string> StreamDeckRoles()
 	{
 		// The web screen can now read on its HTTP worker; serialize access to the shared cache.
@@ -601,41 +604,8 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 				return streamDeckRoles;
 			}
 			streamDeckRead = DateTime.UtcNow;
-			HashSet<string> hashSet = new HashSet<string>(StringComparer.Ordinal);
-			try
-			{
-				string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Elgato", "StreamDeck");
-				string[] array = new string[2] { "ProfilesV3", "ProfilesV2" };
-				foreach (string path2 in array)
-				{
-					string path3 = Path.Combine(path, path2);
-					if (!Directory.Exists(path3))
-					{
-						continue;
-					}
-					string[] files = Directory.GetFiles(path3, "manifest.json", SearchOption.AllDirectories);
-					foreach (string path4 in files)
-					{
-						try
-						{
-							foreach (JProperty item in ((JContainer)JToken.Parse(File.ReadAllText(path4))).Descendants().OfType<JProperty>())
-							{
-								if (item.Name == "rolename" && item.Value.Type == JTokenType.String)
-								{
-									hashSet.Add((string?)item.Value);
-								}
-							}
-						}
-						catch (Exception)
-						{
-						}
-					}
-				}
-			}
-			catch (Exception)
-			{
-			}
-			return streamDeckRoles = hashSet;
+			string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Elgato", "StreamDeck");
+			return streamDeckRoles = ReadStreamDeckRoles(path);
 		}
 	}
 
@@ -669,49 +639,48 @@ public sealed class EnduranceManagerCommandsPlugin : IPlugin, IWPFSettingsV2, IW
 		return double.IsNaN(d) || double.IsInfinity(d) ? (double?)null : d;
 	}
 
-	// One of the profiles carried (15 keys or XL) written in Documents, and the commands of its keys ticked. Opened: Stream
-	// Deck asks to import it, always as one more profile; DeckInstall.cs replaces the installed one instead.
+	// Reads the command ids whose ControlMapperRoleName is actually present inside an embedded .streamDeckProfile archive.
+	private static List<string> ProfileCommands(byte[] carried, Assembly assembly)
+	{
+		using (Stream stream = assembly.GetManifestResourceStream("fonctions-du-profil.txt"))
+		{
+			return StreamDeckRolesReader.ProfileCommands(carried, stream);
+		}
+	}
+
+	// One of the profiles carried (15 keys or XL, Complet or Essentiel) written in Documents, and the commands of its keys ticked. Opened: Stream
+	// Deck asks to import it, always as one more profile; DeckInstall.cs updates the installed one instead.
 	internal string ExportStreamDeckProfile(string profileName = "Endurance Manager Racing.streamDeckProfile", bool open = true, string folder = null)
 	{
 		Assembly assembly = typeof(EnduranceManagerCommandsPlugin).Assembly;
-		using (Stream stream = assembly.GetManifestResourceStream("fonctions-du-profil.txt"))
-		{
-			if (stream != null)
-			{
-				IEnumerable<string> source = from l in new StreamReader(stream).ReadToEnd().Split('\n')
-					select l.Trim() into l
-					where l.Length > 0 && Catalog.Find(l) != null
-					select l;
-				List<string> list = source.Where((string id) => !Settings.VisibleCommands.Contains(id)).ToList();
-				if (list.Count > 0)
-				{
-					Settings.VisibleCommands.AddRange(list);
-					Save();
-					if (Mapper != null)
-					{
-						Mapper.RefreshRoles();
-					}
-				}
-			}
-		}
-		string text = folder ?? Documents;
-		Directory.CreateDirectory(text);
-		string text2 = Path.Combine(text, profileName);
+		byte[] carried;
 		using (Stream stream2 = assembly.GetManifestResourceStream(profileName))
 		{
 			if (stream2 == null)
 			{
 				throw new InvalidOperationException("Profil Stream Deck absent de cette version.");
 			}
-			byte[] carried;
 			using (var memory = new MemoryStream()) { stream2.CopyTo(memory); carried = memory.ToArray(); }
-			// Never overwrite a different file under this name (a pilot's own copy): kept next to it, dated.
-			if (File.Exists(text2) && !File.ReadAllBytes(text2).SequenceEqual(carried))
-			{
-				File.Copy(text2, Path.Combine(text, Path.GetFileNameWithoutExtension(profileName) + " (avant " + DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss") + ").streamDeckProfile"));
-			}
-			File.WriteAllBytes(text2, carried);
 		}
+		List<string> list = ProfileCommands(carried, assembly).Where((string id) => !Settings.VisibleCommands.Contains(id)).ToList();
+		if (list.Count > 0)
+		{
+			Settings.VisibleCommands.AddRange(list);
+			Save();
+			if (Mapper != null)
+			{
+				Mapper.RefreshRoles();
+			}
+		}
+		string text = folder ?? Documents;
+		Directory.CreateDirectory(text);
+		string text2 = Path.Combine(text, profileName);
+		// Never overwrite a different file under this name (a pilot's own copy): kept next to it, dated.
+		if (File.Exists(text2) && !File.ReadAllBytes(text2).SequenceEqual(carried))
+		{
+			File.Copy(text2, Path.Combine(text, Path.GetFileNameWithoutExtension(profileName) + " (avant " + DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss") + ").streamDeckProfile"));
+		}
+		File.WriteAllBytes(text2, carried);
 		if (open)
 		{
 			Process.Start(text2);

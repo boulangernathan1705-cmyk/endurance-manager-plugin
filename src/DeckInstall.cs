@@ -23,18 +23,23 @@ namespace EnduranceManager.SimHub
     // One profile file of the plugin, for one size of Stream Deck.
     public sealed class DeckSize
     {
-        public readonly string Key, Label, Name, File;
+        public readonly string Key, Label, Name, File, EssentialFile;
         // It has the « Accueil » key, back to the pilot's own menu.
         public readonly bool Home;
         readonly string[] models;
 
-        DeckSize(string key, string label, string name, string file, bool home, params string[] models) { Key = key; Label = label; Name = name; File = file; Home = home; this.models = models; }
+        DeckSize(string key, string label, string name, string file, string essentialFile, bool home, params string[] models)
+        {
+            Key = key; Label = label; Name = name; File = file; EssentialFile = essentialFile; Home = home; this.models = models;
+        }
 
-        public static readonly DeckSize Keys15 = new DeckSize("15", "15 touches", "Endurance Manager · Racing", "Endurance Manager Racing.streamDeckProfile", false, "20GAA", "20GBA", "20GBL");
-        public static readonly DeckSize Keys32 = new DeckSize("32", "Stream Deck XL, 32 touches", "Endurance Manager · Racing XL", "Endurance Manager Racing XL.streamDeckProfile", true, "20GAT");
+        public static readonly DeckSize Keys15 = new DeckSize("15", "15 touches", "Endurance Manager · Racing", "Endurance Manager Racing.streamDeckProfile", "Endurance Manager Racing Essentiel.streamDeckProfile", false, "20GAA", "20GBA", "20GBL");
+        public static readonly DeckSize Keys32 = new DeckSize("32", "Stream Deck XL, 32 touches", "Endurance Manager · Racing XL", "Endurance Manager Racing XL.streamDeckProfile", "Endurance Manager Racing XL Essentiel.streamDeckProfile", true, "20GAT");
         public static readonly DeckSize[] All = { Keys15, Keys32 };
 
         public static DeckSize Find(string key) => All.FirstOrDefault(s => s.Key == key) ?? Keys15;
+        public static string NormalizePack(string pack) => string.Equals(pack, "complet", StringComparison.OrdinalIgnoreCase) ? "complet" : "essentiel";
+        public string FileFor(string pack) => NormalizePack(pack) == "essentiel" ? EssentialFile : File;
 
         // The product id of the profile's device ("20GBA9901"): its family says the grid.
         public bool Fits(string model) => model != null && models.Any(m => model.StartsWith(m, StringComparison.OrdinalIgnoreCase));
@@ -42,7 +47,7 @@ namespace EnduranceManager.SimHub
         // Our name, or the one Stream Deck gives a second import (« … copie », « … copy 2 »). A profile the pilot renamed
         // is theirs: never touched.
         public bool Named(string name) => name != null && name.StartsWith("Endurance Manager · Racing", StringComparison.Ordinal)
-            && Regex.IsMatch(name.Substring("Endurance Manager · Racing".Length), @"^( XL)?( (copie|copy|kopie|copia|cópia))?( \(?\d+\)?)?$", RegexOptions.IgnoreCase);
+            && Regex.IsMatch(name.Substring("Endurance Manager · Racing".Length), @"^( XL)?( Essentiel)?( (copie|copy|kopie|copia|cópia))?( \(?\d+\)?)?$", RegexOptions.IgnoreCase);
     }
 
     public static class DeckInstall
@@ -61,6 +66,7 @@ namespace EnduranceManager.SimHub
 
         // Our « Accueil » key: Stream Deck's own « Switch Profile », to the pilot's menu.
         const string SwitchProfile = "com.elgato.streamdeck.profile.rotate";
+        public const string StampFile = "em-empreinte.txt";
         static string Id(Installed profile) => Path.GetFileNameWithoutExtension(profile.Folder).ToUpperInvariant();
 
         static int busy;
@@ -89,7 +95,75 @@ namespace EnduranceManager.SimHub
         public static List<Installed> Ours(DeckSize size, List<Installed> profiles = null)
         {
             var ours = (profiles ?? Profiles()).Where(p => size.Fits(p.Model) && size.Named(p.Name)).OrderByDescending(p => p.Used).ToList();
-            return ours.Where(p => p.Device == ours[0].Device).ToList();
+            return ours.Count == 0 ? ours : ours.Where(p => p.Device == ours[0].Device).ToList();
+        }
+
+        // The pack and 12-hex profile fingerprint stamped directly inside ProfilesV3 (em-empreinte.txt).
+        public static (string Pack, string Fingerprint) InstalledStamp(Installed profile)
+        {
+            if (profile == null || string.IsNullOrEmpty(profile.Folder)) return (null, null);
+            string stampPath = Path.Combine(profile.Folder, StampFile);
+            if (File.Exists(stampPath))
+            {
+                try
+                {
+                    string[] parts = File.ReadAllText(stampPath).Trim().Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                    if (parts.Length == 2
+                        && (string.Equals(parts[0], "essentiel", StringComparison.OrdinalIgnoreCase) || string.Equals(parts[0], "complet", StringComparison.OrdinalIgnoreCase))
+                        && Regex.IsMatch(parts[1], "^[0-9a-fA-F]{12}$"))
+                    {
+                        return (DeckSize.NormalizePack(parts[0]), parts[1].ToLowerInvariant());
+                    }
+                }
+                catch (Exception e)
+                {
+                    Report.Error("Stream Deck, empreinte", e);
+                }
+            }
+            return (InstalledPackFromPages(profile), null);
+        }
+
+        // The pack currently installed ("essentiel" or "complet"), read from em-empreinte.txt or inferred from page names.
+        public static string InstalledPack(Installed profile) => InstalledStamp(profile).Pack ?? "essentiel";
+
+        static string InstalledPackFromPages(Installed profile)
+        {
+            if (profile == null || string.IsNullOrEmpty(profile.Folder)) return "essentiel";
+            string profilesDir = Path.Combine(profile.Folder, "Profiles");
+            if (!Directory.Exists(profilesDir)) return "essentiel";
+            try
+            {
+                foreach (var page in Directory.GetDirectories(profilesDir))
+                {
+                    string manifest = Path.Combine(page, "manifest.json");
+                    if (!File.Exists(manifest)) continue;
+                    string name = (string)JObject.Parse(File.ReadAllText(manifest))["Name"];
+                    if (IsCompletPageName(name)) return "complet";
+                }
+            }
+            catch (Exception e)
+            {
+                Report.Error("Stream Deck, lecture pack", e);
+            }
+            return "essentiel";
+        }
+
+        static bool IsCompletPageName(string name) =>
+            string.Equals(name, "Caméra", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "Poste", StringComparison.OrdinalIgnoreCase);
+
+        // Whether the installed profile in ProfilesV3 is behind the carried archive for its pack.
+        // Never installed: false (no alert). Stamped: compares directly against carried hash, independent of Documents.
+        // Legacy installed profile without em-empreinte.txt: falls back to Documents export comparison, or true if missing.
+        public static bool IsOutdated(DeckSize size, Installed profile)
+        {
+            if (profile == null) return false;
+            var (pack, stamp) = InstalledStamp(profile);
+            string carried = DeckCheck.Carried(size, pack);
+            if (string.IsNullOrEmpty(carried)) return false;
+            if (stamp != null) return !string.Equals(stamp, carried, StringComparison.OrdinalIgnoreCase);
+            string exported = DeckCheck.Fingerprint(size, pack);
+            return exported == null || DeckCheck.NewProfile(exported, carried);
         }
 
         // The pilot's own profiles on this deck, where « Accueil » may lead: the one last used first.
@@ -124,6 +198,8 @@ namespace EnduranceManager.SimHub
             return DeckSize.All.Select(size =>
             {
                 var ours = Ours(size, profiles);
+                var first = ours.FirstOrDefault();
+                string installedPack = first != null ? InstalledPack(first) : "essentiel";
                 var menus = size.Home && ours.Count > 0 ? Menus(size, profiles, ours[0]) : new List<Installed>();
                 string menu = menus.Count == 0 ? null : Menu(ours[0]);
                 return new
@@ -132,18 +208,19 @@ namespace EnduranceManager.SimHub
                     label = size.Label,
                     present = profiles.Any(p => size.Fits(p.Model)),
                     installed = ours.Count > 0,
+                    pack = installedPack,
                     copies = Math.Max(0, ours.Count - 1),
                     menus = menus.Select(p => new { id = Id(p), name = p.Name }).ToArray(),
                     menu = menus.Any(p => Id(p) == menu) ? menu : menus.Select(Id).FirstOrDefault(),
-                    outdated = DeckCheck.NewProfile(DeckCheck.Fingerprint(size), DeckCheck.Carried(size)),
-                    exported = DeckCheck.Exported(size),
+                    outdated = IsOutdated(size, first),
+                    exported = DeckCheck.Exported(size, installedPack),
                 };
             }).ToArray();
         }
 
         // Replaces the keys of the installed profile with those of this file. Says what happened, never throws half-way:
         // the old profile is put back.
-        public static (bool Ok, string Message) Update(DeckSize size, string file, bool removeCopies, string menu = null)
+        public static (bool Ok, string Message) Update(DeckSize size, string file, bool removeCopies, string menu = null, string pack = null)
         {
             if (Interlocked.Exchange(ref busy, 1) == 1) return (false, "Mise à jour déjà en cours.");
             try
@@ -155,7 +232,7 @@ namespace EnduranceManager.SimHub
                 if (wasRunning && !Close()) return (false, "Stream Deck ne s’est pas fermé. Ferme-le (icône près de l’heure, clic droit, Quitter), puis réessaie. Rien n’a changé.");
                 bool ok = false;
                 string message;
-                try { message = Replace(size, ours, file, removeCopies, menu); ok = true; }
+                try { message = Replace(size, ours, file, removeCopies, menu, pack); ok = true; }
                 catch (Exception e) { Report.Error("Stream Deck", e); message = "Mise à jour impossible : " + e.Message + " Ton ancien profil est remis."; }
                 // Whatever happened, Stream Deck comes back.
                 bool back = false;
@@ -182,7 +259,16 @@ namespace EnduranceManager.SimHub
             return false;
         }
 
-        static string Replace(DeckSize size, List<Installed> ours, string file, bool removeCopies, string menu)
+        const string DynamicButton = "com.wotever.simhubdynamicbutton";
+
+        sealed class CarriedAction
+        {
+            public JObject Action;
+            public string ImageKey;
+            public byte[] ImageBytes;
+        }
+
+        static string Replace(DeckSize size, List<Installed> ours, string file, bool removeCopies, string menu, string pack)
         {
             var target = ours[0];
             // Read again: Stream Deck has just written its profiles.
@@ -204,6 +290,13 @@ namespace EnduranceManager.SimHub
                 }
             if (carried?["Pages"] == null || pages.Count == 0) throw new InvalidDataException("profil du plugin illisible.");
 
+            string existingPack = InstalledPack(target);
+            string filePack = pages.Where(p => p.Key.EndsWith("/manifest.json", StringComparison.OrdinalIgnoreCase))
+                .Select(p => (string)JObject.Parse(Encoding.UTF8.GetString(p.Value))["Name"])
+                .Any(IsCompletPageName) ? "complet" : "essentiel";
+            string chosenPack = !string.IsNullOrEmpty(pack) ? DeckSize.NormalizePack(pack) : filePack;
+            bool packSwitch = !string.IsNullOrEmpty(pack) && !string.Equals(chosenPack, existingPack, StringComparison.OrdinalIgnoreCase);
+
             // « Accueil »: the profile asked for, or the one it led to, or the pilot's last used one.
             var menus = Menus(size, Profiles(), target).Select(Id).ToList();
             string home = new[] { menu?.ToUpperInvariant(), Menu(target) }.FirstOrDefault(id => id != null && menus.Contains(id)) ?? menus.FirstOrDefault();
@@ -217,30 +310,103 @@ namespace EnduranceManager.SimHub
                     pages[name] = new UTF8Encoding(false).GetBytes(page.ToString(Formatting.None));
                 }
 
+            var (byActionId, byUid, byName, switchTemplate) = IndexCarried(pages);
+            string profilesDir = Path.Combine(target.Folder, "Profiles");
+            var existingPages = new List<(string Folder, string ManifestPath, JObject Json)>();
+            int matchedEmCount = 0;
+            if (!packSwitch && Directory.Exists(profilesDir))
+            {
+                foreach (var folder in Directory.GetDirectories(profilesDir))
+                {
+                    string manifestPath = Path.Combine(folder, "manifest.json");
+                    if (!File.Exists(manifestPath)) continue;
+                    try
+                    {
+                        var pageJson = JObject.Parse(File.ReadAllText(manifestPath));
+                        existingPages.Add((folder, manifestPath, pageJson));
+                        foreach (var action in AllActions(pageJson))
+                            if (FindCarried(action, byActionId, byUid, byName) != null) matchedEmCount++;
+                    }
+                    catch (Exception failure)
+                    {
+                        Report.Error("Stream Deck, lecture page", failure);
+                    }
+                }
+            }
+
             string backup = Path.Combine(BackupRoot, DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss"));
             for (int n = 2; Directory.Exists(backup); n++) backup = Path.Combine(BackupRoot, DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss") + " " + n);
             string kept = Path.Combine(backup, Path.GetFileName(target.Folder));
             CopyFolder(target.Folder, kept);
 
             var copies = ours.Skip(1).ToList();
-            // The device, and anything else Stream Deck keeps on the profile, stay as they are.
-            manifest["Pages"] = carried["Pages"];
-            manifest["Version"] = carried["Version"];
-            if (removeCopies || copies.All(p => p.Name != size.Name)) manifest["Name"] = size.Name;
+            bool renameRoot = removeCopies || copies.All(p => p.Name != size.Name);
+            int updatedKeys = 0;
+            bool softUpdate = !packSwitch && matchedEmCount > 0;
             try
             {
-                string inside = Path.Combine(target.Folder, "Profiles");
-                if (Directory.Exists(inside)) Directory.Delete(inside, true);
-                string full = Path.GetFullPath(target.Folder) + Path.DirectorySeparatorChar;
-                foreach (var page in pages)
+                if (softUpdate)
                 {
-                    string path = Path.GetFullPath(Path.Combine(target.Folder, page.Key.Replace('/', Path.DirectorySeparatorChar)));
-                    if (!path.StartsWith(full, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("profil du plugin illisible.");
-                    Directory.CreateDirectory(Path.GetDirectoryName(path));
-                    File.WriteAllBytes(path, page.Value);
+                    // Soft update: refresh each recognized EM key in place without moving, deleting, or re-adding keys.
+                    foreach (var page in existingPages)
+                    {
+                        bool changed = false;
+                        foreach (var action in AllActions(page.Json))
+                        {
+                            var carriedAction = FindCarried(action, byActionId, byUid, byName);
+                            if (carriedAction != null)
+                            {
+                                foreach (string field in new[] { "Settings", "States", "Plugin", "Name", "LinkedTitle", "State" })
+                                {
+                                    if (carriedAction[field] != null) action[field] = carriedAction[field].DeepClone();
+                                }
+                                updatedKeys++;
+                                changed = true;
+                            }
+                            else if ((string)action["UUID"] == SwitchProfile && home != null)
+                            {
+                                if (!(action["Settings"] is JObject settings))
+                                    action["Settings"] = settings = new JObject();
+                                settings["ProfileUUID"] = home;
+                                if (switchTemplate?.ImageKey != null && switchTemplate.ImageBytes != null)
+                                {
+                                    string imgPath = Path.Combine(page.Folder, switchTemplate.ImageKey.Replace('/', Path.DirectorySeparatorChar));
+                                    if (!File.Exists(imgPath))
+                                    {
+                                        Directory.CreateDirectory(Path.GetDirectoryName(imgPath));
+                                        File.WriteAllBytes(imgPath, switchTemplate.ImageBytes);
+                                    }
+                                }
+                                changed = true;
+                            }
+                        }
+                        if (changed)
+                            File.WriteAllText(page.ManifestPath, page.Json.ToString(Formatting.None), new UTF8Encoding(false));
+                    }
+                    if (renameRoot) manifest["Name"] = size.Name;
+                    File.WriteAllText(Path.Combine(target.Folder, "manifest.json"), manifest.ToString(Formatting.None), new UTF8Encoding(false));
                 }
-                // Last: until then the profile on disk is not the new one.
-                File.WriteAllText(Path.Combine(target.Folder, "manifest.json"), manifest.ToString(Formatting.None), new UTF8Encoding(false));
+                else
+                {
+                    // Full replace: pack switch (Essentiel <-> Complet) or profile with no recognized EM key.
+                    manifest["Pages"] = carried["Pages"];
+                    manifest["Version"] = carried["Version"];
+                    if (renameRoot) manifest["Name"] = size.Name;
+                    if (Directory.Exists(profilesDir)) Directory.Delete(profilesDir, true);
+                    string full = Path.GetFullPath(target.Folder) + Path.DirectorySeparatorChar;
+                    foreach (var page in pages)
+                    {
+                        string path = Path.GetFullPath(Path.Combine(target.Folder, page.Key.Replace('/', Path.DirectorySeparatorChar)));
+                        if (!path.StartsWith(full, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("profil du plugin illisible.");
+                        Directory.CreateDirectory(Path.GetDirectoryName(path));
+                        File.WriteAllBytes(path, page.Value);
+                    }
+                    // Last: until then the profile on disk is not the new one.
+                    File.WriteAllText(Path.Combine(target.Folder, "manifest.json"), manifest.ToString(Formatting.None), new UTF8Encoding(false));
+                }
+                // Stamp the installed profile directly in ProfilesV3 so update checks work even if Documents is empty.
+                string stamp = UpdateTrust.Sha256File(file).Substring(0, 12).ToLowerInvariant();
+                File.WriteAllText(Path.Combine(target.Folder, StampFile), chosenPack + " " + stamp, new UTF8Encoding(false));
             }
             catch
             {
@@ -253,7 +419,78 @@ namespace EnduranceManager.SimHub
                 foreach (var copy in copies)
                     try { CopyFolder(copy.Folder, Path.Combine(backup, Path.GetFileName(copy.Folder))); Directory.Delete(copy.Folder, true); removed++; }
                     catch (Exception e) { Report.Error("Stream Deck, ancienne copie", e); }
-            return "Profil Stream Deck à jour." + (removed == 0 ? "" : removed == 1 ? " Une ancienne copie retirée." : " " + removed + " anciennes copies retirées.") + (removeCopies && removed < copies.Count ? " Une copie n’a pas pu être retirée." : "");
+            string core = packSwitch
+                ? $"Profil Stream Deck passé en mode {(chosenPack == "complet" ? "Complet" : "Essentiel")}."
+                : softUpdate
+                    ? $"Profil Stream Deck à jour ({updatedKeys} {(updatedKeys > 1 ? "touches mises" : "touche mise")} à jour, ta mise en page est gardée)."
+                    : "Profil Stream Deck à jour.";
+            return core + (removed == 0 ? "" : removed == 1 ? " Une ancienne copie retirée." : " " + removed + " anciennes copies retirées.") + (removeCopies && removed < copies.Count ? " Une copie n’a pas pu être retirée." : "");
+        }
+
+        static IEnumerable<JObject> AllActions(JObject page) =>
+            (page["Controllers"] as JArray ?? new JArray())
+                .Select(c => c["Actions"] as JObject)
+                .Where(a => a != null)
+                .SelectMany(a => a.Properties())
+                .Select(p => p.Value as JObject)
+                .Where(a => a != null);
+
+        static (Dictionary<string, JObject> ByActionId, Dictionary<string, JObject> ByUid, Dictionary<string, JObject> ByName, CarriedAction SwitchTemplate) IndexCarried(Dictionary<string, byte[]> pages)
+        {
+            var byActionId = new Dictionary<string, JObject>(StringComparer.OrdinalIgnoreCase);
+            var byUid = new Dictionary<string, JObject>(StringComparer.OrdinalIgnoreCase);
+            var byName = new Dictionary<string, JObject>(StringComparer.Ordinal);
+            var nameCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+            CarriedAction switchTemplate = null;
+
+            foreach (var entry in pages.Where(p => p.Key.EndsWith("/manifest.json", StringComparison.OrdinalIgnoreCase)))
+            {
+                string pagePrefix = entry.Key.Substring(0, entry.Key.Length - "manifest.json".Length);
+                var page = JObject.Parse(Encoding.UTF8.GetString(entry.Value));
+                foreach (var action in AllActions(page))
+                {
+                    string uuid = (string)action["UUID"];
+                    if (uuid == DynamicButton)
+                    {
+                        string actionId = (string)action["ActionID"];
+                        if (!string.IsNullOrEmpty(actionId)) byActionId[actionId] = action;
+                        foreach (string uid in UidsOf(action)) byUid[uid] = action;
+                        string name = (string)action["Name"];
+                        if (!string.IsNullOrEmpty(name))
+                        {
+                            nameCounts.TryGetValue(name, out int count);
+                            nameCounts[name] = count + 1;
+                            if (count == 0) byName[name] = action;
+                            else byName.Remove(name);
+                        }
+                    }
+                    else if (uuid == SwitchProfile && switchTemplate == null)
+                    {
+                        string imgKey = (string)(action["States"] as JArray)?.FirstOrDefault()?["Image"];
+                        byte[] imgBytes = imgKey != null && pages.TryGetValue(pagePrefix + imgKey, out var bytes) ? bytes : null;
+                        switchTemplate = new CarriedAction { Action = action, ImageKey = imgKey, ImageBytes = imgBytes };
+                    }
+                }
+            }
+            return (byActionId, byUid, byName, switchTemplate);
+        }
+
+        static IEnumerable<string> UidsOf(JObject action)
+        {
+            var settings = action["Settings"] as JObject;
+            if (settings == null) yield break;
+            if ((string)settings["Uid"] is string uid && !string.IsNullOrEmpty(uid)) yield return uid;
+            if ((string)settings["StreamDeckButtonSetting"]?["Uid"] is string settingUid && !string.IsNullOrEmpty(settingUid)) yield return settingUid;
+        }
+
+        static JObject FindCarried(JObject action, Dictionary<string, JObject> byActionId, Dictionary<string, JObject> byUid, Dictionary<string, JObject> byName)
+        {
+            string actionId = (string)action["ActionID"];
+            if (!string.IsNullOrEmpty(actionId) && byActionId.TryGetValue(actionId, out var found)) return found;
+            foreach (string uid in UidsOf(action))
+                if (byUid.TryGetValue(uid, out found)) return found;
+            if ((string)action["UUID"] == DynamicButton && (string)action["Name"] is string name && byName.TryGetValue(name, out found)) return found;
+            return null;
         }
 
         static void CopyFolder(string from, string to, bool clean = false)

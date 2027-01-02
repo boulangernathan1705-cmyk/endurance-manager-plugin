@@ -1,9 +1,10 @@
 <Project>
-  <!-- The fingerprints of the Stream Deck profiles this version carries (12 hex, 15 keys and XL, Setup.cs): the plugin's screen
-       compares them with the profile the pilot exported, to say when a new one is there. -->
+  <!-- The fingerprints of the Stream Deck profiles this version carries (12 hex, Complet and Essentiel for 15 keys and XL). -->
   <PropertyGroup>
     <EmDeckProfile>$(MSBuildThisFileDirectory)..\streamdeck\Endurance Manager Racing.streamDeckProfile</EmDeckProfile>
     <EmDeckProfileXL>$(MSBuildThisFileDirectory)..\streamdeck\Endurance Manager Racing XL.streamDeckProfile</EmDeckProfileXL>
+    <EmDeckProfileEss>$(MSBuildThisFileDirectory)..\streamdeck\Endurance Manager Racing Essentiel.streamDeckProfile</EmDeckProfileEss>
+    <EmDeckProfileXLEss>$(MSBuildThisFileDirectory)..\streamdeck\Endurance Manager Racing XL Essentiel.streamDeckProfile</EmDeckProfileXLEss>
   </PropertyGroup>
   <Target Name="EmDeckFingerprint" BeforeTargets="AssignTargetPaths">
     <!-- Here, not above: the intermediate folder is only known once the target runs. -->
@@ -16,7 +17,13 @@
     <GetFileHash Files="$(EmDeckProfileXL)" Algorithm="SHA256" HashEncoding="hex">
       <Output TaskParameter="Hash" PropertyName="EmDeckHashXL" />
     </GetFileHash>
-    <WriteLinesToFile File="$(EmDeckFingerprint)" Lines="15 $(EmDeckHash.ToLowerInvariant().Substring(0, 12));32 $(EmDeckHashXL.ToLowerInvariant().Substring(0, 12))" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <GetFileHash Files="$(EmDeckProfileEss)" Algorithm="SHA256" HashEncoding="hex">
+      <Output TaskParameter="Hash" PropertyName="EmDeckHashEss" />
+    </GetFileHash>
+    <GetFileHash Files="$(EmDeckProfileXLEss)" Algorithm="SHA256" HashEncoding="hex">
+      <Output TaskParameter="Hash" PropertyName="EmDeckHashXLEss" />
+    </GetFileHash>
+    <WriteLinesToFile File="$(EmDeckFingerprint)" Lines="15 $(EmDeckHash.ToLowerInvariant().Substring(0, 12));32 $(EmDeckHashXL.ToLowerInvariant().Substring(0, 12));15-essentiel $(EmDeckHashEss.ToLowerInvariant().Substring(0, 12));32-essentiel $(EmDeckHashXLEss.ToLowerInvariant().Substring(0, 12))" Overwrite="true" WriteOnlyWhenDifferent="true" />
     <ItemGroup>
       <EmbeddedResource Include="$(EmDeckFingerprint)" LogicalName="empreinte-streamdeck.txt" />
     </ItemGroup>

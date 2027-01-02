@@ -68,23 +68,25 @@ namespace EnduranceManager.SimHub
 
         // Folders replaced by the tests.
         public static string ProgramFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        public static string ProgramFiles64 = Environment.GetEnvironmentVariable("ProgramW6432");
         public static string AppData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         public static string Documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         public static Func<bool> Running = () => { try { return Process.GetProcessesByName("StreamDeck").Length > 0; } catch { return false; } };
+        internal static Func<string, string> ReadVersion = Version;
 
         public static string ExportFolder => Path.Combine(Documents, "Endurance Manager");
-        public static string ExportedFile(DeckSize size) => Path.Combine(ExportFolder, size.File);
+        public static string ExportedFile(DeckSize size, string pack = null) => Path.Combine(ExportFolder, pack == null ? size.File : size.FileFor(pack));
 
         // The exported profile's fingerprint (12 hex), null when not exported yet.
-        public static string Fingerprint(DeckSize size)
+        public static string Fingerprint(DeckSize size, string pack = null)
         {
-            try { string file = ExportedFile(size); return File.Exists(file) ? UpdateTrust.Sha256File(file).Substring(0, 12) : null; } catch { return null; }
+            try { string file = ExportedFile(size, pack); return File.Exists(file) ? UpdateTrust.Sha256File(file).Substring(0, 12) : null; } catch { return null; }
         }
 
-        // What the pilot confirms (« importé », « essayé ») is about the profiles exported here: one, or the 15 keys and the XL.
+        // What the pilot confirms (« importé », « essayé ») is about the profiles installed or exported here.
         public static string ProfileFingerprint()
         {
-            var prints = DeckSize.All.Select(Fingerprint).Where(p => p != null).ToArray();
+            var prints = DeckSize.All.Select(s => DeckInstall.InstalledStamp(DeckInstall.Ours(s).FirstOrDefault()).Fingerprint ?? Fingerprint(s)).Where(p => p != null).ToArray();
             return prints.Length == 0 ? null : string.Concat(prints.Select(p => p.Substring(0, 12 / prints.Length)));
         }
 
@@ -94,12 +96,16 @@ namespace EnduranceManager.SimHub
             using (var stream = typeof(DeckCheck).Assembly.GetManifestResourceStream("empreinte-streamdeck.txt"))
                 return stream == null ? new Dictionary<string, string>() : new StreamReader(stream).ReadToEnd().Split('\n').Select(l => l.Trim().Split(' ')).Where(l => l.Length == 2).ToDictionary(l => l[0], l => l[1]);
         });
-        public static string Carried(DeckSize size) => carried.Value.TryGetValue(size.Key, out var print) ? print : null;
-        public static bool AnyNew() => DeckSize.All.Any(size => NewProfile(Fingerprint(size), Carried(size)));
-
-        public static string Exported(DeckSize size)
+        public static string Carried(DeckSize size, string pack = null)
         {
-            try { string file = ExportedFile(size); return File.Exists(file) ? File.GetLastWriteTime(file).ToString("dd/MM HH:mm") : null; } catch { return null; }
+            string key = string.Equals(pack, "essentiel", StringComparison.OrdinalIgnoreCase) ? size.Key + "-essentiel" : size.Key;
+            return carried.Value.TryGetValue(key, out var print) ? print : null;
+        }
+        public static bool AnyNew() => DeckSize.All.Any(size => DeckInstall.IsOutdated(size, DeckInstall.Ours(size).FirstOrDefault()));
+
+        public static string Exported(DeckSize size, string pack = null)
+        {
+            try { string file = ExportedFile(size, pack); return File.Exists(file) ? File.GetLastWriteTime(file).ToString("dd/MM HH:mm") : null; } catch { return null; }
         }
 
         // A new profile came with an update (Nathan, 27/12/2026): the pilot exported one, and this version carries another.
@@ -107,11 +113,25 @@ namespace EnduranceManager.SimHub
         public static bool NewProfile(string exportedPrint, string carriedPrint) =>
             !string.IsNullOrEmpty(exportedPrint) && !string.IsNullOrEmpty(carriedPrint) && !string.Equals(exportedPrint, carriedPrint, StringComparison.OrdinalIgnoreCase);
 
+        static string FindStreamDeckExe()
+        {
+            foreach (var root in new[] { ProgramFiles64, ProgramFiles })
+            {
+                if (string.IsNullOrEmpty(root)) continue;
+                foreach (var folder in new[] { "StreamDeck", "Stream Deck" })
+                {
+                    string exe = Path.Combine(root, "Elgato", folder, "StreamDeck.exe");
+                    if (File.Exists(exe)) return exe;
+                }
+            }
+            return null;
+        }
+
         public static object State(string simhubFolder)
         {
-            string exe = Path.Combine(ProgramFiles, "Elgato", "StreamDeck", "StreamDeck.exe");
+            string exe = FindStreamDeckExe();
             bool running = Running();
-            string app = Version(exe) ?? Version(Path.Combine(ProgramFiles, "Elgato", "Stream Deck", "StreamDeck.exe"));
+            string app = exe == null ? null : ReadVersion(exe);
             if (app == null && running) app = RunningVersion();
             string plugin = null;
             try
@@ -137,7 +157,7 @@ namespace EnduranceManager.SimHub
 
         static string RunningVersion()
         {
-            try { foreach (var process in Process.GetProcessesByName("StreamDeck")) using (process) { try { var version = Version(process.MainModule.FileName); if (version != null) return version; } catch { } } } catch { }
+            try { foreach (var process in Process.GetProcessesByName("StreamDeck")) using (process) { try { var version = ReadVersion(process.MainModule.FileName); if (version != null) return version; } catch { } } } catch { }
             return null;
         }
         public static string KnownSimHubVersion(string product, string file)
