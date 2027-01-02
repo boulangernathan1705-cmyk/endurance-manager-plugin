@@ -40,6 +40,7 @@ namespace EnduranceManager.SimHub
             &&g.Span+g.SlipIn+g.SlipOut<g.Length/2;
         public static bool Complete { get { lock(Gate)return complete; } }
         public static string[] LayoutKeys() { lock(Gate)return known.Keys.ToArray(); }
+        public static Geometry[] All() { lock(Gate)return known.Values.ToArray(); }
         public static Geometry Get(string track,double length) { lock(Gate)return known.TryGetValue(PitMemory.Key(track,length),out var g)?g:null; }
         public static bool IsValid(Snapshot snapshot) => TryBuild(snapshot,out _);
         static bool TryBuild(Snapshot snapshot,out Dictionary<string,Geometry> next)

@@ -492,7 +492,7 @@ try {
   check(await page.locator('[data-go="benchmark"], [data-row="tools"], [data-go="collecte"]').count()===0,'PUBLIC : aucun outil de développement');
   // DEV guided flow is available without the developer switch.
   current=state({developerBuild:true,perf:null,pitEnabled:true,pitTodo:1,pitProgress:{target:10,layouts:[{track:'Le Mans',length:13626,entries:3,exits:10,exitMeasured:true,rawEntries:3,rawExits:10}]},pitReferences:[]});
-   await page.goto(at('collecte'));await page.waitForFunction(()=>document.querySelector('#main')?.textContent.includes('Mes circuits'));
+   await page.goto(at('collecte'));await page.waitForFunction(()=>document.querySelector('#main')?.textContent.includes('À faire'));
    check(await page.locator('#main').textContent().then(x=>x.includes('Il manque 7 entrées')&&!x.includes('PROCHAINE ÉTAPE')),'collecte : ce qui manque, rien à faire');
    check(queries.some(q=>q.includes('pit=1')),'collecte : état dédié demandé');
  current.pitProgress.layouts=[{track:'Spa',length:6982,fingerprint:'v2:'+'a'.repeat(64),at:'2026-12-11T11:00:00.123Z',entries:10,exits:10,entryMeasured:true,exitMeasured:true,rawEntries:10,rawExits:10,ready:true,entryAdjustment:0,exitAdjustment:0}];
@@ -516,19 +516,36 @@ try {
  await page.locator('[data-pit-review="open"]').click();
  await page.locator('[data-pit-review-check="0"]').check();await page.locator('[data-pit-review-check="1"]').check();
  await page.locator('[data-pit-review="approve"]').click();
+ await page.waitForFunction(()=>document.querySelector('[data-pit-done]')?.textContent.includes('1'));
+ await page.click('[data-pit-done]');
  await page.waitForFunction(()=>document.querySelector('#main').textContent.includes('En production. Les pilotes le reçoivent'));
  check(actions.some(a=>a.do==='pitReviewApprove'&&a.origin==='https://endurance-manager.app'&&a.checks.every(Boolean)),'collecte : validation et publication explicites sur le site lié');
   current.pitProgress.layouts=[{track:'Spa',length:6982,fingerprint:'v2:'+'b'.repeat(64),entries:10,exits:10,ready:true,validated:true,reviewed:true},{track:'Monza',length:5781,fingerprint:'v2:'+'c'.repeat(64),entries:10,exits:10,ready:true,reviewed:true,publications:{'https://endurance-manager.app':{revision:4}}}];
   await page.goto(at('collecte'));await page.waitForSelector('[data-pit-done]');
-  check(await page.locator('.pit-table tr').count()===3&&(await page.locator('[data-pit-done]').textContent()).includes('1 terminé'),'collecte : circuit fini replié en une ligne');
-  check((await page.locator('.pit-table').textContent()).includes('↻'),'collecte : envoyé, sur ton mur au prochain démarrage');
+  check((await page.locator('[data-pit-done]').textContent()).includes('Partagés')&&(await page.locator('[data-pit-done]').textContent()).includes('2'),'collecte : partagés repliés avec compteur');
   await page.click('[data-pit-done]');
-  check(await page.locator('.pit-table tr').count()===4,'collecte : circuits finis affichés sur demande');
+  check((await page.locator('#main').textContent()).includes('↻'),'collecte : envoyé, sur ton mur au prochain démarrage');
   current.pitPilots={total:2,revisions:{'3':1,'4':1}};
   current.pitProgress.layouts.push({track:'Imola',length:4901,fingerprint:'v2:'+'d'.repeat(64),entries:10,exits:10,ready:true,validated:true,reviewed:true,publications:{'https://endurance-manager.app':{revision:4}}});
   current.pitProgress.layouts[0].publications={'https://endurance-manager.app':{revision:3}};
   await page.goto(at('collecte'));await page.waitForSelector('[data-pit-done]');
-  check((await page.locator('.pit-table').textContent()).includes('1/2')&&(await page.locator('[data-pit-done]').textContent()).includes('chez tous les pilotes'),'collecte : pilotes qui ont reçu chaque circuit');
+  await page.click('[data-pit-done]');
+  check((await page.locator('#main').textContent()).includes('1/2 pilotes')&&(await page.locator('#main').textContent()).includes('2/2 pilotes'),'collecte : pilotes qui ont reçu chaque circuit');
+  current.pitReferences=[
+    {id:'spa.wec',circuit:'Spa-Francorchamps',layout:'Grand Prix / WEC',pack:'Jeu de base',pitGroup:'spa.wec',primary:true,pitLabel:'Stands WEC / GP'},
+    {id:'spa.elms',circuit:'Spa-Francorchamps',layout:'ELMS',pack:'Jeu de base',pitGroup:'spa.wec',primary:false,pitLabel:null},
+    {id:'spa.endurance',circuit:'Spa-Francorchamps',layout:'Endurance',pack:'Jeu de base',pitGroup:'spa.endurance',primary:true,pitLabel:'Stands Endurance'},
+    {id:'silverstone.wec',circuit:'Silverstone',layout:'Grand Prix WEC — Wing',pack:'ELMS Pack 1',pitGroup:'silverstone.wec',primary:true,pitLabel:'Stands Wing'},
+    {id:'silverstone.national',circuit:'Silverstone',layout:'National',pack:'ELMS Pack 1',pitGroup:'silverstone.national',primary:true,pitLabel:'Stands National'}
+  ];
+  current.pitProgress.layouts=[{track:'Spa-Francorchamps',length:7004,fingerprint:'v2:'+'e'.repeat(64),entries:10,exits:10,ready:true,validated:true,reviewed:true}];
+  await page.goto(at('collecte'));await page.waitForSelector('[data-pit-done]');
+  const refText=await page.locator('#main').textContent();
+  check(refText.includes('1 / 4 voies partagées')&&refText.includes('Stands Endurance')&&refText.includes('Stands National'),'collecte : voies principales et stands différents (Spa et Silverstone)');
+  await page.click('[data-pit-done]');
+  await page.locator('[data-pit-vars]').first().click();
+  check((await page.locator('#main').textContent()).includes('Mêmes stands')&&(await page.locator('#main').textContent()).includes('ELMS'),'collecte : variantes mêmes stands dépliables sous la voie principale');
+  current.pitReferences=[];
   await page.goto(at('diagnostic'));await page.waitForSelector('[data-go="benchmark"]');
   await page.click('[data-go="benchmark"]');await page.waitForSelector('[data-benchscenario]');
   await page.selectOption('[data-benchscenario]','D');

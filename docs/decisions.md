@@ -341,3 +341,11 @@ Choix de Nathan après la page de décision « Gestion du Stream Deck et directi
 - **D6 acceptée (option A, branche `feat/streamdeck-touches-shsdb`)** : bouton « Exporter les touches (.shsdb) » dans l'écran Stream Deck pour les pilotes sur Mini, Neo, Plus ou montage libre. Exporte les 25 touches Essentiel (24 commandes + indicateur pneus neufs) en fichiers `.shsdb` individuels avec `LISEZ-MOI.txt` dans `Documents\Endurance Manager\Touches Stream Deck`.
 - **D5 refusée** (ne pas réaliser) : bouton « Tester » depuis l'aperçu du plugin.
 - **D7 sans réponse** (ne rien faire) : grille Stream Deck tactile sur téléphone ou tablette.
+
+## Collecte des stands : voies principales et trois sections (02/01/2027)
+
+Choix validés par Nathan sur la maquette `maquettes/collecte-stands/index.html` :
+- **Fini = voie principale partagée** : les variantes qui partagent les mêmes stands (ex. Le Mans Mulsanne, Bahreïn Outer/Endurance/Paddock, Paul Ricard 1A…) sont regroupées en sous-lignes optionnelles (`Mêmes stands`) et ne bloquent pas le statut fini.
+- **Stands différents** : **Spa-Francorchamps** (`Stands WEC / GP` et `Stands Endurance`) et **Silverstone** (`Stands Wing` et `Stands National`) comptent comme des voies principales distinctes (20 voies principales au total).
+- **Trois sections empilées** : **Collectés** en haut, **À faire** au milieu (en cours puis jamais roulés), **Partagés** replié en bas (incluant les circuits déjà présents dans le catalogue commun).
+

@@ -95,6 +95,8 @@ namespace EnduranceManager.SimHub
         public string WallKey { get; set; }
         // The pilot's confirmations of what the plugin cannot check by itself (Setup.cs): key → "date|context".
         public Dictionary<string, string> Setup { get; set; } = new Dictionary<string, string>();
+        // DEV Collecte: manual link between an observed LMU layout (track|length or fingerprint) and a PitReferenceCatalog id.
+        public Dictionary<string, string> PitAliases { get; set; } = new Dictionary<string, string>();
         [Newtonsoft.Json.JsonIgnore] public bool CommandsOn => Commands ?? (System.IO.File.Exists(CommandEngine.Kept) || System.IO.File.Exists(CommandEngine.Spare));
     }
 
