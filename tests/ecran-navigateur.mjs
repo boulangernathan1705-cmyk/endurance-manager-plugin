@@ -288,12 +288,17 @@ try {
   current=state();
   await page.goto(at('deck'));await page.waitForSelector('[data-bb="bbDeckUpdate"]');
   check(await page.locator('[data-row="deck"] .display-editor [data-module]').count()===0&&await page.locator('[data-row="deck"] h1').count()===0,'stream deck : sa ligne ouverte, sans interrupteur ni deuxième titre');
+  // D2: Essentiel is selected by default (2 tabs: Stand, Garage); Complet shows 4 tabs (Stand, Garage, Caméra, Poste).
+  check(await page.locator('[data-deck-pack="15:essentiel"]').getAttribute('aria-pressed')==='true' && await page.locator('[data-deck-preview="15"] .deck-tab').count()===2,'stream deck : pack Essentiel sélectionné par défaut avec 2 onglets');
   // Interactive preview: 15 keys, PIT selected by default, clicking Freins updates detail, Garage tab shows Profil 1.
   check(await page.locator('[data-deck-preview="15"] .deck-key').count()===15 && /PIT/.test(await page.textContent('[data-deck-detail="15"]')) && /EM - Voiture - Demande d'arrêt/.test(await page.textContent('[data-deck-detail="15"]')),'stream deck : aperçu 15 touches, PIT et son rôle affichés');
   await page.click('[data-deck-key="15:0:4,2"]');
   check(/Freins/.test(await page.textContent('[data-deck-detail="15"]')) && /EM - Stand - Freins changer ou garder/.test(await page.textContent('[data-deck-detail="15"]')),'stream deck : clic sur Freins affiche son effet et son rôle');
+  await page.click('[data-deck-pack="15:complet"]');
+  check(await page.locator('[data-deck-pack="15:complet"]').getAttribute('aria-pressed')==='true' && await page.locator('[data-deck-preview="15"] .deck-tab').count()===4,'stream deck : pack Complet affiche les 4 onglets d’aperçu');
   await page.click('[data-deck-page="15:1"]');
   check(/Profil 1/.test(await page.textContent('[data-deck-detail="15"]')) && /EM - Profil 1/.test(await page.textContent('[data-deck-detail="15"]')),'stream deck : onglet Garage affiche la page Garage');
+  await page.click('[data-deck-pack="15:essentiel"]');
   await page.click('[data-deck-page="15:0"]');
   // The installed profile is updated in place; only the deck this PC has is shown, the other on request.
   check(await page.locator('[data-deck-size]').count()===1&&/mes 2 anciennes copies/.test(await page.textContent('#main')),'stream deck : seulement le modèle de ce PC, ses copies proposées au retrait');
@@ -303,16 +308,18 @@ try {
   check(await page.locator('[data-deck-wrong]').isVisible(),'stream deck : version trop ancienne toujours visible');current.deck.appOk=true;
   await page.click('[data-bb="bbDeckUpdate"]');await page.waitForTimeout(300);
   let deckAct=actions.filter(a=>a.do==='bbDeckUpdate').at(-1);
-  check(deckAct?.id==='15'&&deckAct.on===false,'stream deck : mise à jour sans toucher aux copies tant que ce n’est pas coché');
+  check(deckAct?.id==='15'&&deckAct.on===false&&deckAct.pack==='essentiel','stream deck : mise à jour sans toucher aux copies tant que ce n’est pas coché');
   await page.check('[data-deck-copies="15"]');await page.waitForTimeout(4300);
   check(await page.locator('[data-deck-copies="15"]').isChecked(),'stream deck : le choix reste coché après une lecture');
   await page.click('[data-bb="bbDeckUpdate"]');await page.waitForTimeout(300);
   deckAct=actions.filter(a=>a.do==='bbDeckUpdate').at(-1);
   check(deckAct?.on===true,'stream deck : copies retirées si le pilote le demande');
   await page.click('[data-deck-all]');await page.waitForSelector('[data-deck-size="32"] [data-bb="bbDeck"]');
+  await page.click('[data-deck-size="32"] [data-deck-pack="32:complet"]');
   await page.click('[data-deck-size="32"] [data-bb="bbDeck"]');await page.waitForTimeout(300);
-  check(actions.filter(a=>a.do==='bbDeck').at(-1)?.id==='32','stream deck : version 32 touches installable');
-  Object.assign(current.deck.sizes[1],{installed:true,present:true,menus:[{id:'AAA',name:'Bureau'},{id:'BBB',name:'Stream'}],menu:'AAA'});
+  let deckInstallAct=actions.filter(a=>a.do==='bbDeck').at(-1);
+  check(deckInstallAct?.id==='32'&&deckInstallAct?.pack==='complet','stream deck : version 32 touches Complet installable');
+  Object.assign(current.deck.sizes[1],{installed:true,present:true,pack:'complet',menus:[{id:'AAA',name:'Bureau'},{id:'BBB',name:'Stream'}],menu:'AAA'});
   await page.waitForSelector('[data-deck-menu="32"]');await page.selectOption('[data-deck-menu="32"]','BBB');
   if (photos) await page.screenshot({ path: `${photos}/stream-deck-xl.png` });
   await page.click('[data-deck-size="32"] [data-bb="bbDeckUpdate"]');await page.waitForTimeout(300);

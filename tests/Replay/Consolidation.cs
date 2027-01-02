@@ -493,16 +493,79 @@ namespace EnduranceManager.SimHub.Replay
                 Is(DeckCheck.ProfileFingerprint().Length == 12 && DeckCheck.ProfileFingerprint() != second, "deux tailles exportées : l'empreinte suit les deux");
                 File.Delete(DeckCheck.ExportedFile(d32));
                 string carried = DeckCheck.Carried(d15);
-                Is(System.Text.RegularExpressions.Regex.IsMatch(carried ?? "", "^[0-9a-f]{12}$") && System.Text.RegularExpressions.Regex.IsMatch(DeckCheck.Carried(d32) ?? "", "^[0-9a-f]{12}$") && carried != DeckCheck.Carried(d32), "empreintes des deux profils livrés avec le plugin");
+                string carriedXl = DeckCheck.Carried(d32);
+                string carriedEss = DeckCheck.Carried(d15, "essentiel");
+                string carriedXlEss = DeckCheck.Carried(d32, "essentiel");
+                var hashes = new[] { carried, carriedXl, carriedEss, carriedXlEss };
+                Is(hashes.All(h => System.Text.RegularExpressions.Regex.IsMatch(h ?? "", "^[0-9a-f]{12}$")) && hashes.Distinct().Count() == 4, "empreintes distinctes des quatre profils livrés avec le plugin (complet et essentiel)");
                 Is(DeckCheck.NewProfile(first, carried) && !DeckCheck.NewProfile(carried, carried)
                     && !DeckCheck.NewProfile(null, carried) && !DeckCheck.NewProfile(first, null), "nouveau profil Stream Deck : dit seulement s'il diffère de celui exporté");
-                Is(DeckCheck.AnyNew(), "profil exporté différent de celui livré : dit");
+                // D4: never installed in ProfilesV3 -> no alert even if Documents holds an older copy.
+                Is(!DeckCheck.AnyNew(), "D4 : aucun profil installé dans ProfilesV3 = aucune alerte même avec un vieux fichier dans Documents");
+                // D3: fonctions-du-profil.txt matches ControlMapperRoleName in the shipped 15-key profile (no obsolete entries).
+                string repoRoot = AppContext.BaseDirectory;
+                while (repoRoot != null && !File.Exists(Path.Combine(repoRoot, "streamdeck", d15.File))) repoRoot = Path.GetDirectoryName(repoRoot);
+                var shippedRoles = Commands.StreamDeckRolesReader.ReadArchiveRoles(File.ReadAllBytes(Path.Combine(repoRoot, "streamdeck", d15.File)));
+                var expectedIds = new System.Collections.Generic.HashSet<string>(Commands.Catalog.All.Where(f => shippedRoles.Contains(f.Role)).Select(f => f.Id), StringComparer.Ordinal);
+                var listedIds = new System.Collections.Generic.HashSet<string>(File.ReadAllLines(Path.Combine(repoRoot, "src", "commands", "fonctions-du-profil.txt")).Select(l => l.Trim()).Where(l => l.Length > 0), StringComparer.Ordinal);
+                Is(listedIds.SetEquals(expectedIds) && !listedIds.Contains("Key.TC.Previous") && !listedIds.Contains("Wing.Previous") && !listedIds.Contains("Grille.Cycle") && !listedIds.Contains("Refuel.Minus10"),
+                    "D3 : fonctions-du-profil.txt aligné sur ControlMapperRoleName du profil livré (" + listedIds.Count + " commandes)");
+                // D3: ProfileCommands on Essentiel returns only Essentiel command IDs (no camera or mirror commands).
+                var essBytes = File.ReadAllBytes(Path.Combine(repoRoot, "streamdeck", d15.EssentialFile));
+                var essIds = Commands.StreamDeckRolesReader.ProfileCommands(essBytes, null);
+                Is(essIds.Contains("Brakes.Toggle") && !essIds.Contains("Key.Camera.Cycle") && !essIds.Any(id => id.StartsWith("Mirror.", StringComparison.Ordinal)),
+                    "D3 : ProfileCommands(Essentiel) ne coche que les commandes de course (" + essIds.Count + ")");
+                // D3: ReadInstalledRoles reads both ControlMapperRoleName (ProfilesV3) and legacy rolename (ProfilesV2).
+                string elgatoTest = Path.Combine(dir, "ElgatoRolesTest");
+                string v3Dir = Path.Combine(elgatoTest, "ProfilesV3", "REAL.sdProfile", "Profiles", "P1");
+                string v2Dir = Path.Combine(elgatoTest, "ProfilesV2", "LEGACY.sdProfile", "Profiles", "P2");
+                Directory.CreateDirectory(v3Dir);
+                Directory.CreateDirectory(v2Dir);
+                using (var z = System.IO.Compression.ZipFile.OpenRead(Path.Combine(repoRoot, "streamdeck", d15.EssentialFile)))
+                {
+                    foreach (var entry in z.Entries.Where(e => e.FullName.EndsWith("/manifest.json", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        string outName = Path.Combine(v3Dir, Guid.NewGuid().ToString("N"));
+                        Directory.CreateDirectory(outName);
+                        using (var src = entry.Open()) using (var dst = File.Create(Path.Combine(outName, "manifest.json"))) src.CopyTo(dst);
+                    }
+                }
+                File.WriteAllText(Path.Combine(v2Dir, "manifest.json"), "{\"Controllers\":[{\"Actions\":{\"0,0\":{\"Settings\":{\"rolename\":\"EM - Legacy - Test\"}}}}]}");
+                var installedRoles = Commands.StreamDeckRolesReader.ReadInstalledRoles(elgatoTest);
+                Is(installedRoles.Contains("EM - Voiture - Demande d'arrêt") && installedRoles.Contains("EM - Stand - Freins changer ou garder") && installedRoles.Contains("EM - Legacy - Test") && installedRoles.Count >= 25,
+                    "D3 : ReadInstalledRoles lit ControlMapperRoleName (ProfilesV3) et rolename (ProfilesV2) (" + installedRoles.Count + " rôles)");
+                // D2: role parity between 15-key Essentiel and XL Essentiel.
+                var ess15Roles = Commands.StreamDeckRolesReader.ReadArchiveRoles(essBytes);
+                var ess32Roles = Commands.StreamDeckRolesReader.ReadArchiveRoles(File.ReadAllBytes(Path.Combine(repoRoot, "streamdeck", d32.EssentialFile)));
+                Is(ess15Roles.SetEquals(ess32Roles) && ess15Roles.Count > 0, "D2 : parité des rôles entre les profils Essentiel 15 touches et XL");
                 DeckInPlace(dir);
                 var plugins = Path.Combine(dir, "Elgato", "StreamDeck", "Plugins", DeckCheck.DynamicButton);
                 Directory.CreateDirectory(plugins);
                 File.WriteAllText(Path.Combine(plugins, "manifest.json"), "{\"Version\":\"1.4.2\"}");
-                var state = Newtonsoft.Json.Linq.JObject.FromObject(DeckCheck.State(null));
-                Is((string)state["plugin"] == "1.4.2" && state["app"].Type == Newtonsoft.Json.Linq.JTokenType.Null && state["appOk"].Type == Newtonsoft.Json.Linq.JTokenType.Null, "extension lue, Stream Deck absent = inconnu");
+                var prevPf64 = DeckCheck.ProgramFiles64;
+                var prevReadVersion = DeckCheck.ReadVersion;
+                try
+                {
+                    DeckCheck.ProgramFiles64 = null;
+                    var state = Newtonsoft.Json.Linq.JObject.FromObject(DeckCheck.State(null));
+                    Is((string)state["plugin"] == "1.4.2" && state["app"].Type == Newtonsoft.Json.Linq.JTokenType.Null && state["appOk"].Type == Newtonsoft.Json.Linq.JTokenType.Null, "extension lue, Stream Deck absent = inconnu");
+                    // D3: 32-bit SimHub sees 64-bit Stream Deck via ProgramW6432 even when closed.
+                    string pf64 = Path.Combine(dir, "ProgramW6432");
+                    string exe64 = Path.Combine(pf64, "Elgato", "StreamDeck", "StreamDeck.exe");
+                    Directory.CreateDirectory(Path.GetDirectoryName(exe64));
+                    File.WriteAllText(exe64, "fake-exe");
+                    DeckCheck.ProgramFiles = Path.Combine(dir, "EmptyX86");
+                    DeckCheck.ProgramFiles64 = pf64;
+                    DeckCheck.Running = () => false;
+                    DeckCheck.ReadVersion = path => path == exe64 ? "7.6.1" : null;
+                    var state64 = Newtonsoft.Json.Linq.JObject.FromObject(DeckCheck.State(null));
+                    Is((string)state64["app"] == "7.6.1" && (bool)state64["appOk"] && !(bool)state64["running"], "D3 : Stream Deck 64 bits détecté via ProgramW6432 même fermé");
+                }
+                finally
+                {
+                    DeckCheck.ProgramFiles64 = prevPf64;
+                    DeckCheck.ReadVersion = prevReadVersion;
+                }
             }
             finally { Directory.Delete(dir, true); }
         }
@@ -659,6 +722,40 @@ namespace EnduranceManager.SimHub.Replay
                 string xlHome = (string)standXlAfter.Actions.Properties().Select(p => (Newtonsoft.Json.Linq.JObject)p.Value).Single(o => (string)o["UUID"] == "com.elgato.streamdeck.profile.rotate")["Settings"]["ProfileUUID"];
                 Is(xlSoft.Ok && (string)standXlAfter.Actions["4,1"]["Name"] == "demande-stand" && xlHome == "G1", "mise à jour douce XL : touche déplacée gardée et Accueil mis à jour vers G1");
                 Directory.Delete(softXl, true);
+
+                // D4 & D2: ProfilesV3 stamp (em-empreinte.txt) independent of Documents, and Essentiel <-> Complet pack switch.
+                string essFile = Path.Combine(repo, "streamdeck", size.EssentialFile);
+                string d4Profile = Path.Combine(root, "D4PACK.sdProfile");
+                ExtractReal(essFile, d4Profile);
+                var d4Root = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(Path.Combine(d4Profile, "manifest.json")));
+                d4Root["Device"] = new Newtonsoft.Json.Linq.JObject { ["Model"] = "20GBA9901", ["UUID"] = "d4-deck" };
+                d4Root["Name"] = size.Name;
+                string d4RootPath = Path.Combine(d4Profile, "manifest.json");
+                File.WriteAllText(d4RootPath, d4Root.ToString());
+                File.SetLastWriteTimeUtc(d4RootPath, DateTime.UtcNow.AddMinutes(10));
+                if (Directory.Exists(DeckCheck.ExportFolder)) Directory.Delete(DeckCheck.ExportFolder, true);
+                var d4Inst = DeckInstall.Ours(size).First();
+                Is(DeckInstall.InstalledPack(d4Inst) == "essentiel", "D2 : profil installé détecté comme Essentiel");
+                Is(DeckInstall.IsOutdated(size, d4Inst) && DeckCheck.AnyNew(), "D4 : profil sans empreinte et Documents vide = à mettre à jour");
+                // Stamp as up-to-date Essentiel: no alert even with Documents completely empty.
+                File.WriteAllText(Path.Combine(d4Profile, DeckInstall.StampFile), "essentiel " + DeckCheck.Carried(size, "essentiel"));
+                Is(!DeckInstall.IsOutdated(size, d4Inst) && !DeckCheck.AnyNew(), "D4 : profil à jour dans ProfilesV3 = aucune alerte même avec Documents vide");
+                // Stamp as old hash: alert even with Documents empty.
+                File.WriteAllText(Path.Combine(d4Profile, DeckInstall.StampFile), "essentiel 000000000000");
+                Is(DeckInstall.IsOutdated(size, d4Inst) && DeckCheck.AnyNew(), "D4 : ancienne empreinte dans ProfilesV3 = alerte même avec Documents vide");
+                // Update in place stamps the profile so deleting Documents leaves it up-to-date.
+                var d4Updated = DeckInstall.Update(size, essFile, false, null, "essentiel");
+                if (Directory.Exists(DeckCheck.ExportFolder)) Directory.Delete(DeckCheck.ExportFolder, true);
+                Is(d4Updated.Ok && !DeckInstall.IsOutdated(size, d4Inst) && !DeckCheck.AnyNew(), "D4 : après mise à jour et Documents vidé, le profil reste à jour");
+                // Switch Essentiel -> Complet replaces pages and updates stamp to complet.
+                var toComplet = DeckInstall.Update(size, file, false, null, "complet");
+                var afterComplet = DeckInstall.InstalledStamp(d4Inst);
+                Is(toComplet.Ok && toComplet.Message.Contains("Complet") && afterComplet.Pack == "complet" && afterComplet.Fingerprint == DeckCheck.Carried(size, "complet"), "D2 : passage Essentiel → Complet remplace les pages et met à jour l'empreinte");
+                // Switch Complet -> Essentiel restores 2-page layout and stamps essentiel.
+                var toEss = DeckInstall.Update(size, essFile, false, null, "essentiel");
+                var afterEss = DeckInstall.InstalledStamp(d4Inst);
+                Is(toEss.Ok && toEss.Message.Contains("Essentiel") && afterEss.Pack == "essentiel" && afterEss.Fingerprint == DeckCheck.Carried(size, "essentiel"), "D2 : passage Complet → Essentiel revient aux 2 pages et met à jour l'empreinte");
+                Directory.Delete(d4Profile, true);
             }
             finally
             {

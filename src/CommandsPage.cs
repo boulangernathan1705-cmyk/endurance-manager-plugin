@@ -286,7 +286,7 @@ namespace EnduranceManager.SimHub
 
         // ── What the page asks ──────────────────────────────────────────────────────────────────────────────────────
         // The answer { ok, message } as the rest of the screen.
-        public object Act(string what, string id, bool on, string menu = null)
+        public object Act(string what, string id, bool on, string menu = null, string pack = null)
         {
             if (P == null) return new { ok = false, message = engine.Status };
             Volatile.Write(ref lastRows, null);
@@ -303,16 +303,22 @@ namespace EnduranceManager.SimHub
                     OnScreen(() => { var mapper = Get(P, "Mapper"); if (mapper != null) Call(mapper, "OpenMapper"); });
                     return new { ok = true, message = (string)null };
                 case "bbDeck":
-                    OnScreen(() => { Call(P, "ExportStreamDeckProfile", DeckSize.Find(id).File, true, null); answer = new { ok = true, message = "Accepte le profil dans Stream Deck." }; });
+                    var deckSize = DeckSize.Find(id);
+                    string deckFile = deckSize.FileFor(pack ?? "essentiel");
+                    OnScreen(() => { Call(P, "ExportStreamDeckProfile", deckFile, true, null); answer = new { ok = true, message = "Accepte le profil dans Stream Deck." }; });
                     return answer;
                 case "bbDeckUpdate":
                     // The commands on the screen's thread; closing Stream Deck and its files outside it (a few seconds).
                     var size = DeckSize.Find(id);
+                    string chosenPack = string.IsNullOrEmpty(pack)
+                        ? DeckInstall.InstalledPack(DeckInstall.Ours(size).FirstOrDefault())
+                        : DeckSize.NormalizePack(pack);
+                    string targetFile = size.FileFor(chosenPack);
                     string file = null;
-                    OnScreen(() => file = Text(Call(P, "ExportStreamDeckProfile", size.File, false, System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Endurance Manager"))));
-                    var updated = DeckInstall.Update(size, file, on, menu);
+                    OnScreen(() => file = Text(Call(P, "ExportStreamDeckProfile", targetFile, false, System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Endurance Manager"))));
+                    var updated = DeckInstall.Update(size, file, on, menu, chosenPack);
                     // In Documents only once it is on the Stream Deck: until then « Nouveau profil » must stay.
-                    if (updated.Ok) OnScreen(() => Call(P, "ExportStreamDeckProfile", size.File, false, null));
+                    if (updated.Ok) OnScreen(() => Call(P, "ExportStreamDeckProfile", targetFile, false, null));
                     return new { ok = updated.Ok, message = updated.Message };
                 case "bbBackup":
                     OnScreen(() => { Call(P, "BackupMapping"); answer = new { ok = true, message = "Mapping sauvegardé dans " + Text(Get(P.GetType(), "BackupRoot")) + "." }; });

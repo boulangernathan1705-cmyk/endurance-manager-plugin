@@ -65,10 +65,16 @@ Stream Deck d'exemple : https://claude.ai/artifact/HVenvrqK7bwcjsoJ9sDDpv (avant
 
 ## Quand le profil change
 
-Une mise à jour du plugin ne change pas le profil déjà importé dans Stream Deck. Mes affichages le dit : « Nouveau profil
-Stream Deck : mets ton profil à jour ». Il compare le profil livré avec le plugin (empreinte écrite à la
-compilation, `src/EmpreinteStreamDeck.targets`) et celui exporté dans Documents. Rien ne s'affiche s'ils sont identiques,
-ou si le pilote n'a jamais exporté de profil.
+Deux déclinaisons sont livrées pour chaque taille (D2, 02/01/2027) : **Essentiel** (par défaut : `Stand` et `Garage`
+sur 15 touches, page `Stand` seule sur XL, soit 24 rôles actifs de course) et **Complet** (`15 pages` sur 15 touches,
+`10 pages` sur XL, avec Caméra, Swingman, Replay, Poste et rétros). Passer de l'une à l'autre depuis le plugin remplace
+les pages (avec sauvegarde dans `Documents\Endurance Manager\Sauvegardes Stream Deck`).
+
+Une mise à jour du plugin ne change pas le profil déjà importé dans Stream Deck. L'accueil le signale : « Nouveau profil
+Stream Deck : mets ton profil à jour ». Depuis le 02/01/2027 (D4), la détection lit l'empreinte `em-empreinte.txt`
+enregistrée directement dans le dossier du profil installé dans `ProfilesV3` (et non plus uniquement dans `Documents`) :
+un profil jamais installé ne déclenche aucune alerte, et vider `Documents` ne fausse plus l'état. La détection du
+logiciel Stream Deck vérifie aussi `ProgramW6432` depuis SimHub 32 bits, même fermé (D3).
 
 « Mettre à jour mon profil » (page Stream Deck, `src/DeckInstall.cs`, mise à jour douce du 02/01/2027) actualise sur place
 les touches EM du profil déjà installé, sans bouger la mise en page faite dans Stream Deck. L'écran du plugin montre aussi
@@ -77,19 +83,22 @@ fichier `.streamDeckProfile` ajoute toujours un profil de plus : Stream Deck n'a
 sont des dossiers (`%APPDATA%\Elgato\StreamDeck\ProfilesV3\<identifiant>.sdProfile`) au même format que notre fichier. Le
 plugin demande à Stream Deck de se fermer (`streamdeck://app/quit`, jamais de force), copie l'ancien profil dans
 `Documents\Endurance Manager\Sauvegardes Stream Deck`, met à jour chaque touche EM reconnue à sa position actuelle (les
-touches personnelles et les touches supprimées ne sont pas touchées), puis relance Stream Deck. Si le profil installé ne
-contient aucune touche EM reconnue, l'ancien remplacement complet sert de secours. Le profil choisi est celui utilisé en
-dernier parmi ceux qui portent notre nom (« … copie 1 » compris) ; un profil renommé par le pilote n'est jamais touché.
-Les anciennes copies ne partent, vers la sauvegarde, que si le pilote le coche. Refusé en piste. Le modèle est lu dans les
-profils (`20GAA`, `20GBA`, `20GBL` : 15 touches ; `20GAT` : XL). Lu sur le PC de Nathan avec Stream Deck 8.0.1 ; la mise à
-jour elle-même reste à essayer en vrai.
+touches personnelles et les touches supprimées ne sont pas touchées), écrit `em-empreinte.txt`, puis relance Stream Deck.
+Si le profil installé ne contient aucune touche EM reconnue (ou lors d'un changement Essentiel ↔ Complet), le remplacement
+complet sert de secours. Le profil choisi est celui utilisé en dernier parmi ceux qui portent notre nom (« … copie 1 »
+compris) ; un profil renommé par le pilote n'est jamais touché. Les anciennes copies ne partent, vers la sauvegarde, que si
+le pilote le coche. Refusé en piste. Le modèle est lu dans les profils (`20GAA`, `20GBA`, `20GBL` : 15 touches ; `20GAT` : XL).
+Lu sur le PC de Nathan avec Stream Deck 8.0.1 ; la mise à jour elle-même reste à essayer en vrai.
 
 ## Refaire le profil
 
-`python3 streamdeck/build.py` (avec `cairosvg`, `pillow` et la police Liberation Sans) réécrit les deux profils,
-`apercu.png` et `apercu-xl.png`. L'aperçu écrit le texte en direct à la taille mesurée sur le MK.2 (taille 16 de SimHub = 39 px sur 144,
-Arial gras) et le coupe aux espaces comme SimHub : `build.py` échoue si un texte déborde de sa touche. Les touches sont
-décrites dans `PAGES` (15 touches) et `xl_pages()` (XL) de `build.py`.
+`python3 streamdeck/build.py` (avec `cairosvg`, `pillow` et la police Liberation Sans) réécrit les quatre profils
+(`Endurance Manager Racing.streamDeckProfile`, `Endurance Manager Racing XL.streamDeckProfile`,
+`Endurance Manager Racing Essentiel.streamDeckProfile`, `Endurance Manager Racing XL Essentiel.streamDeckProfile`),
+`apercu.png` et `apercu-xl.png`, et vérifie la parité des rôles entre 15 touches et XL pour chaque déclinaison. L'aperçu
+écrit le texte en direct à la taille mesurée sur le MK.2 (taille 16 de SimHub = 39 px sur 144, Arial gras) et le coupe aux
+espaces comme SimHub : `build.py` échoue si un texte déborde de sa touche. Les touches sont décrites dans `PAGES`
+(15 touches), `xl_pages()` (XL), `essentiel_15()` et `essentiel_32()` de `build.py`.
 
 Format d'une touche : celui des boutons exportés par SimHub (`.shsdb`), gardé dans les réglages de l'action Stream
 Deck. Lu dans les modèles de SimHub (`SimHub\StreamDeckButtonsTemplates`) et dans une touche faite par Nathan le

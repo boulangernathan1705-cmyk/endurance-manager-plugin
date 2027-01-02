@@ -169,7 +169,7 @@ jobs:
           $engineBytes.Dispose()
           if ($plugin.GetManifestResourceNames() | Where-Object { $_ -like 'migration/*' }) { throw 'Ressource de compatibilité indésirable' }
           foreach ($name in 'EnduranceManager.Commands.Migration.Migrator','EnduranceManager.Commands.Migration.IdentityState','EnduranceManager.Commands.LegacyNames') { if ($engine.GetType($name, $false)) { throw 'Type de compatibilité indésirable' } }
-          foreach ($file in 'Endurance Manager Racing.streamDeckProfile', 'Endurance Manager Racing XL.streamDeckProfile') {
+          foreach ($file in 'Endurance Manager Racing.streamDeckProfile', 'Endurance Manager Racing XL.streamDeckProfile', 'Endurance Manager Racing Essentiel.streamDeckProfile', 'Endurance Manager Racing XL Essentiel.streamDeckProfile') {
             $profile = $engine.GetManifestResourceStream($file)
             if ($null -eq $profile) { throw "$file absent de la DLL du plugin." }
             try {
@@ -534,14 +534,14 @@ jobs:
       - name: Générer le profil et son aperçu
         run: python streamdeck/build.py
       - name: Identité du profil généré
-        run: python tools/identite/verifier.py --archive "streamdeck/Endurance Manager Racing.streamDeckProfile" --archive "streamdeck/Endurance Manager Racing XL.streamDeckProfile"
+        run: python tools/identite/verifier.py --archive "streamdeck/Endurance Manager Racing.streamDeckProfile" --archive "streamdeck/Endurance Manager Racing XL.streamDeckProfile" --archive "streamdeck/Endurance Manager Racing Essentiel.streamDeckProfile" --archive "streamdeck/Endurance Manager Racing XL Essentiel.streamDeckProfile"
       - name: Vérifier les dix valeurs électroniques
         run: |
           python - <<'PY'
           import base64, json, zipfile
           from pathlib import Path
           expected = set()  # réglages en roulant aux molettes du volant, plus sur le Stream Deck (27/12/2026)
-          for file in ('Endurance Manager Racing.streamDeckProfile', 'Endurance Manager Racing XL.streamDeckProfile'):
+          for file in ('Endurance Manager Racing.streamDeckProfile', 'Endurance Manager Racing XL.streamDeckProfile', 'Endurance Manager Racing Essentiel.streamDeckProfile', 'Endurance Manager Racing XL Essentiel.streamDeckProfile'):
               with zipfile.ZipFile(f'streamdeck/{file}') as z:
                   assert z.testzip() is None
                   root_path, = (name for name in z.namelist()
@@ -604,6 +604,8 @@ jobs:
           path: |
             streamdeck/Endurance Manager Racing.streamDeckProfile
             streamdeck/Endurance Manager Racing XL.streamDeckProfile
+            streamdeck/Endurance Manager Racing Essentiel.streamDeckProfile
+            streamdeck/Endurance Manager Racing XL Essentiel.streamDeckProfile
             streamdeck/apercu.png
             streamdeck/apercu-xl.png
       - name: Ranger le profil généré sur la branche
@@ -614,7 +616,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add 'streamdeck/Endurance Manager Racing.streamDeckProfile' 'streamdeck/Endurance Manager Racing XL.streamDeckProfile' streamdeck/apercu.png streamdeck/apercu-xl.png
+          git add 'streamdeck/Endurance Manager Racing.streamDeckProfile' 'streamdeck/Endurance Manager Racing XL.streamDeckProfile' 'streamdeck/Endurance Manager Racing Essentiel.streamDeckProfile' 'streamdeck/Endurance Manager Racing XL Essentiel.streamDeckProfile' streamdeck/apercu.png streamdeck/apercu-xl.png
           git diff --cached --quiet && exit 0
           git commit -m 'Régénérer le profil Stream Deck [skip ci]'
           git push origin "HEAD:refs/heads/$HEAD_REF"
