@@ -307,6 +307,14 @@ namespace EnduranceManager.SimHub
                     string deckFile = deckSize.FileFor(pack ?? "essentiel");
                     OnScreen(() => { Call(P, "ExportStreamDeckProfile", deckFile, true, null); answer = new { ok = true, message = "Accepte le profil dans Stream Deck." }; });
                     return answer;
+                case "bbDeckKeys":
+                    OnScreen(() =>
+                    {
+                        string outDir = Text(Call(P, "ExportStreamDeckKeys", DeckSize.Keys15.EssentialFile, true, null));
+                        int count = System.IO.Directory.Exists(outDir) ? System.IO.Directory.GetFiles(outDir, "*.shsdb").Length : 0;
+                        answer = new { ok = true, message = count + " touches .shsdb exportées dans Documents\\Endurance Manager\\Touches Stream Deck." };
+                    });
+                    return answer;
                 case "bbDeckUpdate":
                     // The commands on the screen's thread; closing Stream Deck and its files outside it (a few seconds).
                     var size = DeckSize.Find(id);

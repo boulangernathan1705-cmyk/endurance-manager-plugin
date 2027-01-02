@@ -538,6 +538,23 @@ namespace EnduranceManager.SimHub.Replay
                 var ess15Roles = Commands.StreamDeckRolesReader.ReadArchiveRoles(essBytes);
                 var ess32Roles = Commands.StreamDeckRolesReader.ReadArchiveRoles(File.ReadAllBytes(Path.Combine(repoRoot, "streamdeck", d32.EssentialFile)));
                 Is(ess15Roles.SetEquals(ess32Roles) && ess15Roles.Count > 0, "D2 : parité des rôles entre les profils Essentiel 15 touches et XL");
+                // D6: export Essentiel dynamic buttons as individual .shsdb files for Mini / Neo / Plus.
+                string shsdbDir = Path.Combine(dir, "TouchesShsdb");
+                var exported = Commands.StreamDeckKeyExporter.Export(essBytes, shsdbDir);
+                var exportedFiles = Directory.GetFiles(shsdbDir, "*.shsdb");
+                bool allValidShsdb = exportedFiles.Length == 25 && exportedFiles.All(f =>
+                {
+                    var j = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(f));
+                    return (int?)j["DesignWidth"] == 144 && (int?)j["DesignHeight"] == 144 && (int?)j["FormatVersion"] == 1 && (j["States"] as Newtonsoft.Json.Linq.JArray)?.Count > 0;
+                });
+                string pitShsdb = Path.Combine(shsdbDir, "Stand - demande-stand.shsdb");
+                string readmePath = Path.Combine(shsdbDir, Commands.StreamDeckKeyExporter.ReadmeFileName);
+                var exportedAgain = Commands.StreamDeckKeyExporter.Export(essBytes, shsdbDir);
+                Is(exported.Count == 25 && exported.RoleCount == 24 && allValidShsdb
+                    && File.Exists(pitShsdb) && File.ReadAllText(pitShsdb).Contains("EM - Voiture - Demande d'arrêt")
+                    && File.Exists(readmePath) && File.ReadAllText(readmePath).Contains(".shsdb")
+                    && exportedAgain.Count == 25 && Directory.GetFiles(shsdbDir, "*.shsdb").Length == 25,
+                    "D6 : export .shsdb Essentiel valide et idempotent (25 fichiers, 24 commandes + pneus neufs)");
                 DeckInPlace(dir);
                 var plugins = Path.Combine(dir, "Elgato", "StreamDeck", "Plugins", DeckCheck.DynamicButton);
                 Directory.CreateDirectory(plugins);

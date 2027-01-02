@@ -474,7 +474,7 @@ namespace EnduranceManager.SimHub
                         System.IO.Directory.CreateDirectory(deckFolder);
                         Process.Start(new ProcessStartInfo(deckFolder) { UseShellExecute = true });
                         return Ok("Dossier des profils ouvert.");
-                    case "bbCheck": case "bbTest": case "bbPrepare": case "bbUndo": case "bbMapper": case "bbDeck": case "bbDeckUpdate": case "bbBackup": case "bbGarage": case "bbWrites":
+                    case "bbCheck": case "bbTest": case "bbPrepare": case "bbUndo": case "bbMapper": case "bbDeck": case "bbDeckKeys": case "bbDeckUpdate": case "bbBackup": case "bbGarage": case "bbWrites":
                         if(what=="bbPrepare") {
                             if(plugin.GameState!="menu")return new {ok=false,message="Ouvre LMU au menu ou au garage avant la préparation."};
                             var result=plugin.CommandsPage.PrepareKeeping((string)a["id"]=="associated",()=>{if(plugin.GameState!="menu")throw new InvalidOperationException("LMU n’est plus au menu ou au garage.");Repartir.BackupForMaintenance(plugin);});
