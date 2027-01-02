@@ -182,6 +182,15 @@ namespace EnduranceManager.SimHub
             return false;
         }
 
+        const string DynamicButton = "com.wotever.simhubdynamicbutton";
+
+        sealed class CarriedAction
+        {
+            public JObject Action;
+            public string ImageKey;
+            public byte[] ImageBytes;
+        }
+
         static string Replace(DeckSize size, List<Installed> ours, string file, bool removeCopies, string menu)
         {
             var target = ours[0];
@@ -217,30 +226,100 @@ namespace EnduranceManager.SimHub
                     pages[name] = new UTF8Encoding(false).GetBytes(page.ToString(Formatting.None));
                 }
 
+            var (byActionId, byUid, byName, switchTemplate) = IndexCarried(pages);
+            string profilesDir = Path.Combine(target.Folder, "Profiles");
+            var existingPages = new List<(string Folder, string ManifestPath, JObject Json)>();
+            int matchedEmCount = 0;
+            if (Directory.Exists(profilesDir))
+            {
+                foreach (var folder in Directory.GetDirectories(profilesDir))
+                {
+                    string manifestPath = Path.Combine(folder, "manifest.json");
+                    if (!File.Exists(manifestPath)) continue;
+                    try
+                    {
+                        var pageJson = JObject.Parse(File.ReadAllText(manifestPath));
+                        existingPages.Add((folder, manifestPath, pageJson));
+                        foreach (var action in AllActions(pageJson))
+                            if (FindCarried(action, byActionId, byUid, byName) != null) matchedEmCount++;
+                    }
+                    catch (Exception failure)
+                    {
+                        Report.Error("Stream Deck, lecture page", failure);
+                    }
+                }
+            }
+
             string backup = Path.Combine(BackupRoot, DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss"));
             for (int n = 2; Directory.Exists(backup); n++) backup = Path.Combine(BackupRoot, DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss") + " " + n);
             string kept = Path.Combine(backup, Path.GetFileName(target.Folder));
             CopyFolder(target.Folder, kept);
 
             var copies = ours.Skip(1).ToList();
-            // The device, and anything else Stream Deck keeps on the profile, stay as they are.
-            manifest["Pages"] = carried["Pages"];
-            manifest["Version"] = carried["Version"];
-            if (removeCopies || copies.All(p => p.Name != size.Name)) manifest["Name"] = size.Name;
+            bool renameRoot = removeCopies || copies.All(p => p.Name != size.Name);
+            int updatedKeys = 0;
+            bool softUpdate = matchedEmCount > 0;
             try
             {
-                string inside = Path.Combine(target.Folder, "Profiles");
-                if (Directory.Exists(inside)) Directory.Delete(inside, true);
-                string full = Path.GetFullPath(target.Folder) + Path.DirectorySeparatorChar;
-                foreach (var page in pages)
+                if (softUpdate)
                 {
-                    string path = Path.GetFullPath(Path.Combine(target.Folder, page.Key.Replace('/', Path.DirectorySeparatorChar)));
-                    if (!path.StartsWith(full, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("profil du plugin illisible.");
-                    Directory.CreateDirectory(Path.GetDirectoryName(path));
-                    File.WriteAllBytes(path, page.Value);
+                    // Soft update: refresh each recognized EM key in place without moving, deleting, or re-adding keys.
+                    foreach (var page in existingPages)
+                    {
+                        bool changed = false;
+                        foreach (var action in AllActions(page.Json))
+                        {
+                            var carriedAction = FindCarried(action, byActionId, byUid, byName);
+                            if (carriedAction != null)
+                            {
+                                foreach (string field in new[] { "Settings", "States", "Plugin", "Name", "LinkedTitle", "State" })
+                                {
+                                    if (carriedAction[field] != null) action[field] = carriedAction[field].DeepClone();
+                                }
+                                updatedKeys++;
+                                changed = true;
+                            }
+                            else if ((string)action["UUID"] == SwitchProfile && home != null)
+                            {
+                                if (!(action["Settings"] is JObject settings))
+                                    action["Settings"] = settings = new JObject();
+                                settings["ProfileUUID"] = home;
+                                if (switchTemplate?.ImageKey != null && switchTemplate.ImageBytes != null)
+                                {
+                                    string imgPath = Path.Combine(page.Folder, switchTemplate.ImageKey.Replace('/', Path.DirectorySeparatorChar));
+                                    if (!File.Exists(imgPath))
+                                    {
+                                        Directory.CreateDirectory(Path.GetDirectoryName(imgPath));
+                                        File.WriteAllBytes(imgPath, switchTemplate.ImageBytes);
+                                    }
+                                }
+                                changed = true;
+                            }
+                        }
+                        if (changed)
+                            File.WriteAllText(page.ManifestPath, page.Json.ToString(Formatting.None), new UTF8Encoding(false));
+                    }
+                    if (renameRoot) manifest["Name"] = size.Name;
+                    File.WriteAllText(Path.Combine(target.Folder, "manifest.json"), manifest.ToString(Formatting.None), new UTF8Encoding(false));
                 }
-                // Last: until then the profile on disk is not the new one.
-                File.WriteAllText(Path.Combine(target.Folder, "manifest.json"), manifest.ToString(Formatting.None), new UTF8Encoding(false));
+                else
+                {
+                    // Fallback when the installed profile has no recognized EM key (empty or corrupted profile).
+                    manifest["Pages"] = carried["Pages"];
+                    manifest["Version"] = carried["Version"];
+                    if (renameRoot) manifest["Name"] = size.Name;
+                    if (Directory.Exists(profilesDir)) Directory.Delete(profilesDir, true);
+                    string full = Path.GetFullPath(target.Folder) + Path.DirectorySeparatorChar;
+                    foreach (var page in pages)
+                    {
+                        string path = Path.GetFullPath(Path.Combine(target.Folder, page.Key.Replace('/', Path.DirectorySeparatorChar)));
+                        if (!path.StartsWith(full, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("profil du plugin illisible.");
+                        Directory.CreateDirectory(Path.GetDirectoryName(path));
+                        File.WriteAllBytes(path, page.Value);
+                    }
+                    // Last: until then the profile on disk is not the new one.
+                    File.WriteAllText(Path.Combine(target.Folder, "manifest.json"), manifest.ToString(Formatting.None), new UTF8Encoding(false));
+                }
             }
             catch
             {
@@ -253,7 +332,76 @@ namespace EnduranceManager.SimHub
                 foreach (var copy in copies)
                     try { CopyFolder(copy.Folder, Path.Combine(backup, Path.GetFileName(copy.Folder))); Directory.Delete(copy.Folder, true); removed++; }
                     catch (Exception e) { Report.Error("Stream Deck, ancienne copie", e); }
-            return "Profil Stream Deck à jour." + (removed == 0 ? "" : removed == 1 ? " Une ancienne copie retirée." : " " + removed + " anciennes copies retirées.") + (removeCopies && removed < copies.Count ? " Une copie n’a pas pu être retirée." : "");
+            string core = softUpdate
+                ? $"Profil Stream Deck à jour ({updatedKeys} {(updatedKeys > 1 ? "touches mises" : "touche mise")} à jour, ta mise en page est gardée)."
+                : "Profil Stream Deck à jour.";
+            return core + (removed == 0 ? "" : removed == 1 ? " Une ancienne copie retirée." : " " + removed + " anciennes copies retirées.") + (removeCopies && removed < copies.Count ? " Une copie n’a pas pu être retirée." : "");
+        }
+
+        static IEnumerable<JObject> AllActions(JObject page) =>
+            (page["Controllers"] as JArray ?? new JArray())
+                .Select(c => c["Actions"] as JObject)
+                .Where(a => a != null)
+                .SelectMany(a => a.Properties())
+                .Select(p => p.Value as JObject)
+                .Where(a => a != null);
+
+        static (Dictionary<string, JObject> ByActionId, Dictionary<string, JObject> ByUid, Dictionary<string, JObject> ByName, CarriedAction SwitchTemplate) IndexCarried(Dictionary<string, byte[]> pages)
+        {
+            var byActionId = new Dictionary<string, JObject>(StringComparer.OrdinalIgnoreCase);
+            var byUid = new Dictionary<string, JObject>(StringComparer.OrdinalIgnoreCase);
+            var byName = new Dictionary<string, JObject>(StringComparer.Ordinal);
+            var nameCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+            CarriedAction switchTemplate = null;
+
+            foreach (var entry in pages.Where(p => p.Key.EndsWith("/manifest.json", StringComparison.OrdinalIgnoreCase)))
+            {
+                string pagePrefix = entry.Key.Substring(0, entry.Key.Length - "manifest.json".Length);
+                var page = JObject.Parse(Encoding.UTF8.GetString(entry.Value));
+                foreach (var action in AllActions(page))
+                {
+                    string uuid = (string)action["UUID"];
+                    if (uuid == DynamicButton)
+                    {
+                        string actionId = (string)action["ActionID"];
+                        if (!string.IsNullOrEmpty(actionId)) byActionId[actionId] = action;
+                        foreach (string uid in UidsOf(action)) byUid[uid] = action;
+                        string name = (string)action["Name"];
+                        if (!string.IsNullOrEmpty(name))
+                        {
+                            nameCounts.TryGetValue(name, out int count);
+                            nameCounts[name] = count + 1;
+                            if (count == 0) byName[name] = action;
+                            else byName.Remove(name);
+                        }
+                    }
+                    else if (uuid == SwitchProfile && switchTemplate == null)
+                    {
+                        string imgKey = (string)(action["States"] as JArray)?.FirstOrDefault()?["Image"];
+                        byte[] imgBytes = imgKey != null && pages.TryGetValue(pagePrefix + imgKey, out var bytes) ? bytes : null;
+                        switchTemplate = new CarriedAction { Action = action, ImageKey = imgKey, ImageBytes = imgBytes };
+                    }
+                }
+            }
+            return (byActionId, byUid, byName, switchTemplate);
+        }
+
+        static IEnumerable<string> UidsOf(JObject action)
+        {
+            var settings = action["Settings"] as JObject;
+            if (settings == null) yield break;
+            if ((string)settings["Uid"] is string uid && !string.IsNullOrEmpty(uid)) yield return uid;
+            if ((string)settings["StreamDeckButtonSetting"]?["Uid"] is string settingUid && !string.IsNullOrEmpty(settingUid)) yield return settingUid;
+        }
+
+        static JObject FindCarried(JObject action, Dictionary<string, JObject> byActionId, Dictionary<string, JObject> byUid, Dictionary<string, JObject> byName)
+        {
+            string actionId = (string)action["ActionID"];
+            if (!string.IsNullOrEmpty(actionId) && byActionId.TryGetValue(actionId, out var found)) return found;
+            foreach (string uid in UidsOf(action))
+                if (byUid.TryGetValue(uid, out found)) return found;
+            if ((string)action["UUID"] == DynamicButton && (string)action["Name"] is string name && byName.TryGetValue(name, out found)) return found;
+            return null;
         }
 
         static void CopyFolder(string from, string to, bool clean = false)

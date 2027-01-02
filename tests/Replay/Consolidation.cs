@@ -575,6 +575,90 @@ namespace EnduranceManager.SimHub.Replay
                 Is(DeckInstall.Update(big, bigFile, false).Ok && Home() == "G1" && DeckInstall.Update(big, bigFile, false, "G3").Ok && Home() == "G1", "touche Accueil : le choix reste à la mise à jour suivante, un profil d'un autre Stream Deck est ignoré");
                 on = false; started = 0;
                 Is(DeckInstall.Update(size, file, false).Ok && started == 0 && !on, "Stream Deck fermé : mis à jour sans l'ouvrir");
+
+                // Soft update (D1, 02/01/2027): moved keys stay where the pilot put them, their settings refresh,
+                // deleted EM keys do not come back, custom keys stay untouched.
+                void ExtractReal(string zipPath, string folder)
+                {
+                    if (Directory.Exists(folder)) Directory.Delete(folder, true);
+                    using (var zip = System.IO.Compression.ZipFile.OpenRead(zipPath))
+                        foreach (var entry in zip.Entries)
+                        {
+                            int at = entry.FullName.IndexOf(".sdProfile/", StringComparison.Ordinal);
+                            if (at < 0 || entry.FullName.EndsWith("/")) continue;
+                            string dest = Path.Combine(folder, entry.FullName.Substring(at + ".sdProfile/".Length).Replace('/', Path.DirectorySeparatorChar));
+                            Directory.CreateDirectory(Path.GetDirectoryName(dest));
+                            using (var src = entry.Open()) using (var dst = File.Create(dest)) src.CopyTo(dst);
+                        }
+                }
+                (string PagePath, Newtonsoft.Json.Linq.JObject Page, Newtonsoft.Json.Linq.JObject Actions) FindPageByName(string folder, string pageName)
+                {
+                    foreach (var pdir in Directory.GetDirectories(Path.Combine(folder, "Profiles")))
+                    {
+                        string mp = Path.Combine(pdir, "manifest.json");
+                        if (!File.Exists(mp)) continue;
+                        var j = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(mp));
+                        if ((string)j["Name"] == pageName) return (mp, j, (Newtonsoft.Json.Linq.JObject)j["Controllers"][0]["Actions"]);
+                    }
+                    throw new InvalidOperationException("Page introuvable : " + pageName);
+                }
+                string FindPos(Newtonsoft.Json.Linq.JObject actions, string name) =>
+                    actions.Properties().First(p => (string)p.Value["Name"] == name).Name;
+
+                string soft15 = Path.Combine(root, "SOFT15.sdProfile");
+                ExtractReal(file, soft15);
+                var root15 = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(Path.Combine(soft15, "manifest.json")));
+                root15["Device"] = new Newtonsoft.Json.Linq.JObject { ["Model"] = "20GBA9901", ["UUID"] = "soft-deck" };
+                root15["Name"] = size.Name;
+                string root15Manifest = Path.Combine(soft15, "manifest.json");
+                File.WriteAllText(root15Manifest, root15.ToString());
+                File.SetLastWriteTimeUtc(root15Manifest, DateTime.UtcNow.AddMinutes(5));
+
+                var stand15 = FindPageByName(soft15, "Stand");
+                string pitPos = FindPos(stand15.Actions, "demande-stand"), brakesPos = FindPos(stand15.Actions, "freins"), newTyresPos = FindPos(stand15.Actions, "pneus-neufs");
+                var pitObj = (Newtonsoft.Json.Linq.JObject)stand15.Actions[pitPos];
+                var brakesObj = (Newtonsoft.Json.Linq.JObject)stand15.Actions[brakesPos];
+                // Swap demande-stand (2,0) and freins (4,2), alter demande-stand's formula, delete pneus-neufs and put a custom key there.
+                stand15.Actions[brakesPos] = pitObj;
+                stand15.Actions[pitPos] = brakesObj;
+                pitObj["Settings"]["StreamDeckButtonSetting"]["States"][0]["RichLabel"][0]["Formula"]["Expression"] = "'ANCIENNE_FORMULE'";
+                stand15.Actions.Remove(newTyresPos);
+                stand15.Actions[newTyresPos] = new Newtonsoft.Json.Linq.JObject { ["UUID"] = "com.elgato.custom.discord", ["Name"] = "Discord Mute", ["ActionID"] = "custom-1", ["Settings"] = new Newtonsoft.Json.Linq.JObject { ["channel"] = "course" } };
+                File.WriteAllText(stand15.PagePath, stand15.Page.ToString());
+
+                // Remove the earlier 15-key profile so Ours() selects SOFT15.
+                Directory.Delete(current, true);
+                var softDone = DeckInstall.Update(size, file, false);
+                var stand15After = FindPageByName(soft15, "Stand");
+                string pitFormulaAfter = (string)stand15After.Actions[brakesPos]["Settings"]["StreamDeckButtonSetting"]["States"][0]["RichLabel"][0]["Formula"]["Expression"];
+                Is(softDone.Ok && softDone.Message.Contains("ta mise en page est gardée"), "mise à jour douce 15 touches : message clair : " + softDone.Message);
+                Is((string)stand15After.Actions[brakesPos]["Name"] == "demande-stand" && pitFormulaAfter.Contains("PitKeyTime"), "mise à jour douce 15 touches : demande-stand reste déplacée et sa formule est actualisée");
+                Is((string)stand15After.Actions[pitPos]["Name"] == "freins", "mise à jour douce 15 touches : freins reste déplacée");
+                Is((string)stand15After.Actions[newTyresPos]["UUID"] == "com.elgato.custom.discord" && (string)stand15After.Actions[newTyresPos]["Settings"]["channel"] == "course", "mise à jour douce 15 touches : la touche perso reste intacte");
+                Is(!stand15After.Actions.Properties().Any(p => (string)p.Value["Name"] == "pneus-neufs"), "mise à jour douce 15 touches : une touche retirée n'est pas réajoutée");
+                Directory.Delete(soft15, true);
+
+                // Soft update on XL: moved demande-stand stays put and Accueil still points to G1.
+                string softXl = Path.Combine(root, "SOFTXL.sdProfile");
+                ExtractReal(bigFile, softXl);
+                var rootXl = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(Path.Combine(softXl, "manifest.json")));
+                rootXl["Device"] = new Newtonsoft.Json.Linq.JObject { ["Model"] = "20GAT9901", ["UUID"] = "xl" };
+                rootXl["Name"] = big.Name;
+                string rootXlManifest = Path.Combine(softXl, "manifest.json");
+                File.WriteAllText(rootXlManifest, rootXl.ToString());
+                File.SetLastWriteTimeUtc(rootXlManifest, DateTime.UtcNow.AddMinutes(5));
+                var standXl = FindPageByName(softXl, "Stand");
+                string xlPitPos = FindPos(standXl.Actions, "demande-stand");
+                var xlPitObj = (Newtonsoft.Json.Linq.JObject)standXl.Actions[xlPitPos];
+                standXl.Actions.Remove(xlPitPos);
+                standXl.Actions["4,1"] = xlPitObj;
+                File.WriteAllText(standXl.PagePath, standXl.Page.ToString());
+                Directory.Delete(xl, true);
+                var xlSoft = DeckInstall.Update(big, bigFile, false, "g1");
+                var standXlAfter = FindPageByName(softXl, "Stand");
+                string xlHome = (string)standXlAfter.Actions.Properties().Select(p => (Newtonsoft.Json.Linq.JObject)p.Value).Single(o => (string)o["UUID"] == "com.elgato.streamdeck.profile.rotate")["Settings"]["ProfileUUID"];
+                Is(xlSoft.Ok && (string)standXlAfter.Actions["4,1"]["Name"] == "demande-stand" && xlHome == "G1", "mise à jour douce XL : touche déplacée gardée et Accueil mis à jour vers G1");
+                Directory.Delete(softXl, true);
             }
             finally
             {

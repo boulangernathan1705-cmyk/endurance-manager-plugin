@@ -224,6 +224,22 @@ details.card>summary{margin-top:0}.tile{padding:9px 11px;gap:3px}
 .rot-list{border:1px solid var(--line);border-radius:4px;background:var(--panel)}.rot-list .display-row{min-height:44px;padding:7px 10px}.rot-list .display-row+.display-row{border-top:1px solid var(--line)}.rot-list .rot-name{flex:1;min-width:0;justify-content:flex-start;background:none;border-color:transparent;text-align:left}.rot-list .rot-name[aria-expanded=true]{color:var(--accent);border-color:var(--line)}
 .rot-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}.rot-fields label{min-width:0;display:flex;flex-direction:column;gap:3px}.rot-table{width:100%;border-collapse:collapse;table-layout:fixed}.rot-table th,.rot-table td{text-align:left;padding:4px 5px;border-bottom:1px solid var(--line2);font-size:13px}.rot-table th{color:var(--muted);font-weight:500}.rot-table .field{min-height:28px;padding:3px 7px}.rot-table th:first-child{width:36px}.rot-table th:nth-child(3){width:66px;text-align:center}.rot-table th:last-child{width:112px}.rot-table td:nth-child(3){text-align:center}.rot-table td:last-child{text-align:right}.rot-table .btn{min-height:27px}.rot-table .rot-capture{background:var(--panel2)}.rot-table .rot-capture td{text-align:left}.rot-group{border:1px solid var(--line);padding:10px;border-radius:4px;background:var(--panel2)}.rot-progress{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}.rot-progress span{padding:5px;border:1px solid var(--line);text-align:center;border-radius:3px}.rot-progress .done{color:var(--ok)}.rot-progress .next{color:var(--accent);border-color:var(--accent)}.rot-advanced-row{display:grid;grid-template-columns:34px minmax(0,2fr) minmax(0,1fr);align-items:center;gap:5px}.rot-advanced-row .field{min-width:0}.rot-advanced-row label{display:block;min-width:0}
 @media(max-width:700px){.rot-fields{grid-template-columns:1fr}.rot-table th:first-child{width:26px}.rot-table th:nth-child(3){width:45px}.rot-table th:last-child{width:82px}.rot-table th,.rot-table td{padding:3px 2px}.rot-table .btn{padding:0 6px}.rot-progress{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.deck-preview{display:flex;flex-direction:column;gap:8px;min-width:0}
+.deck-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.deck-tab{min-height:30px;padding:0 11px;border-radius:4px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-weight:600;font-size:12.5px;cursor:pointer}
+.deck-tab:hover{border-color:var(--accent)}
+.deck-tab[aria-pressed="true"]{background:var(--panel);border-color:var(--accent);color:var(--accent)}
+.deck-frame{background:#000000;border:1px solid var(--line2);border-radius:6px;padding:10px;display:flex;justify-content:center;min-width:0}
+.deck-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;width:100%;max-width:440px}
+.deck-grid.is-xl{grid-template-columns:repeat(8,minmax(0,1fr));max-width:660px;gap:5px}
+.deck-key{display:block;width:100%;aspect-ratio:1/1;padding:0;border:2px solid transparent;border-radius:7px;background-color:var(--bg);background-repeat:no-repeat;cursor:pointer;min-width:0}
+.deck-key:hover{border-color:var(--line)}
+.deck-key[aria-pressed="true"]{border-color:var(--accent)}
+.deck-key.is-empty{background:transparent;border:1px dashed var(--line2);cursor:default}
+.deck-detail{background:var(--panel2);border:1px solid var(--line2);border-radius:5px;padding:9px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0}
+.deck-detail-meta{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;overflow-wrap:anywhere}
+.deck-role{font-family:Consolas,Menlo,monospace;font-size:12px;color:var(--accent);overflow-wrap:anywhere}
+.deck-soft-note{border-left:3px solid var(--ok);background:var(--panel2);padding:7px 10px;border-radius:4px;font-size:13px;color:var(--text)}
 </style>
 </head>
 <body>
@@ -749,13 +765,234 @@ function todoBox() {
   return `<section class="card todo-box"><div class="todo-top"><b>${items.length ? 'À faire · ' + items.length : 'Guide à terminer'}</b>${guide}</div>${items.map((t) =>
     `<div class="row"><div class="t"><b>${esc(t.title)}</b><div class="mut small">${esc(t.line)}</div></div>${t.extra || ''}<button class="btn s" type="button" data-go="${t.page}">Voir</button></div>`).join('')}</section>`;
 }
-// One size of Stream Deck: update the profile already there (no copy left behind, DeckInstall.cs), or install it.
+// Interactive preview of the carried Stream Deck profiles (D1, 02/01/2027), sliced directly from streamdeck/apercu*.png.
+const DECK_PREVIEW = {
+  '15': {
+    img: 'streamdeck-apercu.png', w: 1560, h: 3904, cols: 5, rows: 3, sx: 792, sy: 488,
+    pages: [
+      { name: 'Stand', idx: 0, def: '2,0', keys: {
+        '0,0': ['Pneu AVG', 'Fait tourner la gomme avant gauche (neufs et usés).', 'EM - Stand - Pneu avant gauche gomme suivante en boucle'],
+        '1,0': ['Pneu AVD', 'Fait tourner la gomme avant droite (neufs et usés).', 'EM - Stand - Pneu avant droit gomme suivante en boucle'],
+        '2,0': ['PIT · Demande d’arrêt', 'Demande l’arrêt. Passe au vert avec décompte à l’arrêt, rouge si tu dois rentrer ce tour.', 'EM - Voiture - Demande d\'arrêt'],
+        '3,0': ['Énergie +', 'Appui bref : +1 %. Maintenu : avance de 10 en 10 jusqu’au relâchement.', 'EM - Stand - Énergie suivante'],
+        '4,0': ['Garage', 'Ouvre la page Garage (profils, limiteur, ratio, pressions, phares).', 'Dossier Stream Deck → Garage', 1],
+        '0,1': ['Pneu ARG', 'Fait tourner la gomme arrière gauche (neufs et usés).', 'EM - Stand - Pneu arrière gauche gomme suivante en boucle'],
+        '1,1': ['Pneu ARD', 'Fait tourner la gomme arrière droite (neufs et usés).', 'EM - Stand - Pneu arrière droit gomme suivante en boucle'],
+        '2,1': ['Réparations', 'Fait tourner : Aucune, Carrosserie, Tout réparer.', 'EM - Stand - Réparations choix suivant en boucle'],
+        '3,1': ['Énergie −', 'Appui bref : −1 %. Maintenu : recule de 10 en 10 jusqu’au relâchement.', 'EM - Stand - Énergie précédente'],
+        '4,1': ['Pilote', 'Passe au pilote suivant au relais. Grisé en solo.', 'EM - Stand - Pilote suivant en boucle'],
+        '0,2': ['4 pneus', 'Change les 4 roues en même temps. Passe les choix absents d’une roue.', 'EM - Stand - Pneus 4 roues gomme suivante en boucle'],
+        '1,2': ['Pneus neufs', 'Indicateur des trains neufs restants. Clignote rouge sous 4 jeux.', 'Lecture seule · StreamDeck.PneusNeufs'],
+        '2,2': ['Pénalité', 'Affiche le type et les tours restants. Appui : effectuer ou reporter.', 'EM - Stand - Stop & Go effectuer ou reporter'],
+        '3,2': ['Pour finir', 'Règle l’énergie minimale pour finir la course.', 'EM - Stand - Énergie pour finir la course'],
+        '4,2': ['Freins', 'Bascule entre garder et changer les disques au stand.', 'EM - Stand - Freins changer ou garder'],
+      } },
+      { name: 'Garage', idx: 1, def: '1,0', keys: {
+        '0,0': ['Retour', 'Revient à la page Stand (imposé en haut à gauche par Stream Deck).', 'Action Stream Deck · Retour', 0],
+        '1,0': ['Profil 1 (Sec)', 'Applique le profil voiture Sec.', 'EM - Profil 1'],
+        '2,0': ['Profil 2 (Inter)', 'Applique le profil voiture Inter.', 'EM - Profil 2'],
+        '3,0': ['Profil 3 (Pluie)', 'Applique le profil voiture Pluie.', 'EM - Profil 3'],
+        '4,0': ['Limiteur', 'Active ou coupe le limiteur des stands.', 'EM - Voiture - Limiteur'],
+        '0,1': ['Ratio −', 'Baisse le ratio de carburant d’un cran.', 'EM - Stand - Ratio précédent'],
+        '1,1': ['Ratio +', 'Monte le ratio de carburant d’un cran.', 'EM - Stand - Ratio suivant'],
+        '2,1': ['Pressions −', 'Baisse la pression des 4 pneus d’un cran.', 'EM - Stand - Pressions 4 roues précédentes'],
+        '3,1': ['Pressions +', 'Monte la pression des 4 pneus d’un cran.', 'EM - Stand - Pressions 4 roues suivantes'],
+        '4,1': ['Caméra', 'Ouvre le dossier Caméra (vues, Swingman, Replay).', 'Dossier Stream Deck → Caméra', 2],
+        '0,2': ['Phares', 'Allume ou éteint les phares.', 'EM - Voiture - Phares'],
+        '1,2': ['Essuie-glace', 'Change la vitesse des essuie-glaces.', 'EM - Voiture - Essuie-glace'],
+        '2,2': ['Appel de phares', 'Lance un appel de phares.', 'EM - Voiture - Appel de phares'],
+        '4,2': ['Poste', 'Ouvre le dossier Poste (siège, FOV, VR, rétros).', 'Dossier Stream Deck → Poste', 3],
+      } },
+      { name: 'Caméra', idx: 2, def: '1,0', keys: {
+        '0,0': ['Retour', 'Revient à la page Garage.', 'Action Stream Deck · Retour', 1],
+        '1,0': ['Conduite', 'Passe en vue conduite.', 'EM - Caméra - Conduite'],
+        '2,0': ['Embarquée', 'Passe en vue embarquée.', 'EM - Caméra - Embarquée'],
+        '3,0': ['Poursuite', 'Passe en vue poursuite.', 'EM - Caméra - Poursuite'],
+        '4,0': ['Spectateur', 'Passe en vue spectateur TV.', 'EM - Caméra - Spectateur'],
+        '0,1': ['Swingman', 'Active la vue libre autour de la voiture.', 'EM - Caméra - Swingman'],
+        '1,1': ['Voiture précédente', 'Passe à la voiture précédente.', 'EM - Caméra - Voiture précédente'],
+        '2,1': ['Ma voiture', 'Revient sur ta voiture.', 'EM - Caméra - Revenir à ma voiture'],
+        '3,1': ['Voiture suivante', 'Passe à la voiture suivante.', 'EM - Caméra - Voiture suivante'],
+        '4,1': ['Changer de vue', 'Fait défiler les caméras.', 'EM - Caméra - Changer de vue'],
+        '0,2': ['Zoom TV −', 'Dézoome la caméra TV.', 'EM - Caméra - Zoom TV -'],
+        '1,2': ['Zoom TV +', 'Zoome la caméra TV.', 'EM - Caméra - Zoom TV +'],
+        '2,2': ['Réglages swing', 'Sous-page de réglage Swingman.', 'Dossier Stream Deck → Swingman'],
+        '3,2': ['Libre', 'Sous-page caméra libre et objectif.', 'Dossier Stream Deck → Caméra libre'],
+        '4,2': ['Replay', 'Sous-page lecteur Replay.', 'Dossier Stream Deck → Replay'],
+      } },
+      { name: 'Poste', idx: 7, def: '1,0', keys: {
+        '0,0': ['Retour', 'Revient à la page Garage.', 'Action Stream Deck · Retour', 1],
+        '1,0': ['FOV −', 'Réduit le champ de vision vertical.', 'EM - Poste - FOV vertical -'],
+        '2,0': ['Siège haut', 'Monte le siège.', 'EM - Poste - Siège haut'],
+        '3,0': ['FOV +', 'Augmente le champ de vision vertical.', 'EM - Poste - FOV vertical +'],
+        '4,0': ['Recentrer la VR', 'Recentre la vue VR.', 'EM - Poste - Recentrer la VR'],
+        '1,1': ['Siège avant', 'Avance le siège.', 'EM - Poste - Siège avant'],
+        '3,1': ['Siège arrière', 'Recule le siège.', 'EM - Poste - Siège arrière'],
+        '4,1': ['Régler rétros', 'Sous-pages de réglage des rétroviseurs.', 'Dossier Stream Deck → Rétros'],
+        '0,2': ['Afficher rétro', 'Affiche ou masque le rétroviseur virtuel.', 'EM - Poste - Rétroviseur'],
+        '2,2': ['Siège bas', 'Descend le siège.', 'EM - Poste - Siège bas'],
+        '4,2': ['Reset FFB', 'Réinitialise le retour de force.', 'EM - Poste - Reset FFB'],
+      } },
+    ],
+  },
+  '32': {
+    img: 'streamdeck-apercu-xl.png', w: 2472, h: 3200, cols: 8, rows: 4, sx: 1248, sy: 640,
+    pages: [
+      { name: 'Stand', idx: 0, def: '2,0', keys: {
+        '0,0': ['Pneu AVG', 'Fait tourner la gomme avant gauche (neufs et usés).', 'EM - Stand - Pneu avant gauche gomme suivante en boucle'],
+        '1,0': ['Pneu AVD', 'Fait tourner la gomme avant droite (neufs et usés).', 'EM - Stand - Pneu avant droit gomme suivante en boucle'],
+        '2,0': ['PIT · Demande d’arrêt', 'Demande l’arrêt. Passe au vert avec décompte à l’arrêt, rouge si tu dois rentrer ce tour.', 'EM - Voiture - Demande d\'arrêt'],
+        '3,0': ['Énergie +', 'Appui bref : +1 %. Maintenu : avance de 10 en 10 jusqu’au relâchement.', 'EM - Stand - Énergie suivante'],
+        '5,0': ['Profil 1 (Sec)', 'Applique le profil voiture Sec.', 'EM - Profil 1'],
+        '6,0': ['Profil 2 (Inter)', 'Applique le profil voiture Inter.', 'EM - Profil 2'],
+        '7,0': ['Profil 3 (Pluie)', 'Applique le profil voiture Pluie.', 'EM - Profil 3'],
+        '0,1': ['Pneu ARG', 'Fait tourner la gomme arrière gauche (neufs et usés).', 'EM - Stand - Pneu arrière gauche gomme suivante en boucle'],
+        '1,1': ['Pneu ARD', 'Fait tourner la gomme arrière droite (neufs et usés).', 'EM - Stand - Pneu arrière droit gomme suivante en boucle'],
+        '2,1': ['Réparations', 'Fait tourner : Aucune, Carrosserie, Tout réparer.', 'EM - Stand - Réparations choix suivant en boucle'],
+        '3,1': ['Énergie −', 'Appui bref : −1 %. Maintenu : recule de 10 en 10 jusqu’au relâchement.', 'EM - Stand - Énergie précédente'],
+        '6,1': ['Pilote', 'Passe au pilote suivant au relais. Grisé en solo.', 'EM - Stand - Pilote suivant en boucle'],
+        '7,1': ['Limiteur', 'Active ou coupe le limiteur des stands.', 'EM - Voiture - Limiteur'],
+        '0,2': ['4 pneus', 'Change les 4 roues en même temps. Passe les choix absents d’une roue.', 'EM - Stand - Pneus 4 roues gomme suivante en boucle'],
+        '1,2': ['Pneus neufs', 'Indicateur des trains neufs restants. Clignote rouge sous 4 jeux.', 'Lecture seule · StreamDeck.PneusNeufs'],
+        '2,2': ['Pénalité', 'Affiche le type et les tours restants. Appui : effectuer ou reporter.', 'EM - Stand - Stop & Go effectuer ou reporter'],
+        '3,2': ['Pour finir', 'Règle l’énergie minimale pour finir la course.', 'EM - Stand - Énergie pour finir la course'],
+        '5,2': ['Phares', 'Allume ou éteint les phares.', 'EM - Voiture - Phares'],
+        '6,2': ['Essuie-glace', 'Change la vitesse des essuie-glaces.', 'EM - Voiture - Essuie-glace'],
+        '7,2': ['Appel de phares', 'Lance un appel de phares.', 'EM - Voiture - Appel de phares'],
+        '0,3': ['Accueil', 'Revient vers ton propre menu Stream Deck choisi ci-dessous.', 'Action Stream Deck · Changer de profil'],
+        '1,3': ['Ratio −', 'Baisse le ratio de carburant d’un cran.', 'EM - Stand - Ratio précédent'],
+        '2,3': ['Ratio +', 'Monte le ratio de carburant d’un cran.', 'EM - Stand - Ratio suivant'],
+        '3,3': ['Pressions −', 'Baisse la pression des 4 pneus d’un cran.', 'EM - Stand - Pressions 4 roues précédentes'],
+        '4,3': ['Pressions +', 'Monte la pression des 4 pneus d’un cran.', 'EM - Stand - Pressions 4 roues suivantes'],
+        '5,3': ['Freins', 'Bascule entre garder et changer les disques au stand.', 'EM - Stand - Freins changer ou garder'],
+        '6,3': ['Caméra', 'Ouvre la page Caméra, Swingman et Replay.', 'Dossier Stream Deck → Caméra', 1],
+        '7,3': ['Poste', 'Ouvre la page Poste et réglages des rétroviseurs.', 'Dossier Stream Deck → Poste', 3],
+      } },
+      { name: 'Caméra', idx: 1, def: '1,0', keys: {
+        '0,0': ['Retour', 'Revient à la page Stand.', 'Action Stream Deck · Retour', 0],
+        '1,0': ['Conduite', 'Passe en vue conduite.', 'EM - Caméra - Conduite'],
+        '2,0': ['Embarquée', 'Passe en vue embarquée.', 'EM - Caméra - Embarquée'],
+        '3,0': ['Poursuite', 'Passe en vue poursuite.', 'EM - Caméra - Poursuite'],
+        '4,0': ['Spectateur', 'Passe en vue spectateur TV.', 'EM - Caméra - Spectateur'],
+        '5,0': ['Zoom −', 'Dézoome la caméra Swingman.', 'EM - Caméra - Swingman zoom -'],
+        '6,0': ['Haut', 'Monte la caméra Swingman.', 'EM - Caméra - Swingman haut'],
+        '7,0': ['Zoom +', 'Zoome la caméra Swingman.', 'EM - Caméra - Swingman zoom +'],
+        '0,1': ['Voiture précédente', 'Passe à la voiture précédente.', 'EM - Caméra - Voiture précédente'],
+        '1,1': ['Ma voiture', 'Revient sur ta voiture.', 'EM - Caméra - Revenir à ma voiture'],
+        '2,1': ['Voiture suivante', 'Passe à la voiture suivante.', 'EM - Caméra - Voiture suivante'],
+        '3,1': ['Changer de vue', 'Fait défiler les caméras.', 'EM - Caméra - Changer de vue'],
+        '4,1': ['Swingman', 'Active la vue Swingman.', 'EM - Caméra - Swingman'],
+        '5,1': ['Gauche', 'Tourne la vue Swingman à gauche.', 'EM - Caméra - Swingman gauche'],
+        '6,1': ['Reset', 'Réinitialise la vue Swingman.', 'EM - Caméra - Swingman reset'],
+        '7,1': ['Droite', 'Tourne la vue Swingman à droite.', 'EM - Caméra - Swingman droite'],
+        '0,2': ['Zoom TV −', 'Dézoome la caméra TV.', 'EM - Caméra - Zoom TV -'],
+        '1,2': ['Zoom TV +', 'Zoome la caméra TV.', 'EM - Caméra - Zoom TV +'],
+        '2,2': ['Zoom TV reset', 'Réinitialise le zoom TV.', 'EM - Caméra - Zoom TV reset'],
+        '3,2': ['Garder caméra TV', 'Maintient la caméra TV actuelle.', 'EM - Caméra - Garder la caméra TV'],
+        '4,2': ['Noms voitures', 'Affiche ou masque les noms.', 'EM - Caméra - Noms des voitures'],
+        '5,2': ['Regard gauche', 'Regarde à gauche.', 'EM - Caméra - Regard à gauche'],
+        '6,2': ['Bas', 'Descend la caméra Swingman.', 'EM - Caméra - Swingman bas'],
+        '7,2': ['Regard droite', 'Regarde à droite.', 'EM - Caméra - Regard à droite'],
+        '0,3': ['Retour rapide', 'Recule rapidement le replay.', 'EM - Caméra - Replay retour rapide'],
+        '1,3': ['Lecture arrière', 'Lit le replay en arrière.', 'EM - Caméra - Replay lecture arrière'],
+        '2,3': ['Stop', 'Arrête le replay.', 'EM - Caméra - Replay stop'],
+        '3,3': ['Lecture', 'Lance la lecture du replay.', 'EM - Caméra - Replay lecture'],
+        '4,3': ['Avance rapide', 'Avance rapidement le replay.', 'EM - Caméra - Replay avance rapide'],
+        '5,3': ['Ralenti', 'Active le ralenti.', 'EM - Caméra - Replay ralenti'],
+        '6,3': ['Pause suivi TV', 'Met en pause le suivi TV.', 'EM - Caméra - Pause du suivi TV'],
+        '7,3': ['Libre', 'Ouvre la page Caméra libre et objectif.', 'Dossier Stream Deck → Libre', 2],
+      } },
+      { name: 'Caméra libre', idx: 2, def: '2,1', keys: {
+        '0,0': ['Retour', 'Revient à la page Caméra.', 'Action Stream Deck · Retour', 1],
+        '1,0': ['Tourner gauche', 'Tourne la caméra libre à gauche.', 'EM - Caméra - Caméra libre tourner à gauche'],
+        '2,0': ['Avancer', 'Avance la caméra libre.', 'EM - Caméra - Caméra libre avancer'],
+        '3,0': ['Tourner droite', 'Tourne la caméra libre à droite.', 'EM - Caméra - Caméra libre tourner à droite'],
+        '4,0': ['Incliner haut', 'Incline la caméra libre vers le haut.', 'EM - Caméra - Caméra libre incliner vers le haut'],
+        '5,0': ['Objectif on/off', 'Active ou coupe l’objectif libre.', 'EM - Caméra - Objectif libre on/off'],
+        '6,0': ['Mise au point −', 'Réduit la mise au point.', 'EM - Caméra - Mise au point -'],
+        '7,0': ['Mise au point +', 'Augmente la mise au point.', 'EM - Caméra - Mise au point +'],
+        '0,1': ['Monter', 'Monte la caméra libre.', 'EM - Caméra - Caméra libre monter'],
+        '1,1': ['Gauche', 'Déplace la caméra libre à gauche.', 'EM - Caméra - Caméra libre à gauche'],
+        '2,1': ['Libre on/off', 'Active ou coupe la caméra libre.', 'EM - Caméra - Caméra libre on/off'],
+        '3,1': ['Droite', 'Déplace la caméra libre à droite.', 'EM - Caméra - Caméra libre à droite'],
+        '4,1': ['Incliner bas', 'Incline la caméra libre vers le bas.', 'EM - Caméra - Caméra libre incliner vers le bas'],
+        '5,1': ['Point voiture', 'Fait le point sur la voiture.', 'EM - Caméra - Mise au point sur la voiture'],
+        '6,1': ['Exposition −', 'Réduit l’exposition.', 'EM - Caméra - Exposition -'],
+        '7,1': ['Exposition +', 'Augmente l’exposition.', 'EM - Caméra - Exposition +'],
+        '0,2': ['Descendre', 'Descend la caméra libre.', 'EM - Caméra - Caméra libre descendre'],
+        '1,2': ['Recentrer', 'Recentre la caméra libre.', 'EM - Caméra - Caméra libre recentrer'],
+        '2,2': ['Reculer', 'Recule la caméra libre.', 'EM - Caméra - Caméra libre reculer'],
+        '3,2': ['Lente', 'Ralentit le déplacement.', 'EM - Caméra - Caméra libre lente'],
+        '4,2': ['Souris', 'Contrôle la caméra à la souris.', 'EM - Caméra - Caméra libre à la souris'],
+        '6,2': ['Ouverture −', 'Réduit l’ouverture.', 'EM - Caméra - Ouverture -'],
+        '7,2': ['Ouverture +', 'Augmente l’ouverture.', 'EM - Caméra - Ouverture +'],
+        '3,3': ['Pencher gauche', 'Penche la caméra à gauche.', 'EM - Caméra - Caméra libre pencher à gauche'],
+        '4,3': ['Pencher droite', 'Penche la caméra à droite.', 'EM - Caméra - Caméra libre pencher à droite'],
+        '6,3': ['Regard arrière', 'Regarde en arrière.', 'EM - Caméra - Regard arrière'],
+        '7,3': ['Ralenti instantané', 'Lance le ralenti instantané.', 'EM - Caméra - Ralenti instantané'],
+      } },
+      { name: 'Poste', idx: 3, def: '1,0', keys: {
+        '0,0': ['Retour', 'Revient à la page Stand.', 'Action Stream Deck · Retour', 0],
+        '1,0': ['FOV −', 'Réduit le champ de vision vertical.', 'EM - Poste - FOV vertical -'],
+        '2,0': ['Siège haut', 'Monte le siège.', 'EM - Poste - Siège haut'],
+        '3,0': ['FOV +', 'Augmente le champ de vision vertical.', 'EM - Poste - FOV vertical +'],
+        '4,0': ['Recentrer la VR', 'Recentre la vue VR.', 'EM - Poste - Recentrer la VR'],
+        '6,0': ['Afficher rétro', 'Affiche ou masque le rétroviseur virtuel.', 'EM - Poste - Rétroviseur'],
+        '7,0': ['Rétros tous', 'Sous-page de réglage des rétroviseurs.', 'Dossier Stream Deck → Rétros tous'],
+        '1,1': ['Siège avant', 'Avance le siège.', 'EM - Poste - Siège avant'],
+        '3,1': ['Siège arrière', 'Recule le siège.', 'EM - Poste - Siège arrière'],
+        '4,1': ['Reset FFB', 'Réinitialise le retour de force.', 'EM - Poste - Reset FFB'],
+        '6,1': ['Rétro gauche', 'Sous-page rétroviseur gauche.', 'Dossier Stream Deck → Rétro gauche'],
+        '7,1': ['Rétro droit', 'Sous-page rétroviseur droit.', 'Dossier Stream Deck → Rétro droit'],
+        '2,2': ['Siège bas', 'Descend le siège.', 'EM - Poste - Siège bas'],
+        '6,2': ['Rétro central', 'Sous-page rétroviseur central.', 'Dossier Stream Deck → Rétro central'],
+        '7,2': ['Angle central', 'Sous-page angle rétroviseur central.', 'Dossier Stream Deck → Angle central'],
+        '6,3': ['Largeur', 'Sous-page largeur des rétroviseurs.', 'Dossier Stream Deck → Largeur'],
+      } },
+    ],
+  },
+};
+function deckPreview(sizeKey) {
+  const cfg = DECK_PREVIEW[sizeKey];
+  if (!cfg) return '';
+  const pageNum = Math.min(cfg.pages.length - 1, Math.max(0, +(UI.deckPage?.[sizeKey] ?? 0)));
+  const page = cfg.pages[pageNum];
+  const selPos = (UI.deckKey?.[sizeKey] && page.keys[UI.deckKey[sizeKey]]) ? UI.deckKey[sizeKey] : page.def;
+  const ox = (page.idx % 2) * cfg.sx, oy = Math.floor(page.idx / 2) * cfg.sy;
+  const bgW = (cfg.w / 144 * 100).toFixed(4), bgH = (cfg.h / 144 * 100).toFixed(4);
+  const tabs = cfg.pages.map((p, i) => `<button type="button" class="deck-tab" data-deck-page="${sizeKey}:${i}" aria-pressed="${i === pageNum}">${esc(p.name)}</button>`).join('');
+  let grid = '';
+  for (let r = 0; r < cfg.rows; r++) {
+    for (let c = 0; c < cfg.cols; c++) {
+      const pos = c + ',' + r;
+      const meta = page.keys[pos];
+      if (!meta) {
+        grid += `<span class="deck-key is-empty" aria-hidden="true" title="Case noire · espace de lecture"></span>`;
+        continue;
+      }
+      const kx = ox + 8 + c * 152, ky = oy + 8 + r * 152;
+      const px = (kx / (cfg.w - 144) * 100).toFixed(4), py = (ky / (cfg.h - 144) * 100).toFixed(4);
+      grid += `<button type="button" class="deck-key" data-deck-key="${sizeKey}:${pageNum}:${pos}" aria-pressed="${pos === selPos}" aria-label="${esc(meta[0])}" title="${esc(meta[0])}" style="background-image:url('${cfg.img}');background-size:${bgW}% ${bgH}%;background-position:${px}% ${py}%"></button>`;
+    }
+  }
+  const info = page.keys[selPos] || ['Touche', '', ''];
+  const jump = info[3] !== undefined && cfg.pages[info[3]]
+    ? `<button type="button" class="btn s" data-deck-page="${sizeKey}:${info[3]}">Ouvrir ${esc(cfg.pages[info[3]].name)}</button>` : '';
+  return `<div class="deck-preview" data-deck-preview="${sizeKey}">
+    <div class="deck-tabs" role="group" aria-label="Pages de l’aperçu">${tabs}</div>
+    <div class="deck-frame"><div class="deck-grid${cfg.cols === 8 ? ' is-xl' : ''}">${grid}</div></div>
+    <div class="deck-detail" data-deck-detail="${sizeKey}"><div class="deck-detail-meta"><b>${esc(info[0])}</b><span class="mut small">${esc(info[1])}</span><span class="deck-role">${esc(info[2])}</span></div>${jump}</div>
+  </div>`;
+}
+// One size of Stream Deck: update the profile already there (soft update, DeckInstall.cs), or install it.
 function deckSize(z) {
   const b = S.bb || {}, g = b.page, ready = b.running && g && !g.error && !UI.bbStale && !UI.offline, busy = acting.has('bbDeckUpdate:' + z.key);
   const [cls, st] = z.outdated ? ['wait', 'Nouveau profil disponible'] : z.installed ? ['ok', 'Installé'] : ['idle', 'Pas encore installé'];
   const copies = z.copies === 1 ? 'mon ancienne copie' : 'mes ' + z.copies + ' anciennes copies';
-  return `<div class="stack" data-deck-size="${z.key}"><div class="row" style="border:0;padding:0"><div class="t"><b>${esc(z.label)}</b></div><span class="st ${cls}">${st}</span></div>
-    ${z.installed ? `<p class="mut small">Les touches sont remplacées dans ton profil, sans en créer un autre. Stream Deck se ferme quelques secondes. Tes changements faits à la main partent avec l’ancien profil, gardé dans Documents.</p>
+  return `<div class="stack" data-deck-size="${z.key}"><div class="row" style="border:0;padding:0;flex-wrap:wrap;gap:6px 12px"><div class="t"><b>${esc(z.label)}</b></div><span class="st ${cls}">${st}</span></div>
+    <p class="mut small">Aperçu du profil · touche une case pour voir son rôle dans LMU.</p>
+    ${deckPreview(z.key)}
+    ${z.installed ? `<p class="deck-soft-note">Met à jour les touches EM à leur place actuelle, sans bouger ta mise en page dans Stream Deck. Stream Deck se ferme quelques secondes ; l’ancien profil est sauvegardé dans Documents.</p>
     ${z.copies ? `<label class="setup-check"><input type="checkbox" data-deck-copies="${z.key}" ${UI.deckCopies?.[z.key] ? 'checked' : ''} ${busy ? 'disabled' : ''}> Retirer aussi ${copies}</label>` : ''}
     ${z.menus?.length ? `<label class="row" style="border:0;padding:0"><span class="t"><b>Touche Accueil</b><span class="mut small" style="display:block">Ton profil qu’elle ouvre</span></span><select class="field" style="width:auto;max-width:50%" data-deck-menu="${z.key}" ${busy ? 'disabled' : ''}>${z.menus.map(p => `<option value="${esc(p.id)}" ${(UI.deckMenu?.[z.key] || z.menu) === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : ''}
     <div class="btns"><button class="btn p" type="button" data-bb="bbDeckUpdate" data-size="${z.key}" ${ready && !busy ? '' : 'disabled'}>${busy ? 'Mise à jour…' : 'Mettre à jour mon profil'}</button></div>`
@@ -1647,6 +1884,8 @@ document.addEventListener('click', async (e) => {
   if (d.bbwrites !== undefined) { const v = !S.bb.page.writes; S.bb.page.writes = v; render(); act({ do: 'bbWrites', on: v }); return; }
   if (d.bb) { if (d.bb === 'bbGarage') UI.bbGarage = false; act({ do: d.bb, ...(d.bb==='bbPrepare'?{id:UI.bbScope||'associated'}:d.size?{id:d.size,on:!!UI.deckCopies?.[d.size],...(UI.deckMenu?.[d.size]?{menu:UI.deckMenu[d.size]}:{})}:{}) }); if (d.size) { last=''; render(); } return; }
   if (d.deckAll !== undefined) { UI.deckAll = true; last=''; render(); return; }
+  if (d.deckPage) { const [size, idx] = d.deckPage.split(':'); UI.deckPage = { ...UI.deckPage, [size]: +idx }; const p = DECK_PREVIEW[size]?.pages[+idx]; if (p) UI.deckKey = { ...UI.deckKey, [size]: p.def }; last=''; render(); return; }
+  if (d.deckKey) { const [size, idx, pos] = d.deckKey.split(':'); UI.deckPage = { ...UI.deckPage, [size]: +idx }; UI.deckKey = { ...UI.deckKey, [size]: pos }; last=''; render(); return; }
   if (d.act) {
     const map = { wall: { do: 'wall', on: false }, wallFull: { do: 'wall', on: true } };
     act(map[d.act] || { do: d.act });

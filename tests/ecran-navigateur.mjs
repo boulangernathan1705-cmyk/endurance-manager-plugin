@@ -91,8 +91,13 @@ const server = createServer((req, res) => {
     return;
   }
   const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+  if (file === 'streamdeck-apercu.png' || file === 'streamdeck-apercu-xl.png') {
+    const source = file === 'streamdeck-apercu.png' ? '../../streamdeck/apercu.png' : '../../streamdeck/apercu-xl.png';
+    try { const data = readFileSync(new URL(source, root)); res.writeHead(200, { 'content-type': 'image/png' }); res.end(data); } catch { res.writeHead(404); res.end(); }
+    return;
+  }
   if(file.startsWith('fonts/')) { try {const data=readFileSync(new URL('../mur/'+file,root));res.writeHead(200,{'content-type':'font/woff2'});res.end(data);} catch {res.writeHead(404);res.end();} return; }
-  try { const data = readFileSync(new URL(file, root)); res.writeHead(200, { 'content-type': file.endsWith('.html') ? 'text/html; charset=utf-8' : file.endsWith('.svg') ? 'image/svg+xml' : 'image/jpeg' }); res.end(data); }
+  try { const data = readFileSync(new URL(file, root)); res.writeHead(200, { 'content-type': file.endsWith('.html') ? 'text/html; charset=utf-8' : file.endsWith('.svg') ? 'image/svg+xml' : file.endsWith('.png') ? 'image/png' : 'image/jpeg' }); res.end(data); }
   catch { res.writeHead(404); res.end(); }
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -283,6 +288,13 @@ try {
   current=state();
   await page.goto(at('deck'));await page.waitForSelector('[data-bb="bbDeckUpdate"]');
   check(await page.locator('[data-row="deck"] .display-editor [data-module]').count()===0&&await page.locator('[data-row="deck"] h1').count()===0,'stream deck : sa ligne ouverte, sans interrupteur ni deuxième titre');
+  // Interactive preview: 15 keys, PIT selected by default, clicking Freins updates detail, Garage tab shows Profil 1.
+  check(await page.locator('[data-deck-preview="15"] .deck-key').count()===15 && /PIT/.test(await page.textContent('[data-deck-detail="15"]')) && /EM - Voiture - Demande d'arrêt/.test(await page.textContent('[data-deck-detail="15"]')),'stream deck : aperçu 15 touches, PIT et son rôle affichés');
+  await page.click('[data-deck-key="15:0:4,2"]');
+  check(/Freins/.test(await page.textContent('[data-deck-detail="15"]')) && /EM - Stand - Freins changer ou garder/.test(await page.textContent('[data-deck-detail="15"]')),'stream deck : clic sur Freins affiche son effet et son rôle');
+  await page.click('[data-deck-page="15:1"]');
+  check(/Profil 1/.test(await page.textContent('[data-deck-detail="15"]')) && /EM - Profil 1/.test(await page.textContent('[data-deck-detail="15"]')),'stream deck : onglet Garage affiche la page Garage');
+  await page.click('[data-deck-page="15:0"]');
   // The installed profile is updated in place; only the deck this PC has is shown, the other on request.
   check(await page.locator('[data-deck-size]').count()===1&&/mes 2 anciennes copies/.test(await page.textContent('#main')),'stream deck : seulement le modèle de ce PC, ses copies proposées au retrait');
   if (photos) await page.screenshot({ path: `${photos}/stream-deck.png` });
