@@ -564,18 +564,39 @@ namespace EnduranceManager.SimHub
                 {
                     var all = (JObject)AllProgress(FilePath).DeepClone();
                     if (Pending.TryGetValue(FilePath, out var updates)) foreach (var update in updates) all[update.Key] = update.Value.DeepClone();
-                    var layouts = all.Properties().Select(p => p.Value as JObject).Where(p => p != null && p["format"]?.Value<int>() == 3).Select(p => new {
+                    var local = all.Properties().Select(p => p.Value as JObject).Where(p => p != null && p["format"]?.Value<int>() == 3).Select(p => new {
                         fingerprint = (string)p["fingerprint"], track = (string)p["track"], length = (double?)p["length"],
                         entries = (int?)(p["candidate"] as JObject)?["entries"] ?? 0, exits = (int?)(p["candidate"] as JObject)?["exits"] ?? 0,
                         entryMeasured = (bool?)(p["candidate"] as JObject)?["entryMeasured"] == true, exitMeasured = (bool?)(p["candidate"] as JObject)?["exitMeasured"] == true,
                         ready = (bool?)(p["candidate"] as JObject)?["ready"] == true, conflict = (bool?)(p["candidate"] as JObject)?["conflict"] == true,
                         validated = PitCatalog.Get((string)p["track"], (double?)p["length"] ?? 0) != null,
+                        catalogOnly = false,
                         rawEntries = (p["entries"] as JArray)?.Count ?? 0, rawExits = (p["exits"] as JArray)?.Count ?? 0,
                         reviewed = ReviewMatches(p), reviewedAt = ReviewMatches(p) ? (string)p["review"]["at"] : null,
                         publications = ReviewMatches(p) ? p["review"]["publications"] : null,
                         entryAdjustment = Adjustment(p, "entry"), exitAdjustment = Adjustment(p, "exit"),
                         candidate = p["candidate"], at = (string)p["at"]
-                    }).OrderBy(p => p.track).ThenBy(p => p.length).ToArray();
+                    }).ToList();
+                    var seenKeys = new HashSet<string>(local.Where(x => !string.IsNullOrWhiteSpace(x.track) && x.length.HasValue).Select(x => PitMemory.Key(x.track, x.length.Value)));
+                    var seenFps = new HashSet<string>(local.Where(x => !string.IsNullOrWhiteSpace(x.fingerprint)).Select(x => x.fingerprint));
+                    foreach (var g in PitCatalog.All())
+                    {
+                        if (seenKeys.Contains(PitMemory.Key(g.Track, g.Length)) || (!string.IsNullOrWhiteSpace(g.Revision) && seenFps.Contains(g.Revision))) continue;
+                        local.Add(new {
+                            fingerprint = g.Revision, track = g.Track, length = (double?)g.Length,
+                            entries = RequiredPassages, exits = RequiredPassages,
+                            entryMeasured = true, exitMeasured = true,
+                            ready = true, conflict = false,
+                            validated = true,
+                            catalogOnly = true,
+                            rawEntries = RequiredPassages, rawExits = RequiredPassages,
+                            reviewed = true, reviewedAt = (string)null,
+                            publications = (JToken)null,
+                            entryAdjustment = 0, exitAdjustment = 0,
+                            candidate = (JToken)null, at = (string)null
+                        });
+                    }
+                    var layouts = local.OrderBy(p => p.track).ThenBy(p => p.length).ToArray();
                     return new { target = RequiredPassages, layouts };
                 }
             }

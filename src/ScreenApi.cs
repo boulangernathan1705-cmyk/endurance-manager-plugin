@@ -166,6 +166,7 @@ namespace EnduranceManager.SimHub
                 pitEnabled = s.PitCollect,
                 pitProgress = query.Contains("pit=1") ? PitSpatialRoute.Progress : null,
                 pitReferences = query.Contains("pit=1") ? PitReferenceCatalog.All : null,
+                pitAliases = query.Contains("pit=1") ? (s.PitAliases ?? new System.Collections.Generic.Dictionary<string, string>()) : null,
                 pitProduction = new { origin = UpdateTrust.StableSite, linked = plugin.ProductionLink != null },
                 pitTodo = PitSpatialRoute.Todo(UpdateTrust.StableSite),
                 pitPilots = query.Contains("pit=1") ? PitCatalogSync.Pilots(plugin.ProductionLink) : null,
@@ -435,6 +436,19 @@ namespace EnduranceManager.SimHub
                         var pitFolder = System.IO.Path.GetDirectoryName(PitSpatialRoute.FilePath);
                         System.IO.Directory.CreateDirectory(pitFolder);
                         Process.Start(new ProcessStartInfo(pitFolder) { UseShellExecute = true }); return Ok();
+                    case "pitAlias":
+                    {
+                        string key = ((string)a["key"] ?? "").Trim();
+                        string refId = ((string)a["refId"] ?? "").Trim();
+                        if (string.IsNullOrEmpty(key) || key.Length > 512) return new { ok = false, message = "Tracé inconnu." };
+                        if (!string.IsNullOrEmpty(refId) && !PitReferenceCatalog.Contains(refId)) return new { ok = false, message = "Référence inconnue." };
+                        plugin.SetModule(x => {
+                            if (x.PitAliases == null) x.PitAliases = new System.Collections.Generic.Dictionary<string, string>();
+                            if (string.IsNullOrEmpty(refId)) x.PitAliases.Remove(key);
+                            else x.PitAliases[key] = refId;
+                        });
+                        return Ok(string.IsNullOrEmpty(refId) ? "Association retirée." : "Tracé associé au référentiel.");
+                    }
 #endif
                     case "guideDone": plugin.SetModule(x => x.GuideDone = true); return Ok();
                     case "guideLater": guideLater = true; return Ok();

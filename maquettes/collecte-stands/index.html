@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette — Page Collecte des stands</title>
+<style>
+:root{
+  --bg:#07090a;
+  --panel:#111315;
+  --panel2:#171a1d;
+  --line:#292d31;
+  --line2:rgba(76,129,134,.28);
+  --text:#eef3f2;
+  --cream:#f1e3c4;
+  --muted:#9aa6aa;
+  --faint:#5f6a6e;
+  --accent:#52d3d8;
+  --accent-text:#061012;
+  --accent-deep:#1f5f64;
+  --ok:#3ecf8e;
+  --warn:#e7b653;
+  --danger:#e4483d;
+  --danger-text:#ff8b82;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font:14.5px/1.45 Arial,Helvetica,sans-serif}
+body{padding:20px 18px 48px;background-image:radial-gradient(circle at 18% 4%,rgba(82,211,216,.08),transparent 26rem),radial-gradient(circle at 82% 18%,rgba(228,72,61,.05),transparent 30rem)}
+h1,h2,h3,p{margin:0}
+button,input,select{font:inherit;color:inherit}
+.page{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.eb{font:700 11.5px Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--warn)}
+h1{font-size:28px;line-height:1.15;margin-top:4px;color:var(--cream)}
+.lead{color:var(--muted);margin-top:4px;font-size:14px}
+.small{font-size:13px}
+.xs{font-size:12px}
+.mut{color:var(--muted)}
+.mono{font-variant-numeric:tabular-nums;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:16px 18px;box-shadow:0 12px 28px rgba(0,0,0,.22)}
+.card.accent{border-color:rgba(82,211,216,.65);background:linear-gradient(118deg,rgba(82,211,216,.06),transparent 42%),var(--panel)}
+.stack{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.row.nowrap{flex-wrap:nowrap}
+.grow{flex:1;min-width:0}
+
+.btn{font-weight:700;font-size:14px;min-height:38px;padding:0 14px;border-radius:7px;border:1px solid rgba(71,111,116,.72);background:linear-gradient(180deg,#1a2225,#111719);color:var(--text);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.btn:hover{border-color:rgba(82,211,216,.62);background:#1b2629}
+.btn.p{border-color:rgba(111,226,229,.32);background:linear-gradient(180deg,#62dce0 0%,#31abb4 100%);color:var(--accent-text)}
+.btn.p:hover{filter:brightness(1.07)}
+.btn.s{min-height:32px;padding:0 11px;font-size:13px}
+.btn.ghost{background:transparent;border-color:var(--line);color:var(--muted)}
+.btn.ghost:hover{color:var(--text);border-color:rgba(82,211,216,.45)}
+.btn:disabled{opacity:.45;cursor:default}
+
+.sw{width:44px;height:24px;border-radius:999px;border:0;padding:3px;cursor:pointer;display:inline-flex;align-items:center;background:#1c2629;justify-content:flex-start}
+.sw span{width:18px;height:18px;border-radius:50%;display:block;background:var(--muted)}
+.sw[aria-checked="true"]{background:linear-gradient(180deg,#62dce0,#31abb4);justify-content:flex-end}
+.sw[aria-checked="true"] span{background:#061012}
+
+.pill{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:11.5px;border-radius:999px;padding:2px 9px;white-space:nowrap;background:rgba(255,255,255,.06);color:var(--muted)}
+.pill.ok{color:var(--ok);background:rgba(62,207,142,.13)}
+.pill.warn{color:var(--warn);background:rgba(231,182,83,.14)}
+.pill.accent{color:var(--accent);background:rgba(82,211,216,.13)}
+.pill.danger{color:var(--danger-text);background:rgba(228,72,61,.16)}
+.pill.diff{color:var(--warn);background:rgba(231,182,83,.10);border:1px solid rgba(231,182,83,.35)}
+.pill.same{color:var(--muted);background:rgba(255,255,255,.04);border:1px solid var(--line)}
+
+/* Progress summary */
+.summary{display:flex;flex-direction:column;gap:10px}
+.bar-track{height:7px;border-radius:999px;background:#1c2225;overflow:hidden;display:flex}
+.bar-shared{background:var(--ok)}
+.bar-collected{background:var(--accent)}
+.bar-progress{background:var(--warn)}
+.kpis{display:flex;gap:18px;flex-wrap:wrap;font-size:13px}
+.kpi{display:inline-flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+
+/* Section headers */
+.sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line2)}
+.sec-title{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700}
+.count-badge{font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--text)}
+
+/* Circuit rows */
+.list{display:flex;flex-direction:column}
+.item{border-top:1px solid var(--line2)}
+.item:first-child{border-top:0}
+.item-main{display:flex;align-items:center;gap:12px;padding:11px 4px}
+.item-title{background:none;border:0;padding:0;color:var(--text);font-weight:700;font-size:14.5px;text-align:left;cursor:pointer;display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap}
+.item-title:hover{color:var(--accent)}
+.subline{font-size:12.5px;color:var(--muted);margin-top:2px}
+.progress-mini{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
+.mini-bar{width:54px;height:5px;border-radius:999px;background:#1e2427;overflow:hidden;display:inline-block}
+.mini-bar i{display:block;height:100%;background:var(--warn)}
+
+/* Variants (same pits) */
+.var-toggle{background:none;border:0;padding:2px 0 6px 14px;color:var(--muted);font-size:12.5px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.var-toggle:hover{color:var(--accent)}
+.variants{margin:0 0 10px 14px;padding:4px 0 4px 12px;border-left:2px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.var-row{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:6px;background:rgba(255,255,255,.02)}
+.var-row:hover{background:rgba(255,255,255,.04)}
+
+/* Expandable detail drawer */
+.drawer{margin:0 0 12px;padding:12px 14px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.adj-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.adj-row input{width:76px;background:#0e1214;border:1px solid var(--line);border-radius:6px;padding:5px 8px;text-align:center}
+
+/* Collapsible section (Partagés) */
+.fold-btn{width:100%;background:none;border:0;padding:2px 0;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;text-align:left;color:var(--text)}
+.fold-btn:hover .sec-title{color:var(--accent)}
+
+/* Filter pills inside À faire */
+.seg{display:inline-flex;background:#0d1012;border:1px solid var(--line);border-radius:7px;padding:2px;gap:2px}
+.seg button{background:none;border:0;padding:4px 9px;border-radius:5px;font-size:12px;font-weight:700;color:var(--muted);cursor:pointer}
+.seg button.on{background:var(--panel2);color:var(--text)}
+
+.notice-bar{background:rgba(82,211,216,.08);border:1px dashed rgba(82,211,216,.45);border-radius:8px;padding:10px 14px;font-size:12.5px;color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+details.tools summary{cursor:pointer;font-weight:700;color:var(--muted);font-size:14px}
+@media (max-width:600px){
+  .item-main{align-items:flex-start;flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+<div class="page" id="app"></div>
+
+<script>
+// Données simulées représentatives du référentiel LMU (20 voies principales + 18 variantes « mêmes stands »)
+const STATE = {
+  pitEnabled: true,
+  pilotsTotal: 14,
+  todoFilter: 'all', // all | active | untouched
+  openKey: 'spa.endurance',
+  showShared: false,
+  expandedVars: { 'lemans.24h': true, 'bahrain.gp': false, 'silverstone.wec': false, 'spa.wec': false, 'paul-ricard.elms': false },
+  // Chaque voie principale = 1 pitlane physique dans LMU.
+  // variants = autres tracés du même circuit qui partagent les mêmes stands (optionnels pour le statut "Fini").
+  pitlanes: [
+    // --- COLLECTÉS (prêts à contrôler ou à envoyer) ---
+    {
+      id:'spa.endurance', circuit:'Spa-Francorchamps', layout:'Endurance', pack:'Jeu de base',
+      diffPits:true, diffLabel:'Stands Endurance',
+      status:'send', entries:10, exits:10, length:7004, entryAdj:-4, exitAdj:2, testOnly:true,
+      lmuTrack:'Spa-Francorchamps Endurance', variants:[]
+    },
+    {
+      id:'silverstone.national', circuit:'Silverstone', layout:'National', pack:'ELMS Pack 1',
+      diffPits:true, diffLabel:'Stands National',
+      status:'check', entries:10, exits:10, length:2638, entryAdj:0, exitAdj:0,
+      lmuTrack:'Silverstone National', variants:[]
+    },
+    {
+      id:'imola.wec', circuit:'Imola', layout:'Grand Prix / WEC', pack:'2024 Pack 1',
+      diffPits:false, status:'send', entries:10, exits:10, length:4909, entryAdj:0, exitAdj:0,
+      lmuTrack:'Autodromo Internazionale Enzo e Dino Ferrari',
+      variants:[
+        { id:'imola.elms', layout:'ELMS', status:'untouched', entries:0, exits:0 }
+      ]
+    },
+
+    // --- À FAIRE (en cours / à refaire / jamais roulés) ---
+    {
+      id:'sebring.full', circuit:'Sebring', layout:'Circuit complet', pack:'Jeu de base',
+      diffPits:false, status:'collecting', entries:10, exits:6, length:6019,
+      lmuTrack:'Sebring International Raceway',
+      variants:[
+        { id:'sebring.school', layout:'School', status:'untouched', entries:0, exits:0 }
+      ]
+    },
+    {
+      id:'daytona.road', circuit:'Daytona', layout:'Circuit routier d’endurance', pack:'US Track Pack 1',
+      diffPits:false, status:'redo', entries:10, exits:10, length:5729,
+      lmuTrack:'Daytona International Speedway',
+      variants:[]
+    },
+    {
+      id:'bahrain.gp', circuit:'Bahreïn', layout:'Grand Prix', pack:'Jeu de base',
+      diffPits:false, status:'untouched', entries:0, exits:0,
+      variants:[
+        { id:'bahrain.endurance', layout:'Endurance', status:'untouched', entries:0, exits:0 },
+        { id:'bahrain.outer', layout:'Outer', status:'untouched', entries:0, exits:0 },
+        { id:'bahrain.paddock', layout:'Paddock', status:'untouched', entries:0, exits:0 }
+      ]
+    },
+    {
+      id:'fuji.gp', circuit:'Fuji', layout:'Grand Prix', pack:'Jeu de base',
+      diffPits:false, status:'untouched', entries:0, exits:0,
+      variants:[
+        { id:'fuji.classic', layout:'Classic sans chicane', status:'untouched', entries:0, exits:0 }
+      ]
+    },
+    {
+      id:'portimao.wec', circuit:'Portimão — Algarve', layout:'Grand Prix / WEC', pack:'Jeu de base',
+      diffPits:false, status:'untouched', entries:0, exits:0,
+      variants:[
+        { id:'portimao.elms', layout:'ELMS', status:'untouched', entries:0, exits:0 }
+      ]
+    },
+    {
+      id:'cota.gp', circuit:'Austin — COTA', layout:'Grand Prix', pack:'2024 Pack 2',
+      diffPits:false, status:'untouched', entries:0, exits:0,
+      variants:[
+        { id:'cota.national', layout:'National', status:'untouched', entries:0, exits:0 }
+      ]
+    },
+    {
+      id:'interlagos.gp', circuit:'Interlagos', layout:'Grand Prix', pack:'2024 Pack 3',
+      diffPits:false, status:'untouched', entries:0, exits:0, variants:[]
+    },
+    {
+      id:'lusail.gp', circuit:'Lusail — Qatar', layout:'Grand Prix', pack:'2024 Pack 5',
+      diffPits:false, status:'untouched', entries:0, exits:0,
+      variants:[
+        { id:'lusail.short', layout:'Short', status:'untouched', entries:0, exits:0 }
+      ]
+    },
+    {
+      id:'silverstone.wec', circuit:'Silverstone', layout:'Grand Prix WEC — Wing', pack:'ELMS Pack 1',
+      diffPits:true, diffLabel:'Stands Wing',
+      status:'untouched', entries:0, exits:0,
+      variants:[
+        { id:'silverstone.elms', layout:'Grand Prix ELMS', status:'untouched', entries:0, exits:0 },
+        { id:'silverstone.international', layout:'International', status:'untouched', entries:0, exits:0 }
+      ]
+    },
+    {
+      id:'paul-ricard.elms', circuit:'Paul Ricard', layout:'ELMS principal', pack:'ELMS Pack 2',
+      diffPits:false, status:'untouched', entries:0, exits:0,
+      variants:[
+        { id:'paul-ricard.1a', layout:'1A', status:'untouched', entries:0, exits:0 },
+        { id:'paul-ricard.1a-v2', layout:'1A-V2', status:'untouched', entries:0, exits:0 },
+        { id:'paul-ricard.1a-v2-short', layout:'1A-V2 Short', status:'untouched', entries:0, exits:0 },
+        { id:'paul-ricard.3a', layout:'3A', status:'untouched', entries:0, exits:0 }
+      ]
+    },
+    {
+      id:'barcelona.gp', circuit:'Barcelone-Catalogne', layout:'Grand Prix sans chicane finale', pack:'ELMS Pack 3',
+      diffPits:false, status:'untouched', entries:0, exits:0, variants:[]
+    },
+    {
+      id:'laguna-seca.full', circuit:'Laguna Seca', layout:'Circuit complet', pack:'US Track Pack 1',
+      diffPits:false, status:'untouched', entries:0, exits:0, variants:[]
+    },
+
+    // --- PARTAGÉS (en production / chez les pilotes) ---
+    {
+      id:'road-atlanta.full', circuit:'Road Atlanta', layout:'Circuit complet', pack:'US Track Pack 2',
+      diffPits:false, status:'shared-restart', entries:10, exits:10, length:4088, pilotsHave:11,
+      lmuTrack:'Road Atlanta', variants:[]
+    },
+    {
+      id:'lemans.24h', circuit:'Le Mans', layout:'24 Heures', pack:'Jeu de base',
+      diffPits:false, status:'shared', entries:10, exits:10, length:13626, pilotsHave:14,
+      lmuTrack:'Circuit de la Sarthe',
+      variants:[
+        { id:'lemans.mulsanne', layout:'Mulsanne sans chicanes', status:'untouched', entries:0, exits:0 }
+      ]
+    },
+    {
+      id:'spa.wec', circuit:'Spa-Francorchamps', layout:'Grand Prix / WEC', pack:'Jeu de base',
+      diffPits:true, diffLabel:'Stands WEC / GP',
+      status:'shared', entries:10, exits:10, length:7004, pilotsHave:14,
+      lmuTrack:'Spa-Francorchamps',
+      variants:[
+        { id:'spa.elms', layout:'ELMS', status:'shared', entries:10, exits:10, pilotsHave:14 }
+      ]
+    },
+    {
+      id:'monza.gp', circuit:'Monza', layout:'Grand Prix', pack:'Jeu de base',
+      diffPits:false, status:'shared', entries:10, exits:10, length:5793, pilotsHave:14, fromCatalogOnly:true,
+      lmuTrack:'Autodromo Nazionale Monza',
+      variants:[
+        { id:'monza.curva-grande', layout:'Curva Grande', status:'untouched', entries:0, exits:0 }
+      ]
+    },
+    {
+      id:'long-beach.street', circuit:'Long Beach', layout:'Circuit urbain', pack:'US Track Pack 2',
+      diffPits:false, status:'shared', entries:10, exits:10, length:3167, pilotsHave:14,
+      lmuTrack:'Long Beach Street Circuit', variants:[]
+    }
+  ]
+};
+
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+function isCollected(x){ return x.status==='check' || x.status==='send'; }
+function isShared(x){ return x.status==='shared' || x.status==='shared-restart'; }
+function isTodo(x){ return x.status==='collecting' || x.status==='redo' || x.status==='untouched'; }
+
+function whyText(x){
+  if(x.status==='redo') return 'Conflit de mesures : ouvre pour refaire.';
+  if(x.status==='untouched') return 'Pas encore roulé · ' + x.pack;
+  const en=Math.min(10,x.entries||0), ex=Math.min(10,x.exits||0);
+  if(en<10 && ex>=10) return 'Il manque '+(10-en)+' entrée'+(10-en>1?'s':'')+' aux stands.';
+  if(ex<10 && en>=10) return 'Il manque '+(10-ex)+' sortie'+(10-ex>1?'s':'')+' des stands.';
+  return 'Encore '+(10-en)+' entrées et '+(10-ex)+' sorties.';
+}
+
+function pillFor(x){
+  if(x.status==='send') return '<span class="pill accent">'+(x.testOnly?'Test seul · prêt':'Prêt à envoyer')+'</span>';
+  if(x.status==='check') return '<span class="pill warn">À contrôler</span>';
+  if(x.status==='redo') return '<span class="pill danger">À refaire</span>';
+  if(x.status==='collecting'){
+    const n=Math.min(10,x.entries||0)+Math.min(10,x.exits||0);
+    return '<span class="progress-mini mono"><span class="mini-bar"><i style="width:'+(n*5)+'%"></i></span>'+n+'/20</span>';
+  }
+  if(x.status==='shared-restart') return '<span class="pill warn" title="Sur ton mur au prochain démarrage de SimHub">↻ Redémarrer SimHub</span>';
+  if(x.status==='shared'){
+    const p = x.pilotsHave!=null ? ' · '+x.pilotsHave+'/'+STATE.pilotsTotal+' pilotes' : '';
+    return '<span class="pill ok">✓ Partagé'+p+'</span>';
+  }
+  return '<span class="pill">0/20</span>';
+}
+
+function actionFor(x){
+  if(x.status==='send') return '<button class="btn s p" data-send-one="'+esc(x.id)+'">Envoyer</button>';
+  if(x.status==='check') return '<button class="btn s" data-open="'+esc(x.id)+'">Contrôler</button>';
+  if(x.status==='redo') return '<button class="btn s" data-open="'+esc(x.id)+'">Refaire</button>';
+  return '';
+}
+
+function drawerFor(x){
+  if(STATE.openKey !== x.id) return '';
+  if(x.status==='untouched'){
+    return `<div class="drawer">
+      <p class="small mut">Aucune mesure enregistrée pour <b>${esc(x.circuit)} — ${esc(x.layout)}</b>. Entre en piste sur ce tracé dans LMU : la collecte compte automatiquement les IA et les pilotes (10 entrées + 10 sorties).</p>
+    </div>`;
+  }
+  if(isShared(x)){
+    return `<div class="drawer">
+      <p class="small mut">${x.length?x.length.toLocaleString('fr-FR')+' m · ':''}${x.fromCatalogOnly?'Reçu depuis le catalogue commun (collecté ailleurs).':'Collecté, validé et envoyé en production.'}</p>
+      <p class="small mut">${x.status==='shared-restart'?'Actif sur ton mur au prochain démarrage de SimHub.':'Actif sur ton mur pilote · '+x.pilotsHave+'/'+STATE.pilotsTotal+' pilotes à jour.'}</p>
+    </div>`;
+  }
+  if(x.status==='check'){
+    return `<div class="drawer">
+      <p class="small mut">${x.length.toLocaleString('fr-FR')} m · 10/10 entrées, 10/10 sorties · LMU : <span class="mono">${esc(x.lmuTrack)}</span></p>
+      <div class="stack" style="gap:8px">
+        <b class="small">Ajustement des bretelles</b>
+        <div class="adj-row"><span class="small" style="min-width:58px">Entrée</span>
+          <button class="btn s" data-adj="${esc(x.id)}:entry:-1">−1 m</button>
+          <b class="mono" style="min-width:52px;text-align:center">${(x.entryAdj>0?'+':'')+(x.entryAdj||0)} m</b>
+          <button class="btn s" data-adj="${esc(x.id)}:entry:1">+1 m</button>
+        </div>
+        <div class="adj-row"><span class="small" style="min-width:58px">Sortie</span>
+          <button class="btn s" data-adj="${esc(x.id)}:exit:-1">−1 m</button>
+          <b class="mono" style="min-width:52px;text-align:center">${(x.exitAdj>0?'+':'')+(x.exitAdj||0)} m</b>
+          <button class="btn s" data-adj="${esc(x.id)}:exit:1">+1 m</button>
+        </div>
+      </div>
+      <div class="row" style="margin-top:4px">
+        <button class="btn s" onclick="alert('Ouvre le mur pilote sur ce circuit pour contrôler les bretelles.')">Tester sur le mur pilote</button>
+        <button class="btn s p" data-validate="${esc(x.id)}">Valider localement</button>
+        <button class="btn s ghost" data-close>Fermer</button>
+      </div>
+    </div>`;
+  }
+  if(x.status==='send'){
+    return `<div class="drawer">
+      <p class="small mut">${x.length.toLocaleString('fr-FR')} m · validé localement${x.entryAdj||x.exitAdj?' · corrections '+(x.entryAdj||0)+' m / '+(x.exitAdj||0)+' m':''}${x.testOnly?' · publié sur le site de test seulement':''}.</p>
+      <div class="row">
+        <button class="btn s p" data-send-one="${esc(x.id)}">Envoyer aux pilotes</button>
+        <button class="btn s ghost" data-close>Fermer</button>
+      </div>
+    </div>`;
+  }
+  return `<div class="drawer">
+    <p class="small mut">${x.length?x.length.toLocaleString('fr-FR')+' m · ':''}entrées ${x.entries}/10, sorties ${x.exits}/10.</p>
+    <p class="small mut">${whyText(x)}</p>
+  </div>`;
+}
+
+function variantsHtml(x){
+  if(!x.variants || !x.variants.length) return '';
+  const open = !!STATE.expandedVars[x.id];
+  const sharedCount = x.variants.filter(isShared).length;
+  const label = `+${x.variants.length} tracé${x.variants.length>1?'s':''} (mêmes stands)` + (sharedCount ? ` · ${sharedCount} partagé${sharedCount>1?'s':''}` : ' · optionnel');
+  let html = `<button type="button" class="var-toggle" data-var-toggle="${esc(x.id)}">${open?'▾':'▸'} <span>${label}</span></button>`;
+  if(open){
+    html += `<div class="variants">` + x.variants.map(v => `
+      <div class="var-row">
+        <span class="grow small"><b>${esc(v.layout)}</b> <span class="pill same" style="margin-left:6px">Mêmes stands</span></span>
+        ${pillFor(v)}
+      </div>
+    `).join('') + `</div>`;
+  }
+  return html;
+}
+
+function renderItem(x){
+  const diffBadge = x.diffPits ? `<span class="pill diff">${esc(x.diffLabel)}</span>` : '';
+  const sub = isTodo(x) ? `<div class="subline">${esc(whyText(x))}</div>` :
+    (x.status==='send' && x.testOnly ? `<div class="subline">Sur le site de test seulement — pas encore chez les pilotes.</div>` :
+    (x.fromCatalogOnly ? `<div class="subline">Déjà dans le catalogue commun.</div>` : ''));
+  return `<div class="item">
+    <div class="item-main">
+      <div class="grow">
+        <button type="button" class="item-title" data-open="${esc(x.id)}">
+          <span>${esc(x.circuit)}</span>
+          <span class="mut" style="font-weight:400">· ${esc(x.layout)}</span>
+          ${diffBadge}
+        </button>
+        ${sub}
+      </div>
+      <div class="row nowrap" style="gap:8px">
+        ${pillFor(x)}
+        ${actionFor(x)}
+      </div>
+    </div>
+    ${drawerFor(x)}
+    ${variantsHtml(x)}
+  </div>`;
+}
+
+function render(){
+  const all = STATE.pitlanes;
+  const collected = all.filter(isCollected).sort((a,b)=>(a.status==='send'?0:1)-(b.status==='send'?0:1));
+  const todoAll = all.filter(isTodo);
+  const todoRank = { redo:0, collecting:1, untouched:2 };
+  const todoSorted = todoAll.slice().sort((a,b)=>todoRank[a.status]-todoRank[b.status] || a.circuit.localeCompare(b.circuit,'fr'));
+  const todoVisible = STATE.todoFilter==='active' ? todoSorted.filter(x=>x.status!=='untouched')
+                    : STATE.todoFilter==='untouched' ? todoSorted.filter(x=>x.status==='untouched')
+                    : todoSorted;
+  const shared = all.filter(isShared).sort((a,b)=>(a.status==='shared-restart'?0:1)-(b.status==='shared-restart'?0:1) || a.circuit.localeCompare(b.circuit,'fr'));
+
+  const totalMain = all.length;
+  const nShared = shared.length, nCollected = collected.length, nActive = todoAll.filter(x=>x.status!=='untouched').length, nTodo = todoAll.length;
+  const sendList = collected.filter(x=>x.status==='send');
+  const checkList = collected.filter(x=>x.status==='check');
+
+  // Prochaine étape
+  let nextStep = '';
+  if(sendList.length){
+    nextStep = `<section class="card accent stack">
+      <span class="xs" style="color:var(--accent);letter-spacing:.1em;font-weight:700">PROCHAINE ÉTAPE</span>
+      <b style="font-size:17px">Envoyer ${sendList.length} circuit${sendList.length>1?'s':''} aux pilotes</b>
+      <div class="row"><button class="btn p" data-send-all>Envoyer les ${sendList.length}</button><span class="small mut">Ils le reçoivent au prochain démarrage de SimHub.</span></div>
+    </section>`;
+  } else if(checkList.length){
+    nextStep = `<section class="card accent stack">
+      <span class="xs" style="color:var(--accent);letter-spacing:.1em;font-weight:700">PROCHAINE ÉTAPE</span>
+      <b style="font-size:17px">Contrôler ${esc(checkList[0].circuit)} · ${esc(checkList[0].layout)}</b>
+      <div class="row"><button class="btn p" data-open="${esc(checkList[0].id)}">Contrôler</button><span class="small mut">Vérifie l’entrée et la sortie des stands sur le mur pilote, puis valide.</span></div>
+    </section>`;
+  }
+
+  const sharedVariantsCount = all.reduce((n,x)=>n+(x.variants||[]).filter(isShared).length, 0);
+  const totalVariantsCount = all.reduce((n,x)=>n+(x.variants||[]).length, 0);
+
+  document.getElementById('app').innerHTML = `
+    <div class="notice-bar">
+      <span><b>Maquette interactive</b> — clique sur les circuits, « + tracés (mêmes stands) », « Valider » ou « Envoyer » pour tester le parcours.</span>
+      <span class="xs">20 voies principales (18 circuits + Spa Endurance + Silverstone National) · ${totalVariantsCount} variantes mêmes stands</span>
+    </div>
+
+    <header class="head">
+      <div>
+        <div class="eb">Développement</div>
+        <h1>Collecte des stands</h1>
+        <p class="lead">Un circuit est fini dès sa voie des stands principale partagée.</p>
+      </div>
+      <div class="row">
+        <span class="small mut">Collecte auto</span>
+        <button class="sw" role="switch" aria-checked="${STATE.pitEnabled}" data-switch><span></span></button>
+      </div>
+    </header>
+
+    <section class="card summary">
+      <div class="row" style="justify-content:space-between">
+        <b class="mono">${nShared} / ${totalMain} voies partagées</b>
+        <span class="xs mut">${sharedVariantsCount}/${totalVariantsCount} variantes (mêmes stands)</span>
+      </div>
+      <div class="bar-track" aria-hidden="true">
+        <div class="bar-shared" style="width:${(nShared/totalMain)*100}%"></div>
+        <div class="bar-collected" style="width:${(nCollected/totalMain)*100}%"></div>
+        <div class="bar-progress" style="width:${(nActive/totalMain)*100}%"></div>
+      </div>
+      <div class="kpis">
+        <span class="kpi"><i class="dot" style="background:var(--accent)"></i><b>${nCollected}</b> collecté${nCollected>1?'s':''}</span>
+        <span class="kpi"><i class="dot" style="background:var(--warn)"></i><b>${nTodo}</b> à faire <span class="mut">(${nActive} en cours)</span></span>
+        <span class="kpi"><i class="dot" style="background:var(--ok)"></i><b>${nShared}</b> partagé${nShared>1?'s':''}</span>
+      </div>
+    </section>
+
+    ${nextStep}
+
+    <section class="card stack">
+      <div class="sec-head">
+        <div class="sec-title"><span>Collectés</span><span class="count-badge">${nCollected}</span></div>
+        <span class="xs mut">Prêts à contrôler ou à envoyer aux pilotes</span>
+      </div>
+      ${collected.length ? `<div class="list">${collected.map(renderItem).join('')}</div>`
+        : `<p class="small mut">Rien en attente. Dès qu’un circuit atteint 10 entrées et 10 sorties, il arrive ici.</p>`}
+    </section>
+
+    <section class="card stack">
+      <div class="sec-head">
+        <div class="sec-title"><span>À faire</span><span class="count-badge">${nTodo}</span></div>
+        <div class="seg" role="tablist">
+          <button class="${STATE.todoFilter==='all'?'on':''}" data-filter="all">Tous (${nTodo})</button>
+          <button class="${STATE.todoFilter==='active'?'on':''}" data-filter="active">En cours (${nActive})</button>
+          <button class="${STATE.todoFilter==='untouched'?'on':''}" data-filter="untouched">Jamais roulés (${nTodo-nActive})</button>
+        </div>
+      </div>
+      <div class="list">${todoVisible.map(renderItem).join('')}</div>
+    </section>
+
+    <section class="card stack">
+      <button type="button" class="fold-btn" data-toggle-shared aria-expanded="${STATE.showShared}">
+        <div class="sec-title">
+          <span style="color:var(--ok)">${STATE.showShared?'▾':'▸'} Partagés</span>
+          <span class="count-badge">${nShared}</span>
+        </div>
+        <span class="xs mut">Sur ton mur et chez les pilotes${shared.some(x=>x.status==='shared-restart')?' · 1 redémarrage SimHub':''}</span>
+      </button>
+      ${STATE.showShared ? `<div class="list" style="border-top:1px solid var(--line2);padding-top:4px">${shared.map(renderItem).join('')}</div>` : ''}
+    </section>
+
+    <details class="card tools">
+      <summary>Outils</summary>
+      <div class="row" style="margin-top:12px">
+        <button class="btn s">Changer de code de production</button>
+        <button class="btn s">Copier toutes les validations</button>
+        <button class="btn s">Données locales</button>
+      </div>
+    </details>
+  `;
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('button');
+  if(!t) return;
+  if(t.hasAttribute('data-switch')){ STATE.pitEnabled=!STATE.pitEnabled; render(); return; }
+  if(t.hasAttribute('data-filter')){ STATE.todoFilter=t.dataset.filter; render(); return; }
+  if(t.hasAttribute('data-toggle-shared')){ STATE.showShared=!STATE.showShared; render(); return; }
+  if(t.hasAttribute('data-close')){ STATE.openKey=null; render(); return; }
+  if(t.hasAttribute('data-open')){
+    const id=t.dataset.open;
+    STATE.openKey = STATE.openKey===id ? null : id;
+    render(); return;
+  }
+  if(t.hasAttribute('data-var-toggle')){
+    const id=t.dataset.varToggle;
+    STATE.expandedVars[id]=!STATE.expandedVars[id];
+    render(); return;
+  }
+  if(t.hasAttribute('data-adj')){
+    const [id,dir,d]=t.dataset.adj.split(':');
+    const item=STATE.pitlanes.find(x=>x.id===id);
+    if(item){ item[dir==='entry'?'entryAdj':'exitAdj']=(item[dir==='entry'?'entryAdj':'exitAdj']||0)+Number(d); render(); }
+    return;
+  }
+  if(t.hasAttribute('data-validate')){
+    const item=STATE.pitlanes.find(x=>x.id===t.dataset.validate);
+    if(item){ item.status='send'; item.testOnly=false; render(); }
+    return;
+  }
+  if(t.hasAttribute('data-send-one')){
+    const item=STATE.pitlanes.find(x=>x.id===t.dataset.sendOne);
+    if(item){ item.status='shared-restart'; item.pilotsHave=0; STATE.openKey=null; STATE.showShared=true; render(); }
+    return;
+  }
+  if(t.hasAttribute('data-send-all')){
+    STATE.pitlanes.filter(x=>x.status==='send').forEach(x=>{ x.status='shared-restart'; x.pilotsHave=0; });
+    STATE.openKey=null; STATE.showShared=true; render(); return;
+  }
+});
+
+render();
+</script>
+</body>
+</html>
