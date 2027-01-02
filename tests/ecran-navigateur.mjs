@@ -516,6 +516,8 @@ try {
  await page.locator('[data-pit-review="open"]').click();
  await page.locator('[data-pit-review-check="0"]').check();await page.locator('[data-pit-review-check="1"]').check();
  await page.locator('[data-pit-review="approve"]').click();
+ await page.waitForFunction(()=>document.querySelector('[data-pit-done]')?.textContent.includes('1'));
+ await page.click('[data-pit-done]');
  await page.waitForFunction(()=>document.querySelector('#main').textContent.includes('En production. Les pilotes le reçoivent'));
  check(actions.some(a=>a.do==='pitReviewApprove'&&a.origin==='https://endurance-manager.app'&&a.checks.every(Boolean)),'collecte : validation et publication explicites sur le site lié');
   current.pitProgress.layouts=[{track:'Spa',length:6982,fingerprint:'v2:'+'b'.repeat(64),entries:10,exits:10,ready:true,validated:true,reviewed:true},{track:'Monza',length:5781,fingerprint:'v2:'+'c'.repeat(64),entries:10,exits:10,ready:true,reviewed:true,publications:{'https://endurance-manager.app':{revision:4}}}];
